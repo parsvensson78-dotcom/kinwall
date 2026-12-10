@@ -23,8 +23,7 @@ Recipe-text import examples retain the parser headings `Ingredients` and `Direct
 until the recipe parser supports French and Spanish headings.
 Run the translation checks below for the current coverage of each language.
 
-Swedish covers all of the server's text and the screens a family uses most (the Board, Chores,
-Calendar, Lists, Meals, Rewards, away days and Settings); the rest of the web app follows.
+Swedish covers every screen of the web app and all of the server's text.
 
 German covers every screen of the web app and
 the text the server writes for people: push notifications, the newscast, insights, the battery,
