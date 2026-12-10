@@ -4,7 +4,7 @@
 import type { KinwallDb } from '../db.ts';
 import { createRoute, z } from '@hono/zod-openapi';
 import { createRouter } from '../router.ts';
-import { hostTimezone } from '../env.ts';
+import { hostTimezone, type Env } from '../env.ts';
 import { checkRate } from '../ratelimit.ts';
 import { ErrorSchema, GeocodeResultSchema, WeatherSchema } from '../schemas.ts';
 import { readSettings } from './settings.ts';
@@ -63,8 +63,19 @@ function shape(raw: OpenMeteo, location: string, unit: Weather['unit'], tz: stri
   return { location, unit, now: current, days };
 }
 
+/** Where forecasts come from: Open-Meteo's public API, or the family's own Open-Meteo server
+ * (OPEN_METEO_URL, its address with or without /v1/forecast) and an API key (OPEN_METEO_API_KEY,
+ * sent as `apikey`, for Open-Meteo's paid API or a server that wants one). */
+export type WeatherSource = { url?: string; apiKey?: string };
+export const weatherSource = (env: Env): WeatherSource => ({ url: env.OPEN_METEO_URL || undefined, apiKey: env.OPEN_METEO_API_KEY || undefined });
+function forecastUrl(source: WeatherSource): URL {
+  if (!source.url) return new URL('https://api.open-meteo.com/v1/forecast');
+  const base = new URL(source.url);
+  return /\/forecast\/?$/.test(base.pathname) ? base : new URL('v1/forecast', base.href.endsWith('/') ? base.href : `${base.href}/`);
+}
+
 /** The household's 7-day forecast (null when no location is set, or nothing could be fetched). */
-export async function getWeather(db: KinwallDb, now = new Date()): Promise<Weather | null> {
+export async function getWeather(db: KinwallDb, now = new Date(), source: WeatherSource = {}): Promise<Weather | null> {
   const settings = await readSettings(db);
   const loc = settings.location;
   if (!loc) return null;
@@ -76,8 +87,9 @@ export async function getWeather(db: KinwallDb, now = new Date()): Promise<Weath
   if (!cached || now.getTime() - Date.parse(cached.fetched_at) >= CACHE_MS) {
     let fetchedAt = now;
     try {
-      const url = new URL('https://api.open-meteo.com/v1/forecast');
+      const url = forecastUrl(source);
       url.search = new URLSearchParams({
+        ...(source.apiKey ? { apikey: source.apiKey } : {}),
         latitude: String(loc.lat),
         longitude: String(loc.lon),
         daily: 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max',
@@ -113,7 +125,7 @@ weatherRoutes.openapi(
     security: [{ Bearer: [] }],
     responses: { 200: { description: 'ok', content: { 'application/json': { schema: WeatherSchema.nullable() } } } },
   }),
-  async (c) => c.json(weatherIn(await getWeather(c.env.DB), await requestLang(c)), 200),
+  async (c) => c.json(weatherIn(await getWeather(c.env.DB, new Date(), weatherSource(c.env)), await requestLang(c)), 200),
 );
 
 weatherRoutes.openapi(

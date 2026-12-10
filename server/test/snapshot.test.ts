@@ -13,10 +13,10 @@ const ADMIN_KEY = 'fc_test_admin_key';
 const realFetch = globalThis.fetch;
 afterEach(() => { globalThis.fetch = realFetch; });
 
-function setup() {
+function setup(extra: Partial<Env> = {}) {
   const db = openDb(':memory:');
   applyMigrations(db, MIGRATIONS_DIR);
-  const env = { DB: db as unknown as D1Database, ADMIN_API_KEY: ADMIN_KEY, PUBLIC_URL: 'http://localhost:8080', ENCRYPTION_KEY: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=' } as Env;
+  const env = { DB: db as unknown as D1Database, ADMIN_API_KEY: ADMIN_KEY, PUBLIC_URL: 'http://localhost:8080', ENCRYPTION_KEY: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=', ...extra } as Env;
   const app = createApp();
   const req = (p: string, init: RequestInit & { key?: string } = {}) =>
     app.request(p, { ...init, headers: { Authorization: `Bearer ${init.key ?? ADMIN_KEY}`, ...(init.body ? { 'Content-Type': 'application/json' } : {}) } }, env);
@@ -222,6 +222,19 @@ test('weather: fetched once an hour per location + unit, US defaults to fahrenhe
 
   assert.equal((await json('/api/settings', 'PATCH', { location: null })).location, null);
   assert.equal(await json('/api/weather'), null);
+});
+
+test('weather: an own Open-Meteo server and key from the environment', async () => {
+  for (const [base, expected] of [['https://weather.example.test', 'https://weather.example.test/v1/forecast'], ['https://weather.example.test/meteo/', 'https://weather.example.test/meteo/v1/forecast'], ['https://weather.example.test/v1/forecast', 'https://weather.example.test/v1/forecast']]) {
+    const { json } = setup({ OPEN_METEO_URL: base, OPEN_METEO_API_KEY: 'fake-key' });
+    await json('/api/settings', 'PATCH', { timezone: 'UTC', location: { name: 'Lund', lat: 55.7, lon: 13.19, countryCode: 'SE' } });
+    const calls = mockFetch(fakeForecast());
+    const w = await json('/api/weather');
+    const url = new URL(calls[0]);
+    assert.equal(url.origin + url.pathname, expected, base);
+    assert.equal(url.searchParams.get('apikey'), 'fake-key');
+    assert.deepEqual([w.unit, w.days.length], ['celsius', 7]);
+  }
 });
 
 test('geocode: proxied through the server', async () => {

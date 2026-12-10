@@ -24,7 +24,7 @@ import { ErrorSchema } from '../schemas.ts';
 import { readFeatures, readSettings } from './settings.ts';
 import { todayInTz } from './members.ts';
 import { createEvent, eventInstances } from './events.ts';
-import { getWeather } from './weather.ts';
+import { getWeather, weatherSource } from './weather.ts';
 import { dateAnnounced } from '../outing-reminders.ts';
 import { sendOutingReminder } from '../notify.ts';
 import { waitUntil } from '../env.ts';
@@ -296,7 +296,7 @@ outingsRoutes.openapi(
     const forPeople = everyone.filter((p) => forIds.includes(p.id));
     const mine = all.filter((o) => !(who.kid && hiddenFromKid(o, who.kid)) && (!forPeople.length || forPeople.some((p) => isForPerson(o, p, today))) && (q.free !== 'true' || o.priceCents === 0));
     const from = new Date(`${addDays(today, -1)}T00:00:00Z`), to = new Date(`${addDays(today, 16)}T00:00:00Z`);
-    const [instances, weather] = await Promise.all([eventInstances(db, from, to), getWeather(db).catch(() => null)]);
+    const [instances, weather] = await Promise.all([eventInstances(db, from, to), getWeather(db, new Date(), weatherSource(c.env)).catch(() => null)]);
     const busy = busyStretches(instances, tz);
     const forecast = (weather?.days ?? []).map((d) => ({ date: d.date, rainChance: d.rainChance, code: d.code, text: d.text }));
     const grownUp = who.parent;

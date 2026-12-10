@@ -9,6 +9,8 @@ Kinwall is configured with environment variables. On Docker and Node they're pro
 | Variable | Default | Purpose |
 |---|---|---|
 | `OPEN_LIBRARY_CONTACT` | `support@kinwall.family` | The contact email sent in the Open Library User-Agent. You can override it with your operator email. Metadata requests are spaced at least 334 ms apart with a contact email; an empty value uses at least one second. Use a real address Open Library can contact. |
+| `OPEN_METEO_URL` | Open-Meteo's public API | Your own [Open-Meteo](https://open-meteo.com/) server for the weather, such as `https://meteo.example.com` (with or without `/v1/forecast`). Town search for the family's location still uses Open-Meteo's public geocoding. On Cloudflare the server must be reachable from the internet. |
+| `OPEN_METEO_API_KEY` | none | Sent as `apikey` with every forecast request, for Open-Meteo's paid API or a server of your own that asks for one. Keep it as a secret. |
 | `PUBLIC_URL` | — | The base URL, e.g. `https://cal.home.example`. Used for OAuth redirect URIs and as the passkey domain (without it, passkeys use the address the request came in on; in the Home Assistant app, the Home Assistant address the browser is on). It can also be set in **Settings → Calendars → Calendar providers**; the variable always wins. |
 | `WEBAUTHN_RP_ID` | host of `PUBLIC_URL` | Passkey rpID override, for multi-tenant hosts that serve families on subdomains (e.g. `example.com` for `smiths.example.com`). The instance's origin must be that host or one of its subdomains. |
 | `ADMIN_API_KEY` | — | A permanent admin key that also works as the first-run setup code. Without it, the setup code is printed to the log. |

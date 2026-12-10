@@ -8,6 +8,8 @@ import type { PhotoFolder } from './routes/photo-folder.ts';
 export type Env = NativePushEnv & FcmEnv & {
   DB: KinwallDb;
   PUBLIC_URL?: string;
+  OPEN_METEO_URL?: string; // the family's own Open-Meteo server for forecasts (routes/weather.ts); default: Open-Meteo's public API
+  OPEN_METEO_API_KEY?: string; // sent as `apikey` with forecast requests
   OPEN_LIBRARY_CONTACT?: string; // operator email in Open Library's User-Agent; default: support@kinwall.family
   OPEN_LIBRARY_JSON?: (path: string) => Promise<unknown>; // host-coordinated public metadata client
   ADMIN_API_KEY?: string;

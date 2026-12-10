@@ -17,7 +17,7 @@ import { eventInstances } from './events.ts';
 import { DISPLAY_DAYS_BACK, dueDates, dueOnDate, type ChoreRow } from './chores.ts';
 import { FLAGGED_OPEN, groupSteps, priorityRankSql, stepsQuery, toItemApi, type ListItemRow, type ListItemStepRow } from './lists.ts';
 import { todayInTz } from './members.ts';
-import { getWeather, weatherIn } from './weather.ts';
+import { getWeather, weatherIn, weatherSource } from './weather.ts';
 import { requestLang, words, type Lang } from '../i18n.ts';
 
 export const snapshotRoutes = createRouter();
@@ -166,7 +166,7 @@ snapshotRoutes.openapi(
 
     const hour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', hourCycle: 'h23' }).format(now));
     const isBirthday = birthdays.some((b) => b.memberId === memberId && b.date === today);
-    const weather = weatherIn(await getWeather(db, now), lang);
+    const weather = weatherIn(await getWeather(db, now, weatherSource(c.env)), lang);
 
     const meals = settings.features.meals ? await readMeals(db, today, last) : [];
     const body: Snapshot = {
@@ -303,7 +303,7 @@ snapshotRoutes.openapi(
       .map((r) => ({ ...toItemApi(r, steps.get(r.id)), listName: r.list_name, listEmoji: r.list_emoji, overdue: !!r.due_date && r.due_date < today }))
       .sort((a, b) => Number(b.overdue) - Number(a.overdue) || (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999') || priorityRank(a.priority) - priorityRank(b.priority));
 
-    const weather = weatherIn(await getWeather(db, now), lang);
+    const weather = weatherIn(await getWeather(db, now, weatherSource(c.env)), lang);
 
     const mealKitCount = settings.features.meals ? (await readMealKits(db)).reduce((n, k) => n + k.left, 0) : 0;
     const meals = settings.features.meals ? await readMeals(db, today, to) : [];
