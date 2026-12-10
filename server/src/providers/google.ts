@@ -56,7 +56,11 @@ export async function exchangeCode(
       code_verifier: codeVerifier,
     }),
   });
-  if (!res.ok) throw new Error(`Google OAuth exchange failed (HTTP ${res.status})`);
+  if (!res.ok) {
+    // Google's error code (never the body's other fields) tells a redirect mismatch from a bad secret.
+    const err = await res.json().then((b) => { const e = (b as { error?: unknown } | null)?.error; return typeof e === 'string' ? e.slice(0, 40) : ''; }, () => '');
+    throw new Error(`Google OAuth exchange failed (HTTP ${res.status}${err ? `: ${err}` : ''})`);
+  }
   const tok = (await res.json()) as {
     access_token: string;
     refresh_token: string;
