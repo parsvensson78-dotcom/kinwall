@@ -190,7 +190,7 @@ tn(n, '{n} chore left', '{n} chores left')
 * **The server:** push notifications and the in-app notifications, transition and leave-by
   reminders, the newscast, insights and the battery, the refill card, Security activity, outing
   ideas, the weather, profile badges, the Snapshot greeting, error messages, and recipe import (it
-  also recognizes German recipe headings: Zutaten, Zubereitung).
+  also recognizes German and Swedish recipe headings: Zutaten, Zubereitung, Ingredienser, Gör så här).
 * **Not yet:** the phone apps' own screens (widgets, Live Activity buttons, Siri and the share sheet)
   follow the phone's language and are English; Home Assistant, activity plugins and calendar and
   recipe parsers are English; content like coloring page names, tidbits and the check-in feelings

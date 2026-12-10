@@ -244,9 +244,12 @@ export function parseRecipeHtml(html: string, pageUrl: string): RecipePreview | 
   };
 }
 
-// The headings in English and German (a German family pastes "Zutaten" and "Zubereitung").
-const INGREDIENTS = /^(?:ingredients?|what you(?:'|’)?ll need|you will need|zutaten|(?:was )?du brauchst)\s*:?$/i;
-const STEPS = /^(?:directions?|instructions?|method|steps|preparation|zubereitung|anleitung|schritte|so geht'?s)\s*:?$/i;
+// The headings in English, German and Swedish (a German family pastes "Zutaten" and "Zubereitung",
+// a Swedish one "Ingredienser" and "Gör så här").
+const INGREDIENTS = /^(?:ingredients?|what you(?:'|’)?ll need|you will need|zutaten|(?:was )?du brauchst|ingredienser|du behöver)\s*:?$/i;
+const STEPS = /^(?:directions?|instructions?|method|steps|preparation|zubereitung|anleitung|schritte|so geht'?s|gör så här|så här gör du|instruktioner|tillagning|tillvägagångssätt)\s*:?$/i;
+// "Serves 4", or the Swedish "4 portioner" / "Portioner: 4".
+const YIELD = /^(?:serves|servings|yield|makes|portioner|antal portioner)\b|^\d+\s*(?:portioner|port\.?)$/i;
 /** Pasted recipe text: a name on the first line, then an "Ingredients" heading over one ingredient per
  * line, then "Directions" (or Instructions, Method, Steps) over the steps. Null without an
  * Ingredients heading. */
@@ -257,7 +260,7 @@ export function parseRecipeText(text: string, sourceUrl: string | null = null): 
   const found = lines.findIndex((l, i) => i > ing && STEPS.test(l.replace(/^#+\s*/, '')));
   const stepAt = found < 0 ? lines.length : found;
   const head = lines.slice(0, ing).filter(Boolean);
-  const yieldLine = head.find((l) => /^(serves|servings|yield|makes)\b/i.test(l));
+  const yieldLine = head.find((l) => YIELD.test(l));
   const about = head.slice(1).filter((l) => l !== yieldLine);
   return {
     name: (head[0] ?? '').replace(/^#+\s*/, '').slice(0, 200), description: about.join(' ').slice(0, 10000) || null, imageUrl: null, sourceUrl,

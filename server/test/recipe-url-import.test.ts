@@ -136,6 +136,16 @@ test('pasted text: headings split ingredients from steps', () => {
   assert.deepEqual(parseRecipeText('INGREDIENTS\n1 egg\nMethod\nBoil it.')!.steps.map((s) => s.text), ['Boil it.']);
 });
 
+test('pasted text: Swedish headings and "4 portioner"', () => {
+  const r = parseRecipeText('Mormors pannkakor\n4 portioner\n\nIngredienser\n3 dl vetemjöl\n6 dl mjölk\n\nGör så här\n1. Blanda.\n2. Stek i het panna.')!;
+  assert.equal(r.name, 'Mormors pannkakor');
+  assert.deepEqual([r.servings, r.description], [4, null]);
+  assert.deepEqual(r.ingredients.map((i) => i.name), ['vetemjöl', 'mjölk']);
+  assert.deepEqual(r.steps.map((s) => s.text), ['Blanda.', 'Stek i het panna.']);
+  assert.equal(parseRecipeText('Kladdkaka\nPortioner: 8\nDu behöver:\n2 ägg\nSå här gör du\nRör.')!.servings, 8);
+  assert.deepEqual(parseRecipeText('Soppa\nINGREDIENSER\n1 lök\nTillagning\nKoka.')!.steps.map((s) => s.text), ['Koka.']);
+});
+
 // A little web server for the fetch tests.
 const routes: Record<string, { type: string; body: string | Buffer; status?: number; location?: string }> = {
   '/chili': { type: 'text/html; charset=utf-8', body: page(plain) },

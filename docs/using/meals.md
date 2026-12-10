@@ -215,7 +215,7 @@ Directions
 2. Cook on a hot griddle.
 ```
 
-The first line is the name. A line that says **Ingredients** starts the ingredients, one per line (leading bullets are dropped). A line that says **Directions**, **Instructions**, **Method** or **Steps** starts the steps, one per line or paragraph (numbers like "1." or "Step 2:" are dropped). A "Serves 4" line before the ingredients sets the servings. Headings may end with a colon. **Read recipe** shows the same preview as a link, then **Add recipe**. If you had typed a link first, it's kept as the recipe's source link. **Use a link instead** switches back.
+The first line is the name. A line that says **Ingredients** starts the ingredients, one per line (leading bullets are dropped). A line that says **Directions**, **Instructions**, **Method** or **Steps** starts the steps, one per line or paragraph (numbers like "1." or "Step 2:" are dropped). A "Serves 4" line before the ingredients sets the servings. German and Swedish headings work too (**Zutaten**/**Zubereitung**, **Ingredienser**/**Gör så här**, and "4 portioner" for the servings). Headings may end with a colon. **Read recipe** shows the same preview as a link, then **Add recipe**. If you had typed a link first, it's kept as the recipe's source link. **Use a link instead** switches back.
 
 ### Sharing from your phone
 
