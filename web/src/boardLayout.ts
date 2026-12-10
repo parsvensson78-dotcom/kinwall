@@ -6,12 +6,12 @@ import { msg } from './i18n.ts'
 // or its own layout kept on the device. Pure, so web/test/boardLayout.test.ts covers it. The server
 // checks family presets against the same shape (server/src/schemas.ts BoardLayoutSchema).
 
-export const BOARD_CARDS = ['clock', 'today', 'meals', 'photo', 'coming', 'due', 'chores', 'tidbit', 'tidbit2', 'tidbit3', 'checklist'] as const
+export const BOARD_CARDS = ['clock', 'today', 'meals', 'photo', 'coming', 'due', 'chores', 'tidbit', 'tidbit2', 'tidbit3', 'checklist', 'kids'] as const
 export type BoardCardId = typeof BOARD_CARDS[number]
 export const CARD_NAMES: Record<BoardCardId, string> = {
   clock: msg('Clock & weather'), today: msg('Today'), meals: msg('Today’s meals'), photo: msg('Picture'), coming: msg('Coming up'),
   due: msg('Due soon'), chores: msg('Chores today'), tidbit: msg('Quote or fact'), tidbit2: msg('Quote or fact 2'), tidbit3: msg('Quote or fact 3'),
-  checklist: msg('Get stuff done'),
+  checklist: msg('Get stuff done'), kids: msg('Kids’ chores'),
 }
 export const CARD_SIZES = ['s', 'm', 'l'] as const
 export type CardSize = typeof CARD_SIZES[number]
@@ -34,6 +34,7 @@ export const BUILT_IN_PRESETS: BoardPreset[] = [
   { id: 'kids', name: msg('Kids'), layout: { tiles: false, columns: [[c('clock', 'm', 'big'), c('photo', 'l')], [c('today', 'l', 'big'), c('chores', 'm', 'big')], [c('tidbit', 'm', 'big'), c('coming', 'm', 'big')]] } },
   { id: 'kitchen', name: msg('Kitchen'), layout: { tiles: true, columns: [[c('clock', 's'), c('meals', 'l', 'big')], [c('today', 'l'), c('photo', 'm')], [c('coming', 'l'), c('tidbit', 's')]] } },
   { id: 'parents', name: msg('Parents'), layout: { tiles: true, columns: [[c('clock', 's', 'small'), c('today', 'l', 'small')], [c('coming', 'l', 'small'), c('due', 'm', 'small')], [c('chores', 'm', 'small'), c('meals', 's', 'small')]] } },
+  { id: 'family', name: msg('Family screen'), layout: { tiles: false, columns: [[c('clock', 's'), c('today', 'l'), c('meals', 's')], [c('kids', 'l')]] } },
   { id: 'simple', name: msg('Simple'), layout: { tiles: false, columns: [[c('clock', 'm', 'big'), c('photo', 'l')], [c('today', 'l', 'big')]] } },
 ]
 /** The layout the family's default arrangement roughly matches, to start editing from. */
@@ -115,7 +116,8 @@ export function layoutAreas(layout: BoardLayout, can: (id: BoardCardId | 'tiles'
     columns: cols,
     density: new Map(cols.flat().map(x => [x.id, x.density])),
     style: {
-      '--board-cols-3': `repeat(${n}, minmax(0, 1fr))`,
+      // The Kids' chores card's column is twice as wide: a column of big tiles for every kid.
+      '--board-cols-3': cols.some(col => col.some(x => x.id === 'kids')) ? cols.map(col => 'minmax(0,' + (col.some(x => x.id === 'kids') ? 2 : 1) + 'fr)').join(' ') : `repeat(${n}, minmax(0, 1fr))`,
       // 1fr, not minmax(0, 1fr): a row is never smaller than the clock in it (styles.css), the rest share what's left.
       '--board-rows-3': `${tiles ? 'auto ' : ''}${cols.length ? `repeat(${ROWS}, 1fr)` : ''}`,
       '--board-areas-1': shown.map(a => `"${a}"`).join(' '),
@@ -165,6 +167,6 @@ export function setColumnCount(l: BoardLayout, n: number): BoardLayout {
   cols[n - 1] = [...cols[n - 1], ...l.columns.slice(n).flat()].slice(0, MAX_PER_COLUMN)
   return { ...l, columns: cols }
 }
-/** A card whose feature is on (Settings → Features): Meals, Due soon, Chores and Checklist go with theirs. */
-export const cardOn = (id: BoardCardId, f: Pick<Features, 'meals' | 'lists' | 'chores'>) => id === 'meals' ? f.meals : id === 'due' || id === 'checklist' ? f.lists : id === 'chores' ? f.chores : true
+/** A card whose feature is on (Settings → Features): Meals, Due soon, Chores, Checklist and Kids’ chores go with theirs. */
+export const cardOn = (id: BoardCardId, f: Pick<Features, 'meals' | 'lists' | 'chores'>) => id === 'meals' ? f.meals : id === 'due' || id === 'checklist' ? f.lists : id === 'chores' || id === 'kids' ? f.chores : true
 export const unplaced = (l: BoardLayout) => BOARD_CARDS.filter(id => !l.columns.some(col => col.some(x => x.id === id)))

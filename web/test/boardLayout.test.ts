@@ -89,9 +89,9 @@ test('editing: move, add, remove, resize, column count', () => {
   assert.equal(moveCard(full, { col: 1, i: 0 }, { col: 0, i: 0 }), full, 'a full column takes no more')
 })
 
-test('cardOn: Meals, Due soon, Chores and Checklist go with their features; the picture card stays', () => {
+test('cardOn: Meals, Due soon, Chores, Checklist and Kids’ chores go with their features; the picture card stays', () => {
   const off = { meals: false, lists: false, chores: false }
-  assert.deepEqual(unplaced({ tiles: true, columns: [] }).filter(id => !cardOn(id, off)), ['meals', 'due', 'chores', 'checklist'])
+  assert.deepEqual(unplaced({ tiles: true, columns: [] }).filter(id => !cardOn(id, off)), ['meals', 'due', 'chores', 'checklist', 'kids'])
   assert.equal(cardOn('photo', off), true)
   assert.equal(cardOn('meals', { ...off, meals: true }), true)
 })
@@ -102,4 +102,15 @@ test('cast columns: a short tip takes its content height and leaves trivia the r
   assert.equal(columnRows(col, new Set()), 'minmax(auto,3fr) minmax(auto,2fr)')
   const l = L(false, ['clock', 'today'], ['tidbit', 'tidbit2'])
   assert.deepEqual(layoutAreas(l, () => true).columns, l.columns, 'render each column independently')
+})
+
+test('kids card: its column is twice as wide, and the Family screen preset puts it beside the calendar', () => {
+  const a = layoutAreas(L(false, ['clock', 'today'], ['kids']), () => true)
+  assert.equal(a.style['--board-cols-3'], 'minmax(0,1fr) minmax(0,2fr)')
+  assert.equal(layoutAreas(L(false, ['clock'], ['today']), () => true).style['--board-cols-3'], 'repeat(2, minmax(0, 1fr))')
+  const fam = BUILT_IN_PRESETS.find(p => p.id === 'family')!
+  assert.deepEqual(fam.layout.columns.map(col => col.map(x => x.id)), [['clock', 'today', 'meals'], ['kids']])
+  assert.deepEqual(normalizeLayout(fam.layout), fam.layout)
+  assert.equal(cardOn('kids', { meals: true, lists: true, chores: false }), false)
+  assert.ok(unplaced(L(true, ['clock'])).includes('kids'))
 })

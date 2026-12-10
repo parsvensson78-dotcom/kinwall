@@ -13,6 +13,7 @@ import type { Board as BoardData, Milestone, EventInstance, List, Member, Online
 import { rewardsOn } from './types.ts'
 import { zonedParts } from './date.ts'
 import { LoadError } from './a11y.tsx'
+import KidsChores from './KidsChores.tsx'
 import { dedupeEvents } from './dayLayout.ts'
 import { formatTime } from './timeFormat.ts'
 import { isLate } from './choreDay.ts'
@@ -815,6 +816,8 @@ export default function Board({ show, onTap, chipHost }: { show: (e: EventInstan
           )}
           {chores.length === 0 && !goalsOnly.length && <p className="snap-empty">{t('No chores today.')}</p>}
         </Card>}
+
+        {has('kids') && <KidsChores density={dense('kids')} />}
 
         {has('checklist') && checklist && (() => {
           const done = checklist.itemCount - checklist.openCount, total = checklist.itemCount

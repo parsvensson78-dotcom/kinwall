@@ -3050,6 +3050,35 @@ button.board-empty-tap { display: block; width: 100%; text-align: left; backgrou
 .board-photo { grid-area: photo; }
 .board-checklist { grid-area: checklist; }
 .board-checklist-emoji { background: var(--bg-alt); }
+/* Kids' chores (KidsChores.tsx): a column per kid of big picture tiles to tick, readable from the hall.
+   On a phone or a narrow column the kids stack, two side by side when there's room. */
+.board-kids { grid-area: kids; container: board-kids / inline-size; overflow: hidden; }
+.kids-cols { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(var(--kids), minmax(0, 1fr)); gap: 12px; }
+@container board-kids (max-width: 640px) { .kids-cols { grid-template-columns: repeat(min(var(--kids), 2), minmax(0, 1fr)); } }
+@container board-kids (max-width: 360px) { .kids-cols { grid-template-columns: minmax(0, 1fr); } }
+.kids-col { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: var(--radius-sm); background: var(--bg-alt); border-top: 6px solid var(--kid, var(--accent)); overflow-y: auto; }
+.kids-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.kids-face { flex: none; width: 44px; height: 44px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 1.5rem; position: relative; overflow: hidden; }
+.kids-name { flex: 1; min-width: 0; font-size: 1.25rem; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kids-points { flex: none; font-weight: 800; font-size: 1rem; padding: 4px 10px; border-radius: 999px; background: var(--card); }
+.kids-progress { display: flex; align-items: center; gap: 8px; }
+.kids-progress .board-meter { flex: 1; }
+.kids-count { flex: none; font-weight: 700; font-size: 0.875rem; color: var(--text-dim); }
+.kids-tiles { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; }
+.kids-tile { position: relative; box-sizing: border-box; width: 100%; min-height: 104px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  padding: 10px 6px; border: 2px solid transparent; border-radius: var(--radius-sm); background: var(--card); color: var(--text); font: inherit; text-align: center; box-shadow: var(--shadow); }
+.kids-tile-emoji { font-size: 2.6rem; line-height: 1.1; }
+.kids-tile-title { font-weight: 800; font-size: 0.9375rem; line-height: 1.2; overflow-wrap: anywhere; }
+.kids-tile-meta { font-size: 0.8125rem; font-weight: 700; color: var(--text-dim); }
+.kids-tile.done { background: color-mix(in srgb, var(--kid, var(--accent)) 22%, var(--card)); border-color: var(--kid, var(--accent)); box-shadow: none; }
+.kids-tile.done .kids-tile-emoji, .kids-tile.done .kids-tile-title { opacity: 0.65; }
+.kids-tile-tick { position: absolute; top: 6px; right: 6px; width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  background: var(--kid, var(--accent)); color: var(--kid-ink, #fff); font-weight: 900; font-size: 1rem; box-shadow: 0 0 0 2px var(--card); }
+.kids-away { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 16px 8px; text-align: center; color: var(--text-dim); }
+.kids-away-emoji { font-size: 2.6rem; }
+.kids-away-title { font-weight: 800; font-size: 1.0625rem; color: var(--text); }
+.kids-away-back { font-weight: 600; font-size: 0.9375rem; }
+.kids-col.away { border-top-style: dashed; }
 .board-tidbit { grid-area: tidbit; min-height: auto; } /* a second and third card set their own area inline */
 .board-tidbit > .snap-heading { margin-bottom: 4px; }
 /* Board layout editor (BoardEditor.tsx): the columns side by side on a wide screen, each card as tall as its share. */
@@ -4519,7 +4548,7 @@ html:root[data-cast] {
   ):not(:disabled, :focus-visible, .active, .selected, .done, [aria-pressed="true"], [aria-current]):hover { border-color: var(--accent); }
   /* Everything else: a faint wash of the text color over its own background (darker in light, lighter in dark). */
   :where(.leaderboard-pill, a.chores-away-line, .btn-primary, .btn-danger, .swipe-delete, .icon-btn, .fab, .today-btn, .segmented button, .tab-btn, .nav-rail-btn, .who-btn,
-    .family-row, .family-pick, .board-tile, .snap-row, .shop-row, .board-empty-tap, .notif-item, .member-list-item, .cal-edit-btn,
+    .family-row, .family-pick, .board-tile, .kids-tile, .snap-row, .shop-row, .board-empty-tap, .notif-item, .member-list-item, .cal-edit-btn,
     .schedule-item, .month-cell, .list-item-row, .lists-section-head, .add-row-btn, .trk-book-main, .trk-visit-main, .trk-memory, .lib-book,
     .activity-card, .cd-gift, .rw-person, .school-work-main, .school-work.compact, button.school-plan-day, .school-kid-toggle, .chore-card-edit, .list-card-edit, button.plugin-chore-chip, .recipe-step, .menu-pick, .order-tick, .order-row, .note, .more-row, .setup-chore-tap, .board-poll-btn, .board-slot-row, .board-slot-chip, a.board-slot-full, button.board-slot-full, .board-slot-head-link, .catalog-row-main, .paint-btn, .trip-plan-link, .paint-brush-tile, .paint-stamp, .paint-size, .settings-acc-btn, button.profile-bonus-row, .toast-action, .outing-pile-head, .outing-pile-item):not(:disabled, .active):hover {
     background-image: linear-gradient(color-mix(in srgb, var(--text) 8%, transparent) 0 0);

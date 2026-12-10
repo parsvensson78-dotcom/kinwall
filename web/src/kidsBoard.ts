@@ -1,0 +1,25 @@
+// The Board's Kids' chores card (KidsChores.tsx): one column per kid with today's chores as big
+// tiles to tick. Pure, so web/test/kidsBoard.test.ts covers it.
+import { awayOn, awayUntil } from './away.ts'
+import { choreOrder } from './choreDay.ts'
+import type { AwayPeriod } from './trip-types.ts'
+
+type KidChore = { id: string; memberId: string | null; dueTime: string | null; completed: boolean; pending?: boolean; sort?: number; ongoing?: boolean; checklist: { total: number; done: number } | null }
+
+/** Kids (not grown-ups) in family order, each with their own chores for `date`, open ones first,
+ * how many are ticked (waiting for a parent's OK counts) and, when away, their last away day and
+ * the away period's name ("At Dad's"). */
+export function kidColumns<M extends { id: string; sort?: number; grownUp?: boolean }, C extends KidChore>(members: M[], chores: C[], away: Pick<AwayPeriod, 'people' | 'label'>[], date: string) {
+  return members.filter(m => !m.grownUp).map((m, i) => ({ m, i })).sort((a, b) => (a.m.sort ?? 0) - (b.m.sort ?? 0) || a.i - b.i).map(({ m: member }) => {
+    const own = choreOrder(chores.filter(c => c.memberId === member.id))
+    return { member, chores: own, done: own.filter(c => c.completed || c.pending).length, total: own.length, awayUntil: awayUntil(away, member.id, date), awayLabel: away.find(p => awayOn([p], member.id, date))?.label || null }
+  })
+}
+
+/** What a tap on a tile does: tick it, take the tick back, or open the Chores page for what needs
+ * more than a tap (a checklist still open, an ongoing chore, a chore anyone can do). */
+export function tapAction(c: KidChore): 'complete' | 'undo' | 'open' {
+  if (!c.memberId || c.ongoing) return 'open'
+  if (c.completed || c.pending) return 'undo'
+  return c.checklist && c.checklist.done < c.checklist.total ? 'open' : 'complete'
+}

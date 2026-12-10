@@ -1,0 +1,37 @@
+// node --test test/ (npm test). The Board's Kids' chores card (kidsBoard.ts).
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { kidColumns, tapAction } from '../src/kidsBoard.ts'
+
+const m = (id: string, extra = {}) => ({ id, name: id, sort: 0, ...extra })
+const c = (id: string, memberId: string | null, extra = {}) => ({ id, memberId, title: id, emoji: '🪥', points: 1, dueTime: null, completed: false, pending: false, checklist: null, ...extra })
+
+test('kid columns: one per kid in family order, grown-ups left out, their own chores with done counts', () => {
+  const members = [m('Alex', { grownUp: true }), m('Maya', { sort: 2 }), m('Leo', { sort: 1 })]
+  const chores = [c('teeth', 'Leo', { completed: true }), c('bed', 'Leo'), c('dishes', 'Maya', { pending: true }), c('anyone', null), c('mail', 'Alex')]
+  const cols = kidColumns(members, chores, [], '2026-12-11')
+  assert.deepEqual(cols.map(k => k.member.id), ['Leo', 'Maya'])
+  assert.deepEqual(cols[0].chores.map(x => x.id), ['bed', 'teeth']) // open first
+  assert.equal(cols[0].done, 1)
+  assert.equal(cols[0].total, 2)
+  assert.equal(cols[1].done, 1) // waiting for OK counts as done on the meter
+  assert.equal(cols[0].awayUntil, null)
+  assert.equal(cols[0].awayLabel, null)
+})
+
+test('kid columns: a kid away today shows when they are back', () => {
+  const away = [{ label: 'At the other home', people: [{ memberId: 'Maya', startDate: '2026-12-10', endDate: '2026-12-18', leaveDayAway: true, returnDayAway: false }] }]
+  const [maya] = kidColumns([m('Maya')], [], away as never, '2026-12-11')
+  assert.equal(maya.awayUntil, '2026-12-17')
+  assert.equal(maya.awayLabel, 'At the other home')
+})
+
+test('tap: open chores tick, done ones undo, checklists and shared chores open the Chores page', () => {
+  assert.equal(tapAction(c('a', 'Leo')), 'complete')
+  assert.equal(tapAction(c('a', 'Leo', { completed: true })), 'undo')
+  assert.equal(tapAction(c('a', 'Leo', { pending: true })), 'undo')
+  assert.equal(tapAction(c('a', 'Leo', { checklist: { listId: 'l', name: 'Pack', total: 3, done: 1 } })), 'open')
+  assert.equal(tapAction(c('a', 'Leo', { checklist: { listId: 'l', name: 'Pack', total: 3, done: 3 } })), 'complete')
+  assert.equal(tapAction(c('a', 'Leo', { ongoing: true })), 'open')
+  assert.equal(tapAction(c('a', null)), 'open')
+})
