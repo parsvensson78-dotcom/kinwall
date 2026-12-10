@@ -3,6 +3,7 @@ import { z } from '@hono/zod-openapi';
 import { MealSchema } from './meal-schemas.ts';
 import { isSingleEmoji, isValidAvatar } from './emoji.ts';
 import { pushEndpointAllowed } from './webpush.ts';
+import { RotationsSchema } from './rotation.ts';
 import { isPublicHttpsUrl } from './outbound.ts';
 
 export const ErrorSchema = z.object({ error: z.string(), ref: z.string().optional().describe('For unexpected 500s: a short code that matches a line in the server log') }).openapi('Error');
@@ -392,6 +393,7 @@ export const SettingsSchema = z
     school: SchoolSettingsSchema,
     nightLook: NightLookSchema.openapi({ description: "What wall screens show during night hours, unless a screen picks its own on the device." }),
     boardPresets: z.array(BoardPresetSchema).openapi({ description: "Board layouts a parent saved for the family; each screen picks one (or a built-in one, or its own) on the device." }),
+    rotations: RotationsSchema.openapi({ description: 'Kids who live here every other week. Their weeks away count as away days everywhere (chores pause, streaks and reminders skip them) without being saved as away periods.' }),
     features: FeaturesSchema,
     defaultGroceryStore: z.string().nullable().openapi({ description: 'The store Shop starts at on Groceries lists (no store step), listed first in their store pickers. null: none (Shop asks).' }),
     defaultShoppingStore: z.string().nullable().openapi({ description: 'The same for Shopping lists (hardware store, department store...).' }),
@@ -459,6 +461,7 @@ export const SettingsPatchSchema = z
       .max(MAX_BOARD_PRESETS)
       .refine((l) => new Set(l.map((x) => x.id)).size === l.length, 'preset ids must be unique')
       .optional(), // the whole list
+    rotations: RotationsSchema.optional(), // the whole list
     // admin keys only (a display key gets 403). School and Trips have no default here: a client from
     // before them leaves them out, and the saved switch stays (settings.ts settingsWrites merges over what's saved).
     features: FeaturesSchema.extend({ school: z.boolean().optional(), trips: z.boolean().optional() }).optional(),

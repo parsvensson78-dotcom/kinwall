@@ -16,6 +16,7 @@ import { hashQuery, withHashParam } from './hashQuery.ts'
 import { tellAppHere } from './native.ts'
 import { awayDays, awayUntil, handoffProblems, personSummary } from './away.ts'
 import { longDay } from './trips.ts'
+import EveryOtherWeek from './EveryOtherWeek.tsx'
 import { Choose, errText, useTripWho } from './tripShared.tsx'
 import type { AwayChoreLine, AwayInput, AwayPeriod, AwayPerson, AwayReview, Handoff } from './trip-types.ts'
 import './meals.css'
@@ -116,6 +117,7 @@ export default function Away() {
     {!loaded && !error ? <p role="status">{t('Loading away days…')}</p> : <>
       {!current.length && <p className="state-card">{t('Nobody is set to be away. For band camp, a weekend at Grandma’s or a trip, add away days so chores don’t pile up.')}</p>}
       {current.length > 0 && <section className="outing-section" aria-labelledby="away-now"><h2 id="away-now">{t('Now and coming up')}</h2><div className="outing-list">{current.map(row)}</div></section>}
+      <EveryOtherWeek parent={who.parent} today={who.today} />
       {past.length > 0 && <details className="settings-disclosure"><summary>{tn(past.length, 'Past ({n})', 'Past ({n})')}</summary><div className="outing-list">{past.map(row)}</div></details>}
     </>}
     {editing && <AwayEditor period={editing === 'new' ? null : editing} start={editing === 'new' ? fromTrip : null} others={periods.filter(p => editing === 'new' || p.id !== editing.id)} onClose={() => { setEditing(null); setFromTrip(null) }} />}

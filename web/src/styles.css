@@ -3079,6 +3079,8 @@ button.board-empty-tap { display: block; width: 100%; text-align: left; backgrou
 .kids-away-title { font-weight: 800; font-size: 1.0625rem; color: var(--text); }
 .kids-away-back { font-weight: 600; font-size: 0.9375rem; }
 .kids-col.away { border-top-style: dashed; }
+/* Every other week (EveryOtherWeek.tsx): the add button sizes to its words. */
+.rotation-add { flex: none; width: auto; align-self: flex-start; margin-top: 8px; }
 .board-tidbit { grid-area: tidbit; min-height: auto; } /* a second and third card set their own area inline */
 .board-tidbit > .snap-heading { margin-bottom: 4px; }
 /* Board layout editor (BoardEditor.tsx): the columns side by side on a wide screen, each card as tall as its share. */

@@ -1,6 +1,7 @@
 import type { KinwallDb } from './db.ts';
 import type { ChoreRow } from './routes/chores.ts';
 import { shiftGoalDate } from './chore-goal.ts';
+import { parseRotations, rotationPeople } from './rotation.ts';
 export type AwayRule = {
   id: string;
   period_id: string;
@@ -151,6 +152,12 @@ export function awayStatements(db: KinwallDb, from: string, to: string) {
       .bind(to, from),
     db.prepare('SELECT id FROM members'),
     db.prepare(AWAY_VERSION_SQL),
+    // Last, so callers that take the rest of the batch keep their indexes: every-other-week rotations.
+    db
+      .prepare(
+        "SELECT ? AS from_date, ? AS to_date, (SELECT value FROM settings WHERE key = 'rotations') AS value",
+      )
+      .bind(from, to),
   ];
 }
 // Conservative across periods, but entirely metadata: saves/imports advance revisions atomically.
@@ -158,8 +165,16 @@ export const AWAY_VERSION_SQL="SELECT json_group_array(json_object('id',id,'revi
 export function awayFromResults(
   results: { results: unknown[] }[],
 ): AwayContext {
+  const rotation = results[4]?.results[0] as
+    | { from_date: string; to_date: string; value: string | null }
+    | undefined;
   return awayContext(
-    results[0].results as AwayPerson[],
+    [
+      ...(results[0].results as AwayPerson[]),
+      ...(rotation
+        ? rotationPeople(parseRotations(rotation.value), rotation.from_date, rotation.to_date)
+        : []),
+    ],
     results[1].results as AwayRule[],
     (results[2].results as { id: string }[]).map((v) => v.id),
   );

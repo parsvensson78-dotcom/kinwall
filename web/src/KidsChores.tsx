@@ -12,6 +12,7 @@ import { inkFor } from './color'
 import { todayKeyInTz } from './date.ts'
 import { waitsForOk } from './choreDay.ts'
 import { kidColumns, tapAction } from './kidsBoard.ts'
+import { rotationAway } from './rotation.ts'
 import { addDays } from './upkeep-rules.ts'
 import { formatDate, t, tn } from './i18n.ts'
 import { rewardsOn, type ChoreDay } from './types.ts'
@@ -32,7 +33,9 @@ export default function KidsChores({ density }: { density?: CardDensity }) {
   }, [today])
   useEffect(load, [load, refreshTick])
 
-  const kids = kidColumns(members, chores, away, today)
+  // Every-other-week kids are away on their weeks at the other home without a saved away period.
+  const rotation = rotationAway(settings.rotations ?? [], today, addDays(today, 1), t('At their other home'))
+  const kids = kidColumns(members, chores, [...away, ...rotation], today)
   const points = rewardsOn(settings)
 
   const tap = async (c: ChoreDay) => {

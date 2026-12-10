@@ -196,6 +196,7 @@ const settings: Settings = {
   location: { name: 'Portland', lat: 45.5152, lon: -122.6784, countryCode: 'US' },
   temperatureUnit: 'fahrenheit',
   boardPresets: [],
+  rotations: [],
   nightLook: { sources: [], every: 5, brightness: 'low', clock: true, clockPosition: null },
   // The server's default day rules and reminder times (school-days.ts defaultDayRules).
   school: { busMinutes: 10, pickupMinutes: 15, rules: [

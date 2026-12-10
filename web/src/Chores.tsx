@@ -39,6 +39,7 @@ import { PointsStepper, SuggestChoreSheet, SuggestionAnswerSheet, SuggestionCard
 import { NOT_NOW, suggestionDetails } from './choreSuggest.ts'
 import { shareText } from './rewardSplit.ts'
 import { awayUntil, choreAwayNotice, groupChoreAway } from './away.ts'
+import { rotationAway } from './rotation.ts'
 import type { AwayPeriod } from './trip-types.ts'
 import { choreOrder, earnedText, isLate, pointsEarned, pointsGivenOut, waitsForOk } from './choreDay.ts'
 import { latestOnly } from './latest.ts'
@@ -505,8 +506,11 @@ export default function Chores() {
     api.getAway().then(x => { if (!canceled) setAway(x) }).catch(() => { /* say nothing */ })
     return () => { canceled = true }
   }, [refreshTick])
-  const awayGroups = groupChoreAway(away, members, key, selectedMemberId)
-  const everyoneAway = members.length > 0 && members.every(m => awayUntil(away, m.id, key))
+  // Every-other-week kids' weeks at their other home count too (rotation.ts).
+  const rotation = rotationAway(settings.rotations ?? [], key < today ? key : today, key > today ? key : today, t('At their other home'))
+  const awayAll = [...away, ...rotation]
+  const awayGroups = groupChoreAway(awayAll, members, key, selectedMemberId)
+  const everyoneAway = members.length > 0 && members.every(m => awayUntil(awayAll, m.id, key))
   // Loading only while a new day's chores are on their way. A refresh of the same day (a sheet
   // saved, the rev moved) keeps what's on screen, so the columns don't collapse and jump back.
   const loading = loadedKey !== key
@@ -674,7 +678,7 @@ export default function Chores() {
   const active = visibleColumns.filter(m => !idle.includes(m))
   const columnsGridStyle = { gridTemplateColumns: `repeat(${Math.max(1, active.length)}, minmax(110px, calc(480px * var(--screen-k))))` }
   // Who's away today, marked on the leaderboard (their streak waits; Away days).
-  const awayToday = new Set(members.filter(m => awayUntil(away, m.id, today)).map(m => m.id))
+  const awayToday = new Set(members.filter(m => awayUntil(awayAll, m.id, today)).map(m => m.id))
   const leaderboard = settings.leaderboardEnabled && <Leaderboard away={awayToday} />
   const rewardsShown = rewardsOn(settings)
 

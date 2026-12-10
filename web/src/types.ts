@@ -2,6 +2,7 @@ import { msg, t, tn } from './i18n.ts'
 import type { Lang } from './i18n.ts'
 import type { CalendarFilter } from './calendarFilter.ts'
 import type { BoardPreset } from './boardLayout.ts'
+import type { Rotation } from './rotation.ts'
 import type { DeviceKind } from './wallScreen.ts'
 import type { CustomScheme } from './skins.ts'
 import type { Meal } from './meal-types.ts'
@@ -71,6 +72,7 @@ export interface Settings {
   school?: SchoolSettings // School's day rules and reminder times (school-days.ts)
   nightLook: NightLook // what wall screens show during night hours unless a screen picks its own (saverSources.ts)
   boardPresets: BoardPreset[] // Board layouts a parent saved for the family (boardLayout.ts)
+  rotations?: Rotation[] // kids who live here every other week (rotation.ts; Away days page)
   features: Features // Settings → Features: what the family uses; off = hidden on every screen
   mealKitDays?: number
   mealTimes: Record<'breakfast' | 'lunch' | 'dinner' | 'snack', string> // HH:MM each meal usually is; a meal without its own time uses it on the calendar

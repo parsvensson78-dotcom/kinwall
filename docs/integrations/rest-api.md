@@ -739,6 +739,11 @@ at `/docs` (tags **Trips** and **Away**).
   ride settings don't change.
 - `DELETE /api/away/{id}?revision=N` (grown-up) ends the away days from today on. Days already
   gone stay excused. A stale `revision` answers 409: read the away days again.
+- Every-other-week kids are the `rotations` setting (`PATCH /api/settings`, grown-up; the whole
+  list): `{ memberId, homeFrom, label, allHome: [{ from, to }] }`. The kid is home seven days from
+  `homeFrom` and every 14 days after, away the seven between (and the week before `homeFrom`),
+  home anyway in the `allHome` ranges. Their weeks away count as away days everywhere chores,
+  streaks and reminders look, but aren't saved as away periods, so `GET /api/away` doesn't list them.
 - Away days never edit the chores themselves, mark anything done or award points. Work already
   done keeps its points, and paused days don't come back as late. Medicines, school records,
   calendar events, meals and home upkeep due dates don't change.
