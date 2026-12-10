@@ -1,6 +1,6 @@
 # Translations
 
-Kinwall offers English, German (Deutsch), French (Français), and Spanish (Español).
+Kinwall offers English, German (Deutsch), French (Français), Spanish (Español), and Swedish (Svenska).
 French and Spanish cover most of the web app and the server's text. Anything not translated yet
 shows in English until it is. Proper names such as color-scheme names stay unchanged so they are
 recognizable across languages. Saved or user-entered content and activity (plugin) content stay
@@ -22,6 +22,9 @@ Use this terminology consistently:
 Recipe-text import examples retain the parser headings `Ingredients` and `Directions`
 until the recipe parser supports French and Spanish headings.
 Run the translation checks below for the current coverage of each language.
+
+Swedish covers all of the server's text and the screens a family uses most (the Board, Chores,
+Calendar, Lists, Meals, Rewards, away days and Settings); the rest of the web app follows.
 
 German covers every screen of the web app and
 the text the server writes for people: push notifications, the newscast, insights, the battery,
@@ -105,25 +108,27 @@ generated, so don't edit them by hand. Server keys that start with `error|` are 
 
 ### Glossary
 
-Keep these the same everywhere. The German column is what Kinwall uses.
+Keep these the same everywhere. The German and Swedish columns are what Kinwall uses.
 
-| English | German |
-|---|---|
-| Board | Board |
-| Chores | Aufgaben |
-| Lists | Listen |
-| Rewards | Belohnungen |
-| Points (pts) | Punkte (Pkt.) |
-| To approve / Approve | Zur Freigabe / Freigeben |
-| Meals | Essen |
-| Journal | Tagebuch |
-| Activities | Aktivitäten |
-| Settings | Einstellungen |
-| Household | Haushalt |
-| Wall screen | Wandbildschirm |
-| A grown-up / parent | Ein Erwachsener / Elternteil |
-| Shopping mode | Einkaufen |
-| Clear checked | Abgehakte entfernen |
+| English | German | Swedish |
+|---|---|---|
+| Board | Board | Tavla |
+| Chores | Aufgaben | Sysslor |
+| Lists | Listen | Listor |
+| Rewards | Belohnungen | Belöningar |
+| Points (pts) | Punkte (Pkt.) | Poäng (p) |
+| To approve / Approve | Zur Freigabe / Freigeben | Att godkänna / Godkänn |
+| Meals | Essen | Måltider |
+| Journal | Tagebuch | Dagbok |
+| Activities | Aktivitäten | Aktiviteter |
+| Settings | Einstellungen | Inställningar |
+| Household | Haushalt | Hushåll |
+| Wall screen | Wandbildschirm | Väggskärm |
+| A grown-up / parent | Ein Erwachsener / Elternteil | En vuxen / förälder |
+| Shopping mode | Einkaufen | Handlingsläge |
+| Clear checked | Abgehakte entfernen | Rensa avbockade |
+| Away days | | Bortadagar |
+| Get stuff done | | Fixa grejer |
 
 ## For developers
 

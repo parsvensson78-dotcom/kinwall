@@ -46,11 +46,12 @@ test("familyLang and a push device's language: the owner's, else the family's", 
 for (const [code, locale, chore, chores, today] of [
   ['fr', 'fr-FR', 'tâche', 'tâches', 'aujourd’hui'],
   ['es', 'es-ES', 'tarea', 'tareas', 'hoy'],
+  ['sv', 'sv-SE', 'syssla', 'sysslor', 'idag'],
 ] as const) {
   test(`${code}: language negotiation, schema, messages and stored errors`, async () => {
     const { LanguageSchema } = await import('../src/schemas.ts');
     assert.equal(LanguageSchema.parse(code), code);
-    assert.equal(headerLang(`${code === 'fr' ? 'fr-CA' : 'es-PE'},en;q=0.8`), code);
+    assert.equal(headerLang(`${({ fr: 'fr-CA', es: 'es-PE', sv: 'sv-FI' } as const)[code]},en;q=0.8`), code);
     const w = words(code);
     assert.equal(w.locale, locale);
     assert.equal(w.tn(1, '{n} chore', '{n} chores'), `1 ${chore}`);

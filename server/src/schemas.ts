@@ -163,8 +163,8 @@ export const FEELINGS = ['great', 'good', 'fine', 'ok', 'bad', 'awful', 'tired',
 
 // The languages the app comes in (web/src/i18n.ts LANGUAGES). The family picks one (settings
 // 'language'); a member may pick their own, used on their own devices and in activities.
-export const LANGUAGES = ['en', 'de', 'fr', 'es'] as const;
-export const LanguageSchema = z.enum(LANGUAGES).openapi({ description: "A display language: 'en' (English), 'de' (Deutsch), 'fr' (Français), or 'es' (Español)" });
+export const LANGUAGES = ['en', 'de', 'fr', 'es', 'sv'] as const;
+export const LanguageSchema = z.enum(LANGUAGES).openapi({ description: "A display language: 'en' (English), 'de' (Deutsch), 'fr' (Français), 'es' (Español), or 'sv' (Svenska)" });
 
 /** Up to 200 characters after trimming, counted as the Settings field counts them (UTF-16 units, so an
  * emoji like 🎉 counts as 2), the same for REST, MCP and imports. zod's max() counts code points. */
