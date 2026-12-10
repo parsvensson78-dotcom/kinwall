@@ -1,7 +1,7 @@
 // node --test test/ (npm test). The Board's Kids' chores card (kidsBoard.ts).
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { kidColumns, tapAction } from '../src/kidsBoard.ts'
+import { kidColumns, noKidHome, tapAction } from '../src/kidsBoard.ts'
 
 const m = (id: string, extra = {}) => ({ id, name: id, sort: 0, ...extra })
 const c = (id: string, memberId: string | null, extra = {}) => ({ id, memberId, title: id, emoji: '🪥', points: 1, dueTime: null, completed: false, pending: false, checklist: null, ...extra })
@@ -34,4 +34,11 @@ test('tap: open chores tick, done ones undo, checklists and shared chores open t
   assert.equal(tapAction(c('a', 'Leo', { checklist: { listId: 'l', name: 'Pack', total: 3, done: 3 } })), 'complete')
   assert.equal(tapAction(c('a', 'Leo', { ongoing: true })), 'open')
   assert.equal(tapAction(c('a', null)), 'open')
+})
+
+test('kid columns: no kid home only when there are kids and every one is away', () => {
+  const away = [{ label: 'At Dad’s', people: [{ memberId: 'Maya', startDate: '2026-12-04', endDate: '2026-12-10', leaveDayAway: true, returnDayAway: true }] }]
+  assert.equal(noKidHome(kidColumns([m('Maya')], [], away, '2026-12-10')), true)
+  assert.equal(noKidHome(kidColumns([m('Maya'), m('Leo')], [], away, '2026-12-10')), false, 'Leo is home')
+  assert.equal(noKidHome(kidColumns([m('Alex', { grownUp: true })], [], [], '2026-12-10')), false, 'no kids at all is not "no kid home"')
 })

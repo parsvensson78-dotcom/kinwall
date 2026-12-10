@@ -23,3 +23,8 @@ export function tapAction(c: KidChore): 'complete' | 'undo' | 'open' {
   if (c.completed || c.pending) return 'undo'
   return c.checklist && c.checklist.done < c.checklist.total ? 'open' : 'complete'
 }
+
+/** Every kid away today (and there are kids): the card shows the grown-ups' coming days instead. */
+export function noKidHome(cols: { awayUntil: string | null }[]): boolean {
+  return cols.length > 0 && cols.every(c => !!c.awayUntil)
+}

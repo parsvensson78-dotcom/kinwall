@@ -2,7 +2,7 @@
 // off, their points and how far along they are. A kid who's away shows a calm card with when
 // they're back. What a tap does is in kidsBoard.ts; ticking works as on the Chores page (queued,
 // so it works offline; a parent's OK where the chore or the kid needs one).
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { useApp } from './AppContext.tsx'
 import { api, ApiError } from './api.ts'
 import { announce } from './a11y.tsx'
@@ -11,7 +11,7 @@ import { Face } from './Face'
 import { inkFor } from './color'
 import { todayKeyInTz } from './date.ts'
 import { waitsForOk } from './choreDay.ts'
-import { kidColumns, tapAction } from './kidsBoard.ts'
+import { kidColumns, noKidHome, tapAction } from './kidsBoard.ts'
 import { rotationAway } from './rotation.ts'
 import { addDays } from './upkeep-rules.ts'
 import { formatDate, t, tn } from './i18n.ts'
@@ -21,7 +21,7 @@ import type { CardDensity } from './boardLayout.ts'
 
 const densityClass = (d: CardDensity | undefined) => d && d !== 'normal' ? ` board-density-${d}` : ''
 
-export default function KidsChores({ density }: { density?: CardDensity }) {
+export default function KidsChores({ density, week }: { density?: CardDensity; week?: ReactNode }) {
   const { members, settings, refreshTick, parentDevice, meMemberId, toast, reloadCore } = useApp()
   const dialog = useDialog()
   const today = todayKeyInTz(settings.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone)
@@ -67,6 +67,22 @@ export default function KidsChores({ density }: { density?: CardDensity }) {
       toast(e instanceof ApiError ? e.message : t('Could not update chore'), true)
     }
   }
+
+  // No kid home (every-other-week kids at the other home, the rest at Grandma's): the grown-ups'
+  // week instead, with when each kid is back.
+  if (week !== undefined && noKidHome(kids)) return (
+    <section className={`board-card board-kids kids-none${densityClass(density)}`} aria-label={t('No kids home today')}>
+      <h3 className="snap-heading">{t('No kids home today')}</h3>
+      <ul className="kids-none-back">
+        {kids.map(({ member: m, awayUntil }) => <li key={m.id} style={{ ['--kid' as string]: m.color }}>
+          <Face m={m} className="kids-face" aria-hidden="true" />
+          <span>{t('{name} is back {day}', { name: m.name, day: formatDate(new Date(`${addDays(awayUntil!, 1)}T00:00`), { weekday: 'short', day: 'numeric', month: 'short' }) })}</span>
+        </li>)}
+      </ul>
+      <h4 className="snap-heading kids-none-week">{t('Coming up')}</h4>
+      <div className="kids-week">{week}</div>
+    </section>
+  )
 
   return (
     <section className={`board-card board-kids${densityClass(density)}`} aria-label={t('Kids’ chores')}>

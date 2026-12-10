@@ -622,6 +622,24 @@ export default function Board({ show, onTap, chipHost }: { show: (e: EventInstan
     return { key: c.key, row, full: row, chip: <a className="board-slot-chip" href={c.href} aria-label={`${c.name}: ${c.value}`}>{c.icon}<span aria-hidden="true" className="board-slot-chip-text board-slot-chip-long">{c.name}</span><span aria-hidden="true" className="board-slot-chip-text">{c.count}</span></a> }
   })]
   const slotStrip = (fixed || boardW >= 700) && stripItems.length > 0
+  // Coming up's days; the Kids' chores card shows them too when no kid is home.
+  const comingList = later.length === 0 ? <p className="snap-empty">{t('Nothing planned this week.')}</p> : later.map(d => {
+    const wd = w?.days.find(x => x.date === d)
+    const label = dayName(d, { weekday: 'long', month: 'short', day: 'numeric' })
+    return (
+      <section key={d} className="board-day" aria-label={label}>
+        <h4 className="snap-heading snap-day-heading">
+          <span>{label}</span>
+          {wd && <span className="snap-day-weather"><span aria-hidden="true">{wd.emoji}</span><span className="sr-only">{wd.text}, </span> {wd.high}°/{wd.low}°</span>}
+        </h4>
+        <ul className="snap-list">
+          {data.birthdays.filter(b => b.date === d).map(b => <BirthdayRow key={`${b.memberId ?? b.eventId}`} b={b} you="" close={noop} />)}
+          {bookRows(d)}
+          {events.filter(e => e.date === d).map(e => <EventLine key={`${e.id}:${e.start}`} e={e} tz={tz} byId={byId} onTap={onTap} />)}
+        </ul>
+      </section>
+    )
+  })
   return (
     <div className="board-scroll" ref={scrollRef} data-fixed={fixed || undefined}>
       <ToolbarChips host={chips ? chipHost : null} tiles={countTiles} />
@@ -740,23 +758,7 @@ export default function Board({ show, onTap, chipHost }: { show: (e: EventInstan
         {has('meals') && <Card title={t('Today’s meals')} area="meals" density={dense('meals')} what={MEALS} rows=".prep-today-row, .snap-list > li"><PrepToday date={today} compact /><TodaysMeals now={now} meals={data.meals.filter(m => m.date === today)} /></Card>}
 
         {has('coming') && <Card title={t('Coming up')} area="coming" density={dense('coming')} foot={pollHost(shown) === 'coming' && <TodaySlot fixed={fixed} items={pollAlone} />}>
-          {later.length === 0 ? <p className="snap-empty">{t('Nothing planned this week.')}</p> : later.map(d => {
-            const wd = w?.days.find(x => x.date === d)
-            const label = dayName(d, { weekday: 'long', month: 'short', day: 'numeric' })
-            return (
-              <section key={d} className="board-day" aria-label={label}>
-                <h4 className="snap-heading snap-day-heading">
-                  <span>{label}</span>
-                  {wd && <span className="snap-day-weather"><span aria-hidden="true">{wd.emoji}</span><span className="sr-only">{wd.text}, </span> {wd.high}°/{wd.low}°</span>}
-                </h4>
-                <ul className="snap-list">
-                  {data.birthdays.filter(b => b.date === d).map(b => <BirthdayRow key={`${b.memberId ?? b.eventId}`} b={b} you="" close={noop} />)}
-                  {bookRows(d)}
-                  {events.filter(e => e.date === d).map(e => <EventLine key={`${e.id}:${e.start}`} e={e} tz={tz} byId={byId} onTap={onTap} />)}
-                </ul>
-              </section>
-            )
-          })}
+          {comingList}
         </Card>}
 
         {has('due') && <Card title={t('Due soon')} area="due" density={dense('due')}>
@@ -817,7 +819,7 @@ export default function Board({ show, onTap, chipHost }: { show: (e: EventInstan
           {chores.length === 0 && !goalsOnly.length && <p className="snap-empty">{t('No chores today.')}</p>}
         </Card>}
 
-        {has('kids') && <KidsChores density={dense('kids')} />}
+        {has('kids') && <KidsChores density={dense('kids')} week={comingList} />}
 
         {has('checklist') && checklist && (() => {
           const done = checklist.itemCount - checklist.openCount, total = checklist.itemCount
