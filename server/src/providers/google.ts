@@ -57,8 +57,11 @@ export async function exchangeCode(
     }),
   });
   if (!res.ok) {
-    // Google's error code (never the body's other fields) tells a redirect mismatch from a bad secret.
-    const err = await res.json().then((b) => { const e = (b as { error?: unknown } | null)?.error; return typeof e === 'string' ? e.slice(0, 40) : ''; }, () => '');
+    // Google's error code and description tell a redirect mismatch from a bad secret or a missing field.
+    const err = await res.json().then((b) => {
+      const { error: e, error_description: d } = (b ?? {}) as { error?: unknown; error_description?: unknown };
+      return [e, d].filter((x): x is string => typeof x === 'string').map(x => x.slice(0, 120)).join(', ');
+    }, () => '');
     throw new Error(`Google OAuth exchange failed (HTTP ${res.status}${err ? `: ${err}` : ''})`);
   }
   const tok = (await res.json()) as {
