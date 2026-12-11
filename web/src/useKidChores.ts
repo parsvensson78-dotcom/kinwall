@@ -33,7 +33,7 @@ export function useKidChores() {
   const away = [...saved, ...rotationAway(settings.rotations ?? [], today, tomorrow, t('At their other home'))]
   const kids = kidColumns(members, chores, away, today)
 
-  const tap = async (c: ChoreDay) => {
+  const tap = async (c: ChoreDay & { shared?: string[] | null }) => {
     const action = tapAction(c)
     if (action === 'open') { location.hash = c.checklist ? `#/chores?checklist=${encodeURIComponent(c.id)}` : '#/chores'; return }
     // A kid's own phone ticks only as them (the server refuses the rest).
@@ -48,6 +48,8 @@ export function useKidChores() {
       body: c.pending ? t('It goes back on the list, and the parent approval request is withdrawn.') : t('It goes back on the list, and the points it earned come off.'),
       confirmLabel: t('Mark not done'),
     })) return
+    // A "just one of them" chore comes listed as the kid's own (kidsBoard.ts); the list keeps it as it was.
+    const original = chores.find(x => x.id === c.id) ?? c
     const waits = !undo && waitsForOk(c, members.find(m => m.id === c.memberId), parentDevice)
     setChores(list => list.map(x => x.id === c.id ? { ...x, completed: !undo && !waits, pending: waits, rejection: null, completedBy: undo ? null : c.memberId } : x)) // optimistic
     announce(undo ? t('{title} not done', { title: c.title })
@@ -58,7 +60,7 @@ export function useKidChores() {
       else await api.queueCompleteChore(c.id, today, c.memberId ?? undefined)
       reloadCore()
     } catch (e) {
-      setChores(list => list.map(x => x.id === c.id ? c : x)) // revert
+      setChores(list => list.map(x => x.id === c.id ? original : x)) // revert
       toast(e instanceof ApiError ? e.message : t('Could not update chore'), true)
     }
   }

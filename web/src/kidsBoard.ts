@@ -4,14 +4,17 @@ import { awayOn, awayUntil } from './away.ts'
 import { choreOrder } from './choreDay.ts'
 import type { AwayPeriod } from './trip-types.ts'
 
-type KidChore = { id: string; memberId: string | null; dueTime: string | null; completed: boolean; pending?: boolean; sort?: number; ongoing?: boolean; checklist: { total: number; done: number } | null }
+type KidChore = { id: string; memberId: string | null; dueTime: string | null; completed: boolean; pending?: boolean; sort?: number; ongoing?: boolean; checklist: { total: number; done: number } | null; eligibleMemberIds?: string[] | null }
 
 /** Kids (not grown-ups) in family order, each with their own chores for `date`, open ones first,
  * how many are ticked (waiting for a parent's OK counts) and, when away, their last away day and
- * the away period's name ("At Dad's"). */
+ * the away period's name ("At Dad's"). A "just one of them" chore (walk the dog: Maya or Leo) is
+ * listed under each kid who can do it, as theirs so a tap ticks it as them, with `shared` naming the
+ * others; once one of them does it, it's ticked for all. */
 export function kidColumns<M extends { id: string; sort?: number; grownUp?: boolean }, C extends KidChore>(members: M[], chores: C[], away: Pick<AwayPeriod, 'people' | 'label'>[], date: string) {
   return members.filter(m => !m.grownUp).map((m, i) => ({ m, i })).sort((a, b) => (a.m.sort ?? 0) - (b.m.sort ?? 0) || a.i - b.i).map(({ m: member }) => {
-    const own = choreOrder(chores.filter(c => c.memberId === member.id))
+    const own = choreOrder(chores.flatMap(c => c.memberId === member.id ? [{ ...c, shared: null as string[] | null }]
+      : !c.memberId && c.eligibleMemberIds?.includes(member.id) ? [{ ...c, memberId: member.id, shared: c.eligibleMemberIds.filter(id => id !== member.id) }] : []))
     return { member, chores: own, done: own.filter(c => c.completed || c.pending).length, total: own.length, awayUntil: awayUntil(away, member.id, date), awayLabel: away.find(p => awayOn([p], member.id, date))?.label || null }
   })
 }

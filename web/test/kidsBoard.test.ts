@@ -42,3 +42,17 @@ test('kid columns: no kid home only when there are kids and every one is away', 
   assert.equal(noKidHome(kidColumns([m('Maya'), m('Leo')], [], away, '2026-12-10')), false, 'Leo is home')
   assert.equal(noKidHome(kidColumns([m('Alex', { grownUp: true })], [], [], '2026-12-10')), false, 'no kids at all is not "no kid home"')
 })
+
+test('kid columns: a "just one of them" chore shows for each kid who can do it, ticked for all once done', () => {
+  const walk = c('walk', null, { eligibleMemberIds: ['Maya', 'Leo'] })
+  const anyone = c('anyone', null)
+  const cols = kidColumns([m('Maya'), m('Leo'), m('Sam')], [walk, anyone], [], '2026-12-11')
+  assert.deepEqual(cols.map(k => k.chores.map(x => x.id)), [['walk'], ['walk'], []])
+  // Listed under each kid, so a tap ticks it as them (tapAction: complete, not open).
+  assert.equal(cols[0].chores[0].memberId, 'Maya')
+  assert.equal(cols[1].chores[0].memberId, 'Leo')
+  assert.deepEqual(cols[0].chores[0].shared, ['Leo'])
+  assert.equal(tapAction(cols[1].chores[0]), 'complete')
+  const done = kidColumns([m('Maya'), m('Leo')], [{ ...walk, completed: true }], [], '2026-12-11')
+  assert.deepEqual(done.map(k => [k.done, k.total]), [[1, 1], [1, 1]])
+})

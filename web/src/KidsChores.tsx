@@ -3,12 +3,13 @@
 // they're back. The data and what a tap does are in useKidChores.ts (kidsBoard.ts); the family
 // wall (FamilyWall.tsx) shows the same columns, as cards of their own with the chores in rows.
 import type { ReactNode } from 'react'
+import { useApp } from './AppContext.tsx'
 import { Face } from './Face'
 import { inkFor } from './color'
 import { noKidHome } from './kidsBoard.ts'
 import { daysBetween } from './familyWall.ts'
 import { addDays } from './upkeep-rules.ts'
-import { formatDate, t, tn } from './i18n.ts'
+import { formatDate, intlLocale, t, tn } from './i18n.ts'
 import { useKidChores, type KidColumnData } from './useKidChores.ts'
 import type { ChoreDay } from './types.ts'
 import type { CardDensity } from './boardLayout.ts'
@@ -18,6 +19,8 @@ const densityClass = (d: CardDensity | undefined) => d && d !== 'normal' ? ` boa
 /** One kid's column. `wall`: the family wall's own card, chores as rows with their points. */
 export function KidColumn({ col, points, today, tap, wall }: { col: KidColumnData; points: boolean; today: string; tap: (c: ChoreDay) => void; wall?: boolean }) {
   const { member: m, chores: list, done, total, awayUntil, awayLabel } = col
+  const { members } = useApp()
+  const nameOf = (id: string | null | undefined) => members.find(x => x.id === id)?.name ?? ''
   const allDone = total > 0 && done === total
   const back = awayUntil ? addDays(awayUntil, 1) : null
   const inDays = back ? daysBetween(today, back) : 0
@@ -57,7 +60,11 @@ export function KidColumn({ col, points, today, tap, wall }: { col: KidColumnDat
               const ticked = c.completed || !!c.pending
               const state = c.pending ? t("waiting for a parent's OK") : c.completed ? t('done') : c.checklist ? t('{done} of {total}', { done: c.checklist.done, total: c.checklist.total }) : ''
               // The row's second line on the wall: what it earns, or that it's done.
-              const sub = c.pending ? `⏳ ${t("waiting for a parent's OK")}` : c.completed ? t('Done!') : c.checklist ? state : points && c.points ? tn(c.points, '+{n} point', '+{n} points') : ''
+              // A "just one of them" chore: who can do it while it's open, who did it once it's done.
+              const by = c.shared && c.completedBy && c.completedBy !== m.id ? c.completedBy : null
+              const who = c.shared ? `🤝 ${new Intl.ListFormat(intlLocale(), { type: 'disjunction' }).format([m.id, ...c.shared].map(nameOf))}` : ''
+              const sub = c.pending ? `⏳ ${t("waiting for a parent's OK")}` : c.completed ? (by ? t('Done by {name}', { name: nameOf(by) }) : t('Done!'))
+                : c.checklist ? state : who || (points && c.points ? tn(c.points, '+{n} point', '+{n} points') : '')
               return (
                 <li key={c.id}>
                   <button className={`kids-tile${ticked ? ' done' : ''}`} onClick={() => void tap(c)} aria-pressed={ticked}
