@@ -272,3 +272,43 @@ export async function wishReward(api: ApiCall, input: unknown, members: { id: st
   if (res.status !== 201 && res.status !== 200) return 'Not saved: something went wrong. Tell them to tell a grown-up instead.';
   return `Saved on the reward wish list for the grown-ups: "${idea}". Tell them the grown-ups will see it and decide; no promises.`;
 }
+
+export const ADD_TO_LIST: Anthropic.Beta.BetaTool = {
+  name: 'add_to_list',
+  description:
+    'Add things to one of the family\'s lists, usually the grocery list ("Bengt, lägg till mjölk och bananer på inköpslistan", "vi behöver toapapper"). items: each thing on its own, short, as people write it on a list ("Mjölk", "2 paket smör"). list: the list\'s name if they said one (e.g. "Ikea"); empty means the grocery list.',
+  input_schema: {
+    type: 'object',
+    properties: {
+      items: { type: 'array', items: { type: 'string' } },
+      list: { type: 'string', description: "The list's name, or empty for the grocery list." },
+    },
+    required: ['items', 'list'],
+    additionalProperties: false,
+  },
+  strict: true,
+};
+
+type ListRow = { id: string; name: string; kind: string; catalog: string | null; isDefault?: boolean; archived: boolean };
+
+/** Adds items to the named list, else the family's default grocery list; the answer Claude reads. */
+export async function addToList(call: ApiCall, input: unknown): Promise<string> {
+  const i = (input ?? {}) as { items?: unknown; list?: unknown };
+  const items = (Array.isArray(i.items) ? i.items : []).filter((x): x is string => typeof x === 'string').map((x) => x.trim().slice(0, 200)).filter(Boolean).slice(0, 20);
+  if (!items.length) return 'Error: what should go on the list?';
+  const res = await call('GET', '/api/lists');
+  if (res.status !== 200) return 'Not added: the lists are turned off or out of reach on this screen.';
+  const lists = (res.json as ListRow[]).filter((l) => !l.archived);
+  const want = typeof i.list === 'string' ? i.list.trim().toLowerCase() : '';
+  const groceries = lists.filter((l) => l.kind === 'shopping' && l.catalog === 'groceries');
+  const list = want
+    ? lists.find((l) => l.name.toLowerCase() === want) ?? lists.find((l) => l.name.toLowerCase().includes(want) || want.includes(l.name.toLowerCase()))
+    : groceries.find((l) => l.isDefault) ?? groceries[0];
+  if (!list) return want ? `Error: there is no list called "${i.list}". The lists are: ${lists.map((l) => l.name).join(', ')}.` : 'Error: there is no grocery list yet. A grown-up can make one in Lists.';
+  const added = await call('POST', `/api/lists/${encodeURIComponent(list.id)}/items?skipExisting=1`, items.map((title) => ({ title })));
+  if (added.status !== 201 && added.status !== 200) return `Not added: ${typeof added.json?.error === 'string' ? added.json.error.replace(/[.]+$/, '') : 'the list said no'}.`;
+  const rows = added.json as { title: string; existing?: 'open' | 'reopened' }[];
+  const fresh = rows.filter((r) => r.existing !== 'open').map((r) => r.title);
+  const already = rows.filter((r) => r.existing === 'open').map((r) => r.title);
+  return [fresh.length ? `Added to ${list.name}: ${fresh.join(', ')}.` : '', already.length ? `Already on ${list.name}: ${already.join(', ')}.` : ''].filter(Boolean).join(' ');
+}

@@ -83,7 +83,7 @@ test("asks Claude with the family's day and answers in plain speakable text", as
   assert.match(body.system, /Always answer in Swedish/);
   assert.match(body.system, /Our Family/);
   assert.match(body.system, /Your name is Bengt/);
-  assert.deepEqual(body.tools.map((x: any) => x.name), ['complete_chore', 'add_event', 'report_grade', 'wish_reward']);
+  assert.deepEqual(body.tools.map((x: any) => x.name), ['complete_chore', 'add_event', 'add_to_list', 'report_grade', 'wish_reward']);
   // History starts with a question, then the new question carries the family's day.
   assert.deepEqual(body.messages.map((m: any) => m.role), ['user', 'assistant', 'user']);
   const last = body.messages.at(-1).content as string;
@@ -197,7 +197,7 @@ test('without Sonos connected, Bengt gets no music tool', async (t) => {
   t.after(() => { mock.restoreAll(); mock.timers.reset(); });
   const { req, sent } = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake' });
   await req('/api/assistant', 'POST', { question: 'Spela musik' });
-  assert.deepEqual(sent[0].body.tools.map((x: any) => x.name), ['complete_chore', 'add_event', 'report_grade', 'wish_reward']);
+  assert.deepEqual(sent[0].body.tools.map((x: any) => x.name), ['complete_chore', 'add_event', 'add_to_list', 'report_grade', 'wish_reward']);
 });
 
 test('"Lägg in tandläkaren på tisdag klockan tre": Bengt puts it on the family calendar at 15:00 Stockholm time', async (t) => {
@@ -290,4 +290,27 @@ test('"Jag önskar mig en ridlektion": a wish goes on the family\'s reward wish 
   const items = (await req(`/api/lists/${wishes[0].id}?suggestions=false`)).json.items as any[];
   assert.deepEqual(items.map((i) => [i.title, i.forMemberIds]), [['Maya: En ridlektion', [maya.id]]], 'the same wish twice is one item');
   assert.match(sent.at(-2)!.body.messages.at(-1).content as string, /Reward wishes[^\n]*Maya: En ridlektion/);
+});
+
+test('"Lägg till mjölk och bananer på inköpslistan": Bengt adds them to the groceries list, without doubles', async (t) => {
+  t.after(() => { mock.restoreAll(); mock.timers.reset(); });
+  let input: Record<string, unknown> = {};
+  const { req } = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake' }, (s) =>
+    s.body.messages.at(-1).content[0]?.type === 'tool_result'
+      ? claude(String(s.body.messages.at(-1).content[0].content))
+      : Response.json({ id: 'msg_1', type: 'message', role: 'assistant', model: 'claude-sonnet-5-5', stop_reason: 'tool_use', stop_sequence: null, usage: { input_tokens: 10, output_tokens: 5 },
+          content: [{ type: 'tool_use', id: 'toolu_1', name: 'add_to_list', input }] }));
+  const groceries = (await req('/api/lists', 'POST', { name: 'Inköp', kind: 'shopping', catalog: 'groceries' })).json;
+  const ikea = (await req('/api/lists', 'POST', { name: 'Ikea', kind: 'shopping', catalog: 'shopping' })).json;
+  input = { items: ['Mjölk', 'bananer', ' '], list: '' };
+  const r = await req('/api/assistant', 'POST', { question: 'Lägg till mjölk och bananer på inköpslistan' });
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  assert.match(r.json.answer, /Added to Inköp: Mjölk, bananer/);
+  input = { items: ['mjölk'], list: '' };
+  assert.match((await req('/api/assistant', 'POST', { question: 'Mjölk igen' })).json.answer, /already on Inköp: mjölk/i);
+  input = { items: ['Lampa'], list: 'ikea' };
+  await req('/api/assistant', 'POST', { question: 'Lampa på Ikea-listan' });
+  const titles = async (id: string) => ((await req(`/api/lists/${id}?suggestions=false`)).json.items as any[]).map((i) => i.title).sort();
+  assert.deepEqual(await titles(groceries.id), ['Mjölk', 'bananer']);
+  assert.deepEqual(await titles(ikea.id), ['Lampa']);
 });
