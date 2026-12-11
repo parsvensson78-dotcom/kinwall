@@ -574,6 +574,10 @@ test('Talking mode: Kinwall connects the call to OpenAI with Bengt, the family\'
   assert.match(session.instructions, /speak only Swedish, as a native speaker/);
   assert.match(session.instructions, /som en infödd svensk/);
   assert.equal(session.audio.input.transcription.language, 'sv');
+  // Not too keen a listener: the room's noise filtered, and only someone near the screen by default.
+  assert.deepEqual(session.audio.input.noise_reduction, { type: 'far_field' });
+  assert.equal(session.audio.input.turn_detection.type, 'server_vad');
+  assert.equal(session.audio.input.turn_detection.threshold, 0.8);
   assert.match(session.instructions, /Always answer in Swedish/);
   assert.match(session.instructions, /live spoken conversation/);
   assert.match(session.instructions, /Bädda sängen/);
@@ -610,7 +614,8 @@ test('Talking mode: off without an OpenAI key, and calls stop at the day\'s minu
   openaiCall = () => new Response('v=0\r\no=- answer', { status: 201, headers: { 'Content-Type': 'application/sdp' } });
   openai.length = 0;
   assert.equal((await req('/api/assistant')).json.left, 100);
-  assert.equal((await req('/api/assistant/voice', 'POST', { sdp: 'v=0' })).status, 200);
+  assert.equal((await req('/api/assistant/voice', 'POST', { sdp: 'v=0', hearing: 'room' })).status, 200);
+  assert.equal(JSON.parse(openai[0].form.get('session') as string).audio.input.turn_detection.threshold, 0.5, 'a screen can listen to the whole room');
   assert.equal((await req('/api/assistant/voice', 'POST', { sdp: 'v=0' })).status, 200);
   const third = await req('/api/assistant/voice', 'POST', { sdp: 'v=0' });
   assert.equal(third.status, 429);

@@ -21,7 +21,7 @@ import { PITCHES, nextHistory, pickVoice, speechChunks, voicesFor, wakeMatch, in
 type Recognition = {
   lang: string; continuous: boolean; interimResults: boolean; maxAlternatives: number
   start(): void; stop(): void; abort(): void
-  onresult: ((e: { resultIndex: number; results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }) => void) | null
+  onresult: ((e: { resultIndex: number; results: ArrayLike<ArrayLike<{ transcript: string; confidence?: number }> & { isFinal: boolean }> }) => void) | null
   onerror: ((e: { error: string }) => void) | null
   onend: (() => void) | null
 }
@@ -36,6 +36,14 @@ const speechLang = () => SPEECH_LANG[lang()] ?? 'en-US'
 const WAKE_KEY = 'kinwall.assistantWake' // this device listens for the wake word: '1'
 const NATURAL_KEY = 'kinwall.assistantNaturalVoice' // '0': this device reads answers in the browser's voice, not the assistant's own
 const BARGE_KEY = 'kinwall.assistantBargeIn' // on this device, saying "stopp" or the name stops an answer: '1'
+const HEARING_KEY = 'kinwall.assistantHearing' // how far away this screen listens: 'near' (default), 'normal' or 'room'
+type Hearing = 'near' | 'normal' | 'room'
+const savedHearing = (): Hearing => { const v = localStorage.getItem(HEARING_KEY); return v === 'normal' || v === 'room' ? v : 'near' }
+// How sure the browser must be of what it heard before the wake word or "stopp" counts: a TV or
+// people across the room are heard less clearly than someone at the screen.
+const MIN_CONFIDENCE: Record<Hearing, number> = { near: 0.8, normal: 0.6, room: 0 }
+/** Whether a final result was heard clearly enough for this screen (Chrome gives 0 when it can't say). */
+const clearEnough = (alt: { confidence?: number }, hearing: Hearing) => !alt.confidence || alt.confidence >= MIN_CONFIDENCE[hearing]
 const VOICE_KEY = 'kinwall.assistantVoice' // this device's voice for it: { name, pitch }
 type VoicePick = { name: string | null; pitch: Pitch }
 function savedVoice(): VoicePick {
@@ -75,6 +83,9 @@ export default function Assistant() {
   const [typed, setTyped] = useState('')
   const [wakeOn, setWakeOn] = useState(() => localStorage.getItem(WAKE_KEY) === '1')
   const [bargeOn, setBargeOn] = useState(() => localStorage.getItem(BARGE_KEY) === '1')
+  const [hearing, setHearing] = useState<Hearing>(savedHearing)
+  const hearingRef = useRef<Hearing>(hearing)
+  useEffect(() => { hearingRef.current = hearing }, [hearing])
   const [who, setWho] = useState<'bengt' | 'voice'>('bengt') // who the panel is talking to: the usual assistant, or the one you call (talking mode)
   const [inCall, setInCall] = useState(false)
   const [natural, setNatural] = useState(() => localStorage.getItem(NATURAL_KEY) !== '0')
@@ -290,7 +301,7 @@ export default function Assistant() {
           if (why === 'time') setNote(t('That call is over. Tap me to talk again.'))
           else if (why === 'error') setNote(t("I can't reach the internet right now. Try again soon."))
         },
-      }, sdp => api.startVoiceCall(sdp), first)
+      }, sdp => api.startVoiceCall(sdp, hearingRef.current), first)
       if (!openRef.current) { call.hangUp(); return }
       callRef.current = call
     } catch (e) {
@@ -360,7 +371,11 @@ export default function Assistant() {
       next.maxAlternatives = 1
       next.onresult = (e) => {
         for (let i = e.resultIndex; i < e.results.length; i++) {
-          if (!interruptedBy(e.results[i][0].transcript, saying.current, status.wakeWords)) continue
+          const heardIt = e.results[i]
+          // Near the screen only: wait for the whole phrase, and only when it was heard clearly.
+          if (hearingRef.current === 'near' && !heardIt.isFinal) continue
+          if (heardIt.isFinal && !clearEnough(heardIt[0], hearingRef.current)) continue
+          if (!interruptedBy(heardIt[0].transcript, saying.current, status.wakeWords)) continue
           stopped = true
           next.onend = null
           try { next.abort() } catch { /* already stopped */ }
@@ -404,6 +419,7 @@ export default function Assistant() {
           if (rest === null) continue
           // Woken: wait for the end of what was said, so "Hej Bengt, vad blir det för mat?" asks at once.
           if (!res.isFinal) continue
+          if (!clearEnough(res[0], hearingRef.current)) continue // a TV or someone across the room
           stopped = true
           r.onend = null
           try { r.abort() } catch { /* already stopped */ }
@@ -508,6 +524,12 @@ export default function Assistant() {
                     label={t('Stop me by saying “stop” or “{name}”', { name: mainName })}
                     hint={t('While I talk, I listen for that. Best on a screen with good speakers and microphone; on a phone on speaker I might stop myself.')} />
                 )}
+                {(canHear || callable) && <>
+                  <div className="settings-row-label" aria-hidden="true">{t('How far away I hear people')}</div>
+                  <Segmented label={t('How far away I hear people')} value={hearing} onChange={h => { setHearing(h); localStorage.setItem(HEARING_KEY, h) }}
+                    options={[{ key: 'near', label: t('Close by') }, { key: 'normal', label: t('Normal') }, { key: 'room', label: t('Whole room') }]} />
+                  <p className="settings-row-sub">{t('Close by: only someone at the screen, so a TV or people talking further away don’t wake or stop me.')}</p>
+                </>}
                 {status.speech && (
                   <Switch checked={natural} onChange={on => { hush(); setNatural(on); localStorage.setItem(NATURAL_KEY, on ? '1' : '0') }}
                     label={t('Use {name}’s own voice', { name: mainName })}

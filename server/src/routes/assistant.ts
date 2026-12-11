@@ -65,7 +65,10 @@ export const AssistantAskSchema = z
   .openapi('AssistantAsk');
 export const SpeechSchema = z.object({ text: z.string().trim().min(1).max(2000) }).openapi('AssistantSpeech');
 export const VoiceCallSchema = z
-  .object({ sdp: z.string().min(1).max(20_000).openapi({ description: "The browser's WebRTC offer." }) })
+  .object({
+    sdp: z.string().min(1).max(20_000).openapi({ description: "The browser's WebRTC offer." }),
+    hearing: z.enum(['near', 'normal', 'room']).default('near').openapi({ description: "How far away the assistant listens on this screen: near (only someone right at the screen; the default, so a TV or people across the room don't start or stop it), normal, or room." }),
+  })
   .openapi('AssistantVoiceCall');
 export const VoiceAnswerSchema = z
   .object({
@@ -103,6 +106,8 @@ const wakeWords = (env: Env) => {
 export const DEFAULT_VOICE_MODEL = 'gpt-realtime-2.1-mini';
 const FALLBACK_VOICE_MODEL = 'gpt-realtime-mini';
 export const DEFAULT_SPEECH_VOICE = 'cedar';
+/** How loud speech must be to count, per screen setting (OpenAI's server VAD, 0–1; its default is 0.5). */
+export const HEARING_THRESHOLD = { near: 0.8, normal: 0.65, room: 0.5 } as const;
 const CALL_SECONDS = 300; // one talking-mode call: then the browser hangs up, and a new one can start
 const voiceMinutes = (env: Env) => {
   const n = Number(env.ASSISTANT_VOICE_MINUTES);
@@ -454,6 +459,7 @@ export function createAssistantRoutes(call: AppCaller) {
       const calls = Math.max(1, Math.floor((voiceMinutes(env) * 60) / CALL_SECONDS));
       if (!(await checkRate(db, `assistant-voice:${today}`, calls, 24 * 60 * 60 * 1000))) return c.json({ error: t("That's all the talking for today. Try again tomorrow!") }, 429);
       if (!(await checkRate(db, `assistant-day:${today}`, dailyLimit(env), 24 * 60 * 60 * 1000))) return c.json({ error: t("That's all the questions for today. Try again tomorrow!") }, 429);
+      const { sdp, hearing } = c.req.valid('json');
       const refund = () => Promise.all([refundRate(db, `assistant-voice:${today}`), refundRate(db, `assistant-day:${today}`)]).catch(() => {});
       const turn = await prepareTurn(call, env, c.req.header('Authorization') ?? '', lang, settings, now);
       const session = {
@@ -464,11 +470,16 @@ export function createAssistantRoutes(call: AppCaller) {
         tool_choice: 'auto',
         max_output_tokens: 1024,
         audio: {
-          input: { transcription: { model: 'gpt-4o-mini-transcribe', language: lang }, turn_detection: { type: 'semantic_vad', eagerness: 'auto', create_response: true, interrupt_response: true } },
+          input: {
+            transcription: { model: 'gpt-4o-mini-transcribe', language: lang },
+            // Background voices and its own echo shouldn't count as someone talking: the room's noise
+            // is filtered first, and speech must be louder the nearer the screen wants people to be.
+            noise_reduction: { type: 'far_field' },
+            turn_detection: { type: 'server_vad', threshold: HEARING_THRESHOLD[hearing], prefix_padding_ms: 300, silence_duration_ms: 700, create_response: true, interrupt_response: true },
+          },
           output: { voice: env.ASSISTANT_VOICE || 'marin' },
         },
       };
-      const { sdp } = c.req.valid('json');
       // A newer model the account can't use yet: try the plain realtime mini once.
       const models = [...new Set([session.model, FALLBACK_VOICE_MODEL])];
       try {

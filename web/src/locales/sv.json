@@ -7002,5 +7002,9 @@
   "Spotify stopped accepting Kinwall’s sign-in. Connect again so the voice assistant can play music.": "Spotify slutade godta Kinwalls inloggning. Koppla igen så att röstassistenten kan spela musik.",
   "Spotify wasn’t connected: the sign-in was canceled.": "Spotify kopplades inte: inloggningen avbröts.",
   "The voice assistant can no longer play music from Spotify. Your Spotify account and your speakers aren’t affected.": "Röstassistenten kan inte längre spela musik från Spotify. Ditt Spotify-konto och dina högtalare påverkas inte.",
-  "Calendars and connections": "Kalendrar och kopplingar"
+  "Calendars and connections": "Kalendrar och kopplingar",
+  "How far away I hear people": "Hur långt bort jag hör",
+  "Close by": "Bara nära",
+  "Whole room": "Hela rummet",
+  "Close by: only someone at the screen, so a TV or people talking further away don’t wake or stop me.": "Bara nära: bara den som står vid skärmen, så att en tv eller folk som pratar längre bort inte väcker eller avbryter mig."
 }

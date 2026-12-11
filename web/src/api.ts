@@ -448,7 +448,7 @@ export const api = {
     return res.blob()
   },
   /** Talking mode: hands the browser's WebRTC offer to the server, which connects it to OpenAI. */
-  startVoiceCall: (sdp: string) => req<{ sdp: string; maxSeconds: number }>('api/assistant/voice', { method: 'POST', body: JSON.stringify({ sdp }), quiet: true }),
+  startVoiceCall: (sdp: string, hearing: 'near' | 'normal' | 'room' = 'near') => req<{ sdp: string; maxSeconds: number }>('api/assistant/voice', { method: 'POST', body: JSON.stringify({ sdp, hearing }), quiet: true }),
   voiceTool: (name: string, input: unknown) => req<{ output: string; ticked: AssistantAnswer['ticked'] }>('api/assistant/voice/tool', { method: 'POST', body: JSON.stringify({ name, input }), quiet: true }),
   getWeeklyPlanning: (weekStart?: string) => get<WeeklyPlanning>('api/weekly-plan' + qs({ weekStart })),
   saveWeeklyDraft: (weekStart: string, revision: number, draft: PlanningDraft) => put<WeeklyPlanning>('api/weekly-plan/' + encodeURIComponent(weekStart), { revision, draft }),
