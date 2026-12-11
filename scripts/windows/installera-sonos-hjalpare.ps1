@@ -46,7 +46,8 @@ Pop-Location
 
 Write-Host 'Rättar Spotify-uppspelningen för Sonos S2...'
 # Original lib/actions/spotify.js sends sn=1 and old item ids, which current Sonos S2
-# speakers reject with a 500. This version matches what the Sonos app sends.
+# speakers reject with a 500. This version matches what the Sonos app sends, and
+# "now" replaces the queue so old queued songs don't start instead.
 @'
 'use strict';
 // Patched for Kinwall: Sonos S2 + Spotify (sid 9 / service type 2311).
@@ -94,19 +95,23 @@ function spotify(player, values) {
   const { uri, metadata } = built;
   console.log('[spotify]', action, uri);
   const c = player.coordinator;
-  const fail = (step) => (err) => { console.error(`[spotify] ${step} failed:`, err && err.message); throw err; };
+  // Runs one step and logs which step failed (once), then passes the error on.
+  const step = (name, fn) => (prev) => Promise.resolve(prev).then(fn).catch((err) => {
+    if (err && !err.spotifyStep) { err.spotifyStep = name; console.error(`[spotify] ${name} failed:`, err.message); }
+    throw err;
+  });
 
   if (action == 'queue') {
-    return c.addURIToQueue(uri, metadata).catch(fail('addURIToQueue'));
+    return step('addURIToQueue', () => c.addURIToQueue(uri, metadata))();
   } else if (action == 'now') {
-    const nextTrackNo = c.state.trackNo + 1;
-    return Promise.resolve()
-      .then(() => c.setAVTransport(`x-rincon-queue:${c.uuid}#0`)).catch(fail('setAVTransport'))
-      .then(() => c.addURIToQueue(uri, metadata, true, nextTrackNo)).catch(fail('addURIToQueue'))
-      .then((s) => c.trackSeek(s.firsttracknumberenqueued)).catch(fail('trackSeek'))
-      .then(() => c.play());
+    // Replace the queue so the requested music starts, not whatever was queued before.
+    return step('clearQueue', () => c.clearQueue())()
+      .then(step('setAVTransport', () => c.setAVTransport(`x-rincon-queue:${c.uuid}#0`)))
+      .then(step('addURIToQueue', () => c.addURIToQueue(uri, metadata)))
+      .then(step('trackSeek', () => c.trackSeek(1)))
+      .then(step('play', () => c.play()));
   } else if (action == 'next') {
-    return c.addURIToQueue(uri, metadata, true, c.state.trackNo + 1).catch(fail('addURIToQueue'));
+    return step('addURIToQueue', () => c.addURIToQueue(uri, metadata, true, c.state.trackNo + 1))();
   }
 }
 
