@@ -2,7 +2,7 @@
 
 Chromecasts are only reachable on the home network, so the wall screen's browser asks this small
 helper on its own computer (http://localhost:5006, docs/integrations/sonos.md). It uses catt
-(pip install catt), which also casts YouTube links.
+(pip install catt); YouTube links open in the TV's own YouTube app.
 
   GET /devices                       -> ["Vardagsrum TV", ...]
   GET /play?device=NAME&url=URL      -> casts the URL (a YouTube link or a video file)
@@ -19,7 +19,9 @@ from urllib.parse import parse_qs, urlparse
 # loads; the pure-Python one works everywhere. Set before catt is imported.
 os.environ.setdefault("PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION", "python")
 
+import pychromecast  # noqa: E402  (installed with catt)
 from catt.api import CattDevice, discover  # noqa: E402
+from pychromecast.controllers.youtube import YouTubeController  # noqa: E402
 
 HOST, PORT = "127.0.0.1", 5006
 _lock = threading.Lock()
@@ -35,6 +37,39 @@ def device_names(fresh: bool = False) -> list[str]:
             _names = sorted(d.name for d in discover())
             _found_at = time.time()
         return list(_names)
+
+
+def youtube_id(url: str) -> str | None:
+    """The video id of a YouTube link (watch?v=, youtu.be/, /live/ or /embed/), else None."""
+    u = urlparse(url)
+    host = u.netloc.lower().removeprefix("www.").removeprefix("m.")
+    if host == "youtu.be":
+        return u.path.strip("/").split("/")[0] or None
+    if host.endswith("youtube.com"):
+        if u.path == "/watch":
+            return parse_qs(u.query).get("v", [None])[0]
+        parts = u.path.strip("/").split("/")
+        if len(parts) >= 2 and parts[0] in ("live", "embed", "shorts"):
+            return parts[1]
+    return None
+
+
+def play_youtube(name: str, video: str) -> None:
+    """Opens the video in the TV's own YouTube app, which plays it on the account signed in on the
+    TV (so YouTube Premium means no ads). catt's own YouTube route needs a download format that
+    YouTube no longer offers."""
+    casts, browser = pychromecast.get_listed_chromecasts(friendly_names=[name], timeout=10)
+    try:
+        if not casts:
+            raise RuntimeError("no such TV")
+        cast = casts[0]
+        cast.wait(timeout=10)
+        yt = YouTubeController()
+        cast.register_handler(yt)
+        yt.play_video(video)
+        cast.disconnect(timeout=5)
+    finally:
+        browser.stop_discovery()
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -65,12 +100,15 @@ class Handler(BaseHTTPRequestHandler):
             name = q.get("device", "")
             if name not in device_names():
                 return self._send(404, {"error": "no such TV", "tvs": device_names(fresh=True)})
-            cast = CattDevice(name=name)
             if url.path == "/play" and q.get("url", "").startswith(("https://", "http://")):
-                cast.play_url(q["url"], resolve=True)
+                video = youtube_id(q["url"])
+                if video:
+                    play_youtube(name, video)
+                else:
+                    CattDevice(name=name).play_url(q["url"], resolve=True)
                 return self._send(200, {"ok": True})
             if url.path == "/stop":
-                cast.stop()
+                CattDevice(name=name).stop()
                 return self._send(200, {"ok": True})
             return self._send(400, {"error": "unknown request"})
         except Exception as err:  # a TV that's off, a link catt can't play

@@ -68,6 +68,7 @@ The same wall screen can put a video on a TV's Chromecast: "Hej Bengt, tänd bra
 What it needs:
 
 - On the wall screen's computer: [Python](https://www.python.org) 3.10 or newer, `pip install catt`, and the helper running at startup (`pythonw kinwall-cast.py`).
+- A YouTube link opens in the TV's own YouTube app, on the account signed in there (with YouTube Premium, no ads). Other links play as a video file.
 - The TV's Chromecast on the same network. When there are several, the assistant picks the one whose name matches the room ("vardagsrummet" finds "Vardagsrum TV"); with one, it uses that.
 
 ## For developers
