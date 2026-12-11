@@ -386,6 +386,11 @@ const DISPLAY_ALLOWED: { method: string; pattern: RegExp }[] = [
   { method: 'GET', pattern: /^\/api\/sonos(\/favorites)?$/ },
   { method: 'POST', pattern: /^\/api\/sonos\/rooms\/[^/]+\/(play|pause|toggle|next|previous|favorite)$/ },
   { method: 'PUT', pattern: /^\/api\/sonos\/rooms\/[^/]+\/volume$/ },
+  // The voice assistant (routes/assistant.ts): every screen asks it. What it does goes through the
+  // same routes as the asking device (so this list still decides), except grades and reward wishes,
+  // which it files itself, and tidying the calendar, which it offers only to full-access devices.
+  { method: 'GET', pattern: /^\/api\/assistant$/ },
+  { method: 'POST', pattern: /^\/api\/assistant$/ },
   // Departures from the family's stops (routes/departures.ts): every screen reads them; picking stops is for parents.
   { method: 'GET', pattern: /^\/api\/departures$/ },
   // Hue: every screen sees which rooms have the lights on, turns them on and off, dims them and starts
@@ -485,7 +490,7 @@ export async function isConnectedApp(c: Context<{ Bindings: Env }>): Promise<boo
   return key?.kind === 'oauth' && !(await deviceAppGrant(c.env.DB, key.id));
 }
 
-function isDisplayAllowed(method: string, path: string): boolean {
+export function isDisplayAllowed(method: string, path: string): boolean {
   return DISPLAY_ALLOWED.some((rule) => rule.method === method && rule.pattern.test(path));
 }
 
