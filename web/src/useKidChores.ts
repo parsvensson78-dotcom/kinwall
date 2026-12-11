@@ -1,0 +1,69 @@
+// Today's chores per kid, for the Board's Kids' chores card (KidsChores.tsx) and the family wall
+// (FamilyWall.tsx): the columns (kidsBoard.ts), who's away today and tomorrow (saved away periods
+// and every-other-week kids), and what a tap on a chore does. Ticking works as on the Chores page
+// (queued, so it works offline; a parent's OK where the chore or the kid needs one).
+import { useCallback, useEffect, useState } from 'react'
+import { useApp } from './AppContext.tsx'
+import { api, ApiError } from './api.ts'
+import { announce } from './a11y.tsx'
+import { useDialog } from './dialog.tsx'
+import { todayKeyInTz } from './date.ts'
+import { waitsForOk } from './choreDay.ts'
+import { kidColumns, tapAction } from './kidsBoard.ts'
+import { rotationAway } from './rotation.ts'
+import { addDays } from './upkeep-rules.ts'
+import { t, tn } from './i18n.ts'
+import { rewardsOn, type ChoreDay } from './types.ts'
+import type { AwayPeriod } from './trip-types.ts'
+
+export function useKidChores() {
+  const { members, settings, refreshTick, parentDevice, meMemberId, toast, reloadCore } = useApp()
+  const dialog = useDialog()
+  const today = todayKeyInTz(settings.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone)
+  const tomorrow = addDays(today, 1)
+  const [chores, setChores] = useState<ChoreDay[]>([])
+  const [saved, setSaved] = useState<AwayPeriod[]>([])
+  const load = useCallback(() => {
+    api.getChoresDay(today).then(setChores, () => {})
+    api.getAway(today, tomorrow).then(setSaved, () => setSaved([]))
+  }, [today, tomorrow])
+  useEffect(load, [load, refreshTick])
+
+  // Every-other-week kids are away on their weeks at the other home without a saved away period.
+  const away = [...saved, ...rotationAway(settings.rotations ?? [], today, tomorrow, t('At their other home'))]
+  const kids = kidColumns(members, chores, away, today)
+
+  const tap = async (c: ChoreDay) => {
+    const action = tapAction(c)
+    if (action === 'open') { location.hash = c.checklist ? `#/chores?checklist=${encodeURIComponent(c.id)}` : '#/chores'; return }
+    // A kid's own phone ticks only as them (the server refuses the rest).
+    if (!parentDevice && meMemberId && c.memberId !== meMemberId) {
+      toast(t('This device can only do that for {name}.', { name: members.find(m => m.id === meMemberId)?.name ?? '' }), true)
+      return
+    }
+    const undo = action === 'undo'
+    // Unticking is deliberate: a stray tap on a done chore shouldn't quietly take points back.
+    if (undo && !await dialog.confirm({
+      title: t('Mark "{title}" not done?', { title: c.title }),
+      body: c.pending ? t('It goes back on the list, and the parent approval request is withdrawn.') : t('It goes back on the list, and the points it earned come off.'),
+      confirmLabel: t('Mark not done'),
+    })) return
+    const waits = !undo && waitsForOk(c, members.find(m => m.id === c.memberId), parentDevice)
+    setChores(list => list.map(x => x.id === c.id ? { ...x, completed: !undo && !waits, pending: waits, rejection: null, completedBy: undo ? null : c.memberId } : x)) // optimistic
+    announce(undo ? t('{title} not done', { title: c.title })
+      : waits ? t("{title} done, waiting for a parent's OK", { title: c.title })
+      : tn(c.points, '{title} done, {n} point', '{title} done, {n} points', { title: c.title }))
+    try {
+      if (undo) await api.queueUncompleteChore(c.id, today)
+      else await api.queueCompleteChore(c.id, today, c.memberId ?? undefined)
+      reloadCore()
+    } catch (e) {
+      setChores(list => list.map(x => x.id === c.id ? c : x)) // revert
+      toast(e instanceof ApiError ? e.message : t('Could not update chore'), true)
+    }
+  }
+
+  return { today, kids, away, tap, points: rewardsOn(settings) }
+}
+
+export type KidColumnData = ReturnType<typeof useKidChores>['kids'][number]

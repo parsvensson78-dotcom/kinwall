@@ -19,6 +19,7 @@ import { castScale } from './cast.ts'
 import { Switch, announce, filterSortLabel, LoadError, pressable, Segmented, useRovingGrid } from './a11y.tsx'
 import { useDialog } from './dialog.tsx'
 import { effectiveDensity, useDeviceAppearance } from './useTheme.ts'
+import { FAMILY_WALL } from './familyWall.ts'
 import { NowNextCard, TransitionWarnings } from './NowNext.tsx'
 import { warningTimes } from './transitions.ts'
 import NotesThread, { Linkified } from './NotesThread.tsx'
@@ -330,7 +331,10 @@ export default function CalendarView({ place }: { place: 'home' | 'calendar' }) 
     if (loading || range.from > new Date() || range.to <= new Date()) return
     setTodayEvents(visibleEvents.filter(e => !e.hidden && (e.allDay ? isAllDayOnDate(e, todayKey) : isTimedOnDate(e, todayKey, tz))))
   }, [visibleEvents, loading, range.from, range.to, tz])
-  const showNowNext = device.nowNext ?? true
+  // The Family screen layout (familyWall.ts): Home is the family wall alone, with its own clock and
+  // day column, so the Now / Next card, the week-ahead invitation, the toolbar and + stay off it.
+  const familyWall = home && viewMode === 'board' && device.boardLayout === FAMILY_WALL
+  const showNowNext = (device.nowNext ?? true) && !familyWall
 
   // Which way the last period change went, so the new period slides in from that side.
   const [slideDir, setSlideDir] = useState<1 | -1 | 0>(0)
@@ -470,8 +474,8 @@ export default function CalendarView({ place }: { place: 'home' | 'calendar' }) 
       {showNowNext && <NowNextCard events={todayEvents} tz={tz} placeholder={isPhone} warnMinutes={warnTimes} />}
       {warnTimes.length > 0 && <TransitionWarnings events={todayEvents} minutes={warnTimes} sound={!!device.warningSound} settings={settings} />}
       {parentDevice && <SyncAlert calendars={calendars} />}
-      {parentDevice && !locked && home && <Suspense fallback={null}><WeeklyPlanner home /></Suspense>}
-      {home ? (!locked || (viewMode === 'board' && categories.length > 0)) && (
+      {parentDevice && !locked && home && !familyWall && <Suspense fallback={null}><WeeklyPlanner home /></Suspense>}
+      {home ? (!locked || (viewMode === 'board' && categories.length > 0)) && !familyWall && (
         // Home: Board | Newscast, the Board's count chips, Polls, Outings and Layout and filter. Locked
         // to a view, just the category filter (when the family has categories).
         <div className="calendar-toolbar home-toolbar">
@@ -576,7 +580,7 @@ export default function CalendarView({ place }: { place: 'home' | 'calendar' }) 
         {/* Keyed by view + period so each change re-mounts and plays the slide/fade in. */}
         <div key={calendarish ? `${viewMode}:${dateKey(range.from)}` : viewMode} className={`view-anim ${slideDir === 1 ? 'from-right' : slideDir === -1 ? 'from-left' : ''}`}>
         {viewMode === 'board' ? (
-          <Board show={shows} onTap={setDetail} chipHost={chipHost} />
+          <Board show={shows} onTap={setDetail} chipHost={chipHost} onLayout={!locked || categories.length > 0 ? () => setFilterOpen(true) : undefined} />
         ) : viewMode === 'newscast' ? (
           <NewscastView />
         ) : error ? (
@@ -599,7 +603,7 @@ export default function CalendarView({ place }: { place: 'home' | 'calendar' }) 
 
       {/* The Board too (not Newscast, which is for reading): its cards keep their rows clear of it
           (Board.tsx FitBody, and room to scroll past it where the Board scrolls). */}
-      {(calendarish || viewMode === 'board') && canAdd ? <button className="fab" onClick={addOnShownDay} aria-label={t('Add event')}><PlusIcon /></button>
+      {(calendarish || (viewMode === 'board' && !familyWall)) && canAdd ? <button className="fab" onClick={addOnShownDay} aria-label={t('Add event')}><PlusIcon /></button>
         : calendarish && (kidDevice && calendars.length > 0 && <p className="fab-hint">{calendars.some(c => c.memberIds.includes(meMemberId!))
           ? t('Ask a parent to let this device change your calendar in Settings → Calendars.')
           : t('Ask a parent to give you a calendar in Settings → Calendars.')}</p>)}

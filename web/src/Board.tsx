@@ -14,6 +14,8 @@ import { rewardsOn } from './types.ts'
 import { zonedParts } from './date.ts'
 import { LoadError } from './a11y.tsx'
 import KidsChores from './KidsChores.tsx'
+import FamilyWall from './FamilyWall.tsx'
+import { FAMILY_WALL } from './familyWall.ts'
 import { dedupeEvents } from './dayLayout.ts'
 import { formatTime } from './timeFormat.ts'
 import { isLate } from './choreDay.ts'
@@ -295,7 +297,8 @@ function ToolbarChips({ host, tiles }: { host: HTMLElement | null | undefined; t
 
 /** `show`: the calendar's member/category filter, so a focused display's board matches its calendar.
  *  `chipHost`: a spot on the toolbar for one or two count tiles as chips (boardFit.ts tileChips). */
-export default function Board({ show, onTap, chipHost }: { show: (e: EventInstance) => boolean; onTap: (e: EventInstance) => void; chipHost?: HTMLElement | null }) {
+/** `onLayout`: opens Layout and filter, for the family wall's own button (it has no toolbar). */
+export default function Board({ show, onTap, chipHost, onLayout }: { show: (e: EventInstance) => boolean; onTap: (e: EventInstance) => void; chipHost?: HTMLElement | null; onLayout?: () => void }) {
   const { settings, members, refreshTick, selectedMemberId, focusMemberId, focusShowsShared, parentDevice, meMemberId } = useApp()
   const kidDevice = !parentDevice && !!meMemberId && members.find(m => m.id === meMemberId)?.grownUp === false
   const device = useDeviceAppearance()
@@ -640,6 +643,34 @@ export default function Board({ show, onTap, chipHost }: { show: (e: EventInstan
       </section>
     )
   })
+  const earlierSheet = earlierOpen && <Sheet title={t('Earlier today')} onClose={() => setEarlierOpen(false)}>
+    <ul className="snap-list board-sheet">{todayOrder(events.filter(e => e.date === today), now.getTime()).earlier.map(e =>
+      <EventLine key={`${e.id}:${e.start}`} e={e} tz={tz} byId={byId} onTap={ev => { setEarlierOpen(false); onTap(ev) }} past />)}</ul>
+  </Sheet>
+
+  // The Family screen layout is the family wall (FamilyWall.tsx): a day column and a card per kid.
+  if (device.boardLayout === FAMILY_WALL) {
+    const todays = todayOrder(events.filter(e => e.date === today), now.getTime())
+    const bdays = data.birthdays.filter(b => b.date === today)
+    const earlier = todays.earlier.length > 0 && <li><button className="snap-row board-earlier" aria-haspopup="dialog" onClick={() => setEarlierOpen(true)}>
+      {tn(todays.earlier.length, '{n} event earlier today', '{n} events earlier today')}<span aria-hidden="true"> ›</span>
+    </button></li>
+    return (
+      <div className="board-scroll board-scroll-wall" ref={scrollRef}>
+        <FamilyAnnouncements />
+        <FamilyWall data={data} events={events} now={now} tz={tz} clockTz={clockTimeZone(tz, device)} members={members} onTap={onTap} onLayout={onLayout}
+          todayRows={!bdays.length && !todays.shown.length && !earlier ? <p className="snap-empty">{t('Nothing on the calendar today.')}</p> : <ul className="snap-list">
+            {bdays.map(b => <BirthdayRow key={`${b.memberId ?? b.eventId}`} b={b} you="" close={noop} />)}
+            {bookRows(today)}
+            {todays.shown.map(e => <EventLine key={`${e.id}:${e.start}`} e={e} tz={tz} byId={byId} onTap={onTap} />)}
+            {earlier}
+          </ul>}
+          eventRows={list => <ul className="snap-list">{list.map(e => <EventLine key={`${e.id}:${e.start}`} e={e} tz={tz} byId={byId} onTap={onTap} />)}</ul>} />
+        {earlierSheet}
+      </div>
+    )
+  }
+
   return (
     <div className="board-scroll" ref={scrollRef} data-fixed={fixed || undefined}>
       <ToolbarChips host={chips ? chipHost : null} tiles={countTiles} />
@@ -750,10 +781,7 @@ export default function Board({ show, onTap, chipHost }: { show: (e: EventInstan
           })()}
         </Card>}
 
-        {earlierOpen && <Sheet title={t('Earlier today')} onClose={() => setEarlierOpen(false)}>
-          <ul className="snap-list board-sheet">{todayOrder(events.filter(e => e.date === today), now.getTime()).earlier.map(e =>
-            <EventLine key={`${e.id}:${e.start}`} e={e} tz={tz} byId={byId} onTap={ev => { setEarlierOpen(false); onTap(ev) }} past />)}</ul>
-        </Sheet>}
+        {earlierSheet}
 
         {has('meals') && <Card title={t('Today’s meals')} area="meals" density={dense('meals')} what={MEALS} rows=".prep-today-row, .snap-list > li"><PrepToday date={today} compact /><TodaysMeals now={now} meals={data.meals.filter(m => m.date === today)} /></Card>}
 

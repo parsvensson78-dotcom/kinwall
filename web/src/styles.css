@@ -3085,6 +3085,106 @@ button.board-empty-tap { display: block; width: 100%; text-align: left; backgrou
 .kids-none-back .kids-face { width: 36px; height: 36px; font-size: 1.2rem; }
 .kids-none-week { margin-top: 6px; }
 .kids-week { flex: 1; min-height: 0; overflow-y: auto; }
+/* The family wall (FamilyWall.tsx): Home with the Family screen layout. A big clock on top, a narrow
+   day column on the left and a card per kid beside it, filling the screen; a narrower screen puts the
+   day on top and the kids two to a row, a phone stacks everything, and both scroll. */
+.board-scroll-wall { display: flex; flex-direction: column; gap: var(--gap); }
+.fw { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: var(--gap); padding: 4px var(--pad) var(--pad); }
+.fw-head { flex: none; display: flex; align-items: center; gap: 20px; min-width: 0; }
+.fw-time { font-size: clamp(2.5rem, 5.5vw, 4rem); font-weight: 900; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.fw-when { flex: 1; min-width: 0; }
+.fw-date { margin: 0; font-size: clamp(1.25rem, 2.4vw, 1.875rem); font-weight: 800; line-height: 1.15; }
+.fw-date::first-letter, .fw-daycol-name::first-letter { text-transform: uppercase; }
+.fw-week { font-weight: 700; font-size: 1.0625rem; color: var(--text-dim); }
+.fw-weather { flex: none; display: flex; align-items: center; gap: 8px; font-weight: 700; }
+.fw-wx-emoji { font-size: 2.25rem; line-height: 1; }
+.fw-wx-temp { font-size: 2rem; font-weight: 900; }
+.fw-wx-text { max-width: 14em; color: var(--text-dim); line-height: 1.25; }
+.fw-layout { flex: none; }
+.fw-main { flex: 1; min-height: 0; display: grid; grid-template-columns: clamp(200px, 24cqi, 290px) repeat(var(--kids), minmax(0, 1fr)); gap: var(--gap); }
+.fw-main > .board-card { overflow-y: auto; }
+.fw-main > .fw-day { overflow: hidden; gap: 10px; }
+.fw-day-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+.fw-h { margin: 0; font-size: 1.5rem; font-weight: 900; line-height: 1.2; }
+.fw-h-small { font-size: 1.25rem; }
+.fw-rule { width: 100%; margin: 4px 0; border: 0; border-top: 1px solid var(--border); }
+.fw-move { flex: none; margin: 0; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--bg-alt); font-weight: 800; font-size: 1.0625rem; line-height: 1.3; }
+.fw-dinner { flex: none; display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border-radius: var(--radius-sm); background: var(--bg-alt); color: var(--text); text-decoration: none; }
+.fw-dinner-label { font-weight: 800; font-size: 0.9375rem; color: var(--text-dim); }
+.fw-dinner-title { font-weight: 800; font-size: 1.1875rem; line-height: 1.25; }
+/* A kid's card, tinted with their color: name and points, how far along, and the chores as tall
+   rows to tick (emoji, name, what it earns, a tick when done). */
+.fw-kid { gap: 12px; background: color-mix(in srgb, var(--kid, var(--accent)) 16%, var(--card)); container: fw-kid / inline-size; }
+.fw-kid .kids-head { gap: 12px; }
+.fw-kid .kids-face { width: 52px; height: 52px; font-size: 1.75rem; }
+.fw-kid-who { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.fw-kid .kids-name { font-size: 1.5rem; font-weight: 900; line-height: 1.15; }
+.fw-kid-points { font-weight: 800; font-size: 1rem; }
+.fw-kid .kids-progress { flex-direction: column; align-items: stretch; gap: 6px; }
+.fw-progress-text { font-weight: 800; font-size: 1rem; }
+.fw-kid .kids-progress .board-meter { flex: none; height: 12px; margin: 0; border-radius: 6px; background: var(--card); }
+.fw-rows { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
+.fw-rows > li { flex: 1 1 0; min-height: 64px; max-height: 96px; display: flex; }
+.fw-rows .kids-tile { min-height: 0; flex-direction: row; justify-content: flex-start; gap: 12px; padding: 8px 12px; border-width: 3px; text-align: left; }
+.fw-rows .kids-tile-emoji { flex: none; font-size: 2.4rem; }
+.fw-row-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.fw-rows .kids-tile-title { font-size: 1.125rem; overflow-wrap: break-word; }
+.fw-rows .kids-tile-tick { position: static; flex: none; width: 32px; height: 32px; box-shadow: none; }
+.fw-kid .kids-away { border-radius: var(--radius-sm); background: color-mix(in srgb, var(--card) 70%, transparent); }
+.fw-kid .kids-away-title { font-size: 1.3125rem; }
+.fw-countdown { margin-top: 4px; padding: 8px 16px; border-radius: 999px; background: var(--card); color: var(--text); font-weight: 900; font-size: 1.125rem; }
+.fw-paused { font-weight: 700; font-size: 0.9375rem; }
+/* Four kids on a tablet: narrower cards, smaller pictures and words, so a chore's name still fits. */
+@container fw-kid (max-width: 230px) {
+  .fw-kid .kids-face { width: 44px; height: 44px; font-size: 1.5rem; }
+  .fw-kid .kids-name { font-size: 1.25rem; }
+  .fw-rows .kids-tile { gap: 8px; padding: 6px 8px; }
+  .fw-rows .kids-tile-emoji { font-size: 1.9rem; }
+  .fw-rows .kids-tile-title { font-size: 1rem; }
+  .fw-rows .kids-tile-tick { width: 26px; height: 26px; }
+}
+/* Narrower still (four kids on a 10" tablet): the picture above the name, the tick in the corner. */
+@container fw-kid (max-width: 170px) {
+  .fw-kid .kids-head { gap: 8px; }
+  .fw-kid .kids-face { width: 36px; height: 36px; font-size: 1.25rem; }
+  .fw-kid .kids-name { font-size: 1.125rem; }
+  .fw-kid-points { font-size: 0.875rem; }
+  .fw-rows > li { min-height: 88px; max-height: 120px; }
+  .fw-rows .kids-tile { flex-direction: column; justify-content: center; gap: 2px; padding: 6px 4px; text-align: center; }
+  .fw-rows .fw-row-text { align-items: center; }
+  .fw-rows .kids-tile-title { font-size: 0.9375rem; }
+  .fw-rows .kids-tile-tick { position: absolute; top: 4px; right: 4px; width: 24px; height: 24px; font-size: 0.875rem; }
+}
+/* No kid home: who's back when, then the week, a column a day, today outlined. */
+.fw-none-head { flex: none; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 12px; }
+.fw-none-title { font-weight: 800; font-size: 1.25rem; }
+.fw-none-head .kids-none-back { margin: 0; }
+.fw-days { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 12px; }
+.fw-daycol { gap: 10px; overflow-y: auto; }
+.fw-daycol:not(.today) { background: color-mix(in srgb, var(--card) 65%, transparent); box-shadow: none; }
+.fw-daycol.today { box-shadow: inset 0 0 0 3px var(--text), var(--shadow); }
+.fw-daycol-head { display: flex; flex-direction: column; }
+.fw-daycol-name { font-weight: 800; color: var(--text-dim); }
+.fw-daycol-date { font-size: 1.75rem; font-weight: 900; line-height: 1.1; }
+.fw-daycol-wx { font-weight: 700; font-size: 0.9375rem; color: var(--text-dim); }
+.fw-chips { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.fw-chip { box-sizing: border-box; width: 100%; min-height: 44px; display: flex; align-items: stretch; gap: 8px; padding: 8px 10px; border: 0; border-radius: var(--radius-sm); background: var(--bg-alt); color: var(--text); font: inherit; text-align: left; }
+.fw-chip-text { min-width: 0; display: flex; flex-direction: column; }
+.fw-chip-time { font-size: 0.8125rem; font-weight: 800; color: var(--text-dim); }
+.fw-chip-title { font-weight: 800; line-height: 1.2; overflow-wrap: anywhere; }
+@container board (max-width: 899.98px) {
+  .fw, .fw-main, .fw-days { flex: none; }
+  .fw-main { grid-template-columns: repeat(min(var(--kids), 2), minmax(0, 1fr)); }
+  .fw-day { grid-column: 1 / -1; }
+  .fw-main > .board-card, .fw-main > .fw-day, .fw-day-list, .fw-daycol { overflow: visible; }
+  .fw-rows { flex: none; }
+  .fw-rows > li { flex: none; }
+  .fw-days { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+}
+@container board (max-width: 519.98px) {
+  .fw-head { flex-wrap: wrap; gap: 8px 16px; }
+  .fw-main, .fw-days { grid-template-columns: minmax(0, 1fr); }
+}
 /* Every other week (EveryOtherWeek.tsx): the add button sizes to its words. */
 .rotation-add { flex: none; width: auto; align-self: flex-start; margin-top: 8px; }
 .board-tidbit { grid-area: tidbit; min-height: auto; } /* a second and third card set their own area inline */
@@ -4558,7 +4658,7 @@ html:root[data-cast] {
   :where(.leaderboard-pill, a.chores-away-line, .btn-primary, .btn-danger, .swipe-delete, .icon-btn, .fab, .today-btn, .segmented button, .tab-btn, .nav-rail-btn, .who-btn,
     .family-row, .family-pick, .board-tile, .kids-tile, .snap-row, .shop-row, .board-empty-tap, .notif-item, .member-list-item, .cal-edit-btn,
     .schedule-item, .month-cell, .list-item-row, .lists-section-head, .add-row-btn, .trk-book-main, .trk-visit-main, .trk-memory, .lib-book,
-    .activity-card, .cd-gift, .rw-person, .school-work-main, .school-work.compact, button.school-plan-day, .school-kid-toggle, .chore-card-edit, .list-card-edit, button.plugin-chore-chip, .recipe-step, .menu-pick, .order-tick, .order-row, .note, .more-row, .setup-chore-tap, .board-poll-btn, .board-slot-row, .board-slot-chip, a.board-slot-full, button.board-slot-full, .board-slot-head-link, .catalog-row-main, .paint-btn, .trip-plan-link, .paint-brush-tile, .paint-stamp, .paint-size, .settings-acc-btn, button.profile-bonus-row, .toast-action, .outing-pile-head, .outing-pile-item):not(:disabled, .active):hover {
+    .activity-card, .cd-gift, .rw-person, .school-work-main, .school-work.compact, button.school-plan-day, .school-kid-toggle, .chore-card-edit, .list-card-edit, button.plugin-chore-chip, .recipe-step, .menu-pick, .order-tick, .order-row, .note, .more-row, .setup-chore-tap, .board-poll-btn, .board-slot-row, .board-slot-chip, a.board-slot-full, button.board-slot-full, .board-slot-head-link, .fw-chip, .fw-dinner, .catalog-row-main, .paint-btn, .trip-plan-link, .paint-brush-tile, .paint-stamp, .paint-size, .settings-acc-btn, button.profile-bonus-row, .toast-action, .outing-pile-head, .outing-pile-item):not(:disabled, .active):hover {
     background-image: linear-gradient(color-mix(in srgb, var(--text) 8%, transparent) 0 0);
   }
   /* Switches: a soft accent ring (the "off" track keeps its own inset ring). */

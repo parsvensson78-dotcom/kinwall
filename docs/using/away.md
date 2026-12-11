@@ -23,7 +23,7 @@ The review is checked again when you save. If chores or other away days changed 
 
 For kids who live here every other week, **Every other week** on the Away days page sets it up once instead of adding away days every other Friday. Tap a kid (a grown-up), turn on **Lives here every other week** and pick the **First day of a week here**, usually the day they arrive. From then on they're home for seven days, away the seven days after, and so on. The week before that first day is away too. The day they leave counts as away, so a kid dropped off on a Friday morning has nothing due that Friday.
 
-* **Text on the screen while away** (optional, "At Dad’s"): what the Board's Kids' chores card says on their weeks away. Without it the card says "At their other home".
+* **Text on the screen while away** (optional, "At Dad’s"): what the Board's Kids' chores card and the [Family screen](calendar.md#family-screen) say on their weeks away. Without it the card says "At their other home".
 * **Home anyway**: date ranges when they're home even on a week away, such as a school holiday or a swapped week. Those days are home days, so their chores are due. **Add days at home** starts with the next week away (or this one).
 
 Their weeks away work just like saved away days: their own chores pause, streaks wait, and schoolwork and bus reminders skip them. They aren't listed under **Now and coming up**; the **Every other week** rows say where each kid is this week and the day that changes ("At Dad’s, back Fri, Dec 18"). For a week they're away while it would be a week here, add away days as usual. Turning the switch off brings their chores back on every day.

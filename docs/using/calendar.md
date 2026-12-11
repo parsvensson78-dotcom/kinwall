@@ -118,7 +118,7 @@ Each row goes once it's done, and the card goes when none are left. **Not now** 
 
 On a cast screen such as a Nest Hub, the Board can shrink slightly to fit its cards. It keeps that size as rows and text settle, and fits again when the available space, layout or appearance changes. In a two-column custom layout, each column fits independently. On a short cast screen, tips and other text cards take only the height they need, leaving more room for trivia.
 
-Each screen can arrange its own Board. Under [Settings → This screen → Board layout](../settings/this-display.md#this-screen), pick a built-in layout (**Kids** with big text, **Kitchen** with meals up front, **Parents** with more on the screen, **Simple** with just the clock, a picture and today, **Family screen** with the clock, today and meals beside a wide **Kids’ chores** card), one of the family's [presets](../settings/general.md#board-presets), or **Own layout** to make one just for this screen.
+Each screen can arrange its own Board. Under [Settings → This screen → Board layout](../settings/this-display.md#this-screen), pick a built-in layout (**Kids** with big text, **Kitchen** with meals up front, **Parents** with more on the screen, **Simple** with just the clock, a picture and today, **[Family screen](#family-screen)** with a big clock, a narrow day column and a card for each kid), one of the family's [presets](../settings/general.md#board-presets), or **Own layout** to make one just for this screen.
 
 To switch quickly, tap **Layout and filter** (the sliders at the end of Home's toolbar). Its **Layout on this screen** chips list the same layouts, with a line under them on the one picked, and the Board changes behind the sheet as you tap. **Own layout…** opens the editor the first time; once this screen has one, **Edit this screen's layout** shows. **Manage layouts** goes to Settings (to **Board presets** on a parent device, to **Board layout** under This screen otherwise). Under the layouts are the [categories](#by-category). On a screen locked under **Lock view**, the button is just the category filter, so a locked wall stays as set.
 
@@ -134,6 +134,17 @@ The layout editor shows the Board as columns of cards (1 to 4 columns, up to 6 c
 A card for something the family turned off (like Meals) stays hidden, and so does a quote card with nothing to show. When that empties a column, the others widen, but a layout of two or more columns never shrinks to one: what's left splits into two columns. Phones and narrow screens show the layout's cards in one or two columns, in order, column by column.
 
 To keep a display on the board, set **Lock view** to **Board** in [This screen](../settings/this-display.md).
+
+### Family screen
+
+The **Family screen** layout turns Home into one calm screen for the hall, made to be read from across the room and tapped by kids:
+
+* **On top**: the time, the date, the week number with a hello for the time of day, today's weather, and the sliders for **Layout and filter**.
+* **On the left**: today's events (tap one for its details), tomorrow's, who comes home or leaves tomorrow ("Maya and Leo come home tomorrow", or "… leave tomorrow, time to pack"), and tonight's dinner when one is planned.
+* **A card for each kid** beside it, in their color: their ⭐ points (with rewards on), how many chores are done with a bar, and today's chores as big rows with the chore's picture and what it earns. Tap a row to tick it off, as on the Kids' chores card. A kid who's [away](away.md) or at their other home [every other week](away.md#every-other-week) gets a calm card instead, with when they're back and a countdown ("Tomorrow!", "In 3 days"); their chores wait and their points stay.
+* **When no kid is home**, the screen shows the week instead: a column a day with the events and weather, and when each kid is back.
+
+The Now / Next card, the week-ahead invitation, the toolbar and **+** stay off this screen; they're a tap away on Calendar. A tablet shows the kids two to a row under the day, and a phone shows everything in one column.
 
 ## The header
 
