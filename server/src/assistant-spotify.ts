@@ -25,7 +25,7 @@ export const SPOTIFY: Anthropic.Beta.BetaTool = {
 const KINDS = new Set(['artist', 'album', 'playlist', 'track']);
 
 /** Does what the tool asks and says how it went, in words for the model. */
-export async function runSpotify(env: Env, input: unknown): Promise<string> {
+export async function runSpotify(env: Env, input: unknown, wake?: (room: string) => Promise<boolean>, pause?: (ms: number) => Promise<void>): Promise<string> {
   const i = (input ?? {}) as { action?: string; query?: string; kind?: string; room?: string };
   const room = typeof i.room === 'string' && i.room.trim() ? i.room.trim() : undefined;
   try {
@@ -33,7 +33,7 @@ export async function runSpotify(env: Env, input: unknown): Promise<string> {
       const query = typeof i.query === 'string' ? i.query.trim().slice(0, 200) : '';
       if (!query) return 'Error: say what to play.';
       const kind = KINDS.has(i.kind ?? '') ? (i.kind as SpotifyKind) : undefined;
-      const { found, device } = await spotifyPlay(env, { query, kind, room });
+      const { found, device } = await spotifyPlay(env, { query, kind, room, wake, pause });
       const by = found.by && found.kind !== 'artist' ? ' by ' + found.by : '';
       return 'Playing ' + found.kind + ' "' + found.name + '"' + by + ' on ' + device.name + '.';
     }
@@ -47,7 +47,7 @@ export async function runSpotify(env: Env, input: unknown): Promise<string> {
     if (err instanceof SpotifyReconnect) return 'Error: Spotify needs a grown-up to connect it again in Settings.';
     if (err instanceof SpotifyError) {
       if (err.reason === 'nothing found') return 'Error: Spotify found nothing for that. Ask them to say it another way.';
-      if (err.status === 404 && err.reason.startsWith('no such speaker')) return `Error: Spotify can't see that speaker right now. ${err.reason.replace('no such speaker; ', '')}. If the speaker is missing, open Spotify once and pick it there.`;
+      if (err.status === 404 && err.reason.startsWith('no such speaker')) return 'Error: Spotify can\'t see that speaker right now (Spotify sees: ' + (err.reason.replace('no such speaker; speakers: ', '') || 'none') + '). Say briefly that Spotify only finds a sleeping Sonos speaker after it has played from the Spotify app once; suggest picking the room once in the Spotify app, or playing a Sonos favorite instead.';
       if (err.status === 403) return 'Error: Spotify said no. Playing on speakers needs Spotify Premium.';
       if (err.status === 404) return "Error: Spotify can't reach that speaker. Ask them to start it once from the Spotify app.";
       return "Error: Spotify didn't answer just now. Try again in a moment.";

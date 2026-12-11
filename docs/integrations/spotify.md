@@ -15,7 +15,7 @@ The settings show the speakers Spotify sees right now. A speaker shows up once i
 
 ## Rooms
 
-Say the room the way you would at home: "köket" finds a speaker called "Kök + 1". Without a room, the music goes to the speaker that's playing. Volume and the Sonos favorites stay with [Sonos](sonos.md).
+Say the room the way you would at home: "köket" finds a speaker called "Kök + 1". Without a room, the music goes to the speaker that's playing. Spotify only lists a Sonos speaker that has played lately; with [Sonos](sonos.md) connected too, the assistant wakes the room through Sonos first so Spotify finds it. Volume and the Sonos favorites stay with [Sonos](sonos.md).
 
 ## Disconnecting
 

@@ -148,12 +148,22 @@ export async function spotifyFind(env: SpotifyEnv, query: string, kind?: Spotify
   return null;
 }
 
-/** Finds the music and starts it on the room's speaker. */
-export async function spotifyPlay(env: SpotifyEnv, opts: { query: string; kind?: SpotifyKind; room?: string }): Promise<{ found: Found; device: SpotifyDevice }> {
+/** Finds the music and starts it on the room's speaker. Spotify's list leaves out a Sonos speaker
+ *  that has been idle a while (the phone app finds it on the home network, the Web API can't):
+ *  `wake` (through Sonos) starts that room playing, which puts it back on the list. */
+export async function spotifyPlay(env: SpotifyEnv, opts: { query: string; kind?: SpotifyKind; room?: string; wake?: (room: string) => Promise<boolean>; pause?: (ms: number) => Promise<void> }): Promise<{ found: Found; device: SpotifyDevice }> {
   const found = await spotifyFind(env, opts.query, opts.kind);
   if (!found) throw new SpotifyError('search', 404, 'nothing found');
-  const devices = await spotifyDevices(env);
-  const device = pickDevice(devices, opts.room);
+  let devices = await spotifyDevices(env);
+  let device = pickDevice(devices, opts.room);
+  if (!device && opts.room && opts.wake && (await opts.wake(opts.room).catch(() => false))) {
+    const pause = opts.pause ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+    for (let i = 0; i < 4 && !device; i++) {
+      await pause(1500);
+      devices = await spotifyDevices(env);
+      device = pickDevice(devices, opts.room);
+    }
+  }
   if (!device) throw new SpotifyError('device', 404, 'no such speaker; speakers: ' + devices.map((d) => d.name).join(', '));
   const body = found.kind === 'track' ? { uris: [found.uri] } : { context_uri: found.uri };
   const res = await call(env, 'PUT', '/me/player/play?device_id=' + encodeURIComponent(device.id), body);

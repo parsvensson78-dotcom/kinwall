@@ -226,7 +226,11 @@ export async function prepareTurn(call: AppCaller, env: Env, auth: string, lang:
     else if (name === 'sonos' && music) out = await runSonos(api, input);
     else if (name === 'departures' && transit) out = await nextDepartures(api, tz);
     else if (name === 'lights' && lights) out = await runLights(api, input);
-    else if (name === 'spotify' && spotify) out = await runSpotify(env, input);
+    else if (name === 'spotify' && spotify) {
+      // A sleeping Sonos speaker isn't on Spotify's list: start the room through Sonos to wake it.
+      const wake = music ? async (room: string) => (await runSonos(api, { action: 'play', room })).startsWith('Done') : undefined;
+      out = await runSpotify(env, input, wake);
+    }
     const line = logLine(name, input, out);
     if (line) logged.push(line);
     return out;

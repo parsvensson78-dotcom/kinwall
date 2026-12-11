@@ -179,6 +179,18 @@ test('"Spela The Beatles i köket": Bengt finds the artist and starts it on the 
     assert.match(await runSpotify(t.env, { action: 'play', query: 'zzzz' }), /found nothing/);
     assert.match(await runSpotify(t.env, { action: 'play', query: 'The Beatles', room: 'garaget' }), /can't see that speaker.*Kök \+ 1, Sovrum/);
     assert.equal(await runSpotify(t.env, { action: 'pause' }), 'Done: pause on Sovrum.');
+
+    // A sleeping Sonos speaker isn't on Spotify's list: Sonos wakes the room, and then it plays there.
+    const all = fake.s.devices;
+    fake.s.devices = all.filter((d) => d.id !== 'dev-kitchen');
+    const woken: string[] = [];
+    const wake = async (room: string) => { woken.push(room); fake.s.devices = all; return true; };
+    const out2 = await runSpotify(t.env, { action: 'play', query: 'The Beatles', room: 'köket' }, wake, async () => {});
+    assert.equal(out2, 'Playing artist "The Beatles" on Kök + 1.');
+    assert.deepEqual(woken, ['köket']);
+    fake.s.devices = all.filter((d) => d.id !== 'dev-kitchen');
+    assert.match(await runSpotify(t.env, { action: 'play', query: 'The Beatles', room: 'köket' }, async () => false, async () => {}), /only finds a sleeping Sonos speaker/);
+    fake.s.devices = all;
     fake.s.premium = false;
     assert.match(await runSpotify(t.env, { action: 'play', query: 'The Beatles' }), /Premium/);
     // An expired access token is refreshed once and the call goes through.
