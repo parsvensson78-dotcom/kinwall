@@ -279,4 +279,4 @@ export const voiceNotes = (other: string, lang: Lang = 'en') => [
 
 /** How the assistant's own voice (OpenAI text-to-speech) should sound. Model-facing, so English. */
 export const speechStyle = (lang: Lang) =>
-  `Speak ${LANG_NAMES[lang]} like a native speaker, with a natural accent. Voice: a warm, deep, friendly man's voice, cheerful and calm, like a favorite grandpa talking to the children at home. Lively but never rushed; smile in the voice on jokes and praise, and sound gentle and serious when the words are serious.`;
+  `Speak ${LANG_NAMES[lang]} like a native speaker, with a natural accent. Voice: a warm, deep, friendly man's voice, like a favorite grandpa at home. Pace: brisk and natural, the way people talk at the kitchen table: relaxed, everyday and conversational, with words flowing together. Never slow, never over-articulated, no long pauses between words or sentences. Smile in the voice on jokes and praise, and sound gentle when the words are serious.`;

@@ -132,6 +132,7 @@ export default function Assistant() {
   const playPiece = useCallback((audio: Blob, run: number) => new Promise<boolean>(resolve => {
     const url = URL.createObjectURL(audio)
     const a = new Audio(url)
+    a.playbackRate = 1.1 // a touch quicker than the voice reads: everyday pace, the pitch kept
     playing.current = a
     let started = false
     const done = (ok: boolean) => { clearTimeout(wait); URL.revokeObjectURL(url); a.onended = a.onerror = a.onpause = a.onplaying = null; resolve(ok) }

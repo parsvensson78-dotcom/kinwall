@@ -653,4 +653,6 @@ test("Bengt's own voice: OpenAI reads his answer in a deep, warm voice, when the
   assert.equal(sent.body.voice, 'cedar');
   assert.equal(sent.body.input, 'Idag blir det tacos!');
   assert.match(sent.body.instructions, /Swedish/);
+  assert.match(sent.body.instructions, /brisk and natural/, 'everyday pace, not slow and over-clear');
+  assert.match(sent.body.instructions, /Never slow, never over-articulated/);
 });
