@@ -79,6 +79,27 @@ Kinwall needs a connection to your server whether it's installed or not. It does
 * **Settings → Accessibility → Guided Access → On**. Open Kinwall and triple-click the side/top button to start it. This keeps the iPad on Kinwall and disables the home gesture.
 * Optional: turn on [Night hours](../using/night.md) so the screen shows only a dim clock overnight.
 
+## A Windows tablet or computer
+
+A Windows tablet (a Surface, say) or a small computer with a touch screen works as a wall display too. Chrome's kiosk mode shows Kinwall over the whole screen with no address bar, tabs or taskbar, and a shortcut in the Startup folder opens it by itself each time Windows starts.
+
+1. Install Chrome, open your Kinwall's address in an ordinary Chrome window and [pair the display](#1-pair-the-display) from your phone as **Everyone (shared screen)**. Chrome keeps the key, so kiosk mode opens straight on Home. Every screen starts on the [Family screen](../using/calendar.md#family-screen) layout.
+2. In Chrome's **Settings → System**, turn off **Continue running background apps when Google Chrome is closed**, then close Chrome. (A Chrome still running in the background opens an ordinary window instead of the kiosk.)
+3. Press **Windows + R**, type `shell:startup` and press Enter. The Startup folder opens.
+4. Right-click in it, **New → Shortcut**, and paste this as the location, with your own address at the end:
+
+   ```
+   "C:\Program Files\Google\Chrome\Application\chrome.exe" --kiosk --disable-pinch https://<your-kinwall>
+   ```
+
+   Name it Kinwall. Double-click it to try it: Kinwall fills the screen. **Alt + F4** on a keyboard closes it.
+5. **Settings → System → Power & battery → Screen, sleep & hibernate timeouts**: set the screen and sleep to **Never** when plugged in. Kinwall asks the browser to keep the screen awake too, and [Night hours](../using/night.md) dims it at night.
+6. To have it come back on its own after a restart or an update, let Windows sign in by itself: under **Settings → Accounts → Sign-in options**, turn off **For improved security, only allow Windows Hello sign-in for Microsoft accounts on this device**, then press **Windows + R**, type `netplwiz`, untick **Users must enter a user name and password to use this computer** and enter the account's password. Anyone at the screen can then reach Windows, so a separate account for the wall is a good idea.
+
+Microsoft Edge's kiosk mode (`msedge.exe --kiosk`) runs a private session that forgets the display's key, so the screen would need pairing again after every restart. Use Chrome for it.
+
+A Surface that's always plugged in keeps its battery healthier with **Battery Limit**, which stops charging at 50%: turn the Surface off, hold **Volume up** and press **Power** until the Surface logo shows, then **Boot configuration → Advanced options → Enable Battery Limit → On** ([Microsoft's guide](https://learn.microsoft.com/surface/battery-limit); older models such as the Surface Pro 6 need their firmware updated first).
+
 ## How the wall display behaves
 
 * After 2 minutes without a touch it goes back to Home (the Board, or Calendar on today when it's locked to a calendar view) and closes any open sheet.
