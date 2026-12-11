@@ -3,6 +3,9 @@
 name = "kinwall"
 main = "server/src/worker.ts"
 compatibility_date = "2026-09-24"
+# Plain variables added in the Cloudflare dashboard (ASSISTANT_IDEAS_REPO, OPEN_METEO_URL...)
+# survive a deploy from git; without this, each deploy would remove every one not in [vars].
+keep_vars = true
 compatibility_flags = ["nodejs_compat"] # tsdav needs it
 
 # Runs on every `wrangler deploy` (including Cloudflare's git builds): build the UI, install server deps.

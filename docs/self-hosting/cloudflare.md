@@ -45,7 +45,7 @@ Worker observability is on. When `ADMIN_API_KEY` isn't set, the first-run setup 
 
 ## Custom domains
 
-Set them through `CUSTOM_DOMAIN` / the setup script, not only in the dashboard. Each deploy applies `wrangler.toml` and would remove a dashboard-only domain.
+Set them through `CUSTOM_DOMAIN` / the setup script, not only in the dashboard. Each deploy applies `wrangler.toml` and would remove a dashboard-only domain. Variables and secrets added in the dashboard (**Settings → Variables and Secrets**) do stay: `wrangler.toml` sets `keep_vars = true`.
 
 ## Extra protection
 
