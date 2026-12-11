@@ -2,6 +2,8 @@
 
 *Admin only.* This tab is hidden on displays.
 
+To-do apps and Calendar providers are folded under **More: to-do apps and calendar providers** at the bottom; a link or a search opens it.
+
 ## Calendars
 
 **Default calendar for new events** is at the top: where new events go unless someone picks another calendar. It's what the event sheet's **Calendar** starts on, and what the phones' share sheets, the **Add to Kinwall** action, the API and connected apps use when no calendar is named. Tap it to pick from the calendars you can add events to, or **Automatic**, which shows the calendar Kinwall picks:

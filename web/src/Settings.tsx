@@ -197,46 +197,54 @@ export default function SettingsView() {
                 <SettingsGroup title={t('For the whole family')} sub={t('Every screen and phone in the household uses these.')}>
                   <GeneralSection settings={settings} onSaved={reloadCore} toast={toast} isDisplay={false} />
                   <WeatherSection settings={settings} onSaved={reloadCore} toast={toast} />
-                  <TidbitsSection settings={settings} onSaved={reloadCore} toast={toast} />
-                  <Section id="board-presets" title={t('Board presets')}><div className="settings-row" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 10 }}><BoardPresetRows toast={toast} /></div></Section>
                   <FeaturesSection settings={settings} onSaved={reloadCore} toast={toast} />
                   <AppearanceSection settings={settings} onSaved={reloadCore} toast={toast} />
                   <NightSection settings={settings} onSaved={reloadCore} toast={toast} />
+                  <MoreSettings label={t('More: quotes & facts and board presets')} searching={words.length > 0}>
+                    <TidbitsSection settings={settings} onSaved={reloadCore} toast={toast} />
+                    <Section id="board-presets" title={t('Board presets')}><div className="settings-row" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 10 }}><BoardPresetRows toast={toast} /></div></Section>
+                  </MoreSettings>
                 </SettingsGroup>
               )}
               <SettingsGroup title={t('Only on this device')} sub={t("Saved on this screen or phone. Other devices aren't affected.")}>
                 <ThisDeviceOwnerSection me={me} toast={toast} />
                 {isDisplay ? <ThisDisplaySection keyName={me.keyName} /> : <ThisDisplaySection />}
                 <DeviceAppearanceSection />
-                <TimeCuesSection />
                 <NightScreenSection />
                 <PhotoFrameSection />
                 <NotificationsSection toast={toast} />
-                <TroubleshootSection keyName={isDisplay ? me.keyName : undefined} />
+                <MoreSettings label={t('More: time cues and troubleshooting')} searching={words.length > 0}>
+                  <TimeCuesSection />
+                  <TroubleshootSection keyName={isDisplay ? me.keyName : undefined} />
+                </MoreSettings>
               </SettingsGroup>
             </>}
             {k === 'family' && <>
               <MembersSection members={members} onChanged={reloadCore} toast={toast} canManage={!isDisplay} />
-              <CategoriesSection categories={categories} onChanged={reloadCore} toast={toast} canManage={!isDisplay} />
               {/* Chore rules are family settings a display key can't save (auth.ts), like General's family group. */}
               {!isDisplay && settings.features.chores && <ChoreSettingsSection settings={settings} onSaved={reloadCore} toast={toast} />}
-              {settings.features.chores && (!isDisplay || (me.deviceKind === 'kid' && appPlatform() === 'ios')) && <Section id="routine-mode" title={t('Routine mode')} keywords={[t('Allowed websites'), t('Free time'), 'Clever', 'Freckle', 'Safari']}><div className="settings-row" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 12 }}><RoutineModeSettings /></div></Section>}
               {/* Away days live on their own page, so they keep working with Trips off. */}
               {!isDisplay && <Section id="away" title={t('Away days')} keywords={[t('Vacation'), t('Trips'), t('Handoff')]}>
                 <p className="settings-row-sub">{t('When someone’s away, pause their chores and streaks, or hand chores to someone at home for those days.')}</p>
                 <a className="btn btn-secondary" style={{ flex: "none", alignSelf: "flex-start" }} href="#/away"><span aria-hidden="true">✈️</span> {t('Open away days')}</a>
               </Section>}
               {settings.features.meals && <MealSettingsSection settings={settings} onSaved={reloadCore} toast={toast} readOnly={isDisplay} />}
-              {!isDisplay && settings.features.lists && <ShoppingSettingsSection settings={settings} onSaved={reloadCore} toast={toast} />}
               {/* Community calendars are a parent's to manage (routes/outing-feeds.ts refuses walls and kids' devices). */}
               {!isDisplay && settings.features.outings !== false && <Section id="outings" title={t('Outings')}><CommunityCalendars /></Section>}
+              <MoreSettings label={t('More: categories, routine mode and shopping')} searching={words.length > 0}>
+                <CategoriesSection categories={categories} onChanged={reloadCore} toast={toast} canManage={!isDisplay} />
+                {settings.features.chores && (!isDisplay || (me.deviceKind === 'kid' && appPlatform() === 'ios')) && <Section id="routine-mode" title={t('Routine mode')} keywords={[t('Allowed websites'), t('Free time'), 'Clever', 'Freckle', 'Safari']}><div className="settings-row" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 12 }}><RoutineModeSettings /></div></Section>}
+                {!isDisplay && settings.features.lists && <ShoppingSettingsSection settings={settings} onSaved={reloadCore} toast={toast} />}
+              </MoreSettings>
             </>}
             {k === 'calendars' && <>
               <CalendarsSection openAccountId={openAccountId} onOpenedAccount={() => setOpenAccountId(null)} toast={toast} />
               {/* Beside calendars: the same sign-ins, and connected accounts live here. */}
-              {settings.features.lists && <Section id="todo-apps" title={t('To-do apps')} keywords={[appName('todoist'), appName('google'), appName('microsoft')]}><TaskAppsRows toast={toast} /></Section>}
               <Section id="sonos" title={t('Sonos')} keywords={[t('Music'), t('Speakers')]}><SonosRows /></Section>
-              <CalendarProvidersSection toast={toast} />
+              <MoreSettings label={t('More: to-do apps and calendar providers')} searching={words.length > 0}>
+                {settings.features.lists && <Section id="todo-apps" title={t('To-do apps')} keywords={[appName('todoist'), appName('google'), appName('microsoft')]}><TaskAppsRows toast={toast} /></Section>}
+                <CalendarProvidersSection toast={toast} />
+              </MoreSettings>
             </>}
             {k === 'access' && <>
               <SecondWayInNudge tick={accessTick} />
@@ -251,9 +259,11 @@ export default function SettingsView() {
                 <KeysSection toast={toast} />
                 <WebhooksSection toast={toast} />
               </details>
-              <SecurityActivitySection tick={accessTick} />
-              <YourDataSection hostPortalUrl={me.hostPortalUrl} toast={toast} onImported={reloadCore} />
-              <HostingActivitySection />
+              <MoreSettings label={t('More: security activity, your data and hosting')} searching={words.length > 0}>
+                <SecurityActivitySection tick={accessTick} />
+                <YourDataSection hostPortalUrl={me.hostPortalUrl} toast={toast} onImported={reloadCore} />
+                <HostingActivitySection />
+              </MoreSettings>
             </>}
           </Fragment>)}
         </AccordionCtx.Provider>
@@ -270,6 +280,12 @@ export default function SettingsView() {
       </div>
     </div>
   )
+}
+
+/** Settings a family rarely needs, folded under one row so the page starts short. Opens by itself
+ * while a search shows what's inside, and when a link jumps to a card in it (the jump opens its details). */
+function MoreSettings({ label, searching, children }: { label: string; searching: boolean; children: ReactNode }) {
+  return <details className="settings-advanced" open={searching || undefined}><summary>{label}</summary>{children}</details>
 }
 
 // Cards under a group heading (General tab) drop a heading level, so the outline reads group > card.

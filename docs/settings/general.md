@@ -7,6 +7,8 @@ Parent devices see both groups of cards below. Wall screens and kids' devices se
 
 Each card is folded to its title (and its summary, when it has one); tap the title to open it. A card you open stays open on that device. **Search all settings** at the top of every tab finds settings by name, description or card (or a common word for one, like **theme** or **dark mode** for Appearance), ignoring case and accents, on every tab: General, Family, Calendars and Access. The matches show under their tab's name, with their cards open; Escape or ✕ clears it, and tapping a tab ends the search and shows that tab. It searches only what that device can see (a wall screen has no Calendars or Access tab), and settings kept inside a sheet are found by the card's name. Links into Settings (such as **Manage layouts** on the Board) open the card they point to.
 
+Settings a family rarely needs are folded under a **More: …** row at the end of their group, so the page starts short: [Quotes & facts](#quotes-facts) and [Board presets](#board-presets) under **For the whole family**, and [Time cues](this-display.md) and Troubleshooting under **Only on this device**. Tap the row to open it; a search or a link into one of them opens it too.
+
 The Kinwall version ("Kinwall v…") shows at the bottom.
 
 ## Language
