@@ -44,7 +44,7 @@ With [Sonos connected](../integrations/rest-api.md#sonos), it can play, pause an
 
 ## The wake word
 
-On a wall screen, open the assistant and turn on **Wake me with "Hej Bengt" on this screen**. While the screen is awake, it listens for "Hej Bengt" or "Hej Bengan", then for the question; "Hej Bengt, vad blir det för mat?" asks straight away. The setting belongs to that screen only. It also listens while the [picture frame](photos.md) shows: the wake word puts the frame away like a tap, and the frame stays away until the conversation is over.
+On a wall screen, open the assistant and turn on **Wake me with "Hej Bengt" on this screen**. While the screen is awake, it listens for "Hej Bengt" or "Hej Bengan", then for the question; "Hej Bengt, vad blir det för mat?" asks straight away. The setting belongs to that screen only. It also listens while the [picture frame](../settings/this-display.md#picture-frame) shows: the wake word puts the frame away like a tap, and the frame stays away until the conversation is over.
 
 While the wake word is on, the microphone stays on and the browser's speech service (Google's, in Chrome and Edge) hears what's said near the screen. Leave it off where that isn't OK; the button always works.
 
