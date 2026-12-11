@@ -17,7 +17,7 @@ import { readSettings } from './settings.ts';
 import { todayInTz } from './members.ts';
 import { addDays } from './snapshot.ts';
 import { DEFAULT_NAME, DEFAULT_WAKE_WORDS, familyContext, nameWakeWords, spokenText, systemPrompt, type Board } from '../assistant-prompt.ts';
-import { COMPLETE_CHORE, SONOS, runSonos, tickChore, type ApiCall } from '../assistant-tools.ts';
+import { ADD_EVENT, COMPLETE_CHORE, SONOS, addEvent, runSonos, tickChore, type ApiCall } from '../assistant-tools.ts';
 import { sonosState } from '../sonos.ts';
 import { loadAway } from '../away.ts';
 import { requestLang, words, type Lang } from '../i18n.ts';
@@ -151,7 +151,7 @@ export function createAssistantRoutes(call: AppCaller) {
       const ticked: { choreId: string; memberId: string; pending: boolean }[] = [];
       const api: ApiCall = (method, path, body) => call(env, auth, 'en', method, path, body);
       const music = (await sonosState(env).catch(() => 'off')) === 'ready';
-      const tools = music ? [COMPLETE_CHORE, SONOS] : [COMPLETE_CHORE];
+      const tools = music ? [COMPLETE_CHORE, ADD_EVENT, SONOS] : [COMPLETE_CHORE, ADD_EVENT];
       try {
         let text = '';
         for (let step = 0; step < MAX_STEPS; step++) {
@@ -182,7 +182,8 @@ export function createAssistantRoutes(call: AppCaller) {
               const r = await tickChore(api, today, u.input, members.map((m) => m.id));
               if (r.ticked) ticked.push(r.ticked);
               out = r.text;
-            } else if (u.name === 'sonos' && music) out = await runSonos(api, u.input);
+            } else if (u.name === 'add_event') out = await addEvent(api, tz, u.input, members.map((m) => m.id));
+            else if (u.name === 'sonos' && music) out = await runSonos(api, u.input);
             results.push({ type: 'tool_result', tool_use_id: u.id, content: out, ...(out.startsWith('Error') ? { is_error: true } : {}) });
           }
           messages.push({ role: 'user', content: results });

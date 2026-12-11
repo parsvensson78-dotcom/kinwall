@@ -79,13 +79,14 @@ test("asks Claude with the family's day and answers in plain speakable text", as
   assert.match(body.system, /Always answer in Swedish/);
   assert.match(body.system, /Our Family/);
   assert.match(body.system, /Your name is Bengt/);
-  assert.deepEqual(body.tools.map((x: any) => x.name), ['complete_chore']);
+  assert.deepEqual(body.tools.map((x: any) => x.name), ['complete_chore', 'add_event']);
   // History starts with a question, then the new question carries the family's day.
   assert.deepEqual(body.messages.map((m: any) => m.role), ['user', 'assistant', 'user']);
   const last = body.messages.at(-1).content as string;
   assert.match(last, /Question: Vad ska jag göra idag\?$/);
   assert.match(last, /Family: Maya, Leo, Alex \(grown-up\)/);
   assert.match(last, /Borsta tänderna/);
+  assert.match(last, /Tuesday 15 December = 2026-12-15/);
   assert.match(last, /Today, home: Maya, Alex; away \(at their other home or travelling\): Leo/);
   assert.equal((await req('/api/assistant')).json.left, 99);
 });
@@ -188,5 +189,33 @@ test('without Sonos connected, Bengt gets no music tool', async (t) => {
   t.after(() => { mock.restoreAll(); mock.timers.reset(); });
   const { req, sent } = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake' });
   await req('/api/assistant', 'POST', { question: 'Spela musik' });
-  assert.deepEqual(sent[0].body.tools.map((x: any) => x.name), ['complete_chore']);
+  assert.deepEqual(sent[0].body.tools.map((x: any) => x.name), ['complete_chore', 'add_event']);
+});
+
+test('"Lägg in tandläkaren på tisdag klockan tre": Bengt puts it on the family calendar at 15:00 Stockholm time', async (t) => {
+  t.after(() => { mock.restoreAll(); mock.timers.reset(); });
+  let mayaId = '';
+  const { req, maya } = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake' }, (s) =>
+    s.body.messages.at(-1).content[0]?.type === 'tool_result'
+      ? claude(`Klart! ${s.body.messages.at(-1).content[0].content}`)
+      : Response.json({ id: 'msg_1', type: 'message', role: 'assistant', model: 'claude-sonnet-5-5', stop_reason: 'tool_use', stop_sequence: null, usage: { input_tokens: 10, output_tokens: 5 },
+          content: [{ type: 'tool_use', id: 'toolu_1', name: 'add_event', input: { title: 'Tandläkaren', date: '2026-12-15', start_time: '15:00', end_time: '', member_ids: [mayaId, 'nobody'] } }] }));
+  mayaId = maya.id;
+  assert.equal((await req('/api/calendars', 'POST', { kind: 'local', name: 'Familjen' })).status, 201);
+  const r = await req('/api/assistant', 'POST', { question: 'Lägg in tandläkaren för Maya på tisdag klockan tre' });
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  assert.match(r.json.answer, /Added "Tandläkaren"/);
+  const events = (await req('/api/events?from=2026-12-14&to=2026-12-17')).json;
+  const ev = events.find((e: any) => e.title === 'Tandläkaren');
+  assert.ok(ev, JSON.stringify(events));
+  assert.equal(new Date(ev.start).toISOString(), '2026-12-15T14:00:00.000Z');
+  assert.equal(new Date(ev.end).toISOString(), '2026-12-15T15:00:00.000Z');
+  assert.deepEqual(ev.memberIds, [maya.id]);
+});
+
+test('event times: all day ends the next day; an end before the start becomes an hour', async () => {
+  const { eventTimes } = await import('../src/assistant-tools.ts');
+  assert.deepEqual(eventTimes('2026-12-31', '', '', 'Europe/Stockholm'), { start: '2026-12-31', end: '2027-01-01', allDay: true });
+  assert.deepEqual(eventTimes('2026-12-15', '9:30', '9:00', 'Europe/Stockholm'), { start: '2026-12-15T08:30:00.000Z', end: '2026-12-15T09:30:00.000Z', allDay: false });
+  assert.equal(eventTimes('tisdag', '15:00', '', 'Europe/Stockholm'), null);
 });

@@ -39,6 +39,10 @@ export function systemPrompt(familyName: string, lang: Lang, name = DEFAULT_NAME
     '- Match what they say to the closest chore on their own list today. If you are not sure which chore, or who is speaking, ask first instead of guessing. Never tick a chore that nobody said was done, and never tick for someone else just because they were mentioned.',
     '- If the tool says it waits for a grown-up\'s OK, tell them a grown-up will check it.',
     '',
+    'Adding to the calendar:',
+    '- When someone asks you to put something on the calendar ("Bengt, lägg in tandläkaren på tisdag klockan tre"), add it with the add_event tool and then say back what, which day and what time, so they can hear it is right.',
+    '- If the day or time is unclear, ask first. "Three o\'clock" for an appointment means 15:00 unless they say morning. Only add what someone actually asked for.',
+    '',
     'Music (only when the sonos tool is available):',
     '- Play, pause, skip and change the volume when asked ("Bengt, spela musik i köket", "lite högre"). "A bit louder" is about +10. Use status first if you need the room or favorite names.',
     '- After a music change, answer in a few words. Never turn it up a lot at night or when someone asks for quiet.',
@@ -82,6 +86,9 @@ export function familyContext(opts: {
     const gone = members.filter((m) => away.has(m.id)).map((m) => m.name);
     return `home: ${home.join(', ') || 'nobody'}${gone.length ? `; away (at their other home or travelling): ${gone.join(', ')}` : ''}`;
   };
+  const days = Array.from({ length: 14 }, (_, i) => addDays(today, i));
+  const dayName = (d: string) => new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${d}T12:00:00Z`));
+  lines.push(`Upcoming dates: ${days.map((d) => `${dayName(d)} = ${d}`).join('; ')}.`);
   lines.push(`Today, ${homeList(opts.awayToday)}.`);
   lines.push(`Tomorrow, ${homeList(opts.awayTomorrow)}.`);
 

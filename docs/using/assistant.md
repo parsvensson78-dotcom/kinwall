@@ -21,6 +21,10 @@ It also answers general questions (animals, space, words, homework hints, jokes)
 
 "Hej Bengt, det är Signe, jag har bäddat sängen" ticks Signe's "Bädda sängen" off for today, just like a tap: a chore that needs a parent's OK waits for one, a chore with a checklist still needs its steps ticked on the screen, and a kid's own phone can only tick off that kid's chores. If it isn't sure who is speaking or which chore they mean, it asks first.
 
+## Adding to the calendar
+
+"Hej Bengt, lägg in tandläkaren för Maya på tisdag klockan tre" puts it on the family's default calendar (the one new events go to, such as your Google calendar) for 15:00 that Tuesday, for Maya, an hour long unless an end time is said; without a time it's all day. It says back what it added, so a misheard day is easy to spot. A screen that may not change the calendar says so instead.
+
 ## Music
 
 With [Sonos connected](../integrations/rest-api.md#sonos), it can play, pause and skip, change the volume and play a Sonos favorite: "Hej Bengt, spela Barnlåtar i köket", "lite högre", "pausa musiken". Without a room it uses the only room, or the one that's playing. By voice the volume goes up to 60 at most, so a shouted "max!" stays bearable; the Sonos app and the Music card go higher. It goes through the same limits as the Music card.
@@ -31,7 +35,17 @@ On a wall screen, open the assistant and turn on **Wake me with "Hej Bengt" on t
 
 While the wake word is on, the microphone stays on and the browser's speech service (Google's, in Chrome and Edge) hears what's said near the screen. Leave it off where that isn't OK; the button always works.
 
-Listening needs Chrome or Edge (Windows, Android). Other browsers get a box to type the question instead. The answer is read with the device's own voice: on Windows, add Swedish under **Settings → Time & language → Speech** for a Swedish voice.
+Listening needs Chrome or Edge (Windows, Android). Other browsers get a box to type the question instead.
+
+## Its voice
+
+The answer is read with one of the device's own voices. Under **Voice** in the assistant's window, pick one (a man's voice and the natural-sounding ones are listed first) and set **Voice pitch** to Light, Normal or Deep (the default: Bengt is a grown man). Each screen keeps its own choice.
+
+Which voices there are depends on the device:
+
+* **Edge** (Windows) has natural Swedish voices, such as Mattias, which sound the most like a real person.
+* **Windows** in Chrome: add Swedish under **Settings → Time & language → Speech → Add voices**.
+* **Android**: Chrome uses the phone's text-to-speech. Under **Settings → Accessibility → Text-to-speech output**, pick Google's engine, then the gear → **Install voice data → Swedish**, where some phones offer more than one voice.
 
 ## Turning it on
 

@@ -4,6 +4,7 @@
 // English (model-facing, like MCP's text: AGENTS.md).
 import type Anthropic from '@anthropic-ai/sdk';
 import { pickRoom, roomKey, type SonosFavorite, type SonosRoom } from './sonos.ts';
+import { zonedTimeToUtc } from './recurrence.ts';
 
 /** Kinwall's own API, called as the asking device. */
 export type ApiCall = (method: string, path: string, body?: unknown) => Promise<{ status: number; json: any }>;
@@ -44,6 +45,59 @@ export const SONOS: Anthropic.Beta.BetaTool = {
     additionalProperties: false,
   },
 };
+
+export const ADD_EVENT: Anthropic.Beta.BetaTool = {
+  name: 'add_event',
+  description:
+    "Put something on the family calendar. Use it when someone asks you to add, book or remember an appointment, activity or plan. date is YYYY-MM-DD (use the upcoming dates in the family information for words like \"on Tuesday\"). start_time and end_time are HH:MM in the family's time zone; leave start_time empty for an all-day event; without an end_time it lasts an hour. member_ids: who it is for, from the family information (empty: the whole family).",
+  input_schema: {
+    type: 'object',
+    properties: {
+      title: { type: 'string', description: 'Short, like the family would write it: "Tandläkaren", "Jack fotboll".' },
+      date: { type: 'string', description: 'YYYY-MM-DD' },
+      start_time: { type: 'string', description: 'HH:MM, or empty for all day.' },
+      end_time: { type: 'string', description: 'HH:MM, or empty.' },
+      member_ids: { type: 'array', items: { type: 'string' } },
+      location: { type: 'string', description: 'Where, or empty.' },
+    },
+    required: ['title', 'date'],
+  },
+};
+
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const TIME = /^([01]?\d|2[0-3]):[0-5]\d$/;
+
+/** The event's start and end for POST /api/events: UTC instants, or dates for an all-day event (end exclusive). */
+export function eventTimes(date: string, startTime: string, endTime: string, tz: string): { start: string; end: string; allDay: boolean } | null {
+  if (!DATE.test(date)) return null;
+  const [y, mo, d] = date.split('-').map(Number);
+  if (!startTime) {
+    const next = new Date(Date.UTC(y, mo - 1, d + 1)).toISOString().slice(0, 10);
+    return { start: date, end: next, allDay: true };
+  }
+  if (!TIME.test(startTime) || (endTime && !TIME.test(endTime))) return null;
+  const at = (hm: string) => { const [h, mi] = hm.split(':').map(Number); return zonedTimeToUtc({ y, mo: mo - 1, d, h, mi, s: 0 }, tz); };
+  const start = at(startTime);
+  let end = endTime ? at(endTime) : new Date(start.getTime() + 3600_000);
+  if (end <= start) end = new Date(start.getTime() + 3600_000);
+  return { start: start.toISOString(), end: end.toISOString(), allDay: false };
+}
+
+/** Adds an event to the family's default calendar; the answer Claude reads. */
+export async function addEvent(call: ApiCall, tz: string, input: unknown, memberIds: string[]): Promise<string> {
+  const i = (input ?? {}) as { title?: unknown; date?: unknown; start_time?: unknown; end_time?: unknown; member_ids?: unknown; location?: unknown };
+  const title = typeof i.title === 'string' ? i.title.trim().slice(0, 200) : '';
+  if (!title) return 'Error: the event needs a title.';
+  const times = eventTimes(typeof i.date === 'string' ? i.date : '', typeof i.start_time === 'string' ? i.start_time.trim() : '', typeof i.end_time === 'string' ? i.end_time.trim() : '', tz);
+  if (!times) return 'Error: the date must be YYYY-MM-DD and times HH:MM.';
+  const who = Array.isArray(i.member_ids) ? i.member_ids.filter((m): m is string => typeof m === 'string' && memberIds.includes(m)) : [];
+  const location = typeof i.location === 'string' && i.location.trim() ? i.location.trim().slice(0, 200) : undefined;
+  const res = await call('POST', '/api/events', { title, ...times, memberIds: who, ...(location ? { location } : {}) });
+  if (res.status === 201 || res.status === 200) return `Added "${title}" to the calendar on ${i.date}${times.allDay ? ' (all day)' : ` at ${i.start_time}`}.`;
+  if (res.status === 403) return 'Not added: this screen may not change the family calendar. A grown-up can add it on their phone.';
+  if (res.status === 502) return 'Not added: the calendar (Google) did not accept it right now. Try again later.';
+  return `Not added: ${typeof res.json?.error === 'string' ? res.json.error.replace(/[.]+$/, '') : 'the calendar said no'}.`;
+}
 
 /** Ticks a chore for today as `memberId`; the answer Claude reads. */
 export async function tickChore(call: ApiCall, today: string, input: unknown, memberIds: string[]): Promise<{ text: string; ticked?: { choreId: string; memberId: string; pending: boolean } }> {
