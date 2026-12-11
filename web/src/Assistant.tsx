@@ -8,7 +8,8 @@ import { useApp } from './AppContext.tsx'
 import Sheet from './Sheet.tsx'
 import { ApiError } from './apiError.ts'
 import { formatDate, lang, msg, t, tm, tn } from './i18n.ts'
-import { MicIcon, XIcon } from './icons.tsx'
+import { XIcon } from './icons.tsx'
+import { Panda } from './Panda.tsx'
 import { Segmented, Switch } from './a11y.tsx'
 import { Choose } from './PickField.tsx'
 import { speak, stopSpeaking } from './pluginSpeech.ts'
@@ -267,7 +268,7 @@ export default function Assistant() {
   return <>
     {!open && (
       <button type="button" className="assistant-fab" onClick={() => openPanel()} aria-label={t('Ask {name}', { name })}>
-        <MicIcon />
+        <Panda />
         <span className="assistant-fab-name" aria-hidden="true">{name}</span>
       </button>
     )}
@@ -284,10 +285,11 @@ export default function Assistant() {
             {phaseText && <p className="assistant-phase">{phaseText}</p>}
             {note && <p className="assistant-note" role="alert">{note}</p>}
           </div>
+          {!canHear && <div className="assistant-face"><Panda mood={phase} /></div>}
           {canHear && (
             <button type="button" className={`assistant-orb ${phase}`} onClick={() => (phase === 'listening' ? stopListening() : listen())}
               aria-label={phase === 'listening' ? t('Stop listening') : t('Talk to {name}', { name })} aria-pressed={phase === 'listening'}>
-              <MicIcon width={40} height={40} />
+              <Panda mood={phase} />
               <span className="assistant-orb-word">{phase === 'listening' ? t('Listening') : phase === 'thinking' ? t('Thinking') : phase === 'speaking' ? t('Talking') : t('Talk')}</span>
             </button>
           )}

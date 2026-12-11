@@ -4693,17 +4693,54 @@ html:root[data-cast] {
 .assistant-phase { margin: 0; color: var(--text-dim); text-align: center; }
 .assistant-note { margin: 0; color: var(--danger); text-align: center; font-weight: 600; }
 .assistant-orb {
-  align-self: center; flex: none; width: 116px; height: 116px; border-radius: 50%; border: 0;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
-  background: var(--accent-strong); color: #fff; font: inherit; font-weight: 700; box-shadow: var(--shadow);
+  align-self: center; flex: none; border: 0; padding: 8px 12px 4px; border-radius: 28px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  background: transparent; color: var(--text); font: inherit; font-weight: 700;
 }
-.assistant-orb.thinking, .assistant-orb.speaking { background: var(--accent); }
-.assistant-orb-word { font-size: 0.875rem; }
+.assistant-orb .panda { width: 150px; height: 150px; border-radius: 50%; background: var(--accent-soft); }
+.assistant-orb-word { font-size: 0.9375rem; padding: 6px 16px; border-radius: 999px; background: var(--accent-strong); color: #fff; }
+.assistant-orb.listening .assistant-orb-word { background: var(--danger); }
 @keyframes assistant-pulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 55%, transparent); } 100% { box-shadow: 0 0 0 26px transparent; } }
 @media (prefers-reduced-motion: no-preference) {
-  .assistant-orb.listening { animation: assistant-pulse 1.2s ease-out infinite; }
-  .assistant-orb.speaking { animation: assistant-pulse 2s ease-out infinite; }
+  .assistant-orb.listening .panda { animation: assistant-pulse 1.2s ease-out infinite; }
 }
+/* The panda face (Panda.tsx): the talk button in the panel and the face on the round button. */
+.panda { display: block; overflow: visible; }
+.panda :is(.panda-head, .panda-ear, .panda-eye, .panda-pupil, .panda-mouth, .panda-dots circle) { transform-box: fill-box; transform-origin: center; }
+.panda .panda-head { transform-origin: 50% 70%; }
+.panda-mouth { transform: scaleY(0); }
+.panda-dots { opacity: 0; }
+.panda-thinking .panda-dots { opacity: 1; }
+.panda-speaking .panda-smile { opacity: 0; }
+.panda-speaking .panda-mouth { transform: scaleY(1); }
+.panda-thinking .panda-pupil { transform: translate(1.5px, -2px); }
+.panda-listening .panda-ear { transform: scale(1.1); }
+@keyframes panda-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(0.1); } }
+@keyframes panda-bob { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-2px) rotate(-2deg); } }
+@keyframes panda-tilt { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(-3deg); } }
+@keyframes panda-ears { 0%, 100% { transform: scale(1.1) rotate(0); } 50% { transform: scale(1.1) rotate(-10deg); } }
+@keyframes panda-talk {
+  0% { transform: scaleY(0.25); } 12% { transform: scaleY(1); } 22% { transform: scaleY(0.45); } 34% { transform: scaleY(0.9); }
+  44% { transform: scaleY(0.2); } 58% { transform: scaleY(0.8); } 70% { transform: scaleY(0.35); } 84% { transform: scaleY(1); } 100% { transform: scaleY(0.25); }
+}
+@keyframes panda-dot { 0%, 100% { opacity: 0.25; transform: translateY(0); } 50% { opacity: 1; transform: translateY(-3px); } }
+@media (prefers-reduced-motion: no-preference) {
+  .panda-eye { animation: panda-blink 4.5s infinite; }
+  .panda-eye + .panda-eye { animation-delay: 0.04s; }
+  .panda-ready .panda-head, .panda-speaking .panda-head { animation: panda-bob 2.6s ease-in-out infinite; }
+  .panda-listening .panda-head { animation: panda-tilt 1.6s ease-in-out infinite; }
+  .panda-listening .panda-ear-l { animation: panda-ears 0.9s ease-in-out infinite; }
+  .panda-listening .panda-ear-r { animation: panda-ears 0.9s ease-in-out 0.45s infinite reverse; }
+  .panda-thinking .panda-head { transform: rotate(4deg); transition: transform 0.3s; }
+  .panda-thinking .panda-dots circle { animation: panda-dot 1.2s ease-in-out infinite; }
+  .panda-thinking .panda-dots circle:nth-child(2) { animation-delay: 0.2s; }
+  .panda-thinking .panda-dots circle:nth-child(3) { animation-delay: 0.4s; }
+  .panda-speaking .panda-mouth { animation: panda-talk 0.9s linear infinite; }
+}
+.assistant-face { align-self: center; flex: none; display: flex; flex-direction: column; align-items: center; gap: 6px; color: var(--text); }
+.assistant-face .panda { width: 150px; height: 150px; }
+.assistant-fab .panda { width: 40px; height: 40px; margin-left: -8px; }
+.assistant-fab { padding-left: 14px; }
 .assistant-type { display: flex; gap: 8px; }
 .assistant-type .field { flex: 1; min-width: 0; min-height: 44px; }
 .assistant-type .btn { flex: none; }

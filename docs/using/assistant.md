@@ -1,6 +1,8 @@
 # Voice assistant
 
-Kinwall can have a voice assistant on every screen: a microphone button bottom left. Tap it (or say the wake word on a screen that listens for it), ask a question out loud, and the answer is shown and read aloud. It's called **Bengt** unless the host names it something else.
+Kinwall can have a voice assistant on every screen: a round button with a panda's face, bottom left. Tap it (or say the wake word on a screen that listens for it), ask a question out loud, and the answer is shown and read aloud.
+
+The panda is the assistant's face. Tap it to talk. It blinks while it waits, perks up its ears while it listens, looks up with little thinking dots while it thinks, and moves its mouth while it talks. On a device set to reduce motion it holds still. It's called **Bengt** unless the host names it something else.
 
 It runs on [Claude](https://www.anthropic.com/claude) from Anthropic, and it's **off until the host adds an Anthropic API key** (see [Turning it on](#turning-it-on)). The family pays Anthropic for each question; there's a daily cap so it can't run away.
 
