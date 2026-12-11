@@ -3,8 +3,8 @@
 // Off until the host sets ANTHROPIC_API_KEY; the family pays Anthropic per question, so there is a
 // daily cap (ASSISTANT_DAILY_LIMIT, default 100) and a per-minute one.
 //
-// What Claude sees: the household's first names, who is home today and tomorrow, today's and
-// tomorrow's events (title, time, who, place; never notes), chores, meals, birthdays, open to-dos
+// What Claude sees: the household's first names, who is home today and the week ahead, the week's
+// events (title, time, who, place; never notes), chores, meals, birthdays, open to-dos
 // due soon and the weather - the same things the Board shows on the wall. Never health data,
 // medications, journals, contacts or anything else. Questions and answers are not stored or logged.
 import Anthropic from '@anthropic-ai/sdk';
@@ -16,7 +16,7 @@ import { ErrorSchema } from '../schemas.ts';
 import { readSettings } from './settings.ts';
 import { todayInTz } from './members.ts';
 import { addDays } from './snapshot.ts';
-import { DEFAULT_NAME, DEFAULT_WAKE_WORDS, familyContext, nameWakeWords, spokenText, systemPrompt, type Board } from '../assistant-prompt.ts';
+import { DEFAULT_NAME, DEFAULT_WAKE_WORDS, familyContext, nameWakeWords, WEEK_AHEAD, spokenText, systemPrompt, type Board } from '../assistant-prompt.ts';
 import { ADD_EVENT, COMPLETE_CHORE, SONOS, addEvent, runSonos, tickChore, type ApiCall } from '../assistant-tools.ts';
 import { sonosState } from '../sonos.ts';
 import { loadAway } from '../away.ts';
@@ -102,7 +102,7 @@ export function createAssistantRoutes(call: AppCaller) {
       method: 'post',
       path: '/api/assistant',
       tags: ['Assistant'],
-      summary: "Ask the voice assistant a question. Claude answers in the family's language, short and child-friendly, knowing today's and tomorrow's calendar, chores, meals, who is home and the weather. Neither the question nor the answer is stored.",
+      summary: "Ask the voice assistant a question. Claude answers in the family's language, short and child-friendly, knowing the calendar, meals, who is home and the weather for today and the next seven days, and today's chores. Neither the question nor the answer is stored.",
       security: [{ Bearer: [] }],
       request: { body: { content: { 'application/json': { schema: AssistantAskSchema } }, required: true } },
       responses: {
@@ -126,18 +126,16 @@ export function createAssistantRoutes(call: AppCaller) {
       if (!(await checkRate(db, 'assistant-minute', PER_MINUTE, 60_000))) return c.json({ error: t('Lots of questions right now. Try again in a minute.') }, 429);
       if (!(await checkRate(db, `assistant-day:${today}`, dailyLimit(env), 24 * 60 * 60 * 1000))) return c.json({ error: t("That's all the questions for today. Try again tomorrow!") }, 429);
 
-      const tomorrow = addDays(today, 1);
       const auth = c.req.header('Authorization') ?? '';
       const [membersRes, away, board] = await Promise.all([
         db.prepare('SELECT id, name, grown_up FROM members ORDER BY sort, created_at').all<{ id: string; name: string; grown_up: number }>(),
-        loadAway(db, today, tomorrow),
-        call(env, auth, lang, 'GET', '/api/board?days=2').then((r) => (r.status === 200 ? (r.json as Board) : null)).catch(() => null),
+        loadAway(db, today, addDays(today, WEEK_AHEAD)),
+        call(env, auth, lang, 'GET', `/api/board?days=${WEEK_AHEAD + 1}`).then((r) => (r.status === 200 ? (r.json as Board) : null)).catch(() => null),
       ]);
       const members = membersRes.results.map((m) => ({ id: m.id, name: m.name, grownUp: !!m.grown_up }));
       const context = familyContext({
         now, tz, lang, today, members, board,
-        awayToday: new Set(members.filter((m) => away.isAway(m.id, today)).map((m) => m.id)),
-        awayTomorrow: new Set(members.filter((m) => away.isAway(m.id, tomorrow)).map((m) => m.id)),
+        awayOn: (date) => new Set(members.filter((m) => away.isAway(m.id, date)).map((m) => m.id)),
       });
 
       const turns = history.slice(-MAX_TURNS);

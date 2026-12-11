@@ -29,7 +29,7 @@ export function systemPrompt(familyName: string, lang: Lang, name = DEFAULT_NAME
     '- Write plain spoken language only: no markdown, lists, headings, emoji, links or abbreviations. Say times and numbers the way people say them.',
     '- Be warm, friendly and encouraging, with a playful sense of humor: a silly joke, a funny comparison, a bit of fun. Use simple words a child understands.',
     '- When a child tells you they did something (a chore, homework, something brave or kind), celebrate it big and with humor, e.g. call them the best in the world, award them an imaginary gold star or medal, or say the dog will be jealous. Vary it every time so it never sounds the same.',
-    '- Questions about today, tomorrow, the calendar, chores, food, birthdays, who is home or the weather: answer from the family information in the message. Never invent events, chores or plans. If the answer is not there, say so kindly.',
+    '- Questions about today, tomorrow, the coming week, the calendar, chores, food, birthdays, who is home or the weather: answer from the family information in the message. Never invent events, chores or plans. If the answer is not there (for example further ahead than a week), say so kindly.',
     '- General questions (animals, space, how things work, words, math, fun facts, jokes, riddles): answer them. For homework, help the child understand and give hints, rather than only handing over the answer.',
     '- If you are not sure about a fact, say so rather than guessing.',
     '- The speech recognition sometimes mishears. If a question makes no sense, ask them to say it again.',
@@ -60,6 +60,9 @@ export function systemPrompt(familyName: string, lang: Lang, name = DEFAULT_NAME
 const fmtTime = (iso: string, tz: string, lang: Lang) =>
   new Intl.DateTimeFormat(lang === 'en' ? 'en-GB' : lang, { hour: '2-digit', minute: '2-digit', timeZone: tz }).format(new Date(iso));
 
+/** How many days after today the family information covers. */
+export const WEEK_AHEAD = 7;
+
 /** What the family's day looks like, as compact text for the model. Pure: tested on its own. */
 export function familyContext(opts: {
   now: Date;
@@ -67,8 +70,8 @@ export function familyContext(opts: {
   lang: Lang;
   today: string;
   members: { id: string; name: string; grownUp: boolean }[];
-  awayToday: Set<string>;
-  awayTomorrow: Set<string>;
+  /** Who is away on a date, for today and the week ahead. */
+  awayOn: (date: string) => Set<string>;
   board: Board | null;
 }): string {
   const { now, tz, lang, today, members, board } = opts;
@@ -89,8 +92,10 @@ export function familyContext(opts: {
   const days = Array.from({ length: 14 }, (_, i) => addDays(today, i));
   const dayName = (d: string) => new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${d}T12:00:00Z`));
   lines.push(`Upcoming dates: ${days.map((d) => `${dayName(d)} = ${d}`).join('; ')}.`);
-  lines.push(`Today, ${homeList(opts.awayToday)}.`);
-  lines.push(`Tomorrow, ${homeList(opts.awayTomorrow)}.`);
+  // Today plus the next seven days, so "what are we doing on Thursday?" has an answer.
+  const week = days.slice(0, WEEK_AHEAD + 1);
+  const label = (d: string) => (d === today ? 'Today' : d === tomorrow ? 'Tomorrow' : dayName(d));
+  for (const d of week) lines.push(`${label(d)}, ${homeList(opts.awayOn(d))}.`);
 
   if (!board) return lines.join('\n');
 
@@ -98,18 +103,18 @@ export function familyContext(opts: {
   if (w) {
     const unit = w.unit === 'celsius' ? '°C' : '°F';
     if (w.now) lines.push(`Weather now in ${w.location}: ${w.now.text}, ${Math.round(w.now.temp)}${unit}${w.now.rainChance != null ? `, ${w.now.rainChance}% chance of rain` : ''}.`);
-    for (const d of w.days.filter((d) => d.date === today || d.date === tomorrow)) {
-      lines.push(`Weather ${d.date === today ? 'today' : 'tomorrow'}: ${d.text}, high ${Math.round(d.high)}${unit}, low ${Math.round(d.low)}${unit}${d.rainChance != null ? `, ${d.rainChance}% chance of rain` : ''}.`);
+    for (const d of w.days.filter((d) => week.includes(d.date))) {
+      lines.push(`Weather ${d.date === today ? 'today' : d.date === tomorrow ? 'tomorrow' : dayName(d.date)}: ${d.text}, high ${Math.round(d.high)}${unit}, low ${Math.round(d.low)}${unit}${d.rainChance != null ? `, ${d.rainChance}% chance of rain` : ''}.`);
     }
   }
 
-  for (const [day, label] of [[today, 'Today'], [tomorrow, 'Tomorrow']] as const) {
+  for (const day of week) {
     const events = board.events.filter((e) => e.date === day);
     if (!events.length) {
-      lines.push(`${label}'s calendar: nothing planned.`);
+      lines.push(`${label(day)}'s calendar: nothing planned.`);
       continue;
     }
-    lines.push(`${label}'s calendar:`);
+    lines.push(`${label(day)}'s calendar:`);
     for (const e of events) {
       const people = e.memberIds.map((id) => name(id)).filter(Boolean).join(', ');
       const when = e.allDay ? 'all day' : `${fmtTime(e.start, tz, lang)}–${fmtTime(e.end, tz, lang)}`;
@@ -132,18 +137,18 @@ export function familyContext(opts: {
     lines.push(`Schoolwork today: ${board.schoolwork.map((s) => `${s.name ?? 'Anyone'} ${s.total - s.remaining} of ${s.total} done`).join('; ')}.`);
   }
 
-  const meals = board.meals.filter((m) => m.date === today || m.date === tomorrow);
+  const meals = board.meals.filter((m) => week.includes(m.date));
   if (meals.length) {
-    lines.push(`Meals: ${meals.map((m) => `${m.date === today ? 'today' : 'tomorrow'} ${m.slot}: ${m.title}${m.plannedTime ? ` at ${m.plannedTime}` : ''}`).join('; ')}.`);
+    lines.push(`Meals: ${meals.map((m) => `${m.date === today ? 'today' : m.date === tomorrow ? 'tomorrow' : dayName(m.date)} ${m.slot}: ${m.title}${m.plannedTime ? ` at ${m.plannedTime}` : ''}`).join('; ')}.`);
   }
 
   if (board.birthdays.length) {
     lines.push(`Birthdays coming up: ${board.birthdays.map((b) => `${b.name} on ${b.date}${b.age != null ? ` (turns ${b.age})` : ''}`).join('; ')}.`);
   }
 
-  const items = board.items.filter((i) => i.dueDate && i.dueDate <= tomorrow).slice(0, 10);
+  const items = board.items.filter((i) => i.dueDate && i.dueDate <= week[week.length - 1]).slice(0, 10);
   if (items.length) {
-    lines.push(`To-dos due soon: ${items.map((i) => `${i.title}${i.memberId ? ` (${name(i.memberId) ?? ''})` : ''}${i.overdue ? ', overdue' : i.dueDate === today ? ', today' : ', tomorrow'}`).join('; ')}.`);
+    lines.push(`To-dos due soon: ${items.map((i) => `${i.title}${i.memberId ? ` (${name(i.memberId) ?? ''})` : ''}${i.overdue ? ', overdue' : `, ${label(i.dueDate!).toLowerCase()}`}`).join('; ')}.`);
   }
   return lines.join('\n');
 }

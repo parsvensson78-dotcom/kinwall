@@ -6,11 +6,11 @@ It runs on [Claude](https://www.anthropic.com/claude) from Anthropic, and it's *
 
 ## What it knows
 
-Each question goes to Claude with what the wall already shows for today and tomorrow:
+Each question goes to Claude with what the wall knows for today and the next seven days, so "what are we doing on Thursday?" works too:
 
 * who's in the family, and who is home or away (including [every-other-week](away.md) schedules),
 * the calendar's events (title, time, who and where; never an event's notes),
-* chores, schoolwork and late chores, meals, birthdays, to-dos due soon,
+* today's chores, schoolwork and late chores, the week's meals, birthdays, to-dos due this week,
 * the weather.
 
 It never sees health data, medications, journals, contacts or photos. Questions and answers aren't stored, and the server doesn't log them.

@@ -64,6 +64,10 @@ test("asks Claude with the family's day and answers in plain speakable text", as
   const awayRes = await req('/api/away', 'POST', { ...draft, token: preview.json.token });
   assert.ok(awayRes.status < 300, JSON.stringify(awayRes.json));
   assert.equal((await req('/api/chores', 'POST', { title: 'Borsta tänderna', emoji: '🪥', memberId: maya.id, dueDate: '2026-12-11' })).status, 201);
+  // Something next Thursday: the whole week ahead is in the context, not just today and tomorrow.
+  assert.equal((await req('/api/calendars', 'POST', { kind: 'local', name: 'Familjen' })).status, 201);
+  const ev = await req('/api/events', 'POST', { title: 'Luciafirande', start: '2026-12-17T13:00:00Z', end: '2026-12-17T14:00:00Z', allDay: false });
+  assert.equal(ev.status, 201, JSON.stringify(ev.json));
   assert.deepEqual((await req('/api/assistant')).json, { enabled: true, left: 100, name: 'Bengt', wakeWords: ['Hej Bengt', 'Hej Bengan'] });
 
   const r = await req('/api/assistant', 'POST', { question: 'Vad ska jag göra idag?', history: [{ role: 'assistant', text: 'Hej!' }, { role: 'user', text: 'Hej' }, { role: 'assistant', text: 'Hej, vad vill du veta?' }] });
@@ -88,6 +92,10 @@ test("asks Claude with the family's day and answers in plain speakable text", as
   assert.match(last, /Borsta tänderna/);
   assert.match(last, /Tuesday 15 December = 2026-12-15/);
   assert.match(last, /Today, home: Maya, Alex; away \(at their other home or travelling\): Leo/);
+  assert.match(last, /Sunday 13 December, home: Maya, Leo, Alex\./);
+  assert.match(last, /Thursday 17 December's calendar:\n- 14:00–15:00: Luciafirande/);
+  assert.match(last, /Friday 18 December's calendar: nothing planned\./);
+  assert.doesNotMatch(last, /Saturday 19 December's calendar/, 'a week ahead, not more');
   assert.equal((await req('/api/assistant')).json.left, 99);
 });
 
