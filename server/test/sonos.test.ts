@@ -298,16 +298,23 @@ test('disconnecting forgets the sign-in', async () => {
 
 test('rooms are found by name the way people say them (for voice)', async () => {
   const room = (name: string, speakers: string[] = [name]): SonosRoom => ({ id: name, name, playback: 'idle', volume: 10, muted: false, fixedVolume: false, speakers, track: null });
-  const rooms = [room('Köket'), room('Vardagsrum', ['Vardagsrum', 'Sub']), room('Sovrum Jack')];
+  const rooms = [room('Köket'), room('Vardagsrum', ['Vardagsrum', 'Sub']), room('Sovrum Leo')];
   assert.equal(roomKey('I köket'), 'koket');
   assert.equal(pickRoom(rooms, 'köket')?.name, 'Köket');
   assert.equal(pickRoom(rooms, 'i köket')?.name, 'Köket');
   assert.equal(pickRoom(rooms, 'KOKET')?.name, 'Köket');
   assert.equal(pickRoom(rooms, 'vardagsrummet')?.name, 'Vardagsrum');
   assert.equal(pickRoom(rooms, 'sub')?.name, 'Vardagsrum');
-  assert.equal(pickRoom(rooms, 'sovrum')?.name, 'Sovrum Jack');
+  assert.equal(pickRoom(rooms, 'sovrum')?.name, 'Sovrum Leo');
   assert.equal(pickRoom(rooms, 'garaget'), null);
   assert.equal(pickRoom(rooms, ''), null);
+  // Grouped rooms are named after the group ("Kök + 1"): "köket" still finds it.
+  const grouped = [room('Kök + 1', ['Kök', 'Kök 2']), room('Sovrum'), room('Våning 3')];
+  assert.equal(pickRoom(grouped, 'köket')?.name, 'Kök + 1');
+  assert.equal(pickRoom(grouped, 'i köket')?.name, 'Kök + 1');
+  assert.equal(pickRoom(grouped, 'Kök + 1')?.name, 'Kök + 1');
+  assert.equal(pickRoom(grouped, 'våning tre')?.name, 'Våning 3');
+  assert.equal(pickRoom(grouped, 'garaget'), null);
 
   // The same functions serve server-side callers such as a voice assistant.
   const t = makeApp();

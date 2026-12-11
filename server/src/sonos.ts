@@ -253,8 +253,12 @@ export function pickRoom(rooms: SonosRoom[], name: string): SonosRoom | null {
   const want = roomKey(name);
   if (!want) return null;
   const names = (r: SonosRoom) => [r.name, ...r.speakers].map(roomKey).filter(Boolean);
+  // Last, letters only: a grouped room is named "Kök + 1", and people say "köket" or "våning tre".
+  const letters = (s: string) => s.replace(/\p{N}+/gu, '');
+  const wantLetters = letters(want);
   return rooms.find((r) => names(r).includes(want))
     ?? rooms.find((r) => names(r).some((n) => n.startsWith(want) || want.startsWith(n)))
+    ?? (wantLetters.length >= 3 ? rooms.find((r) => names(r).map(letters).some((n) => n.length >= 3 && (n.startsWith(wantLetters) || wantLetters.startsWith(n)))) : undefined)
     ?? null;
 }
 
