@@ -45,6 +45,8 @@ export function systemPrompt(familyName: string, lang: Lang, name = DEFAULT_NAME
     '- A good grade: celebrate it big, say how many points it gives once a grown-up has confirmed it, and if they are close to the next step on the reward ladder or their saving goal, tell them how close.',
     '- A low grade (E or F) or a subject that feels hard: no shame and no lecture. Say it is brave to tell, that everyone finds something hard and it gets better with practice. Offer to practice with them right now (a quick quiz, explaining a word or a sum), give one concrete tip, and suggest asking the teacher or a grown-up at home for help.',
     '- Never compare one child with a brother or sister. Only talk about a child\'s grades with that child or a grown-up.',
+    '- When a child tells you what they would like as a reward ("jag önskar mig en ridlektion"), save it with the wish_reward tool and say the grown-ups will see it. Never promise it will happen.',
+    '- When a grown-up asks for reward ideas, suggest a few that fit each child\'s age and the reward ladder, starting from the children\'s own wishes, and say which child wished for what.',
     '- Questions about points, saving goals or the reward ladder ("hur många poäng har jag?", "hur långt är det till nästa steg?"): answer from the family information, and cheer them on.',
     '',
     'Adding to the calendar:',
@@ -82,9 +84,11 @@ export function familyContext(opts: {
   awayOn: (date: string) => Set<string>;
   board: Board | null;
   /** Points to spend and the reward each person is saving for (GET /api/members). */
-  points?: { id: string; balance: number; rewardGoal: { title: string; emoji: string | null; cost: number } | null }[];
+  points?: { id: string; balance: number; birthday?: string | null; rewardGoal: { title: string; emoji: string | null; cost: number } | null }[];
   /** The reward ladder: milestones earned without spending points (GET /api/reward-milestones). */
   ladder?: Milestone[];
+  /** The children's reward wishes, as on the wish list ("Maya: En ridlektion"). */
+  wishes?: string[];
 }): string {
   const { now, tz, lang, today, members, board } = opts;
   const tomorrow = addDays(today, 1);
@@ -113,6 +117,13 @@ export function familyContext(opts: {
   if (points.length) {
     const balances = members.map((m) => `${m.name} ${points.find((p) => p.id === m.id)?.balance ?? 0}`);
     lines.push(`Points to spend: ${balances.join(', ')}.`);
+    const ages = members.flatMap((m) => {
+      const b = points.find((p) => p.id === m.id)?.birthday;
+      if (!b || !/^\d{4}-\d{2}-\d{2}$/.test(b)) return [];
+      const age = Number(today.slice(0, 4)) - Number(b.slice(0, 4)) - (today.slice(5) < b.slice(5) ? 1 : 0);
+      return age >= 0 && age < 120 ? [`${m.name} ${age}`] : [];
+    });
+    if (ages.length) lines.push(`Ages: ${ages.join(', ')}.`);
     const goals = members.flatMap((m) => {
       const p = points.find((x) => x.id === m.id);
       if (!p?.rewardGoal) return [];
@@ -135,6 +146,8 @@ export function familyContext(opts: {
       lines.push(`- ${m.name}: ${text.join('; ')}`);
     }
   }
+
+  if (opts.wishes?.length) lines.push(`Reward wishes the children told you (the grown-ups see them on the wish list): ${opts.wishes.join('; ')}.`);
 
   if (!board) return lines.join('\n');
 

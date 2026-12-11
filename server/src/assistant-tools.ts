@@ -233,3 +233,42 @@ export async function reportGrade(
     ticked: { choreId, memberId: i.member_id, pending },
   };
 }
+
+export const WISH_REWARD: Anthropic.Beta.BetaTool = {
+  name: 'wish_reward',
+  description:
+    "Put a child's own reward idea on the family's reward wish list, for the grown-ups to see and maybe add as a reward. Use it when a child says what they would like to earn or wish for as a reward, and you know who they are. idea: short, in their words (\"En ridlektion\", \"Bio med pappa\").",
+  input_schema: {
+    type: 'object',
+    properties: {
+      member_id: { type: 'string', description: 'The id of the child, from the family information.' },
+      idea: { type: 'string', description: 'The wish, short.' },
+    },
+    required: ['member_id', 'idea'],
+    additionalProperties: false,
+  },
+  strict: true,
+};
+
+/** The family's reward wish list (a to-do list named `listName`), made the first time a wish comes. */
+export async function wishList(api: ApiCall, listName: string, create: boolean): Promise<string | null> {
+  const lists = await api('GET', '/api/lists');
+  const found = lists.status === 200 ? (lists.json as { id: string; name: string }[]).find((l) => l.name === listName) : undefined;
+  if (found || !create) return found?.id ?? null;
+  const made = await api('POST', '/api/lists', { name: listName, kind: 'todo', emoji: '🎁' });
+  return made.status === 201 || made.status === 200 ? (made.json.id as string) : null;
+}
+
+/** Adds a child's wish ("Maya: En ridlektion") to the wish list, once; the answer Claude reads. */
+export async function wishReward(api: ApiCall, input: unknown, members: { id: string; name: string }[], listName: string): Promise<string> {
+  const i = (input ?? {}) as { member_id?: unknown; idea?: unknown };
+  const who = members.find((m) => m.id === i.member_id);
+  if (!who) return 'Error: no such person.';
+  const idea = typeof i.idea === 'string' ? i.idea.trim().replace(/[.!]+$/, '').slice(0, 200) : '';
+  if (!idea) return 'Error: what is the wish?';
+  const listId = await wishList(api, listName, true);
+  if (!listId) return 'Not saved: the wish list could not be made (lists may be turned off). Tell them to tell a grown-up instead.';
+  const res = await api('POST', `/api/lists/${encodeURIComponent(listId)}/items?skipExisting=1`, { title: `${who.name}: ${idea}`, forMemberIds: [who.id] });
+  if (res.status !== 201 && res.status !== 200) return 'Not saved: something went wrong. Tell them to tell a grown-up instead.';
+  return `Saved on the reward wish list for the grown-ups: "${idea}". Tell them the grown-ups will see it and decide; no promises.`;
+}

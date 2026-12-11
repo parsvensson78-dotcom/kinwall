@@ -83,7 +83,7 @@ test("asks Claude with the family's day and answers in plain speakable text", as
   assert.match(body.system, /Always answer in Swedish/);
   assert.match(body.system, /Our Family/);
   assert.match(body.system, /Your name is Bengt/);
-  assert.deepEqual(body.tools.map((x: any) => x.name), ['complete_chore', 'add_event', 'report_grade']);
+  assert.deepEqual(body.tools.map((x: any) => x.name), ['complete_chore', 'add_event', 'report_grade', 'wish_reward']);
   // History starts with a question, then the new question carries the family's day.
   assert.deepEqual(body.messages.map((m: any) => m.role), ['user', 'assistant', 'user']);
   const last = body.messages.at(-1).content as string;
@@ -197,7 +197,7 @@ test('without Sonos connected, Bengt gets no music tool', async (t) => {
   t.after(() => { mock.restoreAll(); mock.timers.reset(); });
   const { req, sent } = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake' });
   await req('/api/assistant', 'POST', { question: 'Spela musik' });
-  assert.deepEqual(sent[0].body.tools.map((x: any) => x.name), ['complete_chore', 'add_event', 'report_grade']);
+  assert.deepEqual(sent[0].body.tools.map((x: any) => x.name), ['complete_chore', 'add_event', 'report_grade', 'wish_reward']);
 });
 
 test('"Lägg in tandläkaren på tisdag klockan tre": Bengt puts it on the family calendar at 15:00 Stockholm time', async (t) => {
@@ -263,8 +263,31 @@ test("Bengt knows each kid's points, what they save for and how far to the next 
   const step = await req('/api/reward-milestones', 'POST', { title: 'Silversteget', emoji: '🥈', reward: 'Bio med en förälder', metric: 'points', target: 200, memberIds: [maya.id] });
   assert.equal(step.status, 201, JSON.stringify(step.json));
   assert.equal((await req('/api/points/awards', 'POST', { memberId: maya.id, points: 30, note: 'Hjälpte till' })).status, 201);
+  assert.equal((await req(`/api/members/${maya.id}`, 'PATCH', { birthday: '2017-03-01' })).status, 200);
   await req('/api/assistant', 'POST', { question: 'Hur många poäng har jag?' });
   const last = sent[0].body.messages.at(-1).content as string;
   assert.match(last, /Points to spend: Maya 30, Leo 0, Alex 0\./);
+  assert.match(last, /Ages: Maya 9\./);
   assert.match(last, /Reward ladder[^\n]*\n- Maya: 🥈 Silversteget \(Bio med en förälder\): 30 of 200 points, 170 to go/);
+});
+
+test('"Jag önskar mig en ridlektion": a wish goes on the family\'s reward wish list, once, and Bengt knows the wishes', async (t) => {
+  t.after(() => { mock.restoreAll(); mock.timers.reset(); });
+  let mayaId = '';
+  const { req, sent, maya } = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake' }, (s) =>
+    s.body.messages.at(-1).content[0]?.type === 'tool_result'
+      ? claude(String(s.body.messages.at(-1).content[0].content))
+      : Response.json({ id: 'msg_1', type: 'message', role: 'assistant', model: 'claude-sonnet-5-5', stop_reason: 'tool_use', stop_sequence: null, usage: { input_tokens: 10, output_tokens: 5 },
+          content: [{ type: 'tool_use', id: 'toolu_1', name: 'wish_reward', input: { member_id: mayaId, idea: 'En ridlektion' } }] }));
+  mayaId = maya.id;
+  const r = await req('/api/assistant', 'POST', { question: 'Det är Maya, jag önskar mig en ridlektion som belöning' });
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  assert.match(r.json.answer, /wish list/);
+  await req('/api/assistant', 'POST', { question: 'Det är Maya, jag önskar mig en ridlektion' });
+  const lists = (await req('/api/lists')).json as any[];
+  const wishes = lists.filter((l) => l.name === 'Belöningsönskningar');
+  assert.equal(wishes.length, 1, JSON.stringify(lists.map((l) => l.name)));
+  const items = (await req(`/api/lists/${wishes[0].id}?suggestions=false`)).json.items as any[];
+  assert.deepEqual(items.map((i) => [i.title, i.forMemberIds]), [['Maya: En ridlektion', [maya.id]]], 'the same wish twice is one item');
+  assert.match(sent.at(-2)!.body.messages.at(-1).content as string, /Reward wishes[^\n]*Maya: En ridlektion/);
 });

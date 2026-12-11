@@ -34,6 +34,10 @@ The grade shows up as a one-off chore for that kid, **🎓 Grade in English: B**
 
 An F gives no points and nothing is saved or shown on the wall. Instead it's kind about it, offers to practice right then (a quick quiz, a word or a sum explained), gives a tip, and suggests asking the teacher or a grown-up at home. It never compares brothers and sisters. Grades need the host's admin key (`ADMIN_API_KEY`), which a hosted or self-hosted Kinwall normally has.
 
+## Reward wishes
+
+Kids can tell it what they'd like to earn: "Hej Bengt, det är Signe, jag önskar mig en ridlektion". It goes on a to-do list called **Reward wishes** ("Signe: En ridlektion", for Signe), made the first time, which grown-ups see in Lists; the same wish twice is one item. It never promises anything. Ask it as a grown-up ("vad kan vi ha för belöningar?") and it suggests some that fit each kid's age (from their birthday in their profile) and the reward ladder, starting from the kids' own wishes. Tick a wish off or delete it once you've decided.
+
 ## Adding to the calendar
 
 "Hej Bengt, lägg in tandläkaren för Maya på tisdag klockan tre" puts it on the family's default calendar (the one new events go to, such as your Google calendar) for 15:00 that Tuesday, for Maya, an hour long unless an end time is said; without a time it's all day. It says back what it added, so a misheard day is easy to spot. A screen that may not change the calendar says so instead.

@@ -17,13 +17,13 @@ import { readSettings } from './settings.ts';
 import { todayInTz } from './members.ts';
 import { addDays } from './snapshot.ts';
 import { DEFAULT_NAME, DEFAULT_WAKE_WORDS, familyContext, nameWakeWords, WEEK_AHEAD, spokenText, systemPrompt, type Board } from '../assistant-prompt.ts';
-import { ADD_EVENT, COMPLETE_CHORE, REPORT_GRADE, SONOS, addEvent, reportGrade, runSonos, tickChore, type ApiCall } from '../assistant-tools.ts';
+import { ADD_EVENT, COMPLETE_CHORE, REPORT_GRADE, SONOS, WISH_REWARD, addEvent, reportGrade, runSonos, tickChore, wishList, wishReward, type ApiCall } from '../assistant-tools.ts';
 import { sonosState } from '../sonos.ts';
 import { loadAway } from '../away.ts';
 import type { Milestone } from '../milestones.ts';
 import { requestLang, words, type Lang } from '../i18n.ts';
 
-type MemberPoints = { id: string; balance: number; rewardGoal: { title: string; emoji: string | null; cost: number } | null };
+type MemberPoints = { id: string; balance: number; birthday: string | null; rewardGoal: { title: string; emoji: string | null; cost: number } | null };
 
 /** Calls Kinwall's own API as the asking device (the app wires this to app.request, like mcp.ts
  * does), so a tick goes through the same checks as a tap: whose device, parent's OK, due today. */
@@ -138,8 +138,16 @@ export function createAssistantRoutes(call: AppCaller) {
         call(env, auth, lang, 'GET', '/api/reward-milestones').then((r) => (r.status === 200 ? (r.json as Milestone[]) : [])).catch(() => []),
       ]);
       const members = membersRes.results.map((m) => ({ id: m.id, name: m.name, grownUp: !!m.grown_up }));
+      // The children's own reward ideas, told to Bengt earlier (a list the grown-ups also see in Lists).
+      const wishListName = t('Reward wishes');
+      const wishes = await (async () => {
+        const id = await wishList((method, path, body) => call(env, auth, lang, method, path, body), wishListName, false);
+        if (!id) return [];
+        const r = await call(env, auth, lang, 'GET', `/api/lists/${encodeURIComponent(id)}?suggestions=false`);
+        return r.status === 200 ? (r.json.items as { title: string; done: boolean }[]).filter((x) => !x.done).map((x) => x.title).slice(0, 30) : [];
+      })().catch(() => [] as string[]);
       const context = familyContext({
-        now, tz, lang, today, members, board, points, ladder,
+        now, tz, lang, today, members, board, points, ladder, wishes,
         awayOn: (date) => new Set(members.filter((m) => away.isAway(m.id, date)).map((m) => m.id)),
       });
 
@@ -154,7 +162,7 @@ export function createAssistantRoutes(call: AppCaller) {
       const ticked: { choreId: string; memberId: string; pending: boolean }[] = [];
       const api: ApiCall = (method, path, body) => call(env, auth, 'en', method, path, body);
       const music = (await sonosState(env).catch(() => 'off')) === 'ready';
-      const tools = music ? [COMPLETE_CHORE, ADD_EVENT, REPORT_GRADE, SONOS] : [COMPLETE_CHORE, ADD_EVENT, REPORT_GRADE];
+      const tools = [COMPLETE_CHORE, ADD_EVENT, REPORT_GRADE, WISH_REWARD, ...(music ? [SONOS] : [])];
       // Grades become a chore for a grown-up to confirm; wall screens can't add chores, so the server adds it.
       const admin: ApiCall | null = env.ADMIN_API_KEY ? (method, path, body) => call(env, 'Bearer ' + env.ADMIN_API_KEY, lang, method, path, body) : null;
       const gradeTitle = (subject: string, grade: string) => t('Grade in {subject}: {grade}', { subject, grade });
@@ -192,6 +200,8 @@ export function createAssistantRoutes(call: AppCaller) {
               const r = await reportGrade(api, admin, today, u.input, members.map((m) => m.id), gradeTitle);
               if (r.ticked) ticked.push(r.ticked);
               out = r.text;
+            } else if (u.name === 'wish_reward') {
+              out = await wishReward(admin ?? api, u.input, members, wishListName);
             } else if (u.name === 'add_event') out = await addEvent(api, tz, u.input, members.map((m) => m.id));
             else if (u.name === 'sonos' && music) out = await runSonos(api, u.input);
             results.push({ type: 'tool_result', tool_use_id: u.id, content: out, ...(out.startsWith('Error') ? { is_error: true } : {}) });
