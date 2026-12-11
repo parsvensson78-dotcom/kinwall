@@ -26,6 +26,12 @@ test('the card shows the next three still to come, soonest first, a cancelled on
   assert.equal(upcoming(list, NOW)[1].cancelled, true)
 })
 
+test("with a time to get there, only the ones there's still time to reach show", () => {
+  const list = [dep('584', '2026-12-11T11:34:00Z'), dep('584', '2026-12-11T11:36:00Z'), dep('584', '2026-12-11T12:05:00Z')]
+  assert.deepEqual(upcoming(list, NOW, 3, 5).map(d => d.at.slice(11, 16)), ['11:36', '12:05'])
+  assert.deepEqual(upcoming(list, NOW, 3, 0).map(d => d.at.slice(11, 16)), ['11:34', '11:36', '12:05'])
+})
+
 test("a stop's emoji is its only kind of departure, or a stop sign for a mix", () => {
   assert.equal(stopEmoji({ siteId: 1, name: 'x', departures: [dep('41', NOW.toString(), { mode: 'TRAIN' })] }), '🚆')
   assert.equal(stopEmoji({ siteId: 1, name: 'x', filters: [{ mode: 'BUS', line: '584', dir: 2 }] }), '🚌')

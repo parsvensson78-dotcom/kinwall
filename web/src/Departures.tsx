@@ -41,7 +41,7 @@ function When({ d, now }: { d: Departure; now: number }) {
 }
 
 function StopRow({ s, now, count }: { s: StopDepartures; now: number; count: number }) {
-  const list = upcoming(s.departures, now, count)
+  const list = upcoming(s.departures, now, count, s.walk ?? 0)
   const lines = showLines(list)
   const note = list.find(d => d.note)?.note
   return (

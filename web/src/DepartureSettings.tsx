@@ -4,11 +4,12 @@
 import { useEffect, useState } from 'react'
 import Sheet from './Sheet.tsx'
 import { CheckRow, announce } from './a11y.tsx'
+import { Choose } from './PickField.tsx'
 import { api, ApiError } from './api.ts'
 import { useApp } from './AppContext.tsx'
 import { useDialog } from './dialog.tsx'
 import { t, tn } from './i18n.ts'
-import { MAX_STOPS, modeEmoji, modeName, sameFilter, stopEmoji, type DepartureChoice, type DepartureStop, type StopMatch } from './departures.ts'
+import { MAX_STOPS, WALK_MINUTES, modeEmoji, modeName, sameFilter, stopEmoji, type DepartureChoice, type DepartureStop, type StopMatch } from './departures.ts'
 
 export default function DepartureRows() {
   const { parentDevice, toast } = useApp()
@@ -34,6 +35,7 @@ export default function DepartureRows() {
           <li key={`${s.siteId}:${i}`} className="dep-settings-stop">
             <span className="dep-emoji" aria-hidden="true">{stopEmoji(s)}</span>
             <span className="dep-settings-name">{s.name}</span>
+            {!!s.walk && <span className="chip chip-static" style={{ flex: "none" }}><span aria-hidden="true">🚶</span> {tn(s.walk, '{n} minute', '{n} minutes')}</span>}
             <button type="button" className="btn btn-secondary" onClick={() => setEditing({ index: i, stop: s })}>{t('Change')}</button>
             <button type="button" className="link-btn link-danger" onClick={() => remove(i)}>{t('Remove')}</button>
           </li>
@@ -59,6 +61,7 @@ function StopSheet({ stop, onClose, onSave }: { stop: DepartureStop | null; onCl
   const [site, setSite] = useState<{ siteId: number; name: string } | null>(stop && { siteId: stop.siteId, name: stop.name })
   const [name, setName] = useState(stop?.name ?? '')
   const [filters, setFilters] = useState(stop?.filters ?? [])
+  const [walk, setWalk] = useState(stop?.walk ?? 0)
   const [choices, setChoices] = useState<DepartureChoice[] | null>(null)
   const [q, setQ] = useState('')
   const [results, setResults] = useState<StopMatch[] | null>(null)
@@ -86,7 +89,7 @@ function StopSheet({ stop, onClose, onSave }: { stop: DepartureStop | null; onCl
   const submit = async () => {
     if (!site || !name.trim()) return
     setBusy(true)
-    try { await onSave({ siteId: site.siteId, name: name.trim(), filters }) } finally { setBusy(false) }
+    try { await onSave({ siteId: site.siteId, name: name.trim(), filters, walk }) } finally { setBusy(false) }
   }
 
   return (
@@ -110,6 +113,9 @@ function StopSheet({ stop, onClose, onSave }: { stop: DepartureStop | null; onCl
           <span className="settings-row-label">{t('Name on the screen')}</span>
           <input className="field" value={name} maxLength={80} onChange={e => setName(e.target.value)} />
         </label>
+        <Choose label={t('Time to get there')} value={walk} onChange={setWalk}
+          hint={t("Departures sooner than this aren't shown: nobody makes them.")}
+          options={WALK_MINUTES.map(n => ({ value: n, label: n === 0 ? t('Show all') : tn(n, '{n} minute', '{n} minutes'), emoji: n === 0 ? '🚏' : '🚶' }))} />
         {!stop && <button type="button" className="link-btn" style={{ alignSelf: 'flex-start' }} onClick={() => { setSite(null); setChoices(null) }}>{t('Pick another stop')}</button>}
         <div className="settings-row-label">{t('What to show')}</div>
         <p className="settings-row-sub">{filters.length ? tn(filters.length, '{n} picked.', '{n} picked.') : t('Nothing picked: everything that leaves here shows.')}</p>

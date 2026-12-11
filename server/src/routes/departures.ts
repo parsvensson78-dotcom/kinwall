@@ -19,6 +19,7 @@ const StopSchema = z.object({
   siteId: z.number().int().positive().describe("SL's site id"),
   name: z.string().trim().min(1).max(80).describe('How the family names the stop'),
   filters: z.array(FilterSchema).max(12).describe('What to show from it; empty shows everything'),
+  walk: z.number().int().min(0).max(60).optional().describe("Minutes it takes to get to the stop; departures sooner than that aren't shown"),
 }).openapi('DepartureStop');
 
 const DepartureSchema = z.object({
@@ -37,6 +38,7 @@ const DepartureSchema = z.object({
 const StopDeparturesSchema = z.object({
   siteId: z.number(),
   name: z.string(),
+  walk: z.number().describe('Minutes to get to the stop; departures sooner than that are left out'),
   departures: z.array(DepartureSchema),
   error: z.boolean().optional().describe("SL didn't answer just now"),
 }).openapi('StopDepartures');

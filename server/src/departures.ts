@@ -20,7 +20,8 @@ export type TransitMode = 'BUS' | 'TRAIN' | 'METRO' | 'TRAM' | 'SHIP' | 'FERRY' 
 /** One kind of departure to show from a stop: a mode and direction, and for buses and boats the line too
  * (trains and the metro keep their direction whatever the line number, e.g. 41, 42X, 43). */
 export type DepartureFilter = { mode: string; line: string | null; dir: number };
-export type DepartureStop = { siteId: number; name: string; filters: DepartureFilter[] };
+/** `walk`: minutes it takes to get to the stop; departures sooner than that aren't shown (nobody makes them). */
+export type DepartureStop = { siteId: number; name: string; filters: DepartureFilter[]; walk?: number };
 export type Departure = {
   line: string;
   mode: string;
@@ -37,7 +38,7 @@ export type Departure = {
   platform: string | null;
   note: string | null;
 };
-export type StopDepartures = { siteId: number; name: string; departures: Departure[]; error?: boolean };
+export type StopDepartures = { siteId: number; name: string; walk: number; departures: Departure[]; error?: boolean };
 /** A kind of departure seen at a stop now, for picking filters in Settings. */
 export type DepartureChoice = DepartureFilter & { lines: string[]; towards: string[] };
 
@@ -126,18 +127,19 @@ async function rawDepartures(siteId: number, now: number): Promise<SlDeparture[]
 
 /** The next departures from one stop that match its filters (all of them when it has none). */
 export async function stopDepartures(stop: DepartureStop, now = new Date()): Promise<StopDepartures> {
+  const walk = stop.walk ?? 0;
   try {
     const rows = await rawDepartures(stop.siteId, now.getTime());
     const departures = rows
       .filter((d) => !stop.filters.length || stop.filters.some((f) => sameFilter(f, filterFor(d.line?.transport_mode ?? 'BUS', d.line?.designation ?? '', d.direction_code ?? 0))))
       .map(shapeDeparture)
-      .filter((d): d is Departure => !!d && Date.parse(d.at) >= now.getTime() - 60_000)
+      .filter((d): d is Departure => !!d && Date.parse(d.at) >= now.getTime() + (walk ? walk * 60_000 : -60_000))
       .sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
       .slice(0, PER_STOP);
-    return { siteId: stop.siteId, name: stop.name, departures };
+    return { siteId: stop.siteId, name: stop.name, walk, departures };
   } catch (err) {
     console.warn('departures:', err instanceof Error ? err.message : err);
-    return { siteId: stop.siteId, name: stop.name, departures: [], error: true };
+    return { siteId: stop.siteId, name: stop.name, walk, departures: [], error: true };
   }
 }
 
@@ -209,7 +211,8 @@ export function departuresText(stops: StopDepartures[], tz: string, now = new Da
   return stops
     .map((s) => {
       if (s.error) return `${s.name}: the departures couldn't be fetched just now.`;
-      if (!s.departures.length) return `${s.name}: nothing leaves in the next two hours.`;
+      if (!s.departures.length) return `${s.name}: nothing leaves in the next two hours that there is time to reach.`;
+      const reach = s.walk ? ` (it takes ${s.walk} min to get there; only ones there is time to reach are listed)` : '';
       const lines = s.departures.map((d) => {
         const mins = Math.max(0, Math.round((Date.parse(d.at) - now.getTime()) / 60_000));
         const what = `${MODE_WORD[d.mode] ?? d.mode.toLowerCase()} ${d.line} to ${d.destination}`;
@@ -217,7 +220,7 @@ export function departuresText(stops: StopDepartures[], tz: string, now = new Da
         const late = d.late >= 2 ? `, ${d.late} min late` : '';
         return `- ${what}: ${time.format(new Date(d.at))} (in ${mins} min${late}${d.live ? ', live' : ', timetable'})${d.note ? ` Note: ${d.note}` : ''}`;
       });
-      return `${s.name}:\n${lines.join('\n')}`;
+      return `${s.name}${reach}:\n${lines.join('\n')}`;
     })
     .join('\n');
 }

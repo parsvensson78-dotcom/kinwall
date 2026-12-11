@@ -194,8 +194,8 @@ curl -X POST -H "Authorization: Bearer $KEY" -H 'Content-Type: application/json'
 
 The next departures from the family's stops in Stockholm county, from SL's open Transport API (no key). Every key may read them; picking stops is for admin keys and parent devices.
 
-* `GET /api/departures` returns one entry per stop, in order: `{ siteId, name, departures, error? }`. Each departure is `{ line, mode, destination, at, scheduled, live, late, cancelled, platform, note }`: `at` is when it leaves (UTC; SL's forecast when `live`), `scheduled` the timetable time, `late` minutes late, `note` SL's most important notice. `error: true` means SL didn't answer just now. Cached 30 seconds; poll no more often than that.
-* `GET /api/departures/stops` and `PUT /api/departures/stops` with up to four `{ siteId, name, filters }`, where each filter is `{ mode, line, dir }` (`line` is `null` for trains, metro and trams, which go by direction alone) and no filters shows everything.
+* `GET /api/departures` returns one entry per stop, in order: `{ siteId, name, walk, departures, error? }`, leaving out departures sooner than `walk` minutes. Each departure is `{ line, mode, destination, at, scheduled, live, late, cancelled, platform, note }`: `at` is when it leaves (UTC; SL's forecast when `live`), `scheduled` the timetable time, `late` minutes late, `note` SL's most important notice. `error: true` means SL didn't answer just now. Cached 30 seconds; poll no more often than that.
+* `GET /api/departures/stops` and `PUT /api/departures/stops` with up to four `{ siteId, name, filters, walk? }` (`walk`: 0–60 minutes to get to the stop), where each filter is `{ mode, line, dir }` (`line` is `null` for trains, metro and trams, which go by direction alone) and no filters shows everything.
 * `GET /api/departures/search?q=märsta` finds SL stops: `{ siteId, name, also }`.
 * `GET /api/departures/choices/{siteId}` lists what leaves a stop in the next two hours as filters, with `lines` and `towards`.
 

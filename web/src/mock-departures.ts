@@ -4,8 +4,8 @@
 import type { Departure, DepartureChoice, DepartureStop, StopDepartures, StopMatch } from './departures.ts'
 
 let stops: DepartureStop[] = [
-  { siteId: 1, name: 'Bus to the station', filters: [{ mode: 'BUS', line: '584', dir: 2 }] },
-  { siteId: 2, name: 'Train to the city', filters: [{ mode: 'TRAIN', line: null, dir: 1 }] },
+  { siteId: 1, name: 'Bus to the station', filters: [{ mode: 'BUS', line: '584', dir: 2 }], walk: 5 },
+  { siteId: 2, name: 'Train to the city', filters: [{ mode: 'TRAIN', line: null, dir: 1 }], walk: 10 },
 ]
 const SITES: StopMatch[] = [
   { siteId: 1, name: 'Maple Road', also: null },
@@ -35,7 +35,8 @@ function departuresFor(s: DepartureStop): StopDepartures {
   const all = s.siteId === 2
     ? [...timetable('41', 'TRAIN', 'City', 8, 30, 2), ...timetable('42X', 'TRAIN', 'Harbor', 23, 30)].sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
     : timetable('584', 'BUS', 'Central station', 9, 30)
-  return { siteId: s.siteId, name: s.name, departures: all }
+  const from = Date.now() + (s.walk ?? 0) * 60_000
+  return { siteId: s.siteId, name: s.name, walk: s.walk ?? 0, departures: all.filter(d => Date.parse(d.at) >= from) }
 }
 
 export async function mockDeparturesRequest(path: string, opts: RequestInit): Promise<unknown> {

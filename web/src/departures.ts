@@ -3,12 +3,13 @@
 import { msg, tm } from './i18n.ts'
 
 export type DepartureFilter = { mode: string; line: string | null; dir: number }
-export type DepartureStop = { siteId: number; name: string; filters: DepartureFilter[] }
+/** `walk`: minutes to get to the stop; departures sooner than that are left out. */
+export type DepartureStop = { siteId: number; name: string; filters: DepartureFilter[]; walk?: number }
 export type Departure = {
   line: string; mode: string; destination: string; at: string; scheduled: string
   live: boolean; late: number; cancelled: boolean; platform: string | null; note: string | null
 }
-export type StopDepartures = { siteId: number; name: string; departures: Departure[]; error?: boolean }
+export type StopDepartures = { siteId: number; name: string; walk?: number; departures: Departure[]; error?: boolean }
 export type DepartureChoice = DepartureFilter & { lines: string[]; towards: string[] }
 export type StopMatch = { siteId: number; name: string; also: string | null }
 
@@ -37,9 +38,14 @@ export function minutesUntil(at: string, now: number): number {
   return Math.max(0, Math.floor((Date.parse(at) - now) / 60_000))
 }
 
-/** The ones still to come, soonest first: a cancelled one stays (so nobody waits for it). */
-export function upcoming(departures: Departure[], now: number, n = SHOWN): Departure[] {
-  return departures.filter(d => Date.parse(d.at) > now - 30_000).sort((a, b) => Date.parse(a.at) - Date.parse(b.at)).slice(0, n)
+/** Choices for how long it takes to get to a stop, in minutes. */
+export const WALK_MINUTES = [0, 2, 3, 5, 7, 10, 12, 15, 20, 25, 30]
+
+/** The ones still to come that there's time to reach (`walk` minutes away), soonest first: a
+ * cancelled one stays (so nobody waits for it). */
+export function upcoming(departures: Departure[], now: number, n = SHOWN, walk = 0): Departure[] {
+  const from = walk > 0 ? now + walk * 60_000 : now - 30_000
+  return departures.filter(d => Date.parse(d.at) >= from).sort((a, b) => Date.parse(a.at) - Date.parse(b.at)).slice(0, n)
 }
 
 /** The stop's own emoji: its only kind of departure, or a stop sign when it mixes them. */

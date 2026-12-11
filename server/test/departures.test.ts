@@ -136,6 +136,21 @@ test("each stop shows only what was picked: the bus to Märsta, the trains towar
   });
 });
 
+test("departures sooner than it takes to get to the stop aren't shown", async () => {
+  const fake = fakeSl();
+  await withSl(fake, async () => {
+    const { send } = makeApp();
+    const stops = [{ ...STOPS[0], walk: 10 }, { ...STOPS[1], walk: 10 }];
+    assert.equal((await send('PUT', '/api/departures/stops', ADMIN_KEY, stops)).status, 200);
+    assert.equal((await send('GET', '/api/departures/stops')).body[0].walk, 10);
+    const r = await send('GET', '/api/departures');
+    assert.equal(r.body[0].walk, 10);
+    assert.equal(r.body[0].departures.length, 1); // the bus in 5 min is gone, the one in 35 stays
+    assert.deepEqual(r.body[1].departures.map((d: any) => d.line), ['42X', '41']); // the train in 8 min too
+    assert.equal((await send('PUT', '/api/departures/stops', ADMIN_KEY, [{ ...STOPS[0], walk: 61 }])).status, 400);
+  });
+});
+
 test('a wall screen reads departures but cannot pick stops', async () => {
   const fake = fakeSl();
   await withSl(fake, async () => {
@@ -189,15 +204,16 @@ test('choices group what leaves a stop by line and direction, trains by directio
 test("the voice assistant hears minutes, clock times, delays and cancellations", () => {
   const now = new Date('2026-12-11T11:33:00Z');
   const stops: StopDepartures[] = [
-    { siteId: 9500, name: 'Märsta station', departures: [
+    { siteId: 9500, name: 'Märsta station', walk: 10, departures: [
       shapeDeparture(dep('41', 'TRAIN', 1, 'Södertälje centrum', '2026-12-11T12:38:00', '2026-12-11T12:41:00'))!,
       shapeDeparture(dep('42X', 'TRAIN', 1, 'Västerhaninge', '2026-12-11T12:53:00', '2026-12-11T12:53:00', { state: 'CANCELLED' }))!,
     ] },
-    { siteId: 5040, name: 'Gloskärr', departures: [], error: true },
+    { siteId: 5040, name: 'Gloskärr', walk: 0, departures: [], error: true },
   ];
   const text = departuresText(stops, 'Europe/Stockholm', now);
   assert.match(text, /commuter train 41 to Södertälje centrum: 12:41 \(in 8 min, 3 min late, live\)/);
   assert.match(text, /42X to Västerhaninge, 12:53: CANCELLED/);
   assert.match(text, /Gloskärr: the departures couldn't be fetched/);
+  assert.match(text, /Märsta station \(it takes 10 min to get there/);
   assert.match(departuresText([], 'Europe/Stockholm', now), /No stops are set up/);
 });
