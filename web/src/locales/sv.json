@@ -7008,5 +7008,9 @@
   "Whole room": "Hela rummet",
   "Close by: only someone at the screen, so a TV or people talking further away don’t wake or stop me.": "Bara nära: bara den som står vid skärmen, så att en tv eller folk som pratar längre bort inte väcker eller avbryter mig.",
   "Two helpers: {name} and {other}": "Två hjälpare: {name} och {other}",
-  "{name} answers one question at a time, and you call {other} for a conversation. Off: {name} talks with you live, which is the fastest.": "{name} svarar på en fråga i taget, och du ringer {other} för att prata. Av: {name} pratar med dig direkt, vilket går snabbast."
+  "{name} answers one question at a time, and you call {other} for a conversation. Off: {name} talks with you live, which is the fastest.": "{name} svarar på en fråga i taget, och du ringer {other} för att prata. Av: {name} pratar med dig direkt, vilket går snabbast.",
+  "Looking…": "Letar…",
+  "Speakers on this home network: {rooms}": "Högtalare i hemmanätverket: {rooms}",
+  "No speaker helper found on this computer.": "Hittade inget högtalarprogram på den här datorn.",
+  "Find speakers on the home network": "Hitta högtalare i hemmanätverket"
 }

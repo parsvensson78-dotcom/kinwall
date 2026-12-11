@@ -15,6 +15,7 @@ import { Choose } from './PickField.tsx'
 import { speak, stopSpeaking } from './pluginSpeech.ts'
 import { FRAME_WAKE_EVENT } from './PhotoFrame.tsx'
 import { canTalk, startTalk, type TalkCall } from './talkMode.ts'
+import { homeRooms, playAtHome } from './homeSonos.ts'
 import { PITCHES, nextHistory, pickVoice, speechChunks, voicesFor, wakeMatch, interruptedBy, sentenceSplitter, speakable, type Pitch, type Turn, type VoiceInfo } from './assistant.ts'
 
 // The browser's speech recognition (Chrome and Edge, on Windows and Android). Not in TypeScript's DOM types.
@@ -83,6 +84,7 @@ export default function Assistant() {
   const [note, setNote] = useState('') // a problem, said plainly
   const { parentDevice } = useApp()
   const [showLog, setShowLog] = useState(false)
+  const [homeSpeakers, setHomeSpeakers] = useState<string | null>(null) // what the home speaker check found, said plainly
   const [showSettings, setShowSettings] = useState(false) // this screen's voice settings, folded away by default
   const [showEarlier, setShowEarlier] = useState(false) // earlier turns of the conversation, folded away by default
   const [typed, setTyped] = useState('')
@@ -300,7 +302,8 @@ export default function Assistant() {
         mood: m => { if (openRef.current) setPhase(m === 'ready' ? 'listening' : m) },
         heard: text => add('user', text),
         said: text => add('assistant', text),
-        tool: (name, input) => api.voiceTool(name, input).then(r => r.output),
+        // Music Spotify can't start on a Sonos speaker: this screen starts it through the home network if it can.
+        tool: (name, input) => api.voiceTool(name, input).then(async r => (r.home ? await playAtHome(r.home) : null) ?? r.output),
         ended: why => {
           callRef.current = null
           setInCall(false)
@@ -559,6 +562,12 @@ export default function Assistant() {
                     label={t('Two helpers: {name} and {other}', { name: mainName, other: otherName })}
                     hint={t('{name} answers one question at a time, and you call {other} for a conversation. Off: {name} talks with you live, which is the fastest.', { name: mainName, other: otherName })} />
                 )}
+                {callable && <>
+                  <button type="button" className="btn assistant-switch" onClick={() => { setHomeSpeakers(t('Looking…')); void homeRooms().then(rooms => setHomeSpeakers(rooms?.length ? t('Speakers on this home network: {rooms}', { rooms: rooms.map(r => r.name).join(', ') }) : t('No speaker helper found on this computer.'))) }}>
+                    {t('Find speakers on the home network')}
+                  </button>
+                  {homeSpeakers && <p className="settings-row-sub" role="status">{homeSpeakers}</p>}
+                </>}
                 {parentDevice && <button type="button" className="link-btn" onClick={() => setShowLog(true)}>{callable && !onlyCall ? t('What {name} and {other} have done', { name: mainName, other: callName }) : t('What {name} has done', { name: mainName })}</button>}
                 {!onlyCall && <p className="assistant-foot">{tn(status.left, '{n} question left today', '{n} questions left today')}</p>}
                 <button type="button" className="btn assistant-switch" onClick={() => setShowSettings(false)}>{t('Done')}</button>

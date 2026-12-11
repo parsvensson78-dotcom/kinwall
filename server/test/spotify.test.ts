@@ -190,6 +190,10 @@ test('"Spela The Beatles i köket": Bengt finds the artist and starts it on the 
     assert.deepEqual(woken, ['köket']);
     fake.s.devices = all.filter((d) => d.id !== 'dev-kitchen');
     assert.match(await runSpotify(t.env, { action: 'play', query: 'The Beatles', room: 'köket' }, async () => false, async () => {}), /action favorite/);
+    // A screen at home can start it on the Sonos speaker itself: an artist goes as their playlist.
+    const home: unknown[] = [];
+    await runSpotify(t.env, { action: 'play', query: 'The Beatles', room: 'köket' }, undefined, undefined, (p) => home.push(p));
+    assert.deepEqual(home, [{ room: 'köket', uri: 'spotify:playlist:best', kind: 'playlist', name: 'Beatles Best', by: 'The Beatles' }]);
     fake.s.devices = all;
     fake.s.premium = false;
     assert.match(await runSpotify(t.env, { action: 'play', query: 'The Beatles' }), /Premium/);

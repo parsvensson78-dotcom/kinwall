@@ -49,6 +49,16 @@ the music card hides and Settings asks you to connect again.
 **Disconnect Sonos** forgets the sign-in. To remove Kinwall's access at Sonos too, remove it in the
 Sonos app, where your account lists the services and apps it is connected to.
 
+## Any Spotify music on Sonos, from the wall screen
+
+Sonos' cloud only lets apps play your Sonos favorites, and Spotify doesn't let apps start music on Sonos speakers. On the home network, though, a Sonos speaker plays any Spotify album, playlist or song. So a wall screen can run a small helper, [node-sonos-http-api](https://github.com/jishi/node-sonos-http-api) (free, open source), on its own computer, and the assistant uses it: "Hej Bengt, spela The Beatles i köket" finds the music on Spotify and the screen starts it on the kitchen speaker. An artist plays as Spotify's "This Is" playlist for them. Other screens, and phones away from home, still play the closest Sonos favorite.
+
+What it needs:
+
+- [Spotify connected](spotify.md) in Kinwall, and Spotify added as a service in the Sonos app.
+- On the wall screen's computer: [Node.js](https://nodejs.org) 22, and the helper running at startup on `http://localhost:5005`. Put a `settings.json` beside it with `{ "ip": "127.0.0.1" }` so only that computer can use it.
+- Chrome on that computer allowed to reach the local network: open the assistant's ⚙ settings and tap **Find speakers on the home network** once, then allow it when Chrome asks. The speakers it finds are listed.
+
 ## For developers
 
 The [REST API](rest-api.md#sonos) has the same controls, and on the server `server/src/sonos.ts`

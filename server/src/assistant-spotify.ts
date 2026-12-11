@@ -3,7 +3,11 @@
 // favorites stay with the sonos tool.
 import type Anthropic from '@anthropic-ai/sdk';
 import type { Env } from './env.ts';
-import { SpotifyError, SpotifyNotConnected, SpotifyReconnect, spotifyControl, spotifyPlay, type SpotifyKind } from './spotify.ts';
+import { SpotifyError, SpotifyNotConnected, SpotifyReconnect, homePlayable, spotifyControl, spotifyPlay, type SpotifyKind } from './spotify.ts';
+
+/** Music for the screen to start on a Sonos speaker through the home network (Spotify's Web API
+ *  can't reach Sonos). The talking-mode browser does it when this screen has the home speaker helper. */
+export type HomePlay = { room: string; uri: string; kind: string; name: string; by: string | null };
 
 export const SPOTIFY: Anthropic.Beta.BetaTool = {
   name: 'spotify',
@@ -25,7 +29,7 @@ export const SPOTIFY: Anthropic.Beta.BetaTool = {
 const KINDS = new Set(['artist', 'album', 'playlist', 'track']);
 
 /** Does what the tool asks and says how it went, in words for the model. */
-export async function runSpotify(env: Env, input: unknown, wake?: (room: string) => Promise<boolean>, pause?: (ms: number) => Promise<void>): Promise<string> {
+export async function runSpotify(env: Env, input: unknown, wake?: (room: string) => Promise<boolean>, pause?: (ms: number) => Promise<void>, onHome?: (play: HomePlay) => void): Promise<string> {
   const i = (input ?? {}) as { action?: string; query?: string; kind?: string; room?: string };
   const room = typeof i.room === 'string' && i.room.trim() ? i.room.trim() : undefined;
   try {
@@ -47,6 +51,10 @@ export async function runSpotify(env: Env, input: unknown, wake?: (room: string)
     if (err instanceof SpotifyReconnect) return 'Error: Spotify needs a grown-up to connect it again in Settings.';
     if (err instanceof SpotifyError) {
       if (err.reason === 'nothing found') return 'Error: Spotify found nothing for that. Ask them to say it another way.';
+      if (err.status === 404 && err.reason.startsWith('no such speaker') && err.found && onHome) {
+        const music = await homePlayable(env, err.found).catch(() => err.found!);
+        onHome({ room: room ?? '', uri: music.uri, kind: music.kind, name: music.name, by: music.by });
+      }
       if (err.status === 404 && err.reason.startsWith('no such speaker')) return 'Error: Spotify can\'t reach that speaker (Spotify sees: ' + (err.reason.replace('no such speaker; speakers: ', '') || 'none') + '). Spotify doesn\'t let apps start music on Sonos speakers. If the sonos tool is there, call it now with action favorite and the favorite closest to what they asked (use status to see the favorites); if none fits, name a few favorites and say a grown-up can add more by tapping the heart on music in the Sonos app.';
       if (err.status === 403) return 'Error: Spotify said no. Playing on speakers needs Spotify Premium.';
       if (err.status === 404) return "Error: Spotify can't reach that speaker. Ask them to start it once from the Spotify app.";

@@ -34,6 +34,8 @@ export class SpotifyReconnect extends Error {
 export class SpotifyError extends Error {
   status: number;
   reason: string;
+  /** For "no such speaker": the music that was found, so it can still play another way. */
+  found?: Found;
   constructor(what: string, status: number, reason = '') {
     super('spotify ' + what + ' failed with http ' + status + (reason ? ' (' + reason + ')' : ''));
     this.status = status;
@@ -164,11 +166,25 @@ export async function spotifyPlay(env: SpotifyEnv, opts: { query: string; kind?:
       device = pickDevice(devices, opts.room);
     }
   }
-  if (!device) throw new SpotifyError('device', 404, 'no such speaker; speakers: ' + devices.map((d) => d.name).join(', '));
+  if (!device) {
+    const err = new SpotifyError('device', 404, 'no such speaker; speakers: ' + devices.map((d) => d.name).join(', '));
+    err.found = found;
+    throw err;
+  }
   const body = found.kind === 'track' ? { uris: [found.uri] } : { context_uri: found.uri };
   const res = await call(env, 'PUT', '/me/player/play?device_id=' + encodeURIComponent(device.id), body);
   if (!res.ok) throw new SpotifyError('play', res.status, await reason(res));
   return { found, device };
+}
+
+/** What a Sonos speaker plays through the home network for `found`: an artist as Spotify's
+ *  "This Is" playlist for them (Sonos plays albums, playlists and songs from Spotify, not artists). */
+export async function homePlayable(env: SpotifyEnv, found: Found): Promise<Found> {
+  if (found.kind !== 'artist') return found;
+  const list = await spotifyFind(env, 'This Is ' + found.name, 'playlist').catch(() => null);
+  if (list) return { ...list, by: found.name };
+  const album = await spotifyFind(env, found.name, 'album').catch(() => null);
+  return album ?? found;
 }
 
 /** Pause, skip or go back on the room's speaker (or the one playing). */

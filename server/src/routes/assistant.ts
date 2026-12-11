@@ -23,7 +23,7 @@ import { readDepartureStops } from '../departures.ts';
 import { sonosState } from '../sonos.ts';
 import { hueState } from '../hue.ts';
 import { LIGHTS, runLights } from '../assistant-hue.ts';
-import { SPOTIFY, runSpotify } from '../assistant-spotify.ts';
+import { SPOTIFY, runSpotify, type HomePlay } from '../assistant-spotify.ts';
 import { spotifyState } from '../spotify.ts';
 import { loadAway } from '../away.ts';
 import type { Milestone } from '../milestones.ts';
@@ -84,6 +84,10 @@ export const VoiceToolResultSchema = z
   .object({
     output: z.string().openapi({ description: 'How it went, in words for the model.' }),
     ticked: z.array(z.object({ choreId: z.string(), memberId: z.string(), pending: z.boolean() })),
+    home: z
+      .object({ room: z.string(), uri: z.string(), kind: z.string(), name: z.string(), by: z.string().nullable() })
+      .optional()
+      .openapi({ description: "Spotify music that Spotify can't start on the room's Sonos speaker: a screen with the home speaker helper (a local Sonos HTTP API on this computer) starts it itself, and output then no longer applies." }),
   })
   .openapi('AssistantVoiceToolResult');
 export const AssistantAnswerSchema = z
@@ -177,6 +181,7 @@ export async function prepareTurn(call: AppCaller, env: Env, auth: string, lang:
     awayOn: (date) => new Set(members.filter((m) => away.isAway(m.id, date)).map((m) => m.id)),
   });
   const ticked: { choreId: string; memberId: string; pending: boolean }[] = [];
+  let home: HomePlay | null = null; // music for the screen to start on a Sonos speaker itself
   const api: ApiCall = (method, path, body) => call(env, auth, 'en', method, path, body);
   const ideas = env.GITHUB_ISSUES_TOKEN && /^[\w.-]+\/[\w.-]+$/.test(env.ASSISTANT_IDEAS_REPO ?? '') ? { token: env.GITHUB_ISSUES_TOKEN, repo: env.ASSISTANT_IDEAS_REPO! } : null;
   const tools = [COMPLETE_CHORE, ADD_EVENT, ADD_TO_LIST, REPORT_GRADE, WISH_REWARD, SET_FEATURE, REVIEW_CALENDAR, CHANGE_EVENT, LOG_REFUSAL, ...(music ? [SONOS] : []), ...(spotify ? [SPOTIFY] : []), ...(lights ? [LIGHTS] : []), ...(ideas ? [SUGGEST_FEATURE] : []), ...(transit ? [DEPARTURES] : [])];
@@ -229,13 +234,13 @@ export async function prepareTurn(call: AppCaller, env: Env, auth: string, lang:
     else if (name === 'lights' && lights) out = await runLights(api, input);
     // Spotify's Web API never lists Sonos speakers (they're restricted devices), so waking the
     // room first doesn't help: the tool's answer sends the model to the Sonos favorites instead.
-    else if (name === 'spotify' && spotify) out = await runSpotify(env, input);
+    else if (name === 'spotify' && spotify) out = await runSpotify(env, input, undefined, undefined, (p) => { home = p; });
     const line = logLine(name, input, out);
     if (line) logged.push(line);
     return out;
   }
   const flushLog = async () => { if (logged.length) await writeLog(db, device, logged.splice(0)); };
-  return { context, tools, ticked, run, flushLog, today, tz };
+  return { context, tools, ticked, run, flushLog, today, tz, home: () => home };
 }
 
 type Asked = z.infer<typeof AssistantAskSchema>;
@@ -538,7 +543,8 @@ export function createAssistantRoutes(call: AppCaller) {
       const turn = await prepareTurn(call, env, c.req.header('Authorization') ?? '', lang, settings, new Date());
       const output = turn.tools.some((x) => x.name === name) ? await turn.run(name, input) : 'Error: unknown tool.';
       await turn.flushLog();
-      return c.json({ output, ticked: turn.ticked }, 200);
+      const home = turn.home();
+      return c.json({ output, ticked: turn.ticked, ...(home ? { home } : {}) }, 200);
     },
   );
   routes.openapi(
