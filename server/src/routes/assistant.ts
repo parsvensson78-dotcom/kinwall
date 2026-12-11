@@ -12,7 +12,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { createRoute, z } from '@hono/zod-openapi';
 import { createRouter } from '../router.ts';
 import { hostTimezone, type Env } from '../env.ts';
-import { checkRate } from '../ratelimit.ts';
+import { checkRate, refundRate } from '../ratelimit.ts';
 import { ErrorSchema } from '../schemas.ts';
 import { readSettings } from './settings.ts';
 import { todayInTz } from './members.ts';
@@ -454,6 +454,7 @@ export function createAssistantRoutes(call: AppCaller) {
       const calls = Math.max(1, Math.floor((voiceMinutes(env) * 60) / CALL_SECONDS));
       if (!(await checkRate(db, `assistant-voice:${today}`, calls, 24 * 60 * 60 * 1000))) return c.json({ error: t("That's all the talking for today. Try again tomorrow!") }, 429);
       if (!(await checkRate(db, `assistant-day:${today}`, dailyLimit(env), 24 * 60 * 60 * 1000))) return c.json({ error: t("That's all the questions for today. Try again tomorrow!") }, 429);
+      const refund = () => Promise.all([refundRate(db, `assistant-voice:${today}`), refundRate(db, `assistant-day:${today}`)]).catch(() => {});
       const turn = await prepareTurn(call, env, c.req.header('Authorization') ?? '', lang, settings, now);
       const session = {
         type: 'realtime',
@@ -480,6 +481,8 @@ export function createAssistantRoutes(call: AppCaller) {
           if (res.ok) return c.json({ sdp: await res.text(), maxSeconds: CALL_SECONDS }, 200);
           if (![400, 403, 404].includes(res.status)) break;
         }
+        // The call never started: it doesn't count against today's talking or questions.
+        await refund();
         // OpenAI's own reason (never the instructions or the family's data, which it doesn't echo).
         const reason = await res!.json().then((j: any) => String(j?.error?.message ?? '').slice(0, 300)).catch(() => '');
         console.error(`assistant voice: OpenAI answered ${res!.status}${reason ? `: ${reason}` : ''}`);
@@ -487,6 +490,7 @@ export function createAssistantRoutes(call: AppCaller) {
         if (res!.status === 429) return c.json({ error: t('Lots of questions right now. Try again in a minute.') }, 429);
         return c.json({ error: reason ? t("{name} couldn't start. OpenAI said: {reason}", { name: voiceName(env), reason }) : t('Something went wrong. Try again soon.') }, 502);
       } catch {
+        await refund();
         console.error('assistant voice: could not reach OpenAI');
         return c.json({ error: t("I can't reach the internet right now. Try again soon.") }, 502);
       }

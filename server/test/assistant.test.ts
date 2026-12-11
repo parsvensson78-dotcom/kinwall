@@ -604,6 +604,12 @@ test('Talking mode: off without an OpenAI key, and calls stop at the day\'s minu
   assert.equal((await off.req('/api/assistant/voice', 'POST', { sdp: 'v=0' })).status, 503);
   mock.restoreAll();
   const { req } = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake', OPENAI_API_KEY: 'sk-openai-test-fake', ASSISTANT_VOICE_MINUTES: '10' });
+  // Calls that never start (OpenAI said no) don't use up the day's talking or questions.
+  openaiCall = () => Response.json({ error: { message: 'Server busy' } }, { status: 500 });
+  for (let i = 0; i < 3; i++) assert.equal((await req('/api/assistant/voice', 'POST', { sdp: 'v=0' })).status, 502);
+  openaiCall = () => new Response('v=0\r\no=- answer', { status: 201, headers: { 'Content-Type': 'application/sdp' } });
+  openai.length = 0;
+  assert.equal((await req('/api/assistant')).json.left, 100);
   assert.equal((await req('/api/assistant/voice', 'POST', { sdp: 'v=0' })).status, 200);
   assert.equal((await req('/api/assistant/voice', 'POST', { sdp: 'v=0' })).status, 200);
   const third = await req('/api/assistant/voice', 'POST', { sdp: 'v=0' });

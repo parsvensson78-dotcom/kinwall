@@ -50,6 +50,11 @@ export async function checkRate(db: KinwallDb, key: string, max: number, windowM
   return (row?.count ?? 1) <= max;
 }
 
+/** Gives one back, for something counted that didn't happen after all (a call that never started). */
+export async function refundRate(db: KinwallDb, key: string): Promise<void> {
+  await db.prepare('UPDATE rate_limits SET count = MAX(count - 1, 0) WHERE key = ?').bind(key).run();
+}
+
 /** Clears a key's window, e.g. when the thing being guessed is replaced. */
 export async function resetRate(db: KinwallDb, key: string): Promise<void> {
   await db.prepare('DELETE FROM rate_limits WHERE key = ?').bind(key).run();
