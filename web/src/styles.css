@@ -4683,6 +4683,8 @@ html:root[data-cast] {
   background: color-mix(in srgb, #000 45%, transparent); padding: 12px; padding-bottom: calc(var(--safe-b) + 12px);
 }
 @media (min-width: 700px) { .assistant-backdrop { align-items: center; } }
+/* A sheet opened from the assistant (a voice picker in its settings) goes over the assistant. */
+body:has(.assistant-backdrop) .sheet-backdrop { z-index: 160; }
 .assistant-panel {
   width: min(560px, 100%); max-height: min(88dvh, 760px); overflow: hidden; display: flex; flex-direction: column; gap: 12px;
   background: var(--card); color: var(--text); border-radius: var(--radius); box-shadow: var(--shadow); padding: 14px 18px 18px;
