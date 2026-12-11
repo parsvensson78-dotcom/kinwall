@@ -60,7 +60,7 @@ function claude(text: string, stop_reason = 'end_turn') {
 test('off without an API key: no mic, and asking says so without calling Claude', async (t) => {
   t.after(() => { mock.restoreAll(); mock.timers.reset(); });
   const { req, sent } = await setup();
-  assert.deepEqual((await req('/api/assistant')).json, { enabled: false, left: 0, name: 'Bengt', wakeWords: ['Hej Bengt', 'Hej Bengan'], voice: false });
+  assert.deepEqual((await req('/api/assistant')).json, { enabled: false, left: 0, name: 'Bengt', wakeWords: ['Hej Bengt', 'Hej Bengan'], voice: false, voiceName: 'Göte', voiceWakeWords: ['Hej Göte'] });
   const r = await req('/api/assistant', 'POST', { question: 'Vad händer idag?' });
   assert.equal(r.status, 503);
   assert.equal(r.json.error, 'Röstassistenten är avstängd.');
@@ -80,7 +80,7 @@ test("asks Claude with the family's day and answers in plain speakable text", as
   assert.equal((await req('/api/calendars', 'POST', { kind: 'local', name: 'Familjen' })).status, 201);
   const ev = await req('/api/events', 'POST', { title: 'Luciafirande', start: '2026-12-17T13:00:00Z', end: '2026-12-17T14:00:00Z', allDay: false });
   assert.equal(ev.status, 201, JSON.stringify(ev.json));
-  assert.deepEqual((await req('/api/assistant')).json, { enabled: true, left: 100, name: 'Bengt', wakeWords: ['Hej Bengt', 'Hej Bengan'], voice: false });
+  assert.deepEqual((await req('/api/assistant')).json, { enabled: true, left: 100, name: 'Bengt', wakeWords: ['Hej Bengt', 'Hej Bengan'], voice: false, voiceName: 'Göte', voiceWakeWords: ['Hej Göte'] });
 
   const r = await req('/api/assistant', 'POST', { question: 'Vad ska jag göra idag?', history: [{ role: 'assistant', text: 'Hej!' }, { role: 'user', text: 'Hej' }, { role: 'assistant', text: 'Hej, vad vill du veta?' }] });
   assert.equal(r.status, 200, JSON.stringify(r.json));
@@ -480,7 +480,9 @@ test('Talking mode: Kinwall connects the call to OpenAI with Bengt, the family\'
   t.after(() => { mock.restoreAll(); mock.timers.reset(); openai.length = 0; });
   const { req, maya } = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake', OPENAI_API_KEY: 'sk-openai-test-fake' });
   assert.equal((await req('/api/chores', 'POST', { title: 'Bädda sängen', emoji: '🛏️', memberId: maya.id, dueDate: '2026-12-11' })).status, 201);
-  assert.equal((await req('/api/assistant')).json.voice, true);
+  const status = (await req('/api/assistant')).json;
+  assert.equal(status.voice, true);
+  assert.deepEqual(status.voiceWakeWords, ['Hej Göte']);
   const r = await req('/api/assistant/voice', 'POST', { sdp: 'v=0\r\no=- offer' });
   assert.equal(r.status, 200, JSON.stringify(r.json));
   assert.equal(r.json.sdp, 'v=0\r\no=- answer');
@@ -495,7 +497,8 @@ test('Talking mode: Kinwall connects the call to OpenAI with Bengt, the family\'
   assert.equal(session.model, 'gpt-realtime-2.1-mini');
   assert.equal(session.audio.output.voice, 'cedar');
   assert.equal(session.audio.input.transcription.language, 'sv');
-  assert.match(session.instructions, /Your name is Bengt/);
+  assert.match(session.instructions, /Your name is Göte/);
+  assert.match(session.instructions, /You and Bengt are the family's two helpers/);
   assert.match(session.instructions, /Always answer in Swedish/);
   assert.match(session.instructions, /live spoken conversation/);
   assert.match(session.instructions, /Bädda sängen/);

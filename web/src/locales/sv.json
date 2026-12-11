@@ -6969,7 +6969,9 @@
   "That call is over. Tap me to talk again.": "Samtalet är slut. Tryck på mig för att prata igen.",
   "End the call with {name}": "Avsluta samtalet med {name}",
   "End call": "Lägg på",
-  "Talking mode: talk with me like on the phone": "Samtalsläge: prata med mig som i telefon",
-  "A live conversation in a more natural voice, through OpenAI. You can talk over me. A call ends after five minutes, or when it goes quiet.": "Ett riktigt samtal med en mer naturlig röst, via OpenAI. Du kan prata i mun med mig. Ett samtal slutar efter fem minuter, eller när det blir tyst.",
-  "Tap the panda to call me.": "Tryck på pandan för att ringa mig."
+  "Tap the panda to call me.": "Tryck på pandan för att ringa mig.",
+  "📞 Call {name} for a real conversation": "📞 Ring {name} för ett riktigt samtal",
+  "Wake us with “{wake}” or “{call}” on this screen": "Väck oss med ”{wake}” eller ”{call}” på den här skärmen",
+  "What {name} and {other} have done": "Vad {name} och {other} har gjort",
+  "The microphone stays on while the screen is awake, and the browser’s speech service listens for our names.": "Mikrofonen är på medan skärmen är vaken, och webbläsarens taltjänst lyssnar efter våra namn."
 }

@@ -1,7 +1,7 @@
 // Demo build: the voice assistant answers from a few canned replies (no server, no Claude).
 import type { AssistantAnswer, AssistantLogEntry, AssistantStatus } from './api.ts'
 
-export const mockAssistantStatus = (): Promise<AssistantStatus> => Promise.resolve({ enabled: true, left: 100, name: 'Bengt', wakeWords: ['Hej Bengt', 'Hej Bengan'], voice: false })
+export const mockAssistantStatus = (): Promise<AssistantStatus> => Promise.resolve({ enabled: true, left: 100, name: 'Bengt', wakeWords: ['Hej Bengt', 'Hej Bengan'], voice: false, voiceName: 'Göte', voiceWakeWords: ['Hej Göte'] })
 
 export function mockAssistantAnswer(question: string): Promise<AssistantAnswer> {
   const q = question.toLowerCase()

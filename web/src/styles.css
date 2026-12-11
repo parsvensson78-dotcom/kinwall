@@ -4741,6 +4741,7 @@ html:root[data-cast] {
 .assistant-face .panda { width: 150px; height: 150px; }
 .assistant-fab .panda { width: 40px; height: 40px; margin-left: -8px; }
 .assistant-fab { padding-left: 14px; }
+.assistant-switch { align-self: center; flex: none; }
 .assistant-type { display: flex; gap: 8px; }
 .assistant-type .field { flex: 1; min-width: 0; min-height: 44px; }
 .assistant-type .btn { flex: none; }

@@ -75,3 +75,10 @@ test('interruptedBy: ignores a stop word it is saying itself', () => {
   assert.equal(interruptedBy('sluta spela nu och vänta', own, ['Hej Bengt']), false)
   assert.equal(interruptedBy('Bengt sluta', 'Bengt tycker att du är bäst.', ['Hej Bengt']), true, 'a short shout still counts')
 })
+
+test('wakeMatch: "Hej Göte" wakes the one you call, not Bengt', () => {
+  assert.equal(wakeMatch('hej göte vad gör du', ['Hej Göte']), 'vad gör du')
+  assert.equal(wakeMatch('Hej Göte!', ['Hej Göte']), '')
+  assert.equal(wakeMatch('hej göte', WAKE), null)
+  assert.equal(wakeMatch('hej bengt', ['Hej Göte']), null)
+})

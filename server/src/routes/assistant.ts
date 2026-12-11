@@ -17,7 +17,7 @@ import { ErrorSchema } from '../schemas.ts';
 import { readSettings } from './settings.ts';
 import { todayInTz } from './members.ts';
 import { addDays } from './snapshot.ts';
-import { DEFAULT_NAME, DEFAULT_WAKE_WORDS, familyContext, nameWakeWords, WEEK_AHEAD, spokenText, systemPrompt, VOICE_NOTES, type Board } from '../assistant-prompt.ts';
+import { DEFAULT_NAME, DEFAULT_WAKE_WORDS, familyContext, nameWakeWords, WEEK_AHEAD, spokenText, systemPrompt, voiceNotes, type Board } from '../assistant-prompt.ts';
 import { ADD_EVENT, ADD_TO_LIST, CHANGE_EVENT, LOG_REFUSAL, logLine, COMPLETE_CHORE, REVIEW_CALENDAR, changeEvent, reviewCalendar, DEPARTURES, SET_FEATURE, setFeature, IDEAS_PER_DAY, SUGGEST_FEATURE, suggestFeature, REPORT_GRADE, SONOS, WISH_REWARD, addEvent, addToList, nextDepartures, reportGrade, runSonos, tickChore, wishList, wishReward, type ApiCall } from '../assistant-tools.ts';
 import { readDepartureStops } from '../departures.ts';
 import { sonosState } from '../sonos.ts';
@@ -47,6 +47,8 @@ export const AssistantStatusSchema = z
     left: z.number().int().openapi({ description: 'Questions left today before the daily cap.' }),
     name: z.string().openapi({ description: 'What the family calls it (ASSISTANT_NAME, default Bengt).' }),
     wakeWords: z.array(z.string()).openapi({ description: 'Phrases that wake it on a device that listens for them (ASSISTANT_WAKE_WORDS, comma-separated; default "Hej Bengt, Hej Bengan").' }),
+    voiceName: z.string().openapi({ description: 'What the family calls the talking-mode assistant (ASSISTANT_VOICE_NAME, default Göte).' }),
+    voiceWakeWords: z.array(z.string()).openapi({ description: 'Phrases that start a talking-mode call on a device that listens for wake words.' }),
     voice: z.boolean().openapi({ description: "Whether talking mode is available (the host set an OpenAI API key): a live voice conversation through OpenAI's realtime voice, switched on per screen." }),
   })
   .openapi('AssistantStatus');
@@ -86,6 +88,8 @@ export const AssistantAnswerSchema = z
   .openapi('AssistantAnswer');
 
 const assistantName = (env: Env) => env.ASSISTANT_NAME?.trim() || DEFAULT_NAME;
+export const DEFAULT_VOICE_NAME = 'Göte';
+const voiceName = (env: Env) => env.ASSISTANT_VOICE_NAME?.trim() || DEFAULT_VOICE_NAME;
 const wakeWords = (env: Env) => {
   const set = (env.ASSISTANT_WAKE_WORDS ?? '').split(',').map((w) => w.trim()).filter(Boolean).slice(0, 10);
   if (set.length) return set;
@@ -233,7 +237,7 @@ export function createAssistantRoutes(call: AppCaller) {
       responses: { 200: { description: 'ok', content: { 'application/json': { schema: AssistantStatusSchema } } } },
     }),
     async (c) => {
-      const who = { name: assistantName(c.env), wakeWords: wakeWords(c.env), voice: !!c.env.OPENAI_API_KEY };
+      const who = { name: assistantName(c.env), wakeWords: wakeWords(c.env), voice: !!c.env.OPENAI_API_KEY, voiceName: voiceName(c.env), voiceWakeWords: nameWakeWords(voiceName(c.env)) };
       if (!c.env.ANTHROPIC_API_KEY) return c.json({ enabled: false, left: 0, ...who }, 200);
       const settings = await readSettings(c.env.DB);
       const today = todayInTz(settings.timezone ?? hostTimezone(), new Date());
@@ -371,7 +375,7 @@ export function createAssistantRoutes(call: AppCaller) {
       const session = {
         type: 'realtime',
         model: env.ASSISTANT_VOICE_MODEL || DEFAULT_VOICE_MODEL,
-        instructions: `${systemPrompt(settings.familyName || 'Kinwall', lang, assistantName(env), env.ASSISTANT_ABOUT_FAMILY ?? '')}\n${VOICE_NOTES}\n\n<family_information>\n${turn.context}\n</family_information>`,
+        instructions: `${systemPrompt(settings.familyName || 'Kinwall', lang, voiceName(env), env.ASSISTANT_ABOUT_FAMILY ?? '')}\n${voiceNotes(assistantName(env))}\n\n<family_information>\n${turn.context}\n</family_information>`,
         tools: turn.tools.map((x) => ({ type: 'function', name: x.name, description: x.description ?? '', parameters: x.input_schema })),
         tool_choice: 'auto',
         max_output_tokens: 1024,

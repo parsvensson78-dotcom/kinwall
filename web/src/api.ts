@@ -376,7 +376,7 @@ const routinePath = (id: string) => ['api', 'routine-mode', U(id)].join('/')
 
 const recipeTagsPath = 'api/recipe-tags'
 
-export type AssistantStatus = { enabled: boolean; left: number; name: string; wakeWords: string[]; voice?: boolean }
+export type AssistantStatus = { enabled: boolean; left: number; name: string; wakeWords: string[]; voice?: boolean; voiceName?: string; voiceWakeWords?: string[] }
 export type AssistantLogEntry = { at: string; device: string | null; action: string; detail: string }
 export type AssistantAnswer = { answer: string; ticked: { choreId: string; memberId: string; pending: boolean }[] }
 const sonosRoom = (roomId: string, what: string) => 'api/sonos/rooms/' + encodeURIComponent(roomId) + '/' + what
