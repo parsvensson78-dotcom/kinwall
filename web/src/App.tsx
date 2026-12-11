@@ -43,6 +43,7 @@ import { latestOnly } from './latest.ts'
 import { appPlatform, inNativeApp, tellAppHere, tellAppLeaveDemo, tellAppNight, tellAppSignedOut } from './native.ts'
 import { HelpButton } from './Help.tsx'
 import Slideshow, { SAVER_PREVIEW_EVENT, SAVER_START_EVENT } from './Screensaver.tsx'
+import PhotoFrame from './PhotoFrame.tsx'
 import { TimerButton, TimerHost } from './Timers.tsx'
 import { CLOCK_SPOTS, nextSpot, spotStyle, type Spot } from './nightClock.ts'
 import SnapshotSheet from './Snapshot.tsx'
@@ -1527,6 +1528,7 @@ function AppRoutes({ urlKey }: { urlKey: string | null }) {
         {updateAvailable && <button className="toast update-banner" onClick={() => location.reload()}>{t('Kinwall updated — tap to reload')}</button>}
         {isPhone && <InstallNudge />}
         {settings.features.lists && <PinnedChecklist />}
+        <PhotoFrame settings={settings} wall={wall} />
         <QuietOverlay settings={settings} wall={wall} remote={nightScreen} />
         {inNativeApp() && <LeaveByLiveActivity />}
         {inNativeApp() && <MedicationLiveActivity />}

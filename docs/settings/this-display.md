@@ -55,6 +55,17 @@ The card shows the choices in effect as chips (for example "Drawings", "Nature",
 
 Google Photos is connected for the whole family under [Night](general.md#night) in the family settings, not here.
 
+## Picture frame
+
+A wall screen can double as a photo frame in the daytime. **Show pictures** is **Off** (the default) or **After 2, 5, 10, 15 or 30 min without a touch**: once nobody has touched the screen for that long, it shows the family's pictures full screen and bright, a new one every 30 seconds, with the time, the date and the picture's caption in the bottom corner. A tap (or any key) brings back what was there; that tap doesn't press anything underneath.
+
+* The pictures are the same as the Board's picture card: this screen's [Night screen](#night-screen-on-this-device) sources if it has any, otherwise the family's own ([family photos](../using/photos.md), [Google Photos](../using/photos.md#google-photos) when it's connected, the server's [photo folder](../using/photos.md#photo-folder)), or nature photos until there are some.
+* During the [night hours](../using/night.md), with **Rest at night** on, the Night screen takes over instead. With **Rest at night** off, the pictures carry on overnight.
+* It waits while a sheet is open; **Back to Home when idle** closes it first.
+* It starts on its own only on wall screens: paired displays, and devices with **Use as a wall screen** on. **Show it now** shows it on any device until a tap.
+
+Kept on this device only.
+
 ## Notifications
 
 This device's push notifications: **Turn on notifications**, **Event reminders**, **Daily summary**, **Chore reminder**, **Include Anyone chores** (off by default; adds shared chores to the daily reminder), **New chores** (off by default; a push when a chore is added for someone this device follows or Anyone, skipping your own additions), **List updates**, **Show medicine names in notifications on this device** (with [medications](../using/medications.md) on; off by default, so reminders say only "Time for Leo's medicine"), **Which family members?** (on a kid's own device, "For Leo and the whole family." instead: it follows only them), **Send test** and **Turn off**. See [Notifications](../using/notifications.md).

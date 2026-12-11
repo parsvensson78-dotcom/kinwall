@@ -2269,6 +2269,20 @@ a.chores-away-line { display: block; min-height: 44px; padding-block: 12px; text
 .saver-time { font-size: clamp(1.6rem, 4vw, 2.6rem); font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
 .saver-date { margin-top: 4px; font-size: clamp(0.85rem, 1.6vw, 1.05rem); font-weight: 700; }
 .saver-caption { margin-top: 6px; font-size: clamp(0.85rem, 1.6vw, 1.25rem); font-weight: 600; }
+/* Picture frame (PhotoFrame.tsx): the family's pictures full and bright in the daytime, each over a
+   blurred copy of itself (like the Board's picture card), with the time in the bottom left. */
+.photo-frame { background: #000; overflow: hidden; }
+.photo-frame .quiet-clock { color: #efe7de; opacity: 0.9; }
+.photo-frame-pic { position: absolute; inset: 0; overflow: hidden; }
+@media (prefers-reduced-motion: no-preference) { .photo-frame-pic { animation: kw-fade 2.5s ease; } }
+.photo-frame-corner {
+  position: absolute; left: calc(var(--safe-l, 0px) + clamp(16px, 3vmin, 40px)); bottom: calc(var(--safe-b, 0px) + clamp(16px, 3vmin, 40px));
+  max-width: min(70vw, 620px); padding: 12px 18px; border-radius: var(--radius-sm);
+  color: #fff; background: rgb(0 0 0 / 0.5); backdrop-filter: blur(8px); text-shadow: 0 1px 3px rgb(0 0 0 / 0.6);
+}
+.photo-frame-time { font-size: clamp(2.2rem, 6vw, 4rem); font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.photo-frame-date { margin-top: 4px; font-size: clamp(0.95rem, 2vw, 1.35rem); font-weight: 700; }
+.photo-frame-caption { margin-top: 8px; font-size: clamp(0.95rem, 1.8vw, 1.3rem); font-weight: 600; overflow-wrap: anywhere; }
 
 /* ---------- Accessibility (see docs/accessibility.md) ---------- */
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }

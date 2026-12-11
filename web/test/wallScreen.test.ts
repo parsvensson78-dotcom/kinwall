@@ -1,7 +1,7 @@
 // node --test test/ (npm test). Which devices act as a wall screen, and when the night screen shows.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { deviceKindHint, deviceKindOf, deviceKindSaid, deviceKindValue, IDLE_CEILING_MS, idleWaitsForTyping, isNight, isWallScreen, remindersHeld, widgetParent, nightScreenDue, parseDeviceKind, remoteNightAction, remoteNightKey, wallDefaultsOn, WAKE_MS } from '../src/wallScreen.ts'
+import { deviceKindHint, deviceKindOf, deviceKindSaid, deviceKindValue, IDLE_CEILING_MS, idleWaitsForTyping, isNight, isWallScreen, remindersHeld, widgetParent, nightScreenDue, parseDeviceKind, photoFrameDue, remoteNightAction, remoteNightKey, wallDefaultsOn, WAKE_MS } from '../src/wallScreen.ts'
 
 test('isWallScreen: paired displays always are; other devices only with the switch on', () => {
   assert.equal(isWallScreen('display', {}), true)
@@ -128,4 +128,14 @@ test('deviceKindHint: what the picked choice does, in words, for anyone', () => 
   assert.equal(deviceKindHint('grownup:m1', members), "Alex's own device. It does things only as Alex. It shows the whole family.")
   assert.equal(deviceKindHint('grownup:m2', members), "Sam's own device. It does things only as Sam. It shows only Sam's things.", 'a grown-up limited to them')
   assert.equal(deviceKindHint('kid:gone', members), '')
+})
+
+test('photoFrameDue: a wall screen untouched for its minutes shows pictures, but never at night', () => {
+  const base = { wall: true, frameAfter: 5, ...quiet, now: at(14), lastActive: at(13, 56).getTime() }
+  assert.equal(photoFrameDue(base), false, 'touched four minutes ago')
+  assert.equal(photoFrameDue({ ...base, lastActive: at(13, 54).getTime() }), true, 'six minutes untouched')
+  assert.equal(photoFrameDue({ ...base, lastActive: at(13, 54).getTime(), frameAfter: undefined }), false, 'off by default')
+  assert.equal(photoFrameDue({ ...base, lastActive: at(13, 54).getTime(), wall: false }), false, 'not a wall screen')
+  assert.equal(photoFrameDue({ ...base, now: at(23), lastActive: at(22, 30).getTime() }), false, 'the Night screen has the night')
+  assert.equal(photoFrameDue({ ...base, now: at(23), lastActive: at(22, 30).getTime(), nightRest: false }), true, 'walls that stay on overnight keep the pictures')
 })

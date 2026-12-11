@@ -51,6 +51,15 @@ export function nightScreenDue(o: NightSettings & { wall: boolean; now: Date; la
   return o.wall && o.nightRest !== false && isNight(o, o.now) && o.now.getTime() - o.lastActive > WAKE_MS
 }
 
+/** Picture frame (Settings → This display → Picture frame): a wall screen nobody has touched for
+ * `frameAfter` minutes shows family pictures until a tap. Off unless picked; never while the Night
+ * screen has the night (night hours with Rest at night on). */
+export function photoFrameDue(o: NightSettings & { wall: boolean; frameAfter?: number; now: Date; lastActive: number }): boolean {
+  if (!o.wall || !o.frameAfter) return false
+  if (o.nightRest !== false && isNight(o, o.now)) return false
+  return o.now.getTime() - o.lastActive >= o.frameAfter * 60_000
+}
+
 /** The remote Night screen from GET /api/rev (Home Assistant, a parent, a connected app): on, or null. */
 export type RemoteNight = { on: boolean; since: string; until: string } | null
 
