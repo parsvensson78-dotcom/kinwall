@@ -390,7 +390,7 @@ export default function Assistant() {
           {talkMode && (
             <button type="button" className={`assistant-orb ${inCall ? 'in-call' : ''} ${phase}`} onClick={() => (inCall ? (hangUp(), setPhase('ready')) : void talk())}
               aria-label={inCall ? t('End the call with {name}', { name }) : t('Call {name}', { name })} aria-pressed={inCall}>
-              <Panda mood={phase} glasses />
+              <Panda mood={phase} auntie />
               <span className="assistant-orb-word">{inCall ? t('End call') : t('Call')}</span>
             </button>
           )}

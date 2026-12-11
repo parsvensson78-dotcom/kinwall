@@ -47,7 +47,7 @@ export const AssistantStatusSchema = z
     left: z.number().int().openapi({ description: 'Questions left today before the daily cap.' }),
     name: z.string().openapi({ description: 'What the family calls it (ASSISTANT_NAME, default Bengt).' }),
     wakeWords: z.array(z.string()).openapi({ description: 'Phrases that wake it on a device that listens for them (ASSISTANT_WAKE_WORDS, comma-separated; default "Hej Bengt, Hej Bengan").' }),
-    voiceName: z.string().openapi({ description: 'What the family calls the talking-mode assistant (ASSISTANT_VOICE_NAME, default Göte).' }),
+    voiceName: z.string().openapi({ description: 'What the family calls the talking-mode assistant (ASSISTANT_VOICE_NAME, default Göta).' }),
     voiceWakeWords: z.array(z.string()).openapi({ description: 'Phrases that start a talking-mode call on a device that listens for wake words.' }),
     voice: z.boolean().openapi({ description: "Whether talking mode is available (the host set an OpenAI API key): a live voice conversation through OpenAI's realtime voice, switched on per screen." }),
   })
@@ -88,7 +88,7 @@ export const AssistantAnswerSchema = z
   .openapi('AssistantAnswer');
 
 const assistantName = (env: Env) => env.ASSISTANT_NAME?.trim() || DEFAULT_NAME;
-export const DEFAULT_VOICE_NAME = 'Göte';
+export const DEFAULT_VOICE_NAME = 'Göta';
 const voiceName = (env: Env) => env.ASSISTANT_VOICE_NAME?.trim() || DEFAULT_VOICE_NAME;
 const wakeWords = (env: Env) => {
   const set = (env.ASSISTANT_WAKE_WORDS ?? '').split(',').map((w) => w.trim()).filter(Boolean).slice(0, 10);
@@ -381,7 +381,7 @@ export function createAssistantRoutes(call: AppCaller) {
         max_output_tokens: 1024,
         audio: {
           input: { transcription: { model: 'gpt-4o-mini-transcribe', language: lang }, turn_detection: { type: 'semantic_vad', eagerness: 'auto', create_response: true, interrupt_response: true } },
-          output: { voice: env.ASSISTANT_VOICE || 'cedar' },
+          output: { voice: env.ASSISTANT_VOICE || 'marin' },
         },
       };
       const form = new FormData();
