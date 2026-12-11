@@ -38,6 +38,12 @@ const WAKE_KEY = 'kinwall.assistantWake' // this device listens for the wake wor
 const NATURAL_KEY = 'kinwall.assistantNaturalVoice' // '0': this device reads answers in the browser's voice, not the assistant's own
 const BARGE_KEY = 'kinwall.assistantBargeIn' // on this device, saying "stopp" or the name stops an answer: '1'
 const BENGT_KEY = 'kinwall.assistantBengt' // '1': this device also shows the question-at-a-time assistant; otherwise the one you call is the only one
+const CALL_VOICE_KEY = 'kinwall.assistantCallVoice' // this screen's OpenAI voice for live calls ('' = the server's)
+// OpenAI's realtime voices, as a family hears them. Ash is the default man's voice for the live call.
+const CALL_VOICES = [
+  { value: 'ash', man: true }, { value: 'ballad', man: true }, { value: 'cedar', man: true }, { value: 'echo', man: true }, { value: 'verse', man: true },
+  { value: 'coral', man: false }, { value: 'marin', man: false }, { value: 'sage', man: false }, { value: 'shimmer', man: false },
+] as const
 const HEARING_KEY = 'kinwall.assistantHearing' // how far away this screen listens: 'near' (default), 'normal' or 'room'
 type Hearing = 'near' | 'normal' | 'room'
 const savedHearing = (): Hearing => { const v = localStorage.getItem(HEARING_KEY); return v === 'normal' || v === 'room' ? v : 'near' }
@@ -92,6 +98,9 @@ export default function Assistant() {
   const [bargeOn, setBargeOn] = useState(() => localStorage.getItem(BARGE_KEY) === '1')
   const [hearing, setHearing] = useState<Hearing>(savedHearing)
   const hearingRef = useRef<Hearing>(hearing)
+  const [callVoice, setCallVoice] = useState(() => localStorage.getItem(CALL_VOICE_KEY) ?? '')
+  const callVoiceRef = useRef(callVoice)
+  useEffect(() => { callVoiceRef.current = callVoice }, [callVoice])
   useEffect(() => { hearingRef.current = hearing }, [hearing])
   const [who, setWho] = useState<'bengt' | 'voice'>('bengt') // who the panel is talking to: the usual assistant, or the one you call (talking mode)
   const [inCall, setInCall] = useState(false)
@@ -287,6 +296,7 @@ export default function Assistant() {
   }, [])
 
   /** Talking mode: a live call with the assistant's voice. `first`: what was said after the wake word. */
+  const closeRef = useRef<() => void>(() => {}) // close(), for the call's end (close is defined below)
   const talk = useCallback(async (first?: string) => {
     hangUp()
     stopListening()
@@ -305,6 +315,8 @@ export default function Assistant() {
         // Music Spotify can't start on a Sonos speaker: this screen starts it through the home network if it can.
         tool: (name, input) => api.voiceTool(name, input).then(async r => (r.home ? await playAtHome(r.home) : null) ?? r.output),
         ended: why => {
+          // The only assistant: a call that went quiet closes the panel at once, so "Hej Bengt" is heard again.
+          if (why === 'quiet' && onlyCall) { closeRef.current(); return }
           callRef.current = null
           setInCall(false)
           setPhase('ready')
@@ -312,7 +324,7 @@ export default function Assistant() {
           if (why === 'time') setNote(t('That call is over. Tap me to talk again.'))
           else if (why === 'error') setNote(t("I can't reach the internet right now. Try again soon."))
         },
-      }, sdp => api.startVoiceCall(sdp, hearingRef.current, onlyCall ? 'main' : 'call'), first)
+      }, sdp => api.startVoiceCall(sdp, hearingRef.current, onlyCall ? 'main' : 'call', callVoiceRef.current || (onlyCall ? 'ash' : undefined)), first)
       if (!openRef.current) { call.hangUp(); return }
       callRef.current = call
     } catch (e) {
@@ -353,6 +365,7 @@ export default function Assistant() {
     setShowSettings(false)
   }, [stopListening, hangUp, hush])
 
+  useEffect(() => { closeRef.current = close }, [close])
   // A conversation left alone closes by itself.
   useEffect(() => {
     if (!open || phase !== 'ready') return
@@ -561,6 +574,11 @@ export default function Assistant() {
                   <Switch checked={bengtOn} onChange={on => { hangUp(); setBengtOn(on); localStorage.setItem(BENGT_KEY, on ? '1' : '0'); if (!on) setWho('voice') }}
                     label={t('Two helpers: {name} and {other}', { name: mainName, other: otherName })}
                     hint={t('{name} answers one question at a time, and you call {other} for a conversation. Off: {name} talks with you live, which is the fastest.', { name: mainName, other: otherName })} />
+                )}
+                {onlyCall && (
+                  <Choose label={t('Voice')} sheet value={callVoice || 'ash'} hint={t('Pick one, then call me to hear it. It’s saved on this screen.')}
+                    onChange={v => { hangUp(); setCallVoice(String(v)); localStorage.setItem(CALL_VOICE_KEY, String(v)) }}
+                    options={CALL_VOICES.map(v => ({ value: v.value, label: v.man ? t('{voice}, a man’s voice', { voice: v.value[0].toUpperCase() + v.value.slice(1) }) : t('{voice}, a woman’s voice', { voice: v.value[0].toUpperCase() + v.value.slice(1) }) }))} />
                 )}
                 {callable && <>
                   <button type="button" className="btn assistant-switch" onClick={() => { setHomeSpeakers(t('Looking…')); void homeRooms().then(rooms => setHomeSpeakers(rooms?.length ? t('Speakers on this home network: {rooms}', { rooms: rooms.map(r => r.name).join(', ') }) : t('No speaker helper found on this computer.'))) }}>

@@ -669,4 +669,9 @@ test('Talking mode as the only assistant: the call is Bengt himself, a grandpa w
   assert.match(session.instructions, /You are a Swedish grandfather from Sweden/);
   assert.match(session.instructions, /warm, friendly grandpa/);
   assert.doesNotMatch(session.instructions, /two helpers|Göta|grandmother/);
+  // The Swedish speech notes come first, and a screen can pick another voice.
+  assert.match(session.instructions, /^# Role and voice/);
+  assert.equal((await req('/api/assistant/voice', 'POST', { sdp: 'v=0\r\no=- offer', as: 'main', voice: 'ash' })).status, 200);
+  assert.equal(JSON.parse(openai[1].form.get('session') as string).audio.output.voice, 'ash');
+  assert.equal((await req('/api/assistant/voice', 'POST', { sdp: 'v=0\r\no=- offer', as: 'main', voice: 'nobody' })).status, 400);
 });

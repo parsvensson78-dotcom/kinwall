@@ -7012,5 +7012,8 @@
   "Looking…": "Letar…",
   "Speakers on this home network: {rooms}": "Högtalare i hemmanätverket: {rooms}",
   "No speaker helper found on this computer.": "Hittade inget högtalarprogram på den här datorn.",
-  "Find speakers on the home network": "Hitta högtalare i hemmanätverket"
+  "Find speakers on the home network": "Hitta högtalare i hemmanätverket",
+  "Pick one, then call me to hear it. It’s saved on this screen.": "Välj en röst och ring mig sedan för att höra den. Valet sparas på den här skärmen.",
+  "{voice}, a man’s voice": "{voice}, mansröst",
+  "{voice}, a woman’s voice": "{voice}, kvinnoröst"
 }

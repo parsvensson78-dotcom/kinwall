@@ -64,10 +64,13 @@ export const AssistantAskSchema = z
   })
   .openapi('AssistantAsk');
 export const SpeechSchema = z.object({ text: z.string().trim().min(1).max(2000) }).openapi('AssistantSpeech');
+/** OpenAI's realtime voices; the masculine ones first. */
+export const REALTIME_VOICES = ['ash', 'ballad', 'cedar', 'echo', 'verse', 'alloy', 'coral', 'marin', 'sage', 'shimmer'] as const;
 export const VoiceCallSchema = z
   .object({
     sdp: z.string().min(1).max(20_000).openapi({ description: "The browser's WebRTC offer." }),
     hearing: z.enum(['near', 'normal', 'room']).default('near').openapi({ description: "How far away the assistant listens on this screen: near (only someone right at the screen; the default, so a TV or people across the room don't start or stop it), normal, or room." }),
+    voice: z.enum(REALTIME_VOICES).optional().openapi({ description: "The voice this screen picked for the call (one of OpenAI's realtime voices). Empty: the server's default." }),
     as: z.enum(['call', 'main']).default('call').openapi({ description: "call: the second helper the family calls (ASSISTANT_VOICE_NAME, voice ASSISTANT_VOICE). main: talking mode is the family's only assistant, with the usual name and wake word (ASSISTANT_NAME) and the usual voice (ASSISTANT_SPEECH_VOICE)." }),
   })
   .openapi('AssistantVoiceCall');
@@ -467,7 +470,7 @@ export function createAssistantRoutes(call: AppCaller) {
       const calls = Math.max(1, Math.floor((voiceMinutes(env) * 60) / CALL_SECONDS));
       if (!(await checkRate(db, `assistant-voice:${today}`, calls, 24 * 60 * 60 * 1000))) return c.json({ error: t("That's all the talking for today. Try again tomorrow!") }, 429);
       if (!(await checkRate(db, `assistant-day:${today}`, dailyLimit(env), 24 * 60 * 60 * 1000))) return c.json({ error: t("That's all the questions for today. Try again tomorrow!") }, 429);
-      const { sdp, hearing, as } = c.req.valid('json');
+      const { sdp, hearing, as, voice } = c.req.valid('json');
       const alone = as === 'main';
       const callName = alone ? assistantName(env) : voiceName(env);
       const refund = () => Promise.all([refundRate(db, `assistant-voice:${today}`), refundRate(db, `assistant-day:${today}`)]).catch(() => {});
@@ -475,7 +478,7 @@ export function createAssistantRoutes(call: AppCaller) {
       const session = {
         type: 'realtime',
         model: env.ASSISTANT_VOICE_MODEL || DEFAULT_VOICE_MODEL,
-        instructions: `${systemPrompt(settings.familyName || 'Kinwall', lang, callName, env.ASSISTANT_ABOUT_FAMILY ?? '')}\n${voiceNotes(assistantName(env), lang, alone)}\n\n<family_information>\n${turn.context}\n</family_information>`,
+        instructions: `${voiceNotes(assistantName(env), lang, alone).trim()}\n\n${systemPrompt(settings.familyName || 'Kinwall', lang, callName, env.ASSISTANT_ABOUT_FAMILY ?? '')}\n\n<family_information>\n${turn.context}\n</family_information>`,
         tools: turn.tools.map((x) => ({ type: 'function', name: x.name, description: x.description ?? '', parameters: x.input_schema })),
         tool_choice: 'auto',
         max_output_tokens: 1024,
@@ -487,7 +490,7 @@ export function createAssistantRoutes(call: AppCaller) {
             noise_reduction: { type: 'far_field' },
             turn_detection: { type: 'server_vad', threshold: HEARING_THRESHOLD[hearing], prefix_padding_ms: 300, silence_duration_ms: 700, create_response: true, interrupt_response: true },
           },
-          output: { voice: alone ? env.ASSISTANT_SPEECH_VOICE || DEFAULT_SPEECH_VOICE : env.ASSISTANT_VOICE || 'marin' },
+          output: { voice: voice ?? (alone ? env.ASSISTANT_SPEECH_VOICE || DEFAULT_SPEECH_VOICE : env.ASSISTANT_VOICE || 'marin') },
         },
       };
       // A newer model the account can't use yet: try the plain realtime mini once.
