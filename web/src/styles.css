@@ -3124,11 +3124,12 @@ button.board-empty-tap { display: block; width: 100%; text-align: left; backgrou
 .fw-progress-text { font-weight: 800; font-size: 1rem; }
 .fw-kid .kids-progress .board-meter { flex: none; height: 12px; margin: 0; border-radius: 6px; background: var(--card); }
 .fw-rows { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
-.fw-rows > li { flex: 1 1 0; min-height: 64px; max-height: 96px; display: flex; }
-.fw-rows .kids-tile { min-height: 0; flex-direction: row; justify-content: flex-start; gap: 12px; padding: 8px 12px; border-width: 3px; text-align: left; }
+/* A row shares the card's height (up to 96px) but never gets shorter than its words. */
+.fw-rows > li { flex: 1 1 0; max-height: 96px; display: flex; }
+.fw-rows .kids-tile { min-height: 64px; flex-direction: row; justify-content: flex-start; gap: 12px; padding: 8px 12px; border-width: 3px; text-align: left; }
 .fw-rows .kids-tile-emoji { flex: none; font-size: 2.4rem; }
 .fw-row-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.fw-rows .kids-tile-title { font-size: 1.125rem; overflow-wrap: break-word; }
+.fw-rows .kids-tile-title { font-size: 1.125rem; overflow-wrap: break-word; hyphens: auto; }
 .fw-rows .kids-tile-tick { position: static; flex: none; width: 32px; height: 32px; box-shadow: none; }
 .fw-kid .kids-away { border-radius: var(--radius-sm); background: color-mix(in srgb, var(--card) 70%, transparent); }
 .fw-kid .kids-away-title { font-size: 1.3125rem; }
@@ -3149,7 +3150,8 @@ button.board-empty-tap { display: block; width: 100%; text-align: left; backgrou
   .fw-kid .kids-face { width: 36px; height: 36px; font-size: 1.25rem; }
   .fw-kid .kids-name { font-size: 1.125rem; }
   .fw-kid-points { font-size: 0.875rem; }
-  .fw-rows > li { min-height: 88px; max-height: 120px; }
+  .fw-rows > li { max-height: 120px; }
+  .fw-rows .kids-tile { min-height: 88px; }
   .fw-rows .kids-tile { flex-direction: column; justify-content: center; gap: 2px; padding: 6px 4px; text-align: center; }
   .fw-rows .fw-row-text { align-items: center; }
   .fw-rows .kids-tile-title { font-size: 0.9375rem; }

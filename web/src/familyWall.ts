@@ -23,8 +23,8 @@ const MORNING = msg('Good morning!'), DAY = msg('Good afternoon!'), EVENING = ms
 
 /** A hello for the hour (0–23), as a msg() key to show with tm(). */
 export function greetingFor(hour: number): string {
-  if (hour >= 5 && hour < 10) return MORNING
-  if (hour >= 10 && hour < 17) return DAY
+  if (hour >= 5 && hour < 12) return MORNING
+  if (hour >= 12 && hour < 17) return DAY
   if (hour >= 17 && hour < 22) return EVENING
   return NIGHT
 }

@@ -16,6 +16,7 @@ test('iso week: Monday weeks, week 1 holds the first Thursday', () => {
 
 test('greeting follows the hour', () => {
   assert.equal(greetingFor(6), 'Good morning!')
+  assert.equal(greetingFor(11), 'Good morning!')
   assert.equal(greetingFor(12), 'Good afternoon!')
   assert.equal(greetingFor(19), 'Good evening!')
   assert.equal(greetingFor(23), 'Good night!')
