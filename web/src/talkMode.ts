@@ -5,6 +5,7 @@
 // What the model sends on the data channel is read by `readVoiceEvent`, pure and tested
 // (test/talkMode.test.ts).
 import type { PandaMood } from './Panda.tsx'
+import { GREETING_NOTE } from './talkPrompts.ts'
 
 export type VoiceAction =
   | { kind: 'mood'; mood: PandaMood }
@@ -104,6 +105,8 @@ export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promi
 
   dc.onopen = () => {
     if (first?.trim()) send({ type: 'conversation.item.create', item: { type: 'message', role: 'user', content: [{ type: 'input_text', text: first.trim() }] } })
+    // Model-facing: woken without a question, it only says hello and waits (no news about the day).
+    else send({ type: 'conversation.item.create', item: { type: 'message', role: 'system', content: [{ type: 'input_text', text: GREETING_NOTE }] } })
     send({ type: 'response.create' })
     stillThere()
   }
