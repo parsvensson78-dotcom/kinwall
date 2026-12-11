@@ -3105,14 +3105,14 @@ button.board-empty-tap { display: block; width: 100%; text-align: left; backgrou
 .board-scroll-wall { display: flex; flex-direction: column; gap: var(--gap); }
 .fw { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: var(--gap); padding: 4px var(--pad) var(--pad); }
 .fw-head { flex: none; display: flex; align-items: center; gap: 20px; min-width: 0; }
-.fw-time { font-size: clamp(2.5rem, 5.5vw, 4rem); font-weight: 900; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.fw-time { font-size: clamp(2.5rem, 5.5vw, 4rem); font-weight: 700; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .fw-when { flex: 1; min-width: 0; }
-.fw-date { margin: 0; font-size: clamp(1.25rem, 2.4vw, 1.875rem); font-weight: 800; line-height: 1.15; }
+.fw-date { margin: 0; font-size: clamp(1.25rem, 2.4vw, 1.875rem); font-weight: 600; line-height: 1.15; }
 .fw-date::first-letter, .fw-daycol-name::first-letter { text-transform: uppercase; }
-.fw-week { font-weight: 700; font-size: 1.0625rem; color: var(--text-dim); }
-.fw-weather { flex: none; display: flex; align-items: center; gap: 8px; font-weight: 700; }
+.fw-week { font-weight: 500; font-size: 1.0625rem; color: var(--text-dim); }
+.fw-weather { flex: none; display: flex; align-items: center; gap: 8px; font-weight: 500; }
 .fw-wx-emoji { font-size: 2.25rem; line-height: 1; }
-.fw-wx-temp { font-size: 2rem; font-weight: 900; }
+.fw-wx-temp { font-size: 2rem; font-weight: 600; }
 .fw-wx-text { max-width: 14em; color: var(--text-dim); line-height: 1.25; }
 .fw-layout { flex: none; }
 .fw-main { flex: 1; min-height: 0; display: grid; grid-template-columns: clamp(200px, 24cqi, 290px) repeat(var(--kids), minmax(0, 1fr)); gap: var(--gap); }
@@ -3123,23 +3123,23 @@ body:has(.assistant-fab) .fw-main > .fw-day { padding-bottom: 76px; }
 /* The other layouts end above it too, so the bottom-left card can scroll out from under it. */
 body:has(.assistant-fab) .board { padding-bottom: calc(var(--pad) + 64px); }
 .fw-day-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
-.fw-h { margin: 0; font-size: 1.5rem; font-weight: 900; line-height: 1.2; }
+.fw-h { margin: 0; font-size: 1.5rem; font-weight: 700; line-height: 1.2; }
 .fw-h-small { font-size: 1.25rem; }
 .fw-rule { width: 100%; margin: 4px 0; border: 0; border-top: 1px solid var(--border); }
-.fw-move { flex: none; margin: 0; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--bg-alt); font-weight: 800; font-size: 1.0625rem; line-height: 1.3; }
+.fw-move { flex: none; margin: 0; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--bg-alt); font-weight: 600; font-size: 1.0625rem; line-height: 1.3; }
 .fw-dinner { flex: none; display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border-radius: var(--radius-sm); background: var(--bg-alt); color: var(--text); text-decoration: none; }
-.fw-dinner-label { font-weight: 800; font-size: 0.9375rem; color: var(--text-dim); }
-.fw-dinner-title { font-weight: 800; font-size: 1.1875rem; line-height: 1.25; }
+.fw-dinner-label { font-weight: 500; font-size: 0.9375rem; color: var(--text-dim); }
+.fw-dinner-title { font-weight: 600; font-size: 1.1875rem; line-height: 1.25; }
 /* A kid's card, tinted with their color: name and points, how far along, and the chores as tall
    rows to tick (emoji, name, what it earns, a tick when done). */
 .fw-kid { gap: 12px; background: color-mix(in srgb, var(--kid, var(--accent)) 16%, var(--card)); container: fw-kid / inline-size; }
 .fw-kid .kids-head { gap: 12px; }
 .fw-kid .kids-face { width: 52px; height: 52px; font-size: 1.75rem; }
 .fw-kid-who { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.fw-kid .kids-name { font-size: 1.5rem; font-weight: 900; line-height: 1.15; }
-.fw-kid-points { font-weight: 800; font-size: 1rem; }
+.fw-kid .kids-name { font-size: 1.5rem; font-weight: 700; line-height: 1.15; }
+.fw-kid-points { font-weight: 500; font-size: 1rem; }
 .fw-kid .kids-progress { flex-direction: column; align-items: stretch; gap: 6px; }
-.fw-progress-text { font-weight: 800; font-size: 1rem; }
+.fw-progress-text { font-weight: 500; font-size: 1rem; }
 .fw-kid .kids-progress .board-meter { flex: none; height: 12px; margin: 0; border-radius: 6px; background: var(--card); }
 .fw-rows { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
 /* A row shares the card's height (up to 96px) but never gets shorter than its words. */
@@ -3149,10 +3149,15 @@ body:has(.assistant-fab) .board { padding-bottom: calc(var(--pad) + 64px); }
 .fw-row-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .fw-rows .kids-tile-title { font-size: 1.125rem; overflow-wrap: break-word; hyphens: auto; }
 .fw-rows .kids-tile-tick { position: static; flex: none; width: 32px; height: 32px; box-shadow: none; }
+/* The family screen reads lighter than the rest of the app: semibold for what you read (chores,
+   events, departures), regular-to-medium for the small print, bold only for names and headings. */
+.fw .kids-tile-title, .fw .snap-title, .fw .snap-time, .fw .dep-stop-name, .fw .dep-when, .fw .dep-line, .fw .dep-late, .fw .sonos-chip-title { font-weight: 600; }
+.fw .kids-tile-meta, .fw .snap-meta, .fw .snap-dim, .fw .snap-empty, .fw .kids-away-back, .fw .kids-none-back li, .fw .board-when, .fw .board-everyone { font-weight: 500; }
+.fw .dep-time:first-child .dep-when, .fw .kids-away-title { font-weight: 700; }
 .fw-kid .kids-away { border-radius: var(--radius-sm); background: color-mix(in srgb, var(--card) 70%, transparent); }
 .fw-kid .kids-away-title { font-size: 1.3125rem; }
-.fw-countdown { margin-top: 4px; padding: 8px 16px; border-radius: 999px; background: var(--card); color: var(--text); font-weight: 900; font-size: 1.125rem; }
-.fw-paused { font-weight: 700; font-size: 0.9375rem; }
+.fw-countdown { margin-top: 4px; padding: 8px 16px; border-radius: 999px; background: var(--card); color: var(--text); font-weight: 700; font-size: 1.125rem; }
+.fw-paused { font-weight: 500; font-size: 0.9375rem; }
 /* Four kids on a tablet: narrower cards, smaller pictures and words, so a chore's name still fits. */
 @container fw-kid (max-width: 230px) {
   .fw-kid .kids-face { width: 44px; height: 44px; font-size: 1.5rem; }
@@ -3177,21 +3182,21 @@ body:has(.assistant-fab) .board { padding-bottom: calc(var(--pad) + 64px); }
 }
 /* No kid home: who's back when, then the week, a column a day, today outlined. */
 .fw-none-head { flex: none; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 12px; }
-.fw-none-title { font-weight: 800; font-size: 1.25rem; }
+.fw-none-title { font-weight: 700; font-size: 1.25rem; }
 .fw-none-head .kids-none-back { margin: 0; }
 .fw-days { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 12px; }
 .fw-daycol { gap: 10px; overflow-y: auto; }
 .fw-daycol:not(.today) { background: color-mix(in srgb, var(--card) 65%, transparent); box-shadow: none; }
 .fw-daycol.today { box-shadow: inset 0 0 0 3px var(--text), var(--shadow); }
 .fw-daycol-head { display: flex; flex-direction: column; }
-.fw-daycol-name { font-weight: 800; color: var(--text-dim); }
-.fw-daycol-date { font-size: 1.75rem; font-weight: 900; line-height: 1.1; }
-.fw-daycol-wx { font-weight: 700; font-size: 0.9375rem; color: var(--text-dim); }
+.fw-daycol-name { font-weight: 600; color: var(--text-dim); }
+.fw-daycol-date { font-size: 1.75rem; font-weight: 700; line-height: 1.1; }
+.fw-daycol-wx { font-weight: 500; font-size: 0.9375rem; color: var(--text-dim); }
 .fw-chips { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .fw-chip { box-sizing: border-box; width: 100%; min-height: 44px; display: flex; align-items: stretch; gap: 8px; padding: 8px 10px; border: 0; border-radius: var(--radius-sm); background: var(--bg-alt); color: var(--text); font: inherit; text-align: left; }
 .fw-chip-text { min-width: 0; display: flex; flex-direction: column; }
-.fw-chip-time { font-size: 0.8125rem; font-weight: 800; color: var(--text-dim); }
-.fw-chip-title { font-weight: 800; line-height: 1.2; overflow-wrap: anywhere; }
+.fw-chip-time { font-size: 0.8125rem; font-weight: 500; color: var(--text-dim); }
+.fw-chip-title { font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }
 @container board (max-width: 899.98px) {
   .fw, .fw-main, .fw-days { flex: none; }
   .fw-main { grid-template-columns: repeat(min(var(--kids), 2), minmax(0, 1fr)); }
