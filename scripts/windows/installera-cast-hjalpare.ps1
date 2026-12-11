@@ -20,6 +20,15 @@ if (-not (Test-Path $py)) {
 Write-Host 'Installerar catt (tar en minut)...'
 & $py -m pip install --disable-pip-version-check --quiet --upgrade catt
 if ($LASTEXITCODE -ne 0) { throw 'pip install catt misslyckades.' }
+# Windows Smart App Control blocks unsigned compiled modules (.pyd), so use pure-Python builds
+# of zeroconf and charset-normalizer, and protobuf's pure-Python implementation.
+$env:SKIP_CYTHON = '1'
+& $py -m pip install --disable-pip-version-check --quiet --force-reinstall --no-deps --no-binary zeroconf,charset-normalizer zeroconf charset-normalizer
+if ($LASTEXITCODE -ne 0) { throw 'Rena Python-versioner av zeroconf/charset-normalizer gick inte att installera.' }
+$env:PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION = 'python'
+[Environment]::SetEnvironmentVariable('PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION', 'python', 'User')
+& $py -c "import catt.api"
+if ($LASTEXITCODE -ne 0) { throw 'catt går inte att ladda (se felet ovan).' }
 
 Write-Host 'Hämtar kinwall-cast.py...'
 New-Item -ItemType Directory -Force $dir | Out-Null
