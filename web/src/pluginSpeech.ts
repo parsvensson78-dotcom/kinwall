@@ -45,7 +45,7 @@ function onAppEvent(e: Event) {
 
 /** Says `text` (at most 500 characters); resolves once it's done, stopped or failed, never rejects.
  *  A fallback resolves it if no "done" ever comes (some voices never say). */
-export function speak(text: string, rate = 1, lang = 'en-US'): Promise<void> {
+export function speak(text: string, rate = 1, lang = 'en-US', voice?: { name?: string; pitch?: number }): Promise<void> {
   const words = String(text).slice(0, MAX_TEXT)
   const r = Number.isFinite(rate) ? Math.min(Math.max(rate, 0.5), 2) : 1
   const l = typeof lang === 'string' && /^[A-Za-z]{2,3}([-_][A-Za-z0-9]{1,8})*$/.test(lang) ? lang : 'en-US'
@@ -67,6 +67,10 @@ export function speak(text: string, rate = 1, lang = 'en-US'): Promise<void> {
     const u = new SpeechSynthesisUtterance(words)
     u.rate = r
     u.lang = l
+    // A chosen voice (the voice assistant's): only this browser's own voices; the app's voice ignores it.
+    const v = voice?.name ? synth.getVoices().find(x => x.name === voice.name) : undefined
+    if (v) u.voice = v
+    if (voice?.pitch !== undefined && Number.isFinite(voice.pitch)) u.pitch = Math.min(Math.max(voice.pitch, 0.1), 2)
     u.onend = u.onerror = () => { if (current === u) current = null; done() }
     current = u
     synth.speak(u)

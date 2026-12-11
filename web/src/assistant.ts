@@ -75,3 +75,26 @@ export type Turn = { role: 'user' | 'assistant'; text: string }
 export function nextHistory(history: Turn[], question: string, answer: string, keep = 8): Turn[] {
   return [...history, { role: 'user' as const, text: question }, { role: 'assistant' as const, text: answer }].slice(-keep)
 }
+
+/** A voice the browser offers (SpeechSynthesisVoice's name and language). */
+export type VoiceInfo = { name: string; lang: string; localService?: boolean }
+
+// Voices that sound like a grown man, by the names Windows, Edge, Android and macOS give them.
+const MALE = /\b(mattias|bengt|male|man|herr|erik|olle|anders|oskar|stefan|daniel|thomas|alex|fred)\b/i
+
+/** The voices for `lang` ("sv-SE"), best first: a man's voice, then natural/online ones (they sound far less robotic). */
+export function voicesFor(voices: VoiceInfo[], lang: string): VoiceInfo[] {
+  const base = lang.slice(0, 2).toLowerCase()
+  const score = (v: VoiceInfo) => (MALE.test(v.name) ? 4 : 0) + (/natural|online|neural|premium|enhanced/i.test(v.name) ? 2 : 0) + (v.lang.replace('_', '-').toLowerCase() === lang.toLowerCase() ? 1 : 0)
+  return voices.filter(v => v.lang.slice(0, 2).toLowerCase() === base).sort((a, b) => score(b) - score(a) || a.name.localeCompare(b.name))
+}
+
+/** The voice to speak with: the one this device picked if it's still there, else the best for the language. */
+export function pickVoice(voices: VoiceInfo[], lang: string, saved?: string | null): string | null {
+  const mine = voicesFor(voices, lang)
+  return (saved && mine.find(v => v.name === saved)?.name) || mine[0]?.name || null
+}
+
+/** How deep the voice is: Bengt is a grown-up man, so "deep" is the default. */
+export const PITCHES = { light: 1.2, normal: 1, deep: 0.75 } as const
+export type Pitch = keyof typeof PITCHES

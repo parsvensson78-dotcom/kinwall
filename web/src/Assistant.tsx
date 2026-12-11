@@ -7,9 +7,10 @@ import { api, type AssistantStatus } from './api.ts'
 import { ApiError } from './apiError.ts'
 import { lang, t, tn } from './i18n.ts'
 import { MicIcon, XIcon } from './icons.tsx'
-import { Switch } from './a11y.tsx'
+import { Segmented, Switch } from './a11y.tsx'
+import { Choose } from './PickField.tsx'
 import { speak, stopSpeaking } from './pluginSpeech.ts'
-import { nextHistory, speechChunks, wakeMatch, type Turn } from './assistant.ts'
+import { PITCHES, nextHistory, pickVoice, speechChunks, voicesFor, wakeMatch, type Pitch, type Turn, type VoiceInfo } from './assistant.ts'
 
 // The browser's speech recognition (Chrome and Edge, on Windows and Android). Not in TypeScript's DOM types.
 type Recognition = {
@@ -28,6 +29,27 @@ const SPEECH_LANG: Record<string, string> = { sv: 'sv-SE', en: 'en-US', de: 'de-
 const speechLang = () => SPEECH_LANG[lang()] ?? 'en-US'
 
 const WAKE_KEY = 'kinwall.assistantWake' // this device listens for the wake word: '1'
+const VOICE_KEY = 'kinwall.assistantVoice' // this device's voice for it: { name, pitch }
+type VoicePick = { name: string | null; pitch: Pitch }
+function savedVoice(): VoicePick {
+  try {
+    const v = JSON.parse(localStorage.getItem(VOICE_KEY) ?? '{}') as Partial<VoicePick>
+    return { name: typeof v.name === 'string' ? v.name : null, pitch: v.pitch && v.pitch in PITCHES ? v.pitch : 'deep' }
+  } catch { return { name: null, pitch: 'deep' } }
+}
+/** The browser's voices; they arrive a moment after the page loads in Chrome. */
+function useVoices(): VoiceInfo[] {
+  const [voices, setVoices] = useState<VoiceInfo[]>([])
+  useEffect(() => {
+    const synth = typeof window !== 'undefined' && 'speechSynthesis' in window ? window.speechSynthesis : null
+    if (!synth) return
+    const load = () => setVoices(synth.getVoices().map(v => ({ name: v.name, lang: v.lang, localService: v.localService })))
+    load()
+    synth.addEventListener('voiceschanged', load)
+    return () => synth.removeEventListener('voiceschanged', load)
+  }, [])
+  return voices
+}
 const CLOSE_AFTER_MS = 45_000 // an open conversation nobody uses closes, and the wake word listens again
 
 type Phase = 'ready' | 'listening' | 'thinking' | 'speaking'
@@ -42,6 +64,18 @@ export default function Assistant() {
   const [typed, setTyped] = useState('')
   const [wakeOn, setWakeOn] = useState(() => localStorage.getItem(WAKE_KEY) === '1')
   const [lastUse, setLastUse] = useState(0)
+  const [voicePick, setVoicePick] = useState<VoicePick>(savedVoice)
+  const voices = useVoices()
+  const voiceName = pickVoice(voices, speechLang(), voicePick.name)
+  const voiceRef = useRef({ name: voiceName ?? undefined, pitch: PITCHES[voicePick.pitch] })
+  useEffect(() => { voiceRef.current = { name: voiceName ?? undefined, pitch: PITCHES[voicePick.pitch] } }, [voiceName, voicePick.pitch])
+  const changeVoice = (v: Partial<VoicePick>) => {
+    const next = { ...voicePick, ...v }
+    setVoicePick(next)
+    localStorage.setItem(VOICE_KEY, JSON.stringify(next))
+    stopSpeaking()
+    void speak(t('Hi! This is how I sound.'), 1, speechLang(), { name: (next.name ? next.name : voiceName) ?? undefined, pitch: PITCHES[next.pitch] })
+  }
   const rec = useRef<Recognition | null>(null)
   const wakeRec = useRef<Recognition | null>(null)
   const turnsRef = useRef<Turn[]>([])
@@ -76,7 +110,7 @@ export default function Assistant() {
       setPhase('speaking')
       for (const chunk of speechChunks(res.answer)) {
         if (!openRef.current) break
-        await speak(chunk, 1, speechLang())
+        await speak(chunk, 1, speechLang(), voiceRef.current)
       }
       if (!openRef.current) return
       setLastUse(Date.now())
@@ -260,6 +294,15 @@ export default function Assistant() {
               label={t('Wake me with “{wake}” on this screen', { wake: wakeWord })}
               hint={t('The microphone stays on while the screen is awake, and the browser’s speech service listens for my name.')} />
           )}
+          <div className="assistant-voice">
+            {voices.length > 0 && (
+              <Choose label={t('Voice')} sheet value={voiceName ?? ''} onChange={name => changeVoice({ name: String(name) })}
+                options={voicesFor(voices, speechLang()).map(v => ({ value: v.name, label: v.name }))} />
+            )}
+            <div className="settings-row-label" aria-hidden="true">{t('Voice pitch')}</div>
+            <Segmented label={t('Voice pitch')} value={voicePick.pitch} onChange={pitch => changeVoice({ pitch })}
+              options={[{ key: 'light', label: t('Light') }, { key: 'normal', label: t('Normal') }, { key: 'deep', label: t('Deep') }]} />
+          </div>
           <p className="assistant-foot">{tn(status.left, '{n} question left today', '{n} questions left today')}</p>
         </div>
       </div>

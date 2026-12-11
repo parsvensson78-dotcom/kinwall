@@ -39,3 +39,18 @@ test('nextHistory: question and answer go on, oldest drop off', () => {
   assert.equal(h.length, 8)
   assert.equal(h[0].role, 'user')
 })
+
+test('voices: a Swedish man first, natural voices before robotic ones, a saved pick kept', async () => {
+  const { pickVoice, voicesFor } = await import('../src/assistant.ts')
+  const voices = [
+    { name: 'Google US English', lang: 'en-US' },
+    { name: 'Microsoft Sofie Online (Natural) - Swedish (Sweden)', lang: 'sv-SE' },
+    { name: 'Google svenska', lang: 'sv-SE' },
+    { name: 'Microsoft Mattias Online (Natural) - Swedish (Sweden)', lang: 'sv-SE' },
+  ]
+  assert.deepEqual(voicesFor(voices, 'sv-SE').map(v => v.name.split(' ')[1]), ['Mattias', 'Sofie', 'svenska'])
+  assert.equal(pickVoice(voices, 'sv-SE'), 'Microsoft Mattias Online (Natural) - Swedish (Sweden)')
+  assert.equal(pickVoice(voices, 'sv-SE', 'Google svenska'), 'Google svenska')
+  assert.equal(pickVoice(voices, 'sv-SE', 'Gone voice'), 'Microsoft Mattias Online (Natural) - Swedish (Sweden)')
+  assert.equal(pickVoice([], 'sv-SE'), null)
+})
