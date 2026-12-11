@@ -3118,6 +3118,8 @@ button.board-empty-tap { display: block; width: 100%; text-align: left; backgrou
 .fw-main { flex: 1; min-height: 0; display: grid; grid-template-columns: clamp(200px, 24cqi, 290px) repeat(var(--kids), minmax(0, 1fr)); gap: var(--gap); }
 .fw-main > .board-card { overflow-y: auto; }
 .fw-main > .fw-day { overflow: hidden; gap: 10px; }
+/* The voice assistant's button floats bottom left, over this column: keep its cards (music, lights) clear of it. */
+body:has(.assistant-fab) .fw-main > .fw-day { padding-bottom: 76px; }
 .fw-day-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
 .fw-h { margin: 0; font-size: 1.5rem; font-weight: 900; line-height: 1.2; }
 .fw-h-small { font-size: 1.25rem; }
