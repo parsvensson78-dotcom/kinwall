@@ -209,7 +209,9 @@ export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promi
     } else if (a.kind === 'turnDone' && pending.length) {
       const all = pending.splice(0)
       // Music or the TV that started: it already said what it's putting on, so it doesn't talk over it.
-      void Promise.all(all).then(quiet => { if (!over && !quiet.every(Boolean)) send({ type: 'response.create' }) })
+      // GPT-Live's helper model waits for the go-ahead to finish its task, or the call stops listening;
+      // its instructions keep it quiet after music starts.
+      void Promise.all(all).then(() => { if (!over) send({ type: 'response.create' }) })
     } else if (a.kind === 'error') console.warn('talking mode (live):', a.message)
   }
   pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed') end('error') }
