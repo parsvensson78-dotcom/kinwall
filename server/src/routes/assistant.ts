@@ -226,11 +226,9 @@ export async function prepareTurn(call: AppCaller, env: Env, auth: string, lang:
     else if (name === 'sonos' && music) out = await runSonos(api, input);
     else if (name === 'departures' && transit) out = await nextDepartures(api, tz);
     else if (name === 'lights' && lights) out = await runLights(api, input);
-    else if (name === 'spotify' && spotify) {
-      // A sleeping Sonos speaker isn't on Spotify's list: start the room through Sonos to wake it.
-      const wake = music ? async (room: string) => (await runSonos(api, { action: 'play', room })).startsWith('Done') : undefined;
-      out = await runSpotify(env, input, wake);
-    }
+    // Spotify's Web API never lists Sonos speakers (they're restricted devices), so waking the
+    // room first doesn't help: the tool's answer sends the model to the Sonos favorites instead.
+    else if (name === 'spotify' && spotify) out = await runSpotify(env, input);
     const line = logLine(name, input, out);
     if (line) logged.push(line);
     return out;

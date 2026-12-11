@@ -1,6 +1,6 @@
 # Spotify
 
-With Spotify connected, the voice assistant can play any artist, album, playlist or song on the family's speakers: "Hej Bengt, spela The Beatles i köket", "spela lugn musik till middagen", "nästa låt". It searches Spotify and starts the music on the room's speaker through Spotify Connect, so it works with Sonos speakers that are linked to Spotify, and with anything else Spotify can play on.
+With Spotify connected, the voice assistant can play any artist, album, playlist or song on the family's speakers: "Hej Bengt, spela The Beatles i köket", "spela lugn musik till middagen", "nästa låt". It searches Spotify and starts the music on the room's speaker through Spotify Connect, so it works with speakers, TVs and computers that Spotify can play on. Sonos speakers are the exception: Spotify doesn't let apps start music on them, so in a Sonos room the assistant plays the Sonos favorite closest to what you asked.
 
 It needs **Spotify Premium**: Spotify only lets apps start music for Premium accounts. Kinwall asks only to see your speakers and control what plays; it can't change your playlists or your account.
 
@@ -15,7 +15,7 @@ The settings show the speakers Spotify sees right now. A speaker shows up once i
 
 ## Rooms
 
-Say the room the way you would at home: "köket" finds a speaker called "Kök + 1". Without a room, the music goes to the speaker that's playing. Spotify only lists a Sonos speaker that has played lately; with [Sonos](sonos.md) connected too, the assistant wakes the room through Sonos first so Spotify finds it. Volume and the Sonos favorites stay with [Sonos](sonos.md).
+Say the room the way you would at home: "köket" finds a speaker called "Kök + 1". Without a room, the music goes to the speaker that's playing. Volume and the Sonos favorites stay with [Sonos](sonos.md). To let the assistant play an artist or playlist on Sonos, save it as a favorite in the Sonos app (the heart).
 
 ## Disconnecting
 

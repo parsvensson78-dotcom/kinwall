@@ -8,7 +8,7 @@ import { SpotifyError, SpotifyNotConnected, SpotifyReconnect, spotifyControl, sp
 export const SPOTIFY: Anthropic.Beta.BetaTool = {
   name: 'spotify',
   description:
-    "Play music from Spotify on the family's speakers: any artist, album, playlist or song (\"spela The Beatles\", \"spela Frost-låtarna\", \"lugn musik till middagen\"). action play: query is what to search for, in words Spotify understands (an artist's or song's name, or a mood like \"barnlåtar\" or \"lugn jazz\"); kind narrows it (artist, album, playlist, track; leave empty to let Spotify pick, an artist first). room: the room as the person said it (e.g. köket); empty: the speaker that is playing. pause, next and previous work on the speaker that plays Spotify. For volume, use the sonos tool if it is there.",
+    "Play music from Spotify on the family's speakers: any artist, album, playlist or song (\"spela The Beatles\", \"spela Frost-låtarna\", \"lugn musik till middagen\"). action play: query is what to search for, in words Spotify understands (an artist's or song's name, or a mood like \"barnlåtar\" or \"lugn jazz\"); kind narrows it (artist, album, playlist, track; leave empty to let Spotify pick, an artist first). room: the room as the person said it (e.g. köket); empty: the speaker that is playing. pause, next and previous work on the speaker that plays Spotify. For volume, use the sonos tool if it is there. Spotify can't start music on Sonos speakers (Spotify blocks that for apps), so for a Sonos room use the sonos tool's favorite action first and this tool only for other speakers.",
   input_schema: {
     type: 'object',
     properties: {
@@ -47,7 +47,7 @@ export async function runSpotify(env: Env, input: unknown, wake?: (room: string)
     if (err instanceof SpotifyReconnect) return 'Error: Spotify needs a grown-up to connect it again in Settings.';
     if (err instanceof SpotifyError) {
       if (err.reason === 'nothing found') return 'Error: Spotify found nothing for that. Ask them to say it another way.';
-      if (err.status === 404 && err.reason.startsWith('no such speaker')) return 'Error: Spotify can\'t see that speaker right now (Spotify sees: ' + (err.reason.replace('no such speaker; speakers: ', '') || 'none') + '). Say briefly that Spotify only finds a sleeping Sonos speaker after it has played from the Spotify app once; suggest picking the room once in the Spotify app, or playing a Sonos favorite instead.';
+      if (err.status === 404 && err.reason.startsWith('no such speaker')) return 'Error: Spotify can\'t reach that speaker (Spotify sees: ' + (err.reason.replace('no such speaker; speakers: ', '') || 'none') + '). Spotify doesn\'t let apps start music on Sonos speakers. If the sonos tool is there, call it now with action favorite and the favorite closest to what they asked (use status to see the favorites); if none fits, name a few favorites and say a grown-up can add more by tapping the heart on music in the Sonos app.';
       if (err.status === 403) return 'Error: Spotify said no. Playing on speakers needs Spotify Premium.';
       if (err.status === 404) return "Error: Spotify can't reach that speaker. Ask them to start it once from the Spotify app.";
       return "Error: Spotify didn't answer just now. Try again in a moment.";

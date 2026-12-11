@@ -32,7 +32,7 @@ export const COMPLETE_CHORE: Anthropic.Beta.BetaTool = {
 export const SONOS: Anthropic.Beta.BetaTool = {
   name: 'sonos',
   description:
-    "Control the family's Sonos speakers. action: status (what plays where, and the favorites), play, pause, next, previous, volume (set volume 0-60, or change it by delta, e.g. -10), mute, unmute, favorite (play one of the Sonos favorites by name). room: the room's name as the person said it (e.g. Köket, Vardagsrummet); leave it empty to use the only room or the one that is playing. Use status first when you don't know the room or favorite names. \"Play music\" in a room with nothing paused there: play a favorite (the one they asked for, or name two or three and ask which); play only resumes what was paused. Always call the tool to change the music; never say it plays without doing it.",
+    "Control the family's Sonos speakers. action: status (what plays where, and the favorites), play, pause, next, previous, volume (set volume 0-60, or change it by delta, e.g. -10), mute, unmute, favorite (play one of the Sonos favorites by name). room: the room's name as the person said it (e.g. Köket, Vardagsrummet); leave it empty to use the only room or the one that is playing. Use status first when you don't know the room or favorite names. \"Spela X\" (an artist, album, playlist or mood) in a Sonos room: play the favorite closest to X. \"Play music\" in a room with nothing paused there: play a favorite (the one they asked for, or name two or three and ask which); play only resumes what was paused. Always call the tool to change the music; never say it plays without doing it.",
   input_schema: {
     type: 'object',
     properties: {

@@ -177,7 +177,7 @@ test('"Spela The Beatles i köket": Bengt finds the artist and starts it on the 
     assert.equal(await runSpotify(t.env, { action: 'play', query: 'Here Comes the Sun', kind: 'track' }), 'Playing track "Here Comes the Sun" by The Beatles on Sovrum.');
     assert.deepEqual(JSON.parse(fake.calls.filter((c) => c.url.pathname === '/v1/me/player/play').at(-1)!.body), { uris: ['spotify:track:sun'] });
     assert.match(await runSpotify(t.env, { action: 'play', query: 'zzzz' }), /found nothing/);
-    assert.match(await runSpotify(t.env, { action: 'play', query: 'The Beatles', room: 'garaget' }), /can't see that speaker.*Kök \+ 1, Sovrum/);
+    assert.match(await runSpotify(t.env, { action: 'play', query: 'The Beatles', room: 'garaget' }), /can't reach that speaker.*Kök \+ 1, Sovrum/);
     assert.equal(await runSpotify(t.env, { action: 'pause' }), 'Done: pause on Sovrum.');
 
     // A sleeping Sonos speaker isn't on Spotify's list: Sonos wakes the room, and then it plays there.
@@ -189,7 +189,7 @@ test('"Spela The Beatles i köket": Bengt finds the artist and starts it on the 
     assert.equal(out2, 'Playing artist "The Beatles" on Kök + 1.');
     assert.deepEqual(woken, ['köket']);
     fake.s.devices = all.filter((d) => d.id !== 'dev-kitchen');
-    assert.match(await runSpotify(t.env, { action: 'play', query: 'The Beatles', room: 'köket' }, async () => false, async () => {}), /only finds a sleeping Sonos speaker/);
+    assert.match(await runSpotify(t.env, { action: 'play', query: 'The Beatles', room: 'köket' }, async () => false, async () => {}), /action favorite/);
     fake.s.devices = all;
     fake.s.premium = false;
     assert.match(await runSpotify(t.env, { action: 'play', query: 'The Beatles' }), /Premium/);
