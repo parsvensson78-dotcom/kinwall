@@ -48,6 +48,7 @@
   "{name} added a photo": "{name} added a photo",
   "{name} can keep a private journal": "{name} can keep a private journal",
   "{name} can turn it on from their own device. Parents will see the mood, not the words.": "{name} can turn it on from their own device. Parents will see the mood, not the words.",
+  "{name} couldn't start. OpenAI said: {reason}": "{name} couldn't start. OpenAI said: {reason}",
   "{name} did {chore} and suggests it as a chore": "{name} did {chore} and suggests it as a chore",
   "{name} finished {book}": "{name} finished {book}",
   "{name} finished {chore}": "{name} finished {chore}",

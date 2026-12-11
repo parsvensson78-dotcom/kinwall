@@ -269,3 +269,7 @@ export const voiceNotes = (other: string) => [
   '- If someone talks while you are talking, stop and listen. If it is quiet for a while, say a short goodbye.',
   '- Several people may talk to you in one conversation; listen for names to know who is talking.',
 ].join('\n');
+
+/** How the assistant's own voice (OpenAI text-to-speech) should sound. Model-facing, so English. */
+export const speechStyle = (lang: Lang) =>
+  `Speak ${LANG_NAMES[lang]} like a native speaker, with a natural accent. Voice: a warm, deep, friendly man's voice, cheerful and calm, like a favorite grandpa talking to the children at home. Lively but never rushed; smile in the voice on jokes and praise, and sound gentle and serious when the words are serious.`;

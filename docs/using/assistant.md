@@ -105,6 +105,8 @@ She costs more per use than a question to Bengt: roughly a few cents a minute of
 
 ## Its voice
 
+With an OpenAI API key (`OPENAI_API_KEY`), Bengt reads his answers in his own natural voice: a warm, deep man's voice from OpenAI's text-to-speech (`ASSISTANT_SPEECH_VOICE`, `cedar` unless set). Claude still does the thinking; only the reading aloud changes. It costs a fraction of a cent per answer. **Use Bengt’s own voice** in his panel turns it off on a screen, and then the browser's voices below are used. If the natural voice can't be reached, the browser's voice takes over by itself.
+
 The answer is read with one of the device's own voices. Under **Voice** in the assistant's window, pick one (a man's voice and the natural-sounding ones are listed first) and set **Voice pitch** to Light, Normal or Deep (the default: Bengt is a grown man). Each screen keeps its own choice.
 
 Which voices there are depends on the device:

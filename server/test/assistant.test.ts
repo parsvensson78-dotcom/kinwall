@@ -18,6 +18,10 @@ type Sent = { url: string; headers: Headers; body: any };
 const github: Sent[] = [];
 /** Calls set up with OpenAI's realtime voice: the form Kinwall sent, in the order made. */
 const openai: { url: string; headers: Headers; form: FormData }[] = [];
+/** What OpenAI answers a call: a WebRTC answer unless a test says otherwise. */
+let openaiCall: (n: number) => Response = () => new Response('v=0\r\no=- answer', { status: 201, headers: { 'Content-Type': 'application/sdp' } });
+/** Speech asked of OpenAI's text-to-speech, in the order asked. */
+const speech: { headers: Headers; body: any }[] = [];
 
 async function setup(extra: Partial<Env> = {}, reply: (sent: Sent) => Response = () => claude('Idag ska **Maya** till simningen klockan fyra.')) {
   mock.timers.reset();
@@ -34,8 +38,12 @@ async function setup(extra: Partial<Env> = {}, reply: (sent: Sent) => Response =
       return Response.json({ number: 42, html_url: 'https://github.com/example/kinwall/issues/42' }, { status: 201 });
     }
     if (new URL(req.url).hostname === 'api.openai.com') {
+      if (req.url.endsWith('/v1/audio/speech')) {
+        speech.push({ headers: req.headers, body: await req.json() });
+        return new Response(new Uint8Array([0xff, 0xf3, 1, 2]), { headers: { 'Content-Type': 'audio/mpeg' } });
+      }
       openai.push({ url: req.url, headers: req.headers, form: await req.formData() });
-      return new Response('v=0\r\no=- answer', { status: 201, headers: { 'Content-Type': 'application/sdp' } });
+      return openaiCall(openai.length);
     }
     if (new URL(req.url).hostname !== 'api.anthropic.com') return realFetch(input, init);
     const s = { url: req.url, headers: req.headers, body: await req.json() };
@@ -60,7 +68,7 @@ function claude(text: string, stop_reason = 'end_turn') {
 test('off without an API key: no mic, and asking says so without calling Claude', async (t) => {
   t.after(() => { mock.restoreAll(); mock.timers.reset(); });
   const { req, sent } = await setup();
-  assert.deepEqual((await req('/api/assistant')).json, { enabled: false, left: 0, name: 'Bengt', wakeWords: ['Hej Bengt', 'Hej Bengan'], voice: false, voiceName: 'Göta', voiceWakeWords: ['Hej Göta'] });
+  assert.deepEqual((await req('/api/assistant')).json, { enabled: false, left: 0, name: 'Bengt', wakeWords: ['Hej Bengt', 'Hej Bengan'], voice: false, voiceName: 'Göta', voiceWakeWords: ['Hej Göta'], speech: false });
   const r = await req('/api/assistant', 'POST', { question: 'Vad händer idag?' });
   assert.equal(r.status, 503);
   assert.equal(r.json.error, 'Röstassistenten är avstängd.');
@@ -80,7 +88,7 @@ test("asks Claude with the family's day and answers in plain speakable text", as
   assert.equal((await req('/api/calendars', 'POST', { kind: 'local', name: 'Familjen' })).status, 201);
   const ev = await req('/api/events', 'POST', { title: 'Luciafirande', start: '2026-12-17T13:00:00Z', end: '2026-12-17T14:00:00Z', allDay: false });
   assert.equal(ev.status, 201, JSON.stringify(ev.json));
-  assert.deepEqual((await req('/api/assistant')).json, { enabled: true, left: 100, name: 'Bengt', wakeWords: ['Hej Bengt', 'Hej Bengan'], voice: false, voiceName: 'Göta', voiceWakeWords: ['Hej Göta'] });
+  assert.deepEqual((await req('/api/assistant')).json, { enabled: true, left: 100, name: 'Bengt', wakeWords: ['Hej Bengt', 'Hej Bengan'], voice: false, voiceName: 'Göta', voiceWakeWords: ['Hej Göta'], speech: false });
 
   const r = await req('/api/assistant', 'POST', { question: 'Vad ska jag göra idag?', history: [{ role: 'assistant', text: 'Hej!' }, { role: 'user', text: 'Hej' }, { role: 'assistant', text: 'Hej, vad vill du veta?' }] });
   assert.equal(r.status, 200, JSON.stringify(r.json));
@@ -535,4 +543,37 @@ test('Talking mode: off without an OpenAI key, and calls stop at the day\'s minu
   const third = await req('/api/assistant/voice', 'POST', { sdp: 'v=0' });
   assert.equal(third.status, 429);
   assert.equal(openai.length, 2);
+});
+
+test('Göta: a model the account cannot use falls back to the plain realtime mini, and a refusal says why', async (t) => {
+  const reset = () => { openai.length = 0; openaiCall = () => new Response('v=0\r\no=- answer', { status: 201, headers: { 'Content-Type': 'application/sdp' } }); };
+  t.after(() => { mock.restoreAll(); mock.timers.reset(); reset(); });
+  const { req } = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake', OPENAI_API_KEY: 'sk-openai-test-fake' });
+  openaiCall = (n) => n === 1 ? Response.json({ error: { message: 'The model gpt-realtime-2.1-mini does not exist or you do not have access to it.' } }, { status: 404 }) : new Response('v=0\r\no=- answer', { status: 201 });
+  const r = await req('/api/assistant/voice', 'POST', { sdp: 'v=0' });
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  assert.equal(JSON.parse(await (openai[1].form.get('session') as Blob).text()).model, 'gpt-realtime-mini');
+  openai.length = 0;
+  openaiCall = () => Response.json({ error: { message: "Invalid value: 'x'. Supported values are: 'y'." } }, { status: 400 });
+  const bad = await req('/api/assistant/voice', 'POST', { sdp: 'v=0' });
+  assert.equal(bad.status, 502);
+  assert.match(bad.json.error, /Invalid value: 'x'/, 'the reason is shown, so a grown-up can tell what to fix');
+});
+
+test("Bengt's own voice: OpenAI reads his answer in a deep, warm voice, when there's a key", async (t) => {
+  t.after(() => { mock.restoreAll(); mock.timers.reset(); speech.length = 0; });
+  const off = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake' });
+  assert.equal((await off.req('/api/assistant')).json.speech, false);
+  assert.equal((await off.req('/api/assistant/speech', 'POST', { text: 'Hej!' })).status, 503);
+  mock.restoreAll();
+  const { req } = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake', OPENAI_API_KEY: 'sk-openai-test-fake' });
+  assert.equal((await req('/api/assistant')).json.speech, true);
+  const r = await req('/api/assistant/speech', 'POST', { text: 'Idag blir det tacos!' });
+  assert.equal(r.status, 200);
+  const sent = speech.at(-1)!;
+  assert.equal(sent.headers.get('authorization'), 'Bearer sk-openai-test-fake');
+  assert.equal(sent.body.model, 'gpt-4o-mini-tts');
+  assert.equal(sent.body.voice, 'cedar');
+  assert.equal(sent.body.input, 'Idag blir det tacos!');
+  assert.match(sent.body.instructions, /Swedish/);
 });

@@ -18,6 +18,7 @@ Kinwall is configured with environment variables. On Docker and Node they're pro
 | `OPENAI_API_KEY` | — | Optional, a secret: turns on [talking mode](../using/assistant.md#talking-mode-göta), a live voice call with the assistant through OpenAI's realtime voice. |
 | `ASSISTANT_VOICE_MODEL` | `gpt-realtime-2.1-mini` | The realtime model talking mode uses. |
 | `ASSISTANT_VOICE_NAME` | `Göta` | What the talking-mode assistant is called; its wake word is `Hej <name>`. |
+| `ASSISTANT_SPEECH_VOICE` | `cedar` | With `OPENAI_API_KEY`: the voice Bengt reads his answers in (OpenAI text-to-speech). |
 | `ASSISTANT_VOICE` | `marin` | Its voice, one of OpenAI's realtime voices. |
 | `ASSISTANT_VOICE_MINUTES` | `30` | Talking-mode minutes per day, in five-minute calls. |
 | `ASSISTANT_ABOUT_FAMILY` | — | A few plain sentences the assistant should know about the family that the app doesn't, such as pets or who the grown-ups are. Up to 2,000 characters. |

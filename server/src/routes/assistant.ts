@@ -17,7 +17,7 @@ import { ErrorSchema } from '../schemas.ts';
 import { readSettings } from './settings.ts';
 import { todayInTz } from './members.ts';
 import { addDays } from './snapshot.ts';
-import { DEFAULT_NAME, DEFAULT_WAKE_WORDS, familyContext, nameWakeWords, WEEK_AHEAD, spokenText, systemPrompt, voiceNotes, type Board } from '../assistant-prompt.ts';
+import { DEFAULT_NAME, DEFAULT_WAKE_WORDS, familyContext, nameWakeWords, WEEK_AHEAD, spokenText, speechStyle, systemPrompt, voiceNotes, type Board } from '../assistant-prompt.ts';
 import { ADD_EVENT, ADD_TO_LIST, CHANGE_EVENT, LOG_REFUSAL, logLine, COMPLETE_CHORE, REVIEW_CALENDAR, changeEvent, reviewCalendar, DEPARTURES, SET_FEATURE, setFeature, IDEAS_PER_DAY, SUGGEST_FEATURE, suggestFeature, REPORT_GRADE, SONOS, WISH_REWARD, addEvent, addToList, nextDepartures, reportGrade, runSonos, tickChore, wishList, wishReward, type ApiCall } from '../assistant-tools.ts';
 import { readDepartureStops } from '../departures.ts';
 import { sonosState } from '../sonos.ts';
@@ -49,6 +49,7 @@ export const AssistantStatusSchema = z
     wakeWords: z.array(z.string()).openapi({ description: 'Phrases that wake it on a device that listens for them (ASSISTANT_WAKE_WORDS, comma-separated; default "Hej Bengt, Hej Bengan").' }),
     voiceName: z.string().openapi({ description: 'What the family calls the talking-mode assistant (ASSISTANT_VOICE_NAME, default Göta).' }),
     voiceWakeWords: z.array(z.string()).openapi({ description: 'Phrases that start a talking-mode call on a device that listens for wake words.' }),
+    speech: z.boolean().openapi({ description: "Whether answers can be read aloud in OpenAI's natural voice (POST /api/assistant/speech) instead of the browser's (the host set an OpenAI API key)." }),
     voice: z.boolean().openapi({ description: "Whether talking mode is available (the host set an OpenAI API key): a live voice conversation through OpenAI's realtime voice, switched on per screen." }),
   })
   .openapi('AssistantStatus');
@@ -60,6 +61,7 @@ export const AssistantAskSchema = z
     history: z.array(TurnSchema).max(20).default([]).openapi({ description: 'Earlier turns of this conversation, oldest first. Only the last few are used.' }),
   })
   .openapi('AssistantAsk');
+export const SpeechSchema = z.object({ text: z.string().trim().min(1).max(2000) }).openapi('AssistantSpeech');
 export const VoiceCallSchema = z
   .object({ sdp: z.string().min(1).max(20_000).openapi({ description: "The browser's WebRTC offer." }) })
   .openapi('AssistantVoiceCall');
@@ -97,6 +99,8 @@ const wakeWords = (env: Env) => {
 };
 
 export const DEFAULT_VOICE_MODEL = 'gpt-realtime-2.1-mini';
+const FALLBACK_VOICE_MODEL = 'gpt-realtime-mini';
+export const DEFAULT_SPEECH_VOICE = 'cedar';
 const CALL_SECONDS = 300; // one talking-mode call: then the browser hangs up, and a new one can start
 const voiceMinutes = (env: Env) => {
   const n = Number(env.ASSISTANT_VOICE_MINUTES);
@@ -237,7 +241,7 @@ export function createAssistantRoutes(call: AppCaller) {
       responses: { 200: { description: 'ok', content: { 'application/json': { schema: AssistantStatusSchema } } } },
     }),
     async (c) => {
-      const who = { name: assistantName(c.env), wakeWords: wakeWords(c.env), voice: !!c.env.OPENAI_API_KEY, voiceName: voiceName(c.env), voiceWakeWords: nameWakeWords(voiceName(c.env)) };
+      const who = { name: assistantName(c.env), wakeWords: wakeWords(c.env), voice: !!c.env.OPENAI_API_KEY, speech: !!c.env.OPENAI_API_KEY, voiceName: voiceName(c.env), voiceWakeWords: nameWakeWords(voiceName(c.env)) };
       if (!c.env.ANTHROPIC_API_KEY) return c.json({ enabled: false, left: 0, ...who }, 200);
       const settings = await readSettings(c.env.DB);
       const today = todayInTz(settings.timezone ?? hostTimezone(), new Date());
@@ -384,17 +388,25 @@ export function createAssistantRoutes(call: AppCaller) {
           output: { voice: env.ASSISTANT_VOICE || 'marin' },
         },
       };
-      const form = new FormData();
-      form.set('sdp', new Blob([c.req.valid('json').sdp], { type: 'application/sdp' }));
-      form.set('session', new Blob([JSON.stringify(session)], { type: 'application/json' }));
+      const { sdp } = c.req.valid('json');
+      // A newer model the account can't use yet: try the plain realtime mini once.
+      const models = [...new Set([session.model, FALLBACK_VOICE_MODEL])];
       try {
-        const res = await fetch('https://api.openai.com/v1/realtime/calls', { method: 'POST', headers: { Authorization: 'Bearer ' + env.OPENAI_API_KEY, Accept: 'application/sdp' }, body: form, signal: AbortSignal.timeout(20_000) });
-        if (res.ok) return c.json({ sdp: await res.text(), maxSeconds: CALL_SECONDS }, 200);
-        // Never log what OpenAI said back in full: only the status.
-        console.error(`assistant voice: OpenAI answered ${res.status}`);
-        if (res.status === 401) return c.json({ error: t("The voice assistant's key isn't working. Ask a grown-up to check it.") }, 502);
-        if (res.status === 429) return c.json({ error: t('Lots of questions right now. Try again in a minute.') }, 429);
-        return c.json({ error: t('Something went wrong. Try again soon.') }, 502);
+        let res: Response | null = null;
+        for (const model of models) {
+          const form = new FormData();
+          form.set('sdp', new Blob([sdp], { type: 'application/sdp' }));
+          form.set('session', new Blob([JSON.stringify({ ...session, model })], { type: 'application/json' }));
+          res = await fetch('https://api.openai.com/v1/realtime/calls', { method: 'POST', headers: { Authorization: 'Bearer ' + env.OPENAI_API_KEY, Accept: 'application/sdp' }, body: form, signal: AbortSignal.timeout(20_000) });
+          if (res.ok) return c.json({ sdp: await res.text(), maxSeconds: CALL_SECONDS }, 200);
+          if (![400, 403, 404].includes(res.status)) break;
+        }
+        // OpenAI's own reason (never the instructions or the family's data, which it doesn't echo).
+        const reason = await res!.json().then((j: any) => String(j?.error?.message ?? '').slice(0, 300)).catch(() => '');
+        console.error(`assistant voice: OpenAI answered ${res!.status}${reason ? `: ${reason}` : ''}`);
+        if (res!.status === 401) return c.json({ error: t("The voice assistant's key isn't working. Ask a grown-up to check it.") }, 502);
+        if (res!.status === 429) return c.json({ error: t('Lots of questions right now. Try again in a minute.') }, 429);
+        return c.json({ error: reason ? t("{name} couldn't start. OpenAI said: {reason}", { name: voiceName(env), reason }) : t('Something went wrong. Try again soon.') }, 502);
       } catch {
         console.error('assistant voice: could not reach OpenAI');
         return c.json({ error: t("I can't reach the internet right now. Try again soon.") }, 502);
@@ -428,6 +440,46 @@ export function createAssistantRoutes(call: AppCaller) {
       const output = turn.tools.some((x) => x.name === name) ? await turn.run(name, input) : 'Error: unknown tool.';
       await turn.flushLog();
       return c.json({ output, ticked: turn.ticked }, 200);
+    },
+  );
+  routes.openapi(
+    createRoute({
+      method: 'post',
+      path: '/api/assistant/speech',
+      tags: ['Assistant'],
+      summary: "Read an answer aloud in the assistant's own natural voice (OpenAI text-to-speech, gpt-4o-mini-tts; ASSISTANT_SPEECH_VOICE picks the voice, default cedar). Returns MP3 audio. The text isn't stored.",
+      security: [{ Bearer: [] }],
+      request: { body: { content: { 'application/json': { schema: SpeechSchema } }, required: true } },
+      responses: {
+        200: { description: 'MP3 audio', content: { 'audio/mpeg': { schema: z.string().openapi({ format: 'binary' }) } } },
+        429: { description: 'too many at once', content: { 'application/json': { schema: ErrorSchema } } },
+        502: { description: 'OpenAI could not be reached or refused', content: { 'application/json': { schema: ErrorSchema } } },
+        503: { description: 'no OpenAI key', content: { 'application/json': { schema: ErrorSchema } } },
+      },
+    }),
+    async (c) => {
+      const lang = await requestLang(c);
+      const { t } = words(lang);
+      const env = c.env;
+      if (!env.OPENAI_API_KEY) return c.json({ error: t('The voice assistant is off.') }, 503);
+      if (!(await checkRate(env.DB, 'assistant-speech', 30, 60_000))) return c.json({ error: t('Lots of questions right now. Try again in a minute.') }, 429);
+      const { text } = c.req.valid('json');
+      try {
+        const res = await fetch('https://api.openai.com/v1/audio/speech', {
+          method: 'POST',
+          headers: { Authorization: 'Bearer ' + env.OPENAI_API_KEY, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ model: 'gpt-4o-mini-tts', voice: env.ASSISTANT_SPEECH_VOICE || DEFAULT_SPEECH_VOICE, input: text, instructions: speechStyle(lang), response_format: 'mp3' }),
+          signal: AbortSignal.timeout(20_000),
+        });
+        if (!res.ok) {
+          console.error(`assistant speech: OpenAI answered ${res.status}`);
+          return c.json({ error: t('Something went wrong. Try again soon.') }, 502);
+        }
+        return c.body(await res.arrayBuffer(), 200, { 'Content-Type': 'audio/mpeg', 'Cache-Control': 'no-store' });
+      } catch {
+        console.error('assistant speech: could not reach OpenAI');
+        return c.json({ error: t("I can't reach the internet right now. Try again soon.") }, 502);
+      }
     },
   );
   return routes;

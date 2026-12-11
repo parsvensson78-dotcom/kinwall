@@ -34,6 +34,7 @@ const SPEECH_LANG: Record<string, string> = { sv: 'sv-SE', en: 'en-US', de: 'de-
 const speechLang = () => SPEECH_LANG[lang()] ?? 'en-US'
 
 const WAKE_KEY = 'kinwall.assistantWake' // this device listens for the wake word: '1'
+const NATURAL_KEY = 'kinwall.assistantNaturalVoice' // '0': this device reads answers in the browser's voice, not the assistant's own
 const BARGE_KEY = 'kinwall.assistantBargeIn' // on this device, saying "stopp" or the name stops an answer: '1'
 const VOICE_KEY = 'kinwall.assistantVoice' // this device's voice for it: { name, pitch }
 type VoicePick = { name: string | null; pitch: Pitch }
@@ -74,6 +75,9 @@ export default function Assistant() {
   const [bargeOn, setBargeOn] = useState(() => localStorage.getItem(BARGE_KEY) === '1')
   const [who, setWho] = useState<'bengt' | 'voice'>('bengt') // who the panel is talking to: the usual assistant, or the one you call (talking mode)
   const [inCall, setInCall] = useState(false)
+  const [natural, setNatural] = useState(() => localStorage.getItem(NATURAL_KEY) !== '0')
+  const naturalRef = useRef(false) // read aloud in the assistant's own voice (OpenAI), when the server can
+  const playing = useRef<HTMLAudioElement | null>(null)
   const callRef = useRef<TalkCall | null>(null)
   const [lastUse, setLastUse] = useState(0)
   const [voicePick, setVoicePick] = useState<VoicePick>(savedVoice)
@@ -102,6 +106,37 @@ export default function Assistant() {
   useEffect(() => { turnsRef.current = turns }, [turns])
   useEffect(() => { openRef.current = open }, [open])
 
+  useEffect(() => { naturalRef.current = natural && !!status?.speech }, [natural, status])
+  /** Stops whatever is being read aloud, in either voice. */
+  const hush = useCallback(() => {
+    stopSpeaking()
+    const a = playing.current
+    playing.current = null
+    if (a) { a.pause(); a.removeAttribute('src'); a.load() }
+  }, [])
+  /** Reads `text` in the assistant's own voice; false when that didn't work (the browser's voice takes over). */
+  const sayNaturally = useCallback(async (text: string, run: number): Promise<boolean> => {
+    let url = ''
+    try {
+      const audio = await api.assistantSpeech(text)
+      if (run !== talkRun.current || !openRef.current) return true
+      url = URL.createObjectURL(audio)
+      const a = new Audio(url)
+      playing.current = a
+      await new Promise<void>((resolve, reject) => {
+        a.onended = () => resolve()
+        a.onpause = () => resolve()
+        a.onerror = () => reject(new Error('audio'))
+        a.play().catch(reject)
+      })
+      return true
+    } catch {
+      return run !== talkRun.current // stopped on purpose: nothing to make up for
+    } finally {
+      if (url) URL.revokeObjectURL(url)
+    }
+  }, [])
+
   const stopListening = useCallback(() => {
     const r = rec.current
     rec.current = null
@@ -126,7 +161,8 @@ export default function Assistant() {
       const run = ++talkRun.current
       saying.current = res.answer
       setPhase('speaking')
-      for (const chunk of speechChunks(res.answer)) {
+      const spoken = naturalRef.current && await sayNaturally(res.answer, run)
+      if (!spoken) for (const chunk of speechChunks(res.answer)) {
         if (!openRef.current || run !== talkRun.current) break
         await speak(chunk, 1, speechLang(), voiceRef.current)
       }
@@ -138,14 +174,14 @@ export default function Assistant() {
       setNote(e instanceof ApiError ? e.message : t("I can't reach the internet right now. Try again soon."))
       setPhase('ready')
     }
-  }, [stopListening])
+  }, [stopListening, sayNaturally])
 
   /** Listens for one question. `followUp`: after an answer, silence just ends the conversation's turn. */
   const listen = useCallback((followUp = false) => {
     const Ctor = Recognizer()
     stopListening()
     talkRun.current++
-    stopSpeaking()
+    hush()
     if (!Ctor) { setPhase('ready'); return }
     const r = new Ctor()
     r.lang = speechLang()
@@ -176,7 +212,7 @@ export default function Assistant() {
     setPhase('listening')
     setNote('')
     try { r.start() } catch { setPhase('ready') }
-  }, [ask, stopListening])
+  }, [ask, stopListening, hush])
   const listenRef = useRef(listen)
   useEffect(() => { listenRef.current = listen }, [listen])
 
@@ -192,7 +228,7 @@ export default function Assistant() {
     hangUp()
     stopListening()
     talkRun.current++
-    stopSpeaking()
+    hush()
     setNote('')
     setHeard('')
     setPhase('thinking')
@@ -218,9 +254,12 @@ export default function Assistant() {
     } catch (e) {
       setInCall(false)
       setPhase('ready')
-      setNote(e instanceof ApiError ? e.message : e instanceof DOMException && e.name === 'NotAllowedError' ? t('The microphone is blocked. Allow it in the browser to talk to me.') : t("I can't reach the internet right now. Try again soon."))
+      console.warn('talking mode:', e)
+      setNote(e instanceof ApiError ? e.message
+        : e instanceof DOMException && e.name === 'NotAllowedError' ? t('The microphone is blocked. Allow it in the browser to talk to me.')
+        : t("The call couldn't start: {reason}", { reason: e instanceof Error ? e.message : String(e) }))
     }
-  }, [hangUp, stopListening])
+  }, [hangUp, stopListening, hush])
 
   /** Opens the panel: `as` 'voice' calls the talking-mode assistant (its own name and wake word). */
   const openPanel = useCallback((question?: string, as: 'bengt' | 'voice' = 'bengt') => {
@@ -240,12 +279,12 @@ export default function Assistant() {
     hangUp()
     stopListening()
     talkRun.current++
-    stopSpeaking()
+    hush()
     setPhase('ready')
     setHeard('')
     setNote('')
     setTurns([])
-  }, [stopListening, hangUp])
+  }, [stopListening, hangUp, hush])
 
   // A conversation left alone closes by itself.
   useEffect(() => {
@@ -282,7 +321,7 @@ export default function Assistant() {
           next.onend = null
           try { next.abort() } catch { /* already stopped */ }
           talkRun.current++
-          stopSpeaking()
+          hush()
           setTimeout(() => { if (openRef.current) listenRef.current(true) }, 150) // the microphone needs a moment to be free
           return
         }
@@ -296,7 +335,7 @@ export default function Assistant() {
       stopped = true
       if (r) { r.onend = null; r.onresult = null; try { r.abort() } catch { /* already stopped */ } }
     }
-  }, [open, phase, bargeOn, inCall, status])
+  }, [open, phase, bargeOn, inCall, status, hush])
 
   // The wake word: while this screen listens for it and nothing else is using the microphone.
   useEffect(() => {
@@ -355,7 +394,7 @@ export default function Assistant() {
     }
   }, [status, wakeOn, open, openPanel])
 
-  useEffect(() => () => { stopListening(); stopSpeaking(); callRef.current?.hangUp() }, [stopListening])
+  useEffect(() => () => { stopListening(); hush(); callRef.current?.hangUp() }, [stopListening, hush])
 
   if (!status?.enabled) return null
   const mainName = status.name
@@ -425,7 +464,12 @@ export default function Assistant() {
               label={t('Stop me by saying “stop” or “{name}”', { name })}
               hint={t('While I talk, I listen for that. Best on a screen with good speakers and microphone; on a phone on speaker I might stop myself.')} />
           )}
-          {!talkMode && <div className="assistant-voice">
+          {!talkMode && status.speech && (
+            <Switch checked={natural} onChange={on => { hush(); setNatural(on); localStorage.setItem(NATURAL_KEY, on ? '1' : '0') }}
+              label={t('Use {name}’s own voice', { name: mainName })}
+              hint={t('A natural voice through OpenAI. Off: the browser’s voice reads the answers.')} />
+          )}
+          {!talkMode && !(natural && status.speech) && <div className="assistant-voice">
             {voices.length > 0 && (
               <Choose label={t('Voice')} sheet value={voiceName ?? ''} onChange={name => changeVoice({ name: String(name) })}
                 options={voicesFor(voices, speechLang()).map(v => ({ value: v.name, label: v.name }))} />

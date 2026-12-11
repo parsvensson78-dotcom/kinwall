@@ -376,7 +376,7 @@ const routinePath = (id: string) => ['api', 'routine-mode', U(id)].join('/')
 
 const recipeTagsPath = 'api/recipe-tags'
 
-export type AssistantStatus = { enabled: boolean; left: number; name: string; wakeWords: string[]; voice?: boolean; voiceName?: string; voiceWakeWords?: string[] }
+export type AssistantStatus = { enabled: boolean; left: number; name: string; wakeWords: string[]; voice?: boolean; voiceName?: string; voiceWakeWords?: string[]; speech?: boolean }
 export type AssistantLogEntry = { at: string; device: string | null; action: string; detail: string }
 export type AssistantAnswer = { answer: string; ticked: { choreId: string; memberId: string; pending: boolean }[] }
 const sonosRoom = (roomId: string, what: string) => 'api/sonos/rooms/' + encodeURIComponent(roomId) + '/' + what
@@ -388,6 +388,16 @@ export const api = {
   askAssistant: (question: string, history: { role: 'user' | 'assistant'; text: string }[]) => MOCK
     ? import('./mock-assistant.ts').then(m => m.mockAssistantAnswer(question))
     : req<AssistantAnswer>('api/assistant', { method: 'POST', body: JSON.stringify({ question, history }), quiet: true }),
+  /** The assistant's answer read aloud in its own voice (MP3), when the server has an OpenAI key. */
+  assistantSpeech: async (text: string): Promise<Blob> => {
+    if (MOCK) throw new ApiError(503, '')
+    let res: Response
+    try {
+      res = await fetch(apiUrl('api/assistant/speech'), { method: 'POST', headers: { Authorization: 'Bearer ' + (getKey() ?? ''), 'Content-Type': 'application/json', 'Accept-Language': lang() }, body: JSON.stringify({ text }) })
+    } catch { throw new ApiError(0, tm(OFFLINE_MESSAGE)) }
+    if (!res.ok) throw new ApiError(res.status, failureMessage(res.status, res.statusText))
+    return res.blob()
+  },
   /** Talking mode: hands the browser's WebRTC offer to the server, which connects it to OpenAI. */
   startVoiceCall: (sdp: string) => req<{ sdp: string; maxSeconds: number }>('api/assistant/voice', { method: 'POST', body: JSON.stringify({ sdp }), quiet: true }),
   voiceTool: (name: string, input: unknown) => req<{ output: string; ticked: AssistantAnswer['ticked'] }>('api/assistant/voice/tool', { method: 'POST', body: JSON.stringify({ name, input }), quiet: true }),
