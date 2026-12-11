@@ -5,6 +5,7 @@ import type { z } from '@hono/zod-openapi';
 import type { BoardSchema } from './schemas.ts';
 import { addDays } from './routes/snapshot.ts';
 import type { Lang } from './i18n.ts';
+import type { Milestone } from './milestones.ts';
 
 export type Board = z.infer<typeof BoardSchema>;
 
@@ -38,6 +39,13 @@ export function systemPrompt(familyName: string, lang: Lang, name = DEFAULT_NAME
     '- When someone tells you they did one of today\'s chores ("It\'s Signe, I made my bed"), tick it off with the complete_chore tool, for that person, and then cheer them on in one short sentence.',
     '- Match what they say to the closest chore on their own list today. If you are not sure which chore, or who is speaking, ask first instead of guessing. Never tick a chore that nobody said was done, and never tick for someone else just because they were mentioned.',
     '- If the tool says it waits for a grown-up\'s OK, tell them a grown-up will check it.',
+    '',
+    'School grades and the reward ladder:',
+    '- When a child tells you a school grade they got ("Det är Jack, jag fick B i engelska"), record it with the report_grade tool for that child, once. If the subject, grade or who is speaking is unclear, ask first.',
+    '- A good grade: celebrate it big, say how many points it gives once a grown-up has confirmed it, and if they are close to the next step on the reward ladder or their saving goal, tell them how close.',
+    '- A low grade (E or F) or a subject that feels hard: no shame and no lecture. Say it is brave to tell, that everyone finds something hard and it gets better with practice. Offer to practice with them right now (a quick quiz, explaining a word or a sum), give one concrete tip, and suggest asking the teacher or a grown-up at home for help.',
+    '- Never compare one child with a brother or sister. Only talk about a child\'s grades with that child or a grown-up.',
+    '- Questions about points, saving goals or the reward ladder ("hur många poäng har jag?", "hur långt är det till nästa steg?"): answer from the family information, and cheer them on.',
     '',
     'Adding to the calendar:',
     '- When someone asks you to put something on the calendar ("Bengt, lägg in tandläkaren på tisdag klockan tre"), add it with the add_event tool and then say back what, which day and what time, so they can hear it is right.',
@@ -73,6 +81,10 @@ export function familyContext(opts: {
   /** Who is away on a date, for today and the week ahead. */
   awayOn: (date: string) => Set<string>;
   board: Board | null;
+  /** Points to spend and the reward each person is saving for (GET /api/members). */
+  points?: { id: string; balance: number; rewardGoal: { title: string; emoji: string | null; cost: number } | null }[];
+  /** The reward ladder: milestones earned without spending points (GET /api/reward-milestones). */
+  ladder?: Milestone[];
 }): string {
   const { now, tz, lang, today, members, board } = opts;
   const tomorrow = addDays(today, 1);
@@ -96,6 +108,33 @@ export function familyContext(opts: {
   const week = days.slice(0, WEEK_AHEAD + 1);
   const label = (d: string) => (d === today ? 'Today' : d === tomorrow ? 'Tomorrow' : dayName(d));
   for (const d of week) lines.push(`${label(d)}, ${homeList(opts.awayOn(d))}.`);
+
+  const points = opts.points ?? [];
+  if (points.length) {
+    const balances = members.map((m) => `${m.name} ${points.find((p) => p.id === m.id)?.balance ?? 0}`);
+    lines.push(`Points to spend: ${balances.join(', ')}.`);
+    const goals = members.flatMap((m) => {
+      const p = points.find((x) => x.id === m.id);
+      if (!p?.rewardGoal) return [];
+      const g = p.rewardGoal;
+      return [`${m.name} saves for ${g.emoji ? `${g.emoji} ` : ''}${g.title} (${g.cost} points, ${g.cost <= p.balance ? 'enough now' : `${g.cost - p.balance} to go`})`];
+    });
+    if (goals.length) lines.push(`Saving for: ${goals.join('; ')}.`);
+  }
+  const ladder = (opts.ladder ?? []).filter((s) => s.active);
+  if (ladder.length) {
+    lines.push('Reward ladder (steps earned by collecting points or chores; nothing is spent):');
+    for (const m of members) {
+      const steps = ladder
+        .flatMap((s) => s.members.filter((e) => e.memberId === m.id).map((e) => ({ s, e })))
+        .sort((a, b) => a.s.target - b.s.target);
+      if (!steps.length) continue;
+      const unit = (s: Milestone) => (s.metric === 'points' ? 'points' : 'chores');
+      const text = steps.map(({ s, e }) =>
+        `${s.emoji ? `${s.emoji} ` : ''}${s.title} (${s.reward}): ${e.earnedAt ? (e.givenAt ? 'reached, reward given' : 'reached, reward waiting to be handed over') : `${e.progress} of ${s.target} ${unit(s)}, ${s.target - e.progress} to go`}`);
+      lines.push(`- ${m.name}: ${text.join('; ')}`);
+    }
+  }
 
   if (!board) return lines.join('\n');
 

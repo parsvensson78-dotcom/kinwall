@@ -166,6 +166,18 @@ Imports restore them on a new instance; matching definitions and enrollments alr
 are preserved, so an old export cannot revoke an award or a handoff. The migration creates empty
 tables only: it does not enroll anyone or award milestones retroactively.
 
+### A reward ladder
+
+Several **Points earned** milestones for the same kid make a ladder, each step a bigger reward:
+
+| Step | Target | Reward |
+|---|---|---|
+| 🥉 Bronze | 100 points | Pick Friday's dessert |
+| 🥈 Silver | 250 points | Cinema with a grown-up |
+| 🥇 Gold | 500 points | A day out of their choice |
+
+Every step counts from the day you add it, and the kid keeps spending points on rewards as usual: reaching a step costs nothing. The [voice assistant](assistant.md) knows each kid's steps and answers "how far is it to the next step?"; school grades told to it add points once a grown-up confirms them.
+
 ## Holiday shop
 
 Special rewards for the holidays, like an art kit or a skating trip, that kids can only get while the

@@ -11,7 +11,8 @@ Each question goes to Claude with what the wall knows for today and the next sev
 * who's in the family, and who is home or away (including [every-other-week](away.md) schedules),
 * the calendar's events (title, time, who and where; never an event's notes),
 * today's chores, schoolwork and late chores, the week's meals, birthdays, to-dos due this week,
-* the weather.
+* the weather,
+* each person's points to spend, what they're saving for, and how far they are on the [reward ladder](rewards.md#a-reward-ladder).
 
 It never sees health data, medications, journals, contacts or photos. Questions and answers aren't stored, and the server doesn't log them.
 
@@ -20,6 +21,18 @@ It also answers general questions (animals, space, words, homework hints, jokes)
 ## Ticking off chores by voice
 
 "Hej Bengt, det är Signe, jag har bäddat sängen" ticks Signe's "Bädda sängen" off for today, just like a tap: a chore that needs a parent's OK waits for one, a chore with a checklist still needs its steps ticked on the screen, and a kid's own phone can only tick off that kid's chores. If it isn't sure who is speaking or which chore they mean, it asks first.
+
+## School grades
+
+A kid who has started getting grades can tell it: "Hej Bengt, det är Jack, jag fick B i engelska". It cheers, and the grade becomes points once a grown-up confirms it:
+
+| Grade | A | B | C | D | E | F |
+|---|---|---|---|---|---|---|
+| Points | 50 | 40 | 30 | 20 | 10 | 0 |
+
+The grade shows up as a one-off chore for that kid, **🎓 Grade in English: B**, ticked and waiting under **To approve** on Chores, with the usual notification to grown-ups. **Approve** and the points count, toward rewards and the reward ladder too; **Not this time** if it wasn't right. Told on a grown-up's own device, it counts straight away. A kid's own phone can only report that kid's grades.
+
+An F gives no points and nothing is saved or shown on the wall. Instead it's kind about it, offers to practice right then (a quick quiz, a word or a sum explained), gives a tip, and suggests asking the teacher or a grown-up at home. It never compares brothers and sisters. Grades need the host's admin key (`ADMIN_API_KEY`), which a hosted or self-hosted Kinwall normally has.
 
 ## Adding to the calendar
 

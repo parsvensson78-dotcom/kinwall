@@ -173,3 +173,63 @@ export async function runSonos(call: ApiCall, input: unknown): Promise<string> {
   if (res.status >= 300) return `Error: Sonos said no (${typeof res.json?.error === 'string' ? res.json.error : res.status}).`;
   return `Done: ${i.action} in ${room.name}.`;
 }
+
+/** Points for a Swedish school grade (A-F). F earns none: Bengt cheers and helps instead. */
+export const GRADE_POINTS: Record<string, number> = { A: 50, B: 40, C: 30, D: 20, E: 10, F: 0 };
+
+export const REPORT_GRADE: Anthropic.Beta.BetaTool = {
+  name: 'report_grade',
+  description:
+    "Record a school grade (A to F) that a child tells you they got, so a grown-up can confirm it and the child gets reward points: A 50, B 40, C 30, D 20, E 10, F none. Use it only when the child says which grade, in which subject, and you know who they are. Not for test scores or other marks.",
+  input_schema: {
+    type: 'object',
+    properties: {
+      member_id: { type: 'string', description: 'The id of the child, from the family information.' },
+      subject: { type: 'string', description: 'The subject as the child said it, e.g. "engelska", "matte".' },
+      grade: { type: 'string', description: 'A, B, C, D, E or F.' },
+    },
+    required: ['member_id', 'subject', 'grade'],
+    additionalProperties: false,
+  },
+  strict: true,
+};
+
+/**
+ * A grade becomes a one-off chore ("🎓 Betyg i engelska: B") worth the grade's points, ticked for
+ * the child and waiting for a grown-up's OK: the usual approval list and notification, and the
+ * points count only once a grown-up confirms. `admin` creates the chore (wall screens can't add
+ * chores); `call` ticks it as the asking device, so a kid's phone only reports its own grades.
+ */
+export async function reportGrade(
+  call: ApiCall,
+  admin: ApiCall | null,
+  today: string,
+  input: unknown,
+  memberIds: string[],
+  title: (subject: string, grade: string) => string,
+): Promise<{ text: string; ticked?: { choreId: string; memberId: string; pending: boolean } }> {
+  const i = (input ?? {}) as { member_id?: unknown; subject?: unknown; grade?: unknown };
+  if (typeof i.member_id !== 'string' || !memberIds.includes(i.member_id)) return { text: 'Error: no such person.' };
+  const subject = typeof i.subject === 'string' ? i.subject.trim().slice(0, 60) : '';
+  if (!subject) return { text: 'Error: which subject?' };
+  const grade = typeof i.grade === 'string' ? i.grade.trim().toUpperCase() : '';
+  if (!(grade in GRADE_POINTS)) return { text: 'Error: grades go from A to F. Ask which grade it was.' };
+  const points = GRADE_POINTS[grade];
+  if (!points) return { text: 'No points for an F, and nothing was saved. Be kind and encouraging: it is fine to find a subject hard. Offer to help them practice now, give one concrete study tip, and suggest asking a teacher or a grown-up at home for help.' };
+  if (!admin) return { text: 'Not saved: grades are not set up on this Kinwall. Still celebrate the grade.' };
+  const made = await admin('POST', '/api/chores', { title: title(subject, grade), emoji: '🎓', memberId: i.member_id, dueDate: today, points, needsApproval: true });
+  if (made.status !== 201) return { text: made.status === 403 ? 'Not saved: chores and points are turned off. Still celebrate the grade.' : 'Not saved: something went wrong. Still celebrate the grade.' };
+  const choreId = made.json.id as string;
+  const done = await call('POST', `/api/chores/${encodeURIComponent(choreId)}/complete`, { date: today, memberId: i.member_id });
+  if (done.status !== 200) {
+    await admin('DELETE', `/api/chores/${encodeURIComponent(choreId)}`);
+    return { text: done.status === 403 ? "Not saved: this device belongs to someone else, so it can't report their grade." : 'Not saved: something went wrong. Still celebrate the grade.' };
+  }
+  const pending = !!done.json?.pending;
+  return {
+    text: pending
+      ? `Saved: ${points} points for the ${grade}, once a grown-up confirms the grade.`
+      : `Saved: ${points} points for the ${grade} are theirs now.`,
+    ticked: { choreId, memberId: i.member_id, pending },
+  };
+}

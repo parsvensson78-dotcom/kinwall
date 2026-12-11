@@ -83,7 +83,7 @@ test("asks Claude with the family's day and answers in plain speakable text", as
   assert.match(body.system, /Always answer in Swedish/);
   assert.match(body.system, /Our Family/);
   assert.match(body.system, /Your name is Bengt/);
-  assert.deepEqual(body.tools.map((x: any) => x.name), ['complete_chore', 'add_event']);
+  assert.deepEqual(body.tools.map((x: any) => x.name), ['complete_chore', 'add_event', 'report_grade']);
   // History starts with a question, then the new question carries the family's day.
   assert.deepEqual(body.messages.map((m: any) => m.role), ['user', 'assistant', 'user']);
   const last = body.messages.at(-1).content as string;
@@ -197,7 +197,7 @@ test('without Sonos connected, Bengt gets no music tool', async (t) => {
   t.after(() => { mock.restoreAll(); mock.timers.reset(); });
   const { req, sent } = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake' });
   await req('/api/assistant', 'POST', { question: 'Spela musik' });
-  assert.deepEqual(sent[0].body.tools.map((x: any) => x.name), ['complete_chore', 'add_event']);
+  assert.deepEqual(sent[0].body.tools.map((x: any) => x.name), ['complete_chore', 'add_event', 'report_grade']);
 });
 
 test('"Lägg in tandläkaren på tisdag klockan tre": Bengt puts it on the family calendar at 15:00 Stockholm time', async (t) => {
@@ -226,4 +226,45 @@ test('event times: all day ends the next day; an end before the start becomes an
   assert.deepEqual(eventTimes('2026-12-31', '', '', 'Europe/Stockholm'), { start: '2026-12-31', end: '2027-01-01', allDay: true });
   assert.deepEqual(eventTimes('2026-12-15', '9:30', '9:00', 'Europe/Stockholm'), { start: '2026-12-15T08:30:00.000Z', end: '2026-12-15T09:30:00.000Z', allDay: false });
   assert.equal(eventTimes('tisdag', '15:00', '', 'Europe/Stockholm'), null);
+});
+
+test('"Jag fick B i engelska": a grade becomes points waiting for a grown-up\'s OK; an F gets no points and nothing is saved', async (t) => {
+  t.after(() => { mock.restoreAll(); mock.timers.reset(); });
+  let input: Record<string, string> = {};
+  const { req, maya } = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake' }, (s) =>
+    s.body.messages.at(-1).content[0]?.type === 'tool_result'
+      ? claude(String(s.body.messages.at(-1).content[0].content))
+      : Response.json({ id: 'msg_1', type: 'message', role: 'assistant', model: 'claude-sonnet-5-5', stop_reason: 'tool_use', stop_sequence: null, usage: { input_tokens: 10, output_tokens: 5 },
+          content: [{ type: 'tool_use', id: 'toolu_1', name: 'report_grade', input }] }));
+  input = { member_id: maya.id, subject: 'engelska', grade: 'b' };
+  const r = await req('/api/assistant', 'POST', { question: 'Det är Maya, jag fick B i engelska' });
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  assert.match(r.json.answer, /40 points/);
+  const chores = (await req('/api/chores')).json as any[];
+  const grade = chores.find((c) => c.memberId === maya.id && c.emoji === '🎓');
+  assert.ok(grade, JSON.stringify(chores.map((c) => c.title)));
+  assert.equal(grade.title, 'Betyg i engelska: B');
+  assert.equal(grade.points, 40);
+  assert.equal(grade.needsApproval, true, "a grown-up confirms the grade before the points count");
+  assert.equal(r.json.ticked.length, 1);
+
+  input = { member_id: maya.id, subject: 'matte', grade: 'F' };
+  const f = await req('/api/assistant', 'POST', { question: 'Det är Maya, jag fick F i matte' });
+  assert.match(f.json.answer, /No points/);
+  assert.equal(((await req('/api/chores')).json as any[]).filter((c) => c.emoji === '🎓').length, 1, 'an F is not put on the wall');
+
+  input = { member_id: maya.id, subject: 'matte', grade: 'MVG' };
+  assert.match((await req('/api/assistant', 'POST', { question: 'MVG i matte' })).json.answer, /A to F/);
+});
+
+test("Bengt knows each kid's points, what they save for and how far to the next step on the reward ladder", async (t) => {
+  t.after(() => { mock.restoreAll(); mock.timers.reset(); });
+  const { req, sent, maya } = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake' });
+  const step = await req('/api/reward-milestones', 'POST', { title: 'Silversteget', emoji: '🥈', reward: 'Bio med en förälder', metric: 'points', target: 200, memberIds: [maya.id] });
+  assert.equal(step.status, 201, JSON.stringify(step.json));
+  assert.equal((await req('/api/points/awards', 'POST', { memberId: maya.id, points: 30, note: 'Hjälpte till' })).status, 201);
+  await req('/api/assistant', 'POST', { question: 'Hur många poäng har jag?' });
+  const last = sent[0].body.messages.at(-1).content as string;
+  assert.match(last, /Points to spend: Maya 30, Leo 0, Alex 0\./);
+  assert.match(last, /Reward ladder[^\n]*\n- Maya: 🥈 Silversteget \(Bio med en förälder\): 30 of 200 points, 170 to go/);
 });
