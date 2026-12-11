@@ -54,6 +54,10 @@ Below the calendars: connect **Todoist** (its API token), **Google Tasks** or **
 
 Connect the family's Sonos speakers so every screen can play, pause, skip and change the volume, and start Sonos favorites. Needs the server's own Sonos app first; see [Sonos](../integrations/sonos.md). Shows the rooms once connected, with **Disconnect Sonos** at the bottom.
 
+## Philips Hue
+
+Connect the family's Hue lights so every screen (and the voice assistant) can turn them on and off, dim them and start Hue scenes. Needs the server's own Hue app first; see [Philips Hue](../integrations/hue.md). Shows the rooms once connected, with **Disconnect Hue** at the bottom.
+
 ## Calendar providers
 
 * **Public URL**: the base URL used for OAuth redirect URIs and the passkey domain, for example `https://cal.home.example`. The server warns about a bare IP address or plain `http` on a non-localhost host. If `PUBLIC_URL` is set in the environment, this shows "Set via PUBLIC_URL" and is locked.

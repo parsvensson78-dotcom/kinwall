@@ -29,6 +29,8 @@ export type Env = NativePushEnv & FcmEnv & {
   GOOGLE_PHOTOS_CLIENT_SECRET?: string;
   SONOS_CLIENT_ID?: string; // Sonos Control API (developer.sonos.com): the family's own Sonos app, for routes/sonos.ts
   SONOS_CLIENT_SECRET?: string;
+  HUE_CLIENT_ID?: string; // Philips Hue Remote API (developers.meethue.com): the family's own Hue app, for routes/hue.ts
+  HUE_CLIENT_SECRET?: string;
   MS_CLIENT_ID?: string;
   MS_CLIENT_SECRET?: string;
   MS_TENANT?: string;

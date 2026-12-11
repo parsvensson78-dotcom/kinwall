@@ -20,6 +20,8 @@ import { DEFAULT_NAME, DEFAULT_WAKE_WORDS, familyContext, nameWakeWords, WEEK_AH
 import { ADD_EVENT, ADD_TO_LIST, COMPLETE_CHORE, DEPARTURES, SET_FEATURE, setFeature, IDEAS_PER_DAY, SUGGEST_FEATURE, suggestFeature, REPORT_GRADE, SONOS, WISH_REWARD, addEvent, addToList, nextDepartures, reportGrade, runSonos, tickChore, wishList, wishReward, type ApiCall } from '../assistant-tools.ts';
 import { readDepartureStops } from '../departures.ts';
 import { sonosState } from '../sonos.ts';
+import { hueState } from '../hue.ts';
+import { LIGHTS, runLights } from '../assistant-hue.ts';
 import { loadAway } from '../away.ts';
 import type { Milestone } from '../milestones.ts';
 import { requestLang, words, type Lang } from '../i18n.ts';
@@ -163,10 +165,11 @@ export function createAssistantRoutes(call: AppCaller) {
       const ticked: { choreId: string; memberId: string; pending: boolean }[] = [];
       const api: ApiCall = (method, path, body) => call(env, auth, 'en', method, path, body);
       const music = (await sonosState(env).catch(() => 'off')) === 'ready';
+      const lights = (await hueState(env).catch(() => 'off')) === 'ready';
       const ideas = env.GITHUB_ISSUES_TOKEN && /^[\w.-]+\/[\w.-]+$/.test(env.ASSISTANT_IDEAS_REPO ?? '') ? { token: env.GITHUB_ISSUES_TOKEN, repo: env.ASSISTANT_IDEAS_REPO! } : null;
       // Departures only once a grown-up has picked the family's stops (Settings, General).
       const transit = (await readDepartureStops(db).catch(() => [])).length > 0;
-      const tools = [COMPLETE_CHORE, ADD_EVENT, ADD_TO_LIST, REPORT_GRADE, WISH_REWARD, SET_FEATURE, ...(music ? [SONOS] : []), ...(ideas ? [SUGGEST_FEATURE] : []), ...(transit ? [DEPARTURES] : [])];
+      const tools = [COMPLETE_CHORE, ADD_EVENT, ADD_TO_LIST, REPORT_GRADE, WISH_REWARD, SET_FEATURE, ...(music ? [SONOS] : []), ...(lights ? [LIGHTS] : []), ...(ideas ? [SUGGEST_FEATURE] : []), ...(transit ? [DEPARTURES] : [])];
       // Grades become a chore for a grown-up to confirm; wall screens can't add chores, so the server adds it.
       const admin: ApiCall | null = env.ADMIN_API_KEY ? (method, path, body) => call(env, 'Bearer ' + env.ADMIN_API_KEY, lang, method, path, body) : null;
       const gradeTitle = (subject: string, grade: string) => t('Grade in {subject}: {grade}', { subject, grade });
@@ -217,6 +220,7 @@ export function createAssistantRoutes(call: AppCaller) {
             } else if (u.name === 'add_event') out = await addEvent(api, tz, u.input, members.map((m) => m.id));
             else if (u.name === 'sonos' && music) out = await runSonos(api, u.input);
             else if (u.name === 'departures' && transit) out = await nextDepartures(api, tz);
+            else if (u.name === 'lights' && lights) out = await runLights(api, u.input);
             results.push({ type: 'tool_result', tool_use_id: u.id, content: out, ...(out.startsWith('Error') ? { is_error: true } : {}) });
           }
           messages.push({ role: 'user', content: results });

@@ -48,6 +48,7 @@ import { appChoreNudgeAnyone, setAppChoreNudgeAnyone, appNativePush, appPushRead
 import { useDialog } from './dialog.tsx'
 import SonosRows from './SonosSettings.tsx'
 import DepartureRows from './DepartureSettings.tsx'
+import HueRows from './HueSettings.tsx'
 import { BoardPresetRows, DeviceBoardLayoutRows } from './BoardEditor.tsx'
 import { TEMP_CHECK_OFF } from './tempCheck.ts'
 import { EVENING_TIMES } from './journal.ts'
@@ -243,6 +244,7 @@ export default function SettingsView() {
               <CalendarsSection openAccountId={openAccountId} onOpenedAccount={() => setOpenAccountId(null)} toast={toast} />
               {/* Beside calendars: the same sign-ins, and connected accounts live here. */}
               <Section id="sonos" title={t('Sonos')} keywords={[t('Music'), t('Speakers')]}><SonosRows /></Section>
+              <Section id="hue" title={t('Philips Hue')} keywords={[t('Lights'), t('Lamps'), 'Hue']}><HueRows /></Section>
               <MoreSettings label={t('More: to-do apps and calendar providers')} searching={words.length > 0}>
                 {settings.features.lists && <Section id="todo-apps" title={t('To-do apps')} keywords={[appName('todoist'), appName('google'), appName('microsoft')]}><TaskAppsRows toast={toast} /></Section>}
                 <CalendarProvidersSection toast={toast} />

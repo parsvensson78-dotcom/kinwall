@@ -17,6 +17,7 @@ import KidsChores from './KidsChores.tsx'
 import FamilyWall from './FamilyWall.tsx'
 import { SonosChip } from './Sonos.tsx'
 import { DeparturesCard } from './Departures.tsx'
+import { HueChip } from './Hue.tsx'
 import { FAMILY_WALL } from './familyWall.ts'
 import { dedupeEvents } from './dayLayout.ts'
 import { formatTime } from './timeFormat.ts'
@@ -749,8 +750,8 @@ export default function Board({ show, onTap, chipHost, onLayout }: { show: (e: E
               ))}
             </ul>
           )}
-          {/* Sonos, once a grown-up connected it: always in the tree, so the clock's measuring sees it appear. */}
-          <div className="board-clock-music"><SonosChip /></div>
+          {/* Sonos and Hue, once a grown-up connected them: always in the tree, so the clock's measuring sees them appear. */}
+          <div className="board-clock-music"><SonosChip /><HueChip /></div>
           {/* The next bus and train, once a grown-up picked the stops (Settings → General). */}
           <div className="board-clock-departures"><DeparturesCard /></div>
         </section>}

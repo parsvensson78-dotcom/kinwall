@@ -59,6 +59,9 @@ With [Sonos connected](../integrations/rest-api.md#sonos), it can play, pause an
 ## Buses and trains
 
 With [stops picked](../settings/general.md#departures) in Settings → General → Departures, it answers "Hej Bengt, när går nästa buss?" or "hinner jag med tåget?" with the minutes left and the clock time, live from SL, and says when one is late or cancelled.
+## Lights
+
+With [Philips Hue connected](../integrations/hue.md), it turns the lights on and off, dims them and starts Hue scenes: "Hej Bengt, tänd i köket", "släck i vardagsrummet", "lite mysigare i vardagsrummet", "starta Mysigt". "Allt", "alla lampor" or "hela huset" means every light; when it isn't clear which room, it asks. It goes through the same limits as the Lights card.
 
 ## The wake word
 

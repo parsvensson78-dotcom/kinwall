@@ -217,6 +217,23 @@ ROOM=$(curl -s -H "Authorization: Bearer $KEY" https://kinwall.example/api/sonos
 curl -X POST -H "Authorization: Bearer $KEY" https://kinwall.example/api/sonos/rooms/$ROOM/toggle
 ```
 
+## Philips Hue
+
+[Philips Hue](hue.md) lights, through Hue's Remote API. Connecting and disconnecting are for admin keys and parent devices; display keys may read the rooms, turn lights on and off, set the brightness and start scenes. There are no webhook events or MCP tools for it yet.
+
+* `GET /api/hue` returns `{ state, groups, scenes }`. `state` is `unavailable` (no `HUE_CLIENT_ID`/`_SECRET` on the server), `off`, `ready` or `reconnect` (Hue stopped accepting the sign-in). When `ready`, each group is `{ id, name, kind, on, brightness }`, where `kind` is `home` (every light, named "All lights"), `room` or `zone` and `brightness` is 0–100; each scene is `{ id, name, groupId, active }`. `unreachable: true` means Hue didn't answer just now. Parent devices also get `redirectUri`, the callback URL to register in the Hue app. Poll it no more often than every 30 seconds.
+* `POST /api/hue/connect` returns `{ url }`, Hue's sign-in page, and sets a short-lived cookie: open it in the browser that made the call. Hue returns to `/api/hue/callback`, which lands on `#/settings?tab=calendars&section=hue&hue=connected` (or `canceled`, `failed`, `elsewhere`).
+* `PUT /api/hue/groups/{groupId}` with `{ "on": false }`, or `{ "brightness": 40 }` (1–100, which also turns them on).
+* `POST /api/hue/scenes/{sceneId}` starts a scene in its room.
+* `DELETE /api/hue` forgets the sign-in.
+
+Control calls answer 404 for an unknown room or scene, 409 when Hue isn't connected or needs connecting again, and 502 when Hue didn't answer.
+
+```bash
+HALL=$(curl -s -H "Authorization: Bearer $KEY" https://kinwall.example/api/hue | jq -r '.groups[] | select(.name=="Hallway") | .id')
+curl -X PUT -H "Authorization: Bearer $KEY" -H 'Content-Type: application/json' -d '{"on":true}' https://kinwall.example/api/hue/groups/$HALL
+```
+
 ## Google Photos
 
 [Google Photos](../using/photos.md#google-photos) for the Night screen and the Board. Connecting is for admin keys and parent devices; display keys may read the state and get pictures. There are no webhook events or MCP tools for it.

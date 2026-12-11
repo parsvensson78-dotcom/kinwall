@@ -200,7 +200,7 @@ export async function ownerBlock(c: Context<{ Bindings: Env }>, ...memberIds: (s
 // (a one-time registration token in the body, or the WebAuthn assertion itself), and the
 // recovery-code login (the code in the body is the credential).
 const PUBLIC_PATH =
-  /^\/api\/health$|^\/api\/appearance$|^\/api\/oauth\/[^/]+\/callback$|^\/api\/sonos\/callback$|^\/api\/pair$|^\/api\/pair\/poll$|^\/api\/setup$|^\/api\/setup\/claim$|^\/api\/passkeys\/register\/options$|^\/api\/passkeys\/register\/verify$|^\/api\/passkeys\/login\/options$|^\/api\/passkeys\/login\/verify$|^\/api\/recovery\/login$/;
+  /^\/api\/health$|^\/api\/appearance$|^\/api\/oauth\/[^/]+\/callback$|^\/api\/sonos\/callback$|^\/api\/hue\/callback$|^\/api\/pair$|^\/api\/pair\/poll$|^\/api\/setup$|^\/api\/setup\/claim$|^\/api\/passkeys\/register\/options$|^\/api\/passkeys\/register\/verify$|^\/api\/passkeys\/login\/options$|^\/api\/passkeys\/login\/verify$|^\/api\/recovery\/login$/;
 
 // Central allow-list of what a 'display' scoped key may do (the wall iPad). Anything not
 // listed here is denied for display keys - deny by default, not scattered checks.
@@ -388,6 +388,11 @@ const DISPLAY_ALLOWED: { method: string; pattern: RegExp }[] = [
   { method: 'PUT', pattern: /^\/api\/sonos\/rooms\/[^/]+\/volume$/ },
   // Departures from the family's stops (routes/departures.ts): every screen reads them; picking stops is for parents.
   { method: 'GET', pattern: /^\/api\/departures$/ },
+  // Hue: every screen sees which rooms have the lights on, turns them on and off, dims them and starts
+  // scenes (routes/hue.ts); connecting and disconnecting are for parent devices.
+  { method: 'GET', pattern: /^\/api\/hue$/ },
+  { method: 'PUT', pattern: /^\/api\/hue\/groups\/[\w-]+$/ },
+  { method: 'POST', pattern: /^\/api\/hue\/scenes\/[\w-]+$/ },
   { method: 'GET', pattern: /^\/api\/tidbits$/ },
   { method: 'GET', pattern: /^\/api\/plugins$/ },
   { method: 'GET', pattern: /^\/api\/plugins\/[a-z0-9-]+\/data$/ },

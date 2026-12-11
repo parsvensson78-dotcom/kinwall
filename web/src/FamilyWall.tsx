@@ -14,6 +14,7 @@ import { addDays } from './upkeep-rules.ts'
 import { SlidersIcon } from './icons.tsx'
 import { SonosChip } from './Sonos.tsx'
 import { DeparturesCard } from './Departures.tsx'
+import { HueChip } from './Hue.tsx'
 import type { Board as BoardData, EventInstance, Member, SnapshotEvent } from './types.ts'
 
 const dayDate = (d: string) => new Date(`${d}T00:00`)
@@ -68,6 +69,7 @@ export default function FamilyWall({ data, events, now, tz, clockTz, members, on
         <span className="fw-none-title"><span aria-hidden="true">🏠</span> {t('No kids home today')}</span>
         <KidsBack kids={kids} />
         <SonosChip className="fw-sonos" />
+        <HueChip className="fw-sonos" />
       </div>
       <div className="fw-days">
         {weekDays(data.today).map(d => {
@@ -111,8 +113,9 @@ export default function FamilyWall({ data, events, now, tz, clockTz, members, on
             <span className="fw-dinner-label">{t('Dinner tonight')}</span>
             <span className="fw-dinner-title">{dinner.title}</span>
           </a>}
-          {/* Sonos, once a grown-up connected it: under dinner, out of the clock's way. */}
+          {/* Sonos and Hue, once a grown-up connected them: under dinner, out of the clock's way. */}
           <SonosChip className="fw-sonos" />
+          <HueChip className="fw-sonos" />
         </section>
         {kids.length === 0
           ? <section className="board-card fw-kid"><p className="snap-empty">{t('Add the kids in Settings → Family to see their chores here.')}</p></section>

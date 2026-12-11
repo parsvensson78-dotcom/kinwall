@@ -1,5 +1,6 @@
 import type { SonosAction, SonosFavorite, SonosStatus } from './sonos.ts'
 import type { DepartureChoice, DepartureStop, StopDepartures, StopMatch } from './departures.ts'
+import type { HueStatus } from './hue.ts'
 import type { PlanningDraft, WeeklyPlanning } from './weekly-planning.ts'
 import type { Announcement, AnnouncementInput, Announcements } from './announcements.ts';
 import type { InboxItem, InboxSort } from './inbox.ts';
@@ -298,6 +299,10 @@ async function send<T>(path: string, opts: RequestInit & { useAdmin?: boolean })
   if (MOCK && /^api\/sonos([/?]|$)/.test(path)) {
     const { mockSonosRequest } = await import('./mock-sonos.ts')
     return mockSonosRequest(path, opts) as Promise<T>
+  }
+  if (MOCK && /^api\/hue([/?]|$)/.test(path)) {
+    const { mockHueRequest } = await import('./mock-hue.ts')
+    return mockHueRequest(path, opts) as Promise<T>
   }
   if (MOCK && /^api\/upkeep([/?]|$)/.test(path)) {
     const { mockUpkeepRequest } = await import('./mock-upkeep.ts')
@@ -896,6 +901,12 @@ export const api = {
   saveDepartureStops: (stops: DepartureStop[]) => put<DepartureStop[]>('api/departures/stops', stops, true),
   searchDepartureStops: (q: string) => get<StopMatch[]>('api/departures/search?q=' + encodeURIComponent(q), true),
   getDepartureChoices: (siteId: number) => get<DepartureChoice[]>('api/departures/choices/' + siteId, true),
+  // Philips Hue (routes/hue.ts).
+  getHue: (useAdmin?: boolean) => get<HueStatus>('api/hue', useAdmin),
+  connectHue: () => post<{ url: string }>('api/hue/connect', undefined, true),
+  disconnectHue: () => del<{ ok: true }>('api/hue', true),
+  setHueGroup: (groupId: string, change: { on?: boolean; brightness?: number }) => req<{ ok: true }>('api/hue/groups/' + encodeURIComponent(groupId), { method: 'PUT', body: JSON.stringify(change), quiet: true }),
+  recallHueScene: (sceneId: string) => req<{ ok: true }>('api/hue/scenes/' + encodeURIComponent(sceneId), { method: 'POST', quiet: true }),
   getGooglePhotos: (useAdmin?: boolean) => MOCK ? mock.getGooglePhotos() : get<GooglePhotos>('api/google-photos', useAdmin),
   connectGooglePhotos: () => MOCK ? mock.connectGooglePhotos() : post<GooglePhotos>('api/google-photos/connect', undefined, true),
   disconnectGooglePhotos: () => MOCK ? mock.disconnectGooglePhotos() : del<GooglePhotos>('api/google-photos', true),

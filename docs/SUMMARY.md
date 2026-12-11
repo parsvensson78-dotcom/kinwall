@@ -78,6 +78,7 @@
 * [Home Assistant](integrations/home-assistant.md)
 * [n8n](integrations/n8n.md)
 * [Sonos](integrations/sonos.md)
+* [Philips Hue](integrations/hue.md)
 
 ## Your data
 
