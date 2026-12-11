@@ -15,6 +15,10 @@ Kinwall is configured with environment variables. On Docker and Node they're pro
 | `ASSISTANT_MODEL` | `claude-sonnet-5-5` | The Claude model the assistant asks. `claude-haiku-5-5` is much cheaper and faster. |
 | `ASSISTANT_DAILY_LIMIT` | `100` | Questions per day for the whole family; after that it says to try again tomorrow. |
 | `ASSISTANT_NAME` | `Bengt` | What the assistant is called. |
+| `OPENAI_API_KEY` | — | Optional, a secret: turns on [talking mode](../using/assistant.md#talking-mode), a live voice call with the assistant through OpenAI's realtime voice. |
+| `ASSISTANT_VOICE_MODEL` | `gpt-realtime-2.1-mini` | The realtime model talking mode uses. |
+| `ASSISTANT_VOICE` | `cedar` | Its voice, one of OpenAI's realtime voices. |
+| `ASSISTANT_VOICE_MINUTES` | `30` | Talking-mode minutes per day, in five-minute calls. |
 | `ASSISTANT_ABOUT_FAMILY` | — | A few plain sentences the assistant should know about the family that the app doesn't, such as pets or who the grown-ups are. Up to 2,000 characters. |
 | `ASSISTANT_WAKE_WORDS` | `Hej Bengt, Hej Bengan` | Comma-separated phrases that wake it on a screen that listens for them (with `ASSISTANT_NAME` set: `Hej <name>`). |
 | `GITHUB_ISSUES_TOKEN` | — | A GitHub token (fine-grained, **Issues: Read and write** on one repository) that lets the voice assistant file the family's feature wishes as issues. Store it as a secret. |

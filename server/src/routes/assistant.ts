@@ -17,7 +17,7 @@ import { ErrorSchema } from '../schemas.ts';
 import { readSettings } from './settings.ts';
 import { todayInTz } from './members.ts';
 import { addDays } from './snapshot.ts';
-import { DEFAULT_NAME, DEFAULT_WAKE_WORDS, familyContext, nameWakeWords, WEEK_AHEAD, spokenText, systemPrompt, type Board } from '../assistant-prompt.ts';
+import { DEFAULT_NAME, DEFAULT_WAKE_WORDS, familyContext, nameWakeWords, WEEK_AHEAD, spokenText, systemPrompt, VOICE_NOTES, type Board } from '../assistant-prompt.ts';
 import { ADD_EVENT, ADD_TO_LIST, CHANGE_EVENT, LOG_REFUSAL, logLine, COMPLETE_CHORE, REVIEW_CALENDAR, changeEvent, reviewCalendar, DEPARTURES, SET_FEATURE, setFeature, IDEAS_PER_DAY, SUGGEST_FEATURE, suggestFeature, REPORT_GRADE, SONOS, WISH_REWARD, addEvent, addToList, nextDepartures, reportGrade, runSonos, tickChore, wishList, wishReward, type ApiCall } from '../assistant-tools.ts';
 import { readDepartureStops } from '../departures.ts';
 import { sonosState } from '../sonos.ts';
@@ -47,6 +47,7 @@ export const AssistantStatusSchema = z
     left: z.number().int().openapi({ description: 'Questions left today before the daily cap.' }),
     name: z.string().openapi({ description: 'What the family calls it (ASSISTANT_NAME, default Bengt).' }),
     wakeWords: z.array(z.string()).openapi({ description: 'Phrases that wake it on a device that listens for them (ASSISTANT_WAKE_WORDS, comma-separated; default "Hej Bengt, Hej Bengan").' }),
+    voice: z.boolean().openapi({ description: "Whether talking mode is available (the host set an OpenAI API key): a live voice conversation through OpenAI's realtime voice, switched on per screen." }),
   })
   .openapi('AssistantStatus');
 
@@ -57,6 +58,24 @@ export const AssistantAskSchema = z
     history: z.array(TurnSchema).max(20).default([]).openapi({ description: 'Earlier turns of this conversation, oldest first. Only the last few are used.' }),
   })
   .openapi('AssistantAsk');
+export const VoiceCallSchema = z
+  .object({ sdp: z.string().min(1).max(20_000).openapi({ description: "The browser's WebRTC offer." }) })
+  .openapi('AssistantVoiceCall');
+export const VoiceAnswerSchema = z
+  .object({
+    sdp: z.string().openapi({ description: "OpenAI's WebRTC answer: the browser connects its microphone and speaker to it." }),
+    maxSeconds: z.number().int().openapi({ description: 'The browser hangs up after this long.' }),
+  })
+  .openapi('AssistantVoiceAnswer');
+export const VoiceToolSchema = z
+  .object({ name: z.string().min(1).max(64), input: z.record(z.string(), z.unknown()).default({}) })
+  .openapi('AssistantVoiceTool');
+export const VoiceToolResultSchema = z
+  .object({
+    output: z.string().openapi({ description: 'How it went, in words for the model.' }),
+    ticked: z.array(z.object({ choreId: z.string(), memberId: z.string(), pending: z.boolean() })),
+  })
+  .openapi('AssistantVoiceToolResult');
 export const AssistantAnswerSchema = z
   .object({
     answer: z.string().openapi({ description: 'Plain text, short, written to be read aloud.' }),
@@ -73,6 +92,12 @@ const wakeWords = (env: Env) => {
   return env.ASSISTANT_NAME?.trim() ? nameWakeWords(assistantName(env)) : DEFAULT_WAKE_WORDS;
 };
 
+export const DEFAULT_VOICE_MODEL = 'gpt-realtime-2.1-mini';
+const CALL_SECONDS = 300; // one talking-mode call: then the browser hangs up, and a new one can start
+const voiceMinutes = (env: Env) => {
+  const n = Number(env.ASSISTANT_VOICE_MINUTES);
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : 30;
+};
 const dailyLimit = (env: Env) => {
   const n = Number(env.ASSISTANT_DAILY_LIMIT);
   return Number.isFinite(n) && n >= 0 ? Math.floor(n) : DEFAULT_DAILY_LIMIT;
@@ -96,6 +121,89 @@ async function writeLog(db: Env['DB'], device: string | null, lines: { action: s
 }
 
 const LogEntrySchema = z.object({ at: z.string(), device: z.string().nullable(), action: z.string(), detail: z.string() }).openapi('AssistantLogEntry');
+
+/** Everything one conversation turn needs, whichever model answers: what the family's week looks
+ *  like (for the instructions), which tools are on, and a runner that does what a tool asks, as the
+ *  asking device, and logs it. */
+export async function prepareTurn(call: AppCaller, env: Env, auth: string, lang: Lang, settings: Awaited<ReturnType<typeof readSettings>>, now: Date) {
+  const { t } = words(lang);
+  const db = env.DB;
+  const tz = settings.timezone ?? hostTimezone();
+  const today = todayInTz(tz, now);
+  const [membersRes, away, board, points, ladder] = await Promise.all([
+    db.prepare('SELECT id, name, grown_up FROM members ORDER BY sort, created_at').all<{ id: string; name: string; grown_up: number }>(),
+    loadAway(db, today, addDays(today, WEEK_AHEAD)),
+    call(env, auth, lang, 'GET', `/api/board?days=${WEEK_AHEAD + 1}`).then((r) => (r.status === 200 ? (r.json as Board) : null)).catch(() => null),
+    call(env, auth, lang, 'GET', '/api/members').then((r) => (r.status === 200 ? (r.json as MemberPoints[]) : [])).catch(() => []),
+    call(env, auth, lang, 'GET', '/api/reward-milestones').then((r) => (r.status === 200 ? (r.json as Milestone[]) : [])).catch(() => []),
+  ]);
+  const members = membersRes.results.map((m) => ({ id: m.id, name: m.name, grownUp: !!m.grown_up }));
+  // The children's own reward ideas, told to Bengt earlier (a list the grown-ups also see in Lists).
+  const wishListName = t('Reward wishes');
+  const wishes = await (async () => {
+    const id = await wishList((method, path, body) => call(env, auth, lang, method, path, body), wishListName, false);
+    if (!id) return [];
+    const r = await call(env, auth, lang, 'GET', `/api/lists/${encodeURIComponent(id)}?suggestions=false`);
+    return r.status === 200 ? (r.json.items as { title: string; done: boolean }[]).filter((x) => !x.done).map((x) => x.title).slice(0, 30) : [];
+  })().catch(() => [] as string[]);
+  const context = familyContext({
+    now, tz, lang, today, members, board, points, ladder, wishes, features: settings.features,
+    awayOn: (date) => new Set(members.filter((m) => away.isAway(m.id, date)).map((m) => m.id)),
+  });
+  const ticked: { choreId: string; memberId: string; pending: boolean }[] = [];
+  const api: ApiCall = (method, path, body) => call(env, auth, 'en', method, path, body);
+  const music = (await sonosState(env).catch(() => 'off')) === 'ready';
+  const lights = (await hueState(env).catch(() => 'off')) === 'ready';
+  const ideas = env.GITHUB_ISSUES_TOKEN && /^[\w.-]+\/[\w.-]+$/.test(env.ASSISTANT_IDEAS_REPO ?? '') ? { token: env.GITHUB_ISSUES_TOKEN, repo: env.ASSISTANT_IDEAS_REPO! } : null;
+  // Departures only once a grown-up has picked the family's stops (Settings, General).
+  const transit = (await readDepartureStops(db).catch(() => [])).length > 0;
+  const tools = [COMPLETE_CHORE, ADD_EVENT, ADD_TO_LIST, REPORT_GRADE, WISH_REWARD, SET_FEATURE, REVIEW_CALENDAR, CHANGE_EVENT, LOG_REFUSAL, ...(music ? [SONOS] : []), ...(lights ? [LIGHTS] : []), ...(ideas ? [SUGGEST_FEATURE] : []), ...(transit ? [DEPARTURES] : [])];
+  // Grades become a chore for a grown-up to confirm; wall screens can't add chores, so the server adds it.
+  const admin: ApiCall | null = env.ADMIN_API_KEY ? (method, path, body) => call(env, 'Bearer ' + env.ADMIN_API_KEY, lang, method, path, body) : null;
+  const logged: { action: string; detail: string }[] = [];
+  const device = await call(env, auth, lang, 'GET', '/api/me').then((r) => (r.status === 200 && typeof r.json?.keyName === 'string' ? (r.json.keyName as string) : null)).catch(() => null);
+  const gradeTitle = (subject: string, grade: string) => t('Grade in {subject}: {grade}', { subject, grade });
+  const ids = members.map((m) => m.id);
+
+  /** Does what a tool asks and says how it went, in words for the model. */
+  async function run(name: string, input: unknown): Promise<string> {
+    let out = 'Error: unknown tool.';
+    if (name === 'complete_chore') {
+      const r = await tickChore(api, today, input, ids);
+      if (r.ticked) ticked.push(r.ticked);
+      out = r.text;
+    } else if (name === 'report_grade') {
+      const r = await reportGrade(api, admin, today, input, ids, gradeTitle);
+      if (r.ticked) ticked.push(r.ticked);
+      out = r.text;
+    } else if (name === 'wish_reward') {
+      out = await wishReward(admin ?? api, input, members, wishListName);
+    } else if (name === 'suggest_feature' && ideas) {
+      out = (await checkRate(db, `assistant-ideas:${today}`, IDEAS_PER_DAY, 24 * 60 * 60 * 1000))
+        ? await suggestFeature(ideas.token, ideas.repo, input)
+        : "Not sent: that's enough wishes for today. Ask them to tell it again tomorrow, or to tell a grown-up.";
+    } else if (name === 'review_calendar') {
+      out = await reviewCalendar(admin ?? api, tz, input, members);
+    } else if (name === 'change_event') {
+      // The family decided a spoken yes is enough, from any screen; every change is logged.
+      out = await changeEvent(admin ?? api, tz, input);
+    } else if (name === 'log_refusal') {
+      out = 'Noted.';
+    } else if (name === 'set_feature') {
+      out = await setFeature(api, input);
+    } else if (name === 'add_to_list') {
+      out = await addToList(api, input);
+    } else if (name === 'add_event') out = await addEvent(api, tz, input, ids);
+    else if (name === 'sonos' && music) out = await runSonos(api, input);
+    else if (name === 'departures' && transit) out = await nextDepartures(api, tz);
+    else if (name === 'lights' && lights) out = await runLights(api, input);
+    const line = logLine(name, input, out);
+    if (line) logged.push(line);
+    return out;
+  }
+  const flushLog = async () => { if (logged.length) await writeLog(db, device, logged.splice(0)); };
+  return { context, tools, ticked, run, flushLog, today, tz };
+}
 
 export function createAssistantRoutes(call: AppCaller) {
   const routes = createRouter();
@@ -125,7 +233,7 @@ export function createAssistantRoutes(call: AppCaller) {
       responses: { 200: { description: 'ok', content: { 'application/json': { schema: AssistantStatusSchema } } } },
     }),
     async (c) => {
-      const who = { name: assistantName(c.env), wakeWords: wakeWords(c.env) };
+      const who = { name: assistantName(c.env), wakeWords: wakeWords(c.env), voice: !!c.env.OPENAI_API_KEY };
       if (!c.env.ANTHROPIC_API_KEY) return c.json({ enabled: false, left: 0, ...who }, 200);
       const settings = await readSettings(c.env.DB);
       const today = todayInTz(settings.timezone ?? hostTimezone(), new Date());
@@ -163,27 +271,8 @@ export function createAssistantRoutes(call: AppCaller) {
       if (!(await checkRate(db, `assistant-day:${today}`, dailyLimit(env), 24 * 60 * 60 * 1000))) return c.json({ error: t("That's all the questions for today. Try again tomorrow!") }, 429);
 
       const auth = c.req.header('Authorization') ?? '';
-      const [membersRes, away, board, points, ladder] = await Promise.all([
-        db.prepare('SELECT id, name, grown_up FROM members ORDER BY sort, created_at').all<{ id: string; name: string; grown_up: number }>(),
-        loadAway(db, today, addDays(today, WEEK_AHEAD)),
-        call(env, auth, lang, 'GET', `/api/board?days=${WEEK_AHEAD + 1}`).then((r) => (r.status === 200 ? (r.json as Board) : null)).catch(() => null),
-        call(env, auth, lang, 'GET', '/api/members').then((r) => (r.status === 200 ? (r.json as MemberPoints[]) : [])).catch(() => []),
-        call(env, auth, lang, 'GET', '/api/reward-milestones').then((r) => (r.status === 200 ? (r.json as Milestone[]) : [])).catch(() => []),
-      ]);
-      const members = membersRes.results.map((m) => ({ id: m.id, name: m.name, grownUp: !!m.grown_up }));
-      // The children's own reward ideas, told to Bengt earlier (a list the grown-ups also see in Lists).
-      const wishListName = t('Reward wishes');
-      const wishes = await (async () => {
-        const id = await wishList((method, path, body) => call(env, auth, lang, method, path, body), wishListName, false);
-        if (!id) return [];
-        const r = await call(env, auth, lang, 'GET', `/api/lists/${encodeURIComponent(id)}?suggestions=false`);
-        return r.status === 200 ? (r.json.items as { title: string; done: boolean }[]).filter((x) => !x.done).map((x) => x.title).slice(0, 30) : [];
-      })().catch(() => [] as string[]);
-      const context = familyContext({
-        now, tz, lang, today, members, board, points, ladder, wishes, features: settings.features,
-        awayOn: (date) => new Set(members.filter((m) => away.isAway(m.id, date)).map((m) => m.id)),
-      });
-
+      const turn = await prepareTurn(call, env, auth, lang, settings, now);
+      const { tools, ticked, context } = turn;
       const turns = history.slice(-MAX_TURNS);
       while (turns.length && turns[0].role !== 'user') turns.shift(); // the conversation starts with a question
       const messages: Anthropic.Beta.BetaMessageParam[] = [
@@ -192,19 +281,6 @@ export function createAssistantRoutes(call: AppCaller) {
       ];
       const model = env.ASSISTANT_MODEL || DEFAULT_MODEL;
       const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, maxRetries: 1, timeout: 30_000 });
-      const ticked: { choreId: string; memberId: string; pending: boolean }[] = [];
-      const api: ApiCall = (method, path, body) => call(env, auth, 'en', method, path, body);
-      const music = (await sonosState(env).catch(() => 'off')) === 'ready';
-      const lights = (await hueState(env).catch(() => 'off')) === 'ready';
-      const ideas = env.GITHUB_ISSUES_TOKEN && /^[\w.-]+\/[\w.-]+$/.test(env.ASSISTANT_IDEAS_REPO ?? '') ? { token: env.GITHUB_ISSUES_TOKEN, repo: env.ASSISTANT_IDEAS_REPO! } : null;
-      // Departures only once a grown-up has picked the family's stops (Settings, General).
-      const transit = (await readDepartureStops(db).catch(() => [])).length > 0;
-      const tools = [COMPLETE_CHORE, ADD_EVENT, ADD_TO_LIST, REPORT_GRADE, WISH_REWARD, SET_FEATURE, REVIEW_CALENDAR, CHANGE_EVENT, LOG_REFUSAL, ...(music ? [SONOS] : []), ...(lights ? [LIGHTS] : []), ...(ideas ? [SUGGEST_FEATURE] : []), ...(transit ? [DEPARTURES] : [])];
-      // Grades become a chore for a grown-up to confirm; wall screens can't add chores, so the server adds it.
-      const admin: ApiCall | null = env.ADMIN_API_KEY ? (method, path, body) => call(env, 'Bearer ' + env.ADMIN_API_KEY, lang, method, path, body) : null;
-      const logged: { action: string; detail: string }[] = [];
-      const device = await call(env, auth, lang, 'GET', '/api/me').then((r) => (r.status === 200 && typeof r.json?.keyName === 'string' ? (r.json.keyName as string) : null)).catch(() => null);
-      const gradeTitle = (subject: string, grade: string) => t('Grade in {subject}: {grade}', { subject, grade });
       try {
         let text = '';
         for (let step = 0; step < MAX_STEPS; step++) {
@@ -230,42 +306,11 @@ export function createAssistantRoutes(call: AppCaller) {
           messages.push({ role: 'assistant', content: res.content });
           const results: Anthropic.Beta.BetaToolResultBlockParam[] = [];
           for (const u of uses) {
-            let out = 'Error: unknown tool.';
-            if (u.name === 'complete_chore') {
-              const r = await tickChore(api, today, u.input, members.map((m) => m.id));
-              if (r.ticked) ticked.push(r.ticked);
-              out = r.text;
-            } else if (u.name === 'report_grade') {
-              const r = await reportGrade(api, admin, today, u.input, members.map((m) => m.id), gradeTitle);
-              if (r.ticked) ticked.push(r.ticked);
-              out = r.text;
-            } else if (u.name === 'wish_reward') {
-              out = await wishReward(admin ?? api, u.input, members, wishListName);
-            } else if (u.name === 'suggest_feature' && ideas) {
-              out = (await checkRate(db, `assistant-ideas:${today}`, IDEAS_PER_DAY, 24 * 60 * 60 * 1000))
-                ? await suggestFeature(ideas.token, ideas.repo, u.input)
-                : "Not sent: that's enough wishes for today. Ask them to tell it again tomorrow, or to tell a grown-up.";
-            } else if (u.name === 'review_calendar') {
-              out = await reviewCalendar(admin ?? api, tz, u.input, members);
-            } else if (u.name === 'change_event') {
-              // The family decided a spoken yes is enough, from any screen; every change is logged.
-              out = await changeEvent(admin ?? api, tz, u.input);
-            } else if (u.name === 'log_refusal') {
-              out = 'Noted.';
-            } else if (u.name === 'set_feature') {
-              out = await setFeature(api, u.input);
-            } else if (u.name === 'add_to_list') {
-              out = await addToList(api, u.input);
-            } else if (u.name === 'add_event') out = await addEvent(api, tz, u.input, members.map((m) => m.id));
-            else if (u.name === 'sonos' && music) out = await runSonos(api, u.input);
-            else if (u.name === 'departures' && transit) out = await nextDepartures(api, tz);
-            else if (u.name === 'lights' && lights) out = await runLights(api, u.input);
-            const line = logLine(u.name, u.input, out);
-            if (line) logged.push(line);
+            const out = await turn.run(u.name, u.input);
             results.push({ type: 'tool_result', tool_use_id: u.id, content: out, ...(out.startsWith('Error') ? { is_error: true } : {}) });
           }
           messages.push({ role: 'user', content: results });
-          if (logged.length) await writeLog(db, device, logged.splice(0));
+          await turn.flushLog();
         }
         const answer = spokenText(text);
         return c.json({ answer: answer || t("Sorry, I didn't get that. Can you say it again?"), ticked }, 200);
@@ -293,6 +338,92 @@ export function createAssistantRoutes(call: AppCaller) {
         }
         throw err;
       }
+    },
+  );
+  routes.openapi(
+    createRoute({
+      method: 'post',
+      path: '/api/assistant/voice',
+      tags: ['Assistant'],
+      summary: "Start a talking-mode call: a live voice conversation through OpenAI's realtime voice, as the same assistant (personality, the family's week, the same tools and rules). Kinwall passes the browser's WebRTC offer to OpenAI with the instructions, so the key stays on the server. Each call counts as a question and lasts at most five minutes; ASSISTANT_VOICE_MINUTES caps the day.",
+      security: [{ Bearer: [] }],
+      request: { body: { content: { 'application/json': { schema: VoiceCallSchema } }, required: true } },
+      responses: {
+        200: { description: 'ok', content: { 'application/json': { schema: VoiceAnswerSchema } } },
+        429: { description: "today's talking minutes or questions are used up", content: { 'application/json': { schema: ErrorSchema } } },
+        502: { description: 'OpenAI could not be reached or refused', content: { 'application/json': { schema: ErrorSchema } } },
+        503: { description: 'talking mode is off (no OpenAI key)', content: { 'application/json': { schema: ErrorSchema } } },
+      },
+    }),
+    async (c) => {
+      const lang = await requestLang(c);
+      const { t } = words(lang);
+      const env = c.env;
+      if (!env.OPENAI_API_KEY) return c.json({ error: t('Talking mode is off.') }, 503);
+      const db = env.DB;
+      const now = new Date();
+      const settings = await readSettings(db);
+      const today = todayInTz(settings.timezone ?? hostTimezone(), now);
+      const calls = Math.max(1, Math.floor((voiceMinutes(env) * 60) / CALL_SECONDS));
+      if (!(await checkRate(db, `assistant-voice:${today}`, calls, 24 * 60 * 60 * 1000))) return c.json({ error: t("That's all the talking for today. Try again tomorrow!") }, 429);
+      if (!(await checkRate(db, `assistant-day:${today}`, dailyLimit(env), 24 * 60 * 60 * 1000))) return c.json({ error: t("That's all the questions for today. Try again tomorrow!") }, 429);
+      const turn = await prepareTurn(call, env, c.req.header('Authorization') ?? '', lang, settings, now);
+      const session = {
+        type: 'realtime',
+        model: env.ASSISTANT_VOICE_MODEL || DEFAULT_VOICE_MODEL,
+        instructions: `${systemPrompt(settings.familyName || 'Kinwall', lang, assistantName(env), env.ASSISTANT_ABOUT_FAMILY ?? '')}\n${VOICE_NOTES}\n\n<family_information>\n${turn.context}\n</family_information>`,
+        tools: turn.tools.map((x) => ({ type: 'function', name: x.name, description: x.description ?? '', parameters: x.input_schema })),
+        tool_choice: 'auto',
+        max_output_tokens: 1024,
+        audio: {
+          input: { transcription: { model: 'gpt-4o-mini-transcribe', language: lang }, turn_detection: { type: 'semantic_vad', eagerness: 'auto', create_response: true, interrupt_response: true } },
+          output: { voice: env.ASSISTANT_VOICE || 'cedar' },
+        },
+      };
+      const form = new FormData();
+      form.set('sdp', new Blob([c.req.valid('json').sdp], { type: 'application/sdp' }));
+      form.set('session', new Blob([JSON.stringify(session)], { type: 'application/json' }));
+      try {
+        const res = await fetch('https://api.openai.com/v1/realtime/calls', { method: 'POST', headers: { Authorization: 'Bearer ' + env.OPENAI_API_KEY, Accept: 'application/sdp' }, body: form, signal: AbortSignal.timeout(20_000) });
+        if (res.ok) return c.json({ sdp: await res.text(), maxSeconds: CALL_SECONDS }, 200);
+        // Never log what OpenAI said back in full: only the status.
+        console.error(`assistant voice: OpenAI answered ${res.status}`);
+        if (res.status === 401) return c.json({ error: t("The voice assistant's key isn't working. Ask a grown-up to check it.") }, 502);
+        if (res.status === 429) return c.json({ error: t('Lots of questions right now. Try again in a minute.') }, 429);
+        return c.json({ error: t('Something went wrong. Try again soon.') }, 502);
+      } catch {
+        console.error('assistant voice: could not reach OpenAI');
+        return c.json({ error: t("I can't reach the internet right now. Try again soon.") }, 502);
+      }
+    },
+  );
+
+  routes.openapi(
+    createRoute({
+      method: 'post',
+      path: '/api/assistant/voice/tool',
+      tags: ['Assistant'],
+      summary: "Do what the assistant asked for during a talking-mode call (tick a chore, add to a list, play music…), as the asking device, with the same rules and log as a question. The browser passes the model's tool calls here.",
+      security: [{ Bearer: [] }],
+      request: { body: { content: { 'application/json': { schema: VoiceToolSchema } }, required: true } },
+      responses: {
+        200: { description: 'ok', content: { 'application/json': { schema: VoiceToolResultSchema } } },
+        429: { description: 'too many at once', content: { 'application/json': { schema: ErrorSchema } } },
+        503: { description: 'talking mode is off (no OpenAI key)', content: { 'application/json': { schema: ErrorSchema } } },
+      },
+    }),
+    async (c) => {
+      const lang = await requestLang(c);
+      const { t } = words(lang);
+      const env = c.env;
+      if (!env.OPENAI_API_KEY) return c.json({ error: t('Talking mode is off.') }, 503);
+      if (!(await checkRate(env.DB, 'assistant-voice-tool', 30, 60_000))) return c.json({ error: t('Lots of questions right now. Try again in a minute.') }, 429);
+      const { name, input } = c.req.valid('json');
+      const settings = await readSettings(env.DB);
+      const turn = await prepareTurn(call, env, c.req.header('Authorization') ?? '', lang, settings, new Date());
+      const output = turn.tools.some((x) => x.name === name) ? await turn.run(name, input) : 'Error: unknown tool.';
+      await turn.flushLog();
+      return c.json({ output, ticked: turn.ticked }, 200);
     },
   );
   return routes;

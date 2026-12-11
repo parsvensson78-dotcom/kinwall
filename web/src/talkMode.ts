@@ -1,0 +1,135 @@
+// Talking mode (Assistant.tsx, per screen): a live voice conversation with the assistant through
+// OpenAI's realtime voice. The browser sends its microphone and plays the voice over WebRTC; the
+// server connects the call (POST /api/assistant/voice, so the key stays there) with the assistant's
+// instructions and tools, and runs each tool the model asks for (POST /api/assistant/voice/tool).
+// What the model sends on the data channel is read by `readVoiceEvent`, pure and tested
+// (test/talkMode.test.ts).
+import type { PandaMood } from './Panda.tsx'
+
+export type VoiceAction =
+  | { kind: 'mood'; mood: PandaMood }
+  | { kind: 'heard'; text: string } // what the person said, written out
+  | { kind: 'said'; text: string } // what the assistant said, written out
+  | { kind: 'tool'; callId: string; name: string; input: unknown }
+  | { kind: 'turnDone' } // the model's turn is over: answer its tool calls, if any
+  | { kind: 'error'; message: string }
+
+/** What one event from the model means for the panel, or null when it doesn't matter. */
+export function readVoiceEvent(raw: unknown): VoiceAction | null {
+  const ev = raw as Record<string, unknown> | null
+  if (!ev || typeof ev.type !== 'string') return null
+  const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '')
+  switch (ev.type) {
+    case 'input_audio_buffer.speech_started': return { kind: 'mood', mood: 'listening' }
+    case 'input_audio_buffer.speech_stopped': return { kind: 'mood', mood: 'thinking' }
+    case 'output_audio_buffer.started': return { kind: 'mood', mood: 'speaking' }
+    case 'output_audio_buffer.stopped':
+    case 'output_audio_buffer.cleared': return { kind: 'mood', mood: 'listening' }
+    case 'conversation.item.input_audio_transcription.completed': {
+      const t = text(ev.transcript)
+      return t ? { kind: 'heard', text: t } : null
+    }
+    case 'response.output_audio_transcript.done': {
+      const t = text(ev.transcript)
+      return t ? { kind: 'said', text: t } : null
+    }
+    case 'response.function_call_arguments.done': {
+      if (typeof ev.call_id !== 'string' || typeof ev.name !== 'string') return null
+      let input: unknown = {}
+      try { input = JSON.parse(typeof ev.arguments === 'string' && ev.arguments ? ev.arguments : '{}') } catch { input = {} }
+      return { kind: 'tool', callId: ev.call_id, name: ev.name, input }
+    }
+    case 'response.done': return { kind: 'turnDone' }
+    case 'error': {
+      const e = ev.error as Record<string, unknown> | undefined
+      return { kind: 'error', message: text(e?.message) || 'error' }
+    }
+    default: return null
+  }
+}
+
+export type TalkHandlers = {
+  mood: (mood: PandaMood) => void
+  heard: (text: string) => void
+  said: (text: string) => void
+  /** Runs a tool on the server and says how it went, for the model. */
+  tool: (name: string, input: unknown) => Promise<string>
+  /** The call ended: 'quiet' (nobody talked for a while), 'time' (the call's minutes are up), 'error'. */
+  ended: (why: 'quiet' | 'time' | 'error') => void
+}
+
+export type TalkCall = { hangUp: () => void }
+
+const QUIET_MS = 30_000 // nobody talking and nothing said: the call ends
+
+/** Whether this browser can hold a talking-mode call. */
+export const canTalk = () =>
+  typeof window !== 'undefined' && typeof RTCPeerConnection !== 'undefined' && !!navigator.mediaDevices?.getUserMedia
+
+/** Starts a call. `connect` hands the offer to the server; `first` is something already said
+ *  (after the wake word), else the assistant says hello. Throws when the microphone or the
+ *  connection fails. */
+export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promise<{ sdp: string; maxSeconds: number }>, first?: string): Promise<TalkCall> {
+  const mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } })
+  const pc = new RTCPeerConnection()
+  const speaker = new Audio()
+  speaker.autoplay = true
+  pc.ontrack = e => { speaker.srcObject = e.streams[0] }
+  for (const track of mic.getAudioTracks()) pc.addTrack(track, mic)
+  const dc = pc.createDataChannel('oai-events')
+  let over = false
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let quiet: ReturnType<typeof setTimeout> | undefined
+  const pending: Promise<void>[] = []
+  const send = (ev: unknown) => { if (dc.readyState === 'open') dc.send(JSON.stringify(ev)) }
+  const end = (why?: 'quiet' | 'time' | 'error') => {
+    if (over) return
+    over = true
+    clearTimeout(timer)
+    clearTimeout(quiet)
+    try { dc.close() } catch { /* closed */ }
+    try { pc.close() } catch { /* closed */ }
+    for (const t of mic.getTracks()) t.stop()
+    speaker.srcObject = null
+    if (why) h.ended(why)
+  }
+  const stillThere = () => { clearTimeout(quiet); quiet = setTimeout(() => end('quiet'), QUIET_MS) }
+
+  dc.onopen = () => {
+    if (first?.trim()) send({ type: 'conversation.item.create', item: { type: 'message', role: 'user', content: [{ type: 'input_text', text: first.trim() }] } })
+    send({ type: 'response.create' })
+    stillThere()
+  }
+  dc.onmessage = e => {
+    let raw: unknown
+    try { raw = JSON.parse(String(e.data)) } catch { return }
+    const a = readVoiceEvent(raw)
+    if (!a || over) return
+    if (a.kind === 'mood') { stillThere(); h.mood(a.mood) }
+    else if (a.kind === 'heard') h.heard(a.text)
+    else if (a.kind === 'said') h.said(a.text)
+    else if (a.kind === 'tool') {
+      h.mood('thinking')
+      pending.push(h.tool(a.name, a.input)
+        .catch(() => 'Error: that did not work.')
+        .then(output => send({ type: 'conversation.item.create', item: { type: 'function_call_output', call_id: a.callId, output } })))
+    } else if (a.kind === 'turnDone' && pending.length) {
+      const all = pending.splice(0)
+      void Promise.all(all).then(() => { if (!over) send({ type: 'response.create' }) })
+    } else if (a.kind === 'error') console.warn('talking mode:', a.message)
+  }
+  pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed') end('error') }
+
+  try {
+    const offer = await pc.createOffer()
+    await pc.setLocalDescription(offer)
+    const answer = await connect(offer.sdp ?? '')
+    await pc.setRemoteDescription({ type: 'answer', sdp: answer.sdp })
+    timer = setTimeout(() => end('time'), answer.maxSeconds * 1000)
+  } catch (err) {
+    end()
+    throw err
+  }
+  h.mood('listening')
+  return { hangUp: () => end() }
+}

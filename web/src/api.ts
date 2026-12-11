@@ -376,7 +376,7 @@ const routinePath = (id: string) => ['api', 'routine-mode', U(id)].join('/')
 
 const recipeTagsPath = 'api/recipe-tags'
 
-export type AssistantStatus = { enabled: boolean; left: number; name: string; wakeWords: string[] }
+export type AssistantStatus = { enabled: boolean; left: number; name: string; wakeWords: string[]; voice?: boolean }
 export type AssistantLogEntry = { at: string; device: string | null; action: string; detail: string }
 export type AssistantAnswer = { answer: string; ticked: { choreId: string; memberId: string; pending: boolean }[] }
 const sonosRoom = (roomId: string, what: string) => 'api/sonos/rooms/' + encodeURIComponent(roomId) + '/' + what
@@ -388,6 +388,9 @@ export const api = {
   askAssistant: (question: string, history: { role: 'user' | 'assistant'; text: string }[]) => MOCK
     ? import('./mock-assistant.ts').then(m => m.mockAssistantAnswer(question))
     : req<AssistantAnswer>('api/assistant', { method: 'POST', body: JSON.stringify({ question, history }), quiet: true }),
+  /** Talking mode: hands the browser's WebRTC offer to the server, which connects it to OpenAI. */
+  startVoiceCall: (sdp: string) => req<{ sdp: string; maxSeconds: number }>('api/assistant/voice', { method: 'POST', body: JSON.stringify({ sdp }), quiet: true }),
+  voiceTool: (name: string, input: unknown) => req<{ output: string; ticked: AssistantAnswer['ticked'] }>('api/assistant/voice/tool', { method: 'POST', body: JSON.stringify({ name, input }), quiet: true }),
   getWeeklyPlanning: (weekStart?: string) => get<WeeklyPlanning>('api/weekly-plan' + qs({ weekStart })),
   saveWeeklyDraft: (weekStart: string, revision: number, draft: PlanningDraft) => put<WeeklyPlanning>('api/weekly-plan/' + encodeURIComponent(weekStart), { revision, draft }),
   applyWeeklyPlan: (weekStart: string, input: { revision: number; sourceVersion: number; requestId: string; draft: PlanningDraft }) => post<WeeklyPlanning>('api/weekly-plan/' + encodeURIComponent(weekStart) + '/apply', input),

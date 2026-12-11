@@ -4699,7 +4699,7 @@ html:root[data-cast] {
 }
 .assistant-orb .panda { width: 150px; height: 150px; border-radius: 50%; background: var(--accent-soft); }
 .assistant-orb-word { font-size: 0.9375rem; padding: 6px 16px; border-radius: 999px; background: var(--accent-strong); color: #fff; }
-.assistant-orb.listening .assistant-orb-word { background: var(--danger); }
+.assistant-orb.listening .assistant-orb-word, .assistant-orb.in-call .assistant-orb-word { background: var(--danger); }
 @keyframes assistant-pulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 55%, transparent); } 100% { box-shadow: 0 0 0 26px transparent; } }
 @media (prefers-reduced-motion: no-preference) {
   .assistant-orb.listening .panda { animation: assistant-pulse 1.2s ease-out infinite; }

@@ -16,6 +16,8 @@ const NOW = new Date('2026-12-11T09:00:00Z'); // Friday, 10 am in Stockholm
 type Sent = { url: string; headers: Headers; body: any };
 /** Issues made on GitHub by the feature-wish tool, in the order made. */
 const github: Sent[] = [];
+/** Calls set up with OpenAI's realtime voice: the form Kinwall sent, in the order made. */
+const openai: { url: string; headers: Headers; form: FormData }[] = [];
 
 async function setup(extra: Partial<Env> = {}, reply: (sent: Sent) => Response = () => claude('Idag ska **Maya** till simningen klockan fyra.')) {
   mock.timers.reset();
@@ -30,6 +32,10 @@ async function setup(extra: Partial<Env> = {}, reply: (sent: Sent) => Response =
     if (new URL(req.url).hostname === 'api.github.com') {
       github.push({ url: req.url, headers: req.headers, body: await req.json() });
       return Response.json({ number: 42, html_url: 'https://github.com/example/kinwall/issues/42' }, { status: 201 });
+    }
+    if (new URL(req.url).hostname === 'api.openai.com') {
+      openai.push({ url: req.url, headers: req.headers, form: await req.formData() });
+      return new Response('v=0\r\no=- answer', { status: 201, headers: { 'Content-Type': 'application/sdp' } });
     }
     if (new URL(req.url).hostname !== 'api.anthropic.com') return realFetch(input, init);
     const s = { url: req.url, headers: req.headers, body: await req.json() };
@@ -54,7 +60,7 @@ function claude(text: string, stop_reason = 'end_turn') {
 test('off without an API key: no mic, and asking says so without calling Claude', async (t) => {
   t.after(() => { mock.restoreAll(); mock.timers.reset(); });
   const { req, sent } = await setup();
-  assert.deepEqual((await req('/api/assistant')).json, { enabled: false, left: 0, name: 'Bengt', wakeWords: ['Hej Bengt', 'Hej Bengan'] });
+  assert.deepEqual((await req('/api/assistant')).json, { enabled: false, left: 0, name: 'Bengt', wakeWords: ['Hej Bengt', 'Hej Bengan'], voice: false });
   const r = await req('/api/assistant', 'POST', { question: 'Vad händer idag?' });
   assert.equal(r.status, 503);
   assert.equal(r.json.error, 'Röstassistenten är avstängd.');
@@ -74,7 +80,7 @@ test("asks Claude with the family's day and answers in plain speakable text", as
   assert.equal((await req('/api/calendars', 'POST', { kind: 'local', name: 'Familjen' })).status, 201);
   const ev = await req('/api/events', 'POST', { title: 'Luciafirande', start: '2026-12-17T13:00:00Z', end: '2026-12-17T14:00:00Z', allDay: false });
   assert.equal(ev.status, 201, JSON.stringify(ev.json));
-  assert.deepEqual((await req('/api/assistant')).json, { enabled: true, left: 100, name: 'Bengt', wakeWords: ['Hej Bengt', 'Hej Bengan'] });
+  assert.deepEqual((await req('/api/assistant')).json, { enabled: true, left: 100, name: 'Bengt', wakeWords: ['Hej Bengt', 'Hej Bengan'], voice: false });
 
   const r = await req('/api/assistant', 'POST', { question: 'Vad ska jag göra idag?', history: [{ role: 'assistant', text: 'Hej!' }, { role: 'user', text: 'Hej' }, { role: 'assistant', text: 'Hej, vad vill du veta?' }] });
   assert.equal(r.status, 200, JSON.stringify(r.json));
@@ -468,4 +474,61 @@ test('Without notes about the family, Bengt has no notes section', async (t) => 
   const { req, sent } = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake', ASSISTANT_ABOUT_FAMILY: '   ' });
   await req('/api/assistant', 'POST', { question: 'Hej' });
   assert.doesNotMatch(sent[0].body.system, /What the grown-ups want you to know/);
+});
+
+test('Talking mode: Kinwall connects the call to OpenAI with Bengt, the family\'s week and his tools', async (t) => {
+  t.after(() => { mock.restoreAll(); mock.timers.reset(); openai.length = 0; });
+  const { req, maya } = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake', OPENAI_API_KEY: 'sk-openai-test-fake' });
+  assert.equal((await req('/api/chores', 'POST', { title: 'Bädda sängen', emoji: '🛏️', memberId: maya.id, dueDate: '2026-12-11' })).status, 201);
+  assert.equal((await req('/api/assistant')).json.voice, true);
+  const r = await req('/api/assistant/voice', 'POST', { sdp: 'v=0\r\no=- offer' });
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  assert.equal(r.json.sdp, 'v=0\r\no=- answer');
+  assert.equal(r.json.maxSeconds, 300);
+  assert.equal(openai.length, 1);
+  const { url, headers, form } = openai[0];
+  assert.equal(url, 'https://api.openai.com/v1/realtime/calls');
+  assert.equal(headers.get('authorization'), 'Bearer sk-openai-test-fake');
+  assert.equal(await (form.get('sdp') as Blob).text(), 'v=0\r\no=- offer');
+  const session = JSON.parse(await (form.get('session') as Blob).text());
+  assert.equal(session.type, 'realtime');
+  assert.equal(session.model, 'gpt-realtime-2.1-mini');
+  assert.equal(session.audio.output.voice, 'cedar');
+  assert.equal(session.audio.input.transcription.language, 'sv');
+  assert.match(session.instructions, /Your name is Bengt/);
+  assert.match(session.instructions, /Always answer in Swedish/);
+  assert.match(session.instructions, /live spoken conversation/);
+  assert.match(session.instructions, /Bädda sängen/);
+  assert.match(session.instructions, /Never give, change or take away points/);
+  const names = session.tools.map((x: any) => x.name);
+  assert.ok(names.includes('complete_chore') && names.includes('log_refusal'));
+  assert.ok(session.tools.every((x: any) => x.type === 'function' && x.parameters?.type === 'object'));
+});
+
+test('Talking mode: a tool Bengt asks for runs as before, and is logged', async (t) => {
+  t.after(() => { mock.restoreAll(); mock.timers.reset(); openai.length = 0; });
+  const { req, maya } = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake', OPENAI_API_KEY: 'sk-openai-test-fake' });
+  const chore = (await req('/api/chores', 'POST', { title: 'Bädda sängen', emoji: '🛏️', memberId: maya.id, dueDate: '2026-12-11' })).json;
+  const r = await req('/api/assistant/voice/tool', 'POST', { name: 'complete_chore', input: { chore_id: chore.id, member_id: maya.id } });
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  assert.match(r.json.output, /Done|done|ticked/i);
+  assert.equal(r.json.ticked.length, 1);
+  const refused = await req('/api/assistant/voice/tool', 'POST', { name: 'log_refusal', input: { what: 'asked for 10 points' } });
+  assert.equal(refused.json.output, 'Noted.');
+  assert.equal((await req('/api/assistant/voice/tool', 'POST', { name: 'give_points', input: {} })).json.output, 'Error: unknown tool.');
+  const log = (await req('/api/assistant/log')).json.map((l: any) => l.action);
+  assert.ok(log.includes('complete_chore') && log.includes('refused'), JSON.stringify(log));
+});
+
+test('Talking mode: off without an OpenAI key, and calls stop at the day\'s minutes', async (t) => {
+  t.after(() => { mock.restoreAll(); mock.timers.reset(); openai.length = 0; });
+  const off = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake' });
+  assert.equal((await off.req('/api/assistant/voice', 'POST', { sdp: 'v=0' })).status, 503);
+  mock.restoreAll();
+  const { req } = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake', OPENAI_API_KEY: 'sk-openai-test-fake', ASSISTANT_VOICE_MINUTES: '10' });
+  assert.equal((await req('/api/assistant/voice', 'POST', { sdp: 'v=0' })).status, 200);
+  assert.equal((await req('/api/assistant/voice', 'POST', { sdp: 'v=0' })).status, 200);
+  const third = await req('/api/assistant/voice', 'POST', { sdp: 'v=0' });
+  assert.equal(third.status, 429);
+  assert.equal(openai.length, 2);
 });

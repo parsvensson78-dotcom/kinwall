@@ -14,6 +14,7 @@ import { Segmented, Switch } from './a11y.tsx'
 import { Choose } from './PickField.tsx'
 import { speak, stopSpeaking } from './pluginSpeech.ts'
 import { FRAME_WAKE_EVENT } from './PhotoFrame.tsx'
+import { canTalk, startTalk, type TalkCall } from './talkMode.ts'
 import { PITCHES, nextHistory, pickVoice, speechChunks, voicesFor, wakeMatch, interruptedBy, type Pitch, type Turn, type VoiceInfo } from './assistant.ts'
 
 // The browser's speech recognition (Chrome and Edge, on Windows and Android). Not in TypeScript's DOM types.
@@ -33,6 +34,7 @@ const SPEECH_LANG: Record<string, string> = { sv: 'sv-SE', en: 'en-US', de: 'de-
 const speechLang = () => SPEECH_LANG[lang()] ?? 'en-US'
 
 const WAKE_KEY = 'kinwall.assistantWake' // this device listens for the wake word: '1'
+const TALK_KEY = 'kinwall.assistantTalk' // this device uses talking mode (OpenAI's live voice): '1'
 const BARGE_KEY = 'kinwall.assistantBargeIn' // on this device, saying "stopp" or the name stops an answer: '1'
 const VOICE_KEY = 'kinwall.assistantVoice' // this device's voice for it: { name, pitch }
 type VoicePick = { name: string | null; pitch: Pitch }
@@ -71,6 +73,9 @@ export default function Assistant() {
   const [typed, setTyped] = useState('')
   const [wakeOn, setWakeOn] = useState(() => localStorage.getItem(WAKE_KEY) === '1')
   const [bargeOn, setBargeOn] = useState(() => localStorage.getItem(BARGE_KEY) === '1')
+  const [talkOn, setTalkOn] = useState(() => localStorage.getItem(TALK_KEY) === '1')
+  const [inCall, setInCall] = useState(false)
+  const callRef = useRef<TalkCall | null>(null)
   const [lastUse, setLastUse] = useState(0)
   const [voicePick, setVoicePick] = useState<VoicePick>(savedVoice)
   const voices = useVoices()
@@ -91,6 +96,7 @@ export default function Assistant() {
   const talkRun = useRef(0) // bumped to stop an answer being read aloud, its later sentences too
   const saying = useRef('') // the answer being read aloud, so its echo in the microphone isn't taken as someone talking
   const canHear = typeof window !== 'undefined' && !!Recognizer()
+  const talkMode = !!status?.voice && talkOn && canTalk()
 
   useEffect(() => { api.getAssistant().then(setStatus).catch(() => setStatus(null)) }, [])
   useEffect(() => { turnsRef.current = turns }, [turns])
@@ -174,18 +180,62 @@ export default function Assistant() {
   const listenRef = useRef(listen)
   useEffect(() => { listenRef.current = listen }, [listen])
 
+  const hangUp = useCallback(() => {
+    const call = callRef.current
+    callRef.current = null
+    call?.hangUp()
+    setInCall(false)
+  }, [])
+
+  /** Talking mode: a live call with the assistant's voice. `first`: what was said after the wake word. */
+  const talk = useCallback(async (first?: string) => {
+    hangUp()
+    stopListening()
+    talkRun.current++
+    stopSpeaking()
+    setNote('')
+    setHeard('')
+    setPhase('thinking')
+    setInCall(true)
+    const add = (role: Turn['role'], text: string) => setTurns(ts => [...ts, { role, text }].slice(-12))
+    try {
+      const call = await startTalk({
+        mood: m => { if (openRef.current) setPhase(m === 'ready' ? 'listening' : m) },
+        heard: text => add('user', text),
+        said: text => add('assistant', text),
+        tool: (name, input) => api.voiceTool(name, input).then(r => r.output),
+        ended: why => {
+          callRef.current = null
+          setInCall(false)
+          setPhase('ready')
+          setLastUse(Date.now())
+          if (why === 'time') setNote(t('That call is over. Tap me to talk again.'))
+          else if (why === 'error') setNote(t("I can't reach the internet right now. Try again soon."))
+        },
+      }, sdp => api.startVoiceCall(sdp), first)
+      if (!openRef.current) { call.hangUp(); return }
+      callRef.current = call
+    } catch (e) {
+      setInCall(false)
+      setPhase('ready')
+      setNote(e instanceof ApiError ? e.message : e instanceof DOMException && e.name === 'NotAllowedError' ? t('The microphone is blocked. Allow it in the browser to talk to me.') : t("I can't reach the internet right now. Try again soon."))
+    }
+  }, [hangUp, stopListening])
+
   const openPanel = useCallback((question?: string) => {
     window.dispatchEvent(new Event(FRAME_WAKE_EVENT)) // the picture frame steps aside, like a tap
     setOpen(true)
     openRef.current = true
     setLastUse(Date.now())
-    if (question?.trim()) void ask(question)
+    if (talkMode) void talk(question)
+    else if (question?.trim()) void ask(question)
     else if (canHear) listen()
-  }, [ask, listen, canHear])
+  }, [ask, listen, canHear, talkMode, talk])
 
   const close = useCallback(() => {
     openRef.current = false
     setOpen(false)
+    hangUp()
     stopListening()
     talkRun.current++
     stopSpeaking()
@@ -193,7 +243,7 @@ export default function Assistant() {
     setHeard('')
     setNote('')
     setTurns([])
-  }, [stopListening])
+  }, [stopListening, hangUp])
 
   // A conversation left alone closes by itself.
   useEffect(() => {
@@ -213,7 +263,7 @@ export default function Assistant() {
   // name while the answer is read aloud, and then listens for the next question.
   useEffect(() => {
     const Ctor = Recognizer()
-    if (!open || phase !== 'speaking' || !bargeOn || !Ctor || !status) return
+    if (!open || phase !== 'speaking' || !bargeOn || inCall || !Ctor || !status) return
     let stopped = false
     let r: Recognition | null = null
     const begin = () => {
@@ -244,7 +294,7 @@ export default function Assistant() {
       stopped = true
       if (r) { r.onend = null; r.onresult = null; try { r.abort() } catch { /* already stopped */ } }
     }
-  }, [open, phase, bargeOn, status])
+  }, [open, phase, bargeOn, inCall, status])
 
   // The wake word: while this screen listens for it and nothing else is using the microphone.
   useEffect(() => {
@@ -302,13 +352,13 @@ export default function Assistant() {
     }
   }, [status, wakeOn, open, openPanel])
 
-  useEffect(() => () => { stopListening(); stopSpeaking() }, [stopListening])
+  useEffect(() => () => { stopListening(); stopSpeaking(); callRef.current?.hangUp() }, [stopListening])
 
   if (!status?.enabled) return null
   const name = status.name
   const wakeWord = status.wakeWords[0] ?? t('Hi {name}', { name })
-  const submitTyped = (e: FormEvent) => { e.preventDefault(); const q = typed; setTyped(''); void ask(q) }
-  const phaseText = phase === 'listening' ? t("I'm listening…") : phase === 'thinking' ? t('Let me think…') : phase === 'speaking' ? '' : canHear ? t('Tap the microphone and ask me something.') : t('Type a question below.')
+  const submitTyped = (e: FormEvent) => { e.preventDefault(); const q = typed; setTyped(''); hangUp(); void ask(q) }
+  const phaseText = phase === 'listening' ? t("I'm listening…") : phase === 'thinking' ? t('Let me think…') : phase === 'speaking' ? '' : talkMode ? (inCall ? '' : t('Tap the panda to call me.')) : canHear ? t('Tap the microphone and ask me something.') : t('Type a question below.')
 
   return <>
     {!open && (
@@ -330,8 +380,15 @@ export default function Assistant() {
             {phaseText && <p className="assistant-phase">{phaseText}</p>}
             {note && <p className="assistant-note" role="alert">{note}</p>}
           </div>
-          {!canHear && <div className="assistant-face"><Panda mood={phase} /></div>}
-          {canHear && (
+          {!canHear && !talkMode && <div className="assistant-face"><Panda mood={phase} /></div>}
+          {talkMode && (
+            <button type="button" className={`assistant-orb ${inCall ? 'in-call' : ''} ${phase}`} onClick={() => (inCall ? (hangUp(), setPhase('ready')) : void talk())}
+              aria-label={inCall ? t('End the call with {name}', { name }) : t('Call {name}', { name })} aria-pressed={inCall}>
+              <Panda mood={phase} />
+              <span className="assistant-orb-word">{inCall ? t('End call') : t('Call')}</span>
+            </button>
+          )}
+          {canHear && !talkMode && (
             <button type="button" className={`assistant-orb ${phase}`} onClick={() => (phase === 'listening' ? stopListening() : listen())}
               aria-label={phase === 'listening' ? t('Stop listening') : t('Talk to {name}', { name })} aria-pressed={phase === 'listening'}>
               <Panda mood={phase} />
@@ -347,7 +404,12 @@ export default function Assistant() {
               label={t('Wake me with “{wake}” on this screen', { wake: wakeWord })}
               hint={t('The microphone stays on while the screen is awake, and the browser’s speech service listens for my name.')} />
           )}
-          {canHear && (
+          {status.voice && canTalk() && (
+            <Switch checked={talkOn} onChange={on => { if (!on) hangUp(); setTalkOn(on); localStorage.setItem(TALK_KEY, on ? '1' : '0') }}
+              label={t('Talking mode: talk with me like on the phone')}
+              hint={t('A live conversation in a more natural voice, through OpenAI. You can talk over me. A call ends after five minutes, or when it goes quiet.')} />
+          )}
+          {canHear && !talkMode && (
             <Switch checked={bargeOn} onChange={on => { setBargeOn(on); localStorage.setItem(BARGE_KEY, on ? '1' : '0') }}
               label={t('Stop me by saying “stop” or “{name}”', { name })}
               hint={t('While I talk, I listen for that. Best on a screen with good speakers and microphone; on a phone on speaker I might stop myself.')} />

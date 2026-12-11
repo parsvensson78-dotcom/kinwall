@@ -6965,5 +6965,11 @@
   "Zoom in": "Zooma in",
   "Zoom out": "Zooma ut",
   "Stop me by saying “stop” or “{name}”": "Avbryt mig genom att säga ”stopp” eller ”{name}”",
-  "While I talk, I listen for that. Best on a screen with good speakers and microphone; on a phone on speaker I might stop myself.": "Medan jag pratar lyssnar jag efter det. Fungerar bäst på en skärm med bra högtalare och mikrofon. På en telefon med högtalaren på kan jag råka avbryta mig själv."
+  "While I talk, I listen for that. Best on a screen with good speakers and microphone; on a phone on speaker I might stop myself.": "Medan jag pratar lyssnar jag efter det. Fungerar bäst på en skärm med bra högtalare och mikrofon. På en telefon med högtalaren på kan jag råka avbryta mig själv.",
+  "That call is over. Tap me to talk again.": "Samtalet är slut. Tryck på mig för att prata igen.",
+  "End the call with {name}": "Avsluta samtalet med {name}",
+  "End call": "Lägg på",
+  "Talking mode: talk with me like on the phone": "Samtalsläge: prata med mig som i telefon",
+  "A live conversation in a more natural voice, through OpenAI. You can talk over me. A call ends after five minutes, or when it goes quiet.": "Ett riktigt samtal med en mer naturlig röst, via OpenAI. Du kan prata i mun med mig. Ett samtal slutar efter fem minuter, eller när det blir tyst.",
+  "Tap the panda to call me.": "Tryck på pandan för att ringa mig."
 }

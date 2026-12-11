@@ -1161,5 +1161,7 @@
   "You saved {n} drawings": "Du sparade {n} teckningar",
   "You saved a drawing": "Du sparade en teckning",
   "You saved a drawing: “{caption}”": "Du sparade en teckning: ”{caption}”",
-  "Your {points} are back.": "Dina {points} är tillbaka."
+  "Your {points} are back.": "Dina {points} är tillbaka.",
+  "Talking mode is off.": "Samtalsläget är avstängt.",
+  "That's all the talking for today. Try again tomorrow!": "Nu har vi pratat klart för idag. Försök igen i morgon!"
 }

@@ -17,6 +17,10 @@ export type Env = NativePushEnv & FcmEnv & {
   ASSISTANT_MODEL?: string; // the Claude model it asks (default claude-sonnet-5-5)
   ASSISTANT_DAILY_LIMIT?: string; // questions per household day (default 100)
   ASSISTANT_NAME?: string; // what the family calls it (default Bengt)
+  OPENAI_API_KEY?: string; // optional: talking mode, a live voice conversation through OpenAI's realtime voice
+  ASSISTANT_VOICE_MODEL?: string; // the realtime model for talking mode (default gpt-realtime-2.1-mini)
+  ASSISTANT_VOICE?: string; // its voice (default cedar)
+  ASSISTANT_VOICE_MINUTES?: string; // talking-mode minutes per household day (default 30)
   ASSISTANT_ABOUT_FAMILY?: string; // free text the assistant should know about the family (pets, who is who)
   GITHUB_ISSUES_TOKEN?: string; // a GitHub token that may open issues on ASSISTANT_IDEAS_REPO: the assistant files feature wishes there
   ASSISTANT_IDEAS_REPO?: string; // owner/repo for those wishes, e.g. "family/kinwall"
