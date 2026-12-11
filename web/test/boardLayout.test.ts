@@ -2,8 +2,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  columnRows, addCard, BUILT_IN_PRESETS, cardOn, CUSTOM, layoutAreas, layoutFor, MAX_PER_COLUMN, moveCard, normalizeLayout, removeCard, rowSpans,
-  setColumnCount, unplaced, updateCard, type BoardLayout,
+  columnRows, addCard, BUILT_IN_PRESETS, cardOn, CUSTOM, FAMILY_SCREEN, FIT_LAYOUT, layoutAreas, layoutFor, MAX_PER_COLUMN, moveCard, normalizeLayout, removeCard, rowSpans,
+  screenLayout, setColumnCount, unplaced, updateCard, type BoardLayout,
 } from '../src/boardLayout.ts'
 
 const L = (tiles: boolean, ...cols: string[][]): BoardLayout => ({ tiles, columns: cols.map(col => col.map(id => ({ id, size: 'm', density: 'normal' }))) } as BoardLayout)
@@ -52,6 +52,17 @@ test('which layout a screen shows', () => {
   assert.deepEqual(layoutFor('fam1', null, family), L(false, ['today']))
   assert.equal(layoutFor('gone', null, family), null, 'a deleted preset: back to the default')
   assert.deepEqual(layoutFor(CUSTOM, L(true, ['coming']), family), L(true, ['coming']))
+})
+
+test('a screen that never picked a layout shows the Family screen', () => {
+  assert.equal(screenLayout(undefined), FAMILY_SCREEN)
+  assert.equal(screenLayout(''), FAMILY_SCREEN)
+  assert.equal(screenLayout(42), FAMILY_SCREEN, 'device storage can hold anything')
+  assert.ok(BUILT_IN_PRESETS.some(p => p.id === FAMILY_SCREEN))
+  // A pick stays: a built-in or family preset, its own layout, or the layout that fits itself to the screen.
+  for (const v of ['kids', 'preset-1', CUSTOM, FIT_LAYOUT]) assert.equal(screenLayout(v), v)
+  // The fitting layout is no preset: the Board arranges the cards itself.
+  assert.equal(layoutFor(FIT_LAYOUT, null, []), null)
 })
 
 test('a stored layout is made safe', () => {

@@ -43,9 +43,15 @@ export const DEFAULT_LAYOUT: BoardLayout = {
   columns: [[c('clock', 's'), c('photo', 'l'), c('tidbit', 's')], [c('today', 'l'), c('meals', 'm')], [c('coming', 'l'), c('tidbit2', 's')]],
 }
 
-/** A screen's choice (device.boardLayout): absent is the default arrangement, CUSTOM its own
- * layout (device.boardCustom), anything else a preset's id. */
+/** A screen's choice (device.boardLayout): CUSTOM its own layout (device.boardCustom), FIT_LAYOUT
+ * the arrangement that fits the cards to the screen by itself, anything else a preset's id. */
 export const CUSTOM = 'custom'
+export const FIT_LAYOUT = 'auto'
+/** The Family screen preset (FamilyWall.tsx): what a screen shows until it picks another layout. */
+export const FAMILY_SCREEN = 'family'
+
+/** The layout a screen uses: its pick, or the Family screen when it never picked one. */
+export const screenLayout = (stored: unknown): string => typeof stored === 'string' && stored ? stored : FAMILY_SCREEN
 
 /** A layout as stored, made safe to show: known cards once each, 1 to MAX_COLUMNS columns, sizes
  * and densities it knows (anything else falls back). Device storage can hold anything. */

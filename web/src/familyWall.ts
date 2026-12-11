@@ -6,8 +6,9 @@ import { addDays } from './upkeep-rules.ts'
 import { msg } from './i18n.ts'
 import type { AwayPeriod } from './trip-types.ts'
 
-/** The Board layout (boardLayout.ts BUILT_IN_PRESETS) that turns Home into the family wall. */
-export const FAMILY_WALL = 'family'
+/** The Board layout (boardLayout.ts BUILT_IN_PRESETS) that turns Home into the family wall, and
+ * what every screen shows until it picks another. */
+export { FAMILY_SCREEN as FAMILY_WALL } from './boardLayout.ts'
 
 /** The ISO week number of a YYYY-MM-DD day (Monday weeks; week 1 has the year's first Thursday). */
 export function isoWeek(day: string): number {

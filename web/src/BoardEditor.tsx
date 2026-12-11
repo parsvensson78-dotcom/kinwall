@@ -10,7 +10,7 @@ import { useApp } from './AppContext.tsx'
 import { useDialog } from './dialog.tsx'
 import { setDeviceAppearance, useDeviceAppearance, type DeviceAppearance } from './useTheme.ts'
 import {
-  addCard, BUILT_IN_PRESETS, cardOn, CARD_DENSITIES, CUSTOM, layoutFor, MAX_PRESETS, CARD_NAMES, CARD_SIZES, DEFAULT_LAYOUT, DENSITY_NAMES, MAX_COLUMNS, MAX_PER_COLUMN, moveCard,
+  addCard, BUILT_IN_PRESETS, cardOn, CARD_DENSITIES, CUSTOM, FAMILY_SCREEN, FIT_LAYOUT, layoutFor, MAX_PRESETS, CARD_NAMES, CARD_SIZES, DEFAULT_LAYOUT, DENSITY_NAMES, MAX_COLUMNS, MAX_PER_COLUMN, moveCard,
   normalizeLayout, removeCard, setColumnCount, SIZE_NAMES, unplaced, updateCard, type BoardLayout, type BoardPreset, type CardDensity,
   type CardSize, type Spot,
 } from './boardLayout.ts'
@@ -119,7 +119,7 @@ export default function BoardEditor({ title, start, name: startName, presets, on
           <Choose hideLabel label={t('Start from')} value={''} onChange={next => startFrom(next)} sheet
             options={[
               { value: '', label: t('Choose…'), disabled: true },
-              { value: 'default', label: t('Family wall (default)') },
+              { value: 'default', label: t('Family wall') },
               ...BUILT_IN_PRESETS.map(p => ({ value: p.id, label: tm(p.name) })),
               ...presets.map(p => ({ value: p.id, label: `${p.name} 🏠` })),
             ]} />
@@ -206,22 +206,25 @@ export default function BoardEditor({ title, start, name: startName, presets, on
  * and this screen's own (`own`: its label, or left out). */
 function layoutOptions({ presets, own }: { presets: BoardPreset[]; own?: string }) {
   return [
-    { value: '', label: t('Family wall (default)') },
-    ...BUILT_IN_PRESETS.map(p => ({ value: p.id, label: tm(p.name) })),
+    ...builtInFirst().map(p => ({ value: p.id, label: p.id === FAMILY_SCREEN ? t('Family screen (default)') : tm(p.name) })),
+    { value: FIT_LAYOUT, label: t('Family wall') },
     ...presets.map(p => ({ value: p.id, label: `${p.name} 🏠` })),
     ...(own ? [{ value: CUSTOM, label: own }] : []),
   ]
 }
 
-/** This screen's layout choice, '' for the default (also when its preset is gone). */
+/** The built-in layouts, the Family screen (every screen's default) first. */
+const builtInFirst = () => [...BUILT_IN_PRESETS].sort((a, b) => Number(b.id === FAMILY_SCREEN) - Number(a.id === FAMILY_SCREEN))
+
+/** This screen's layout choice ('' when its preset is gone, and it shows the fitting layout). */
 function useLayoutChoice() {
   const { settings } = useApp()
   const device = useDeviceAppearance()
   const presets = settings.boardPresets ?? []
   const v = device.boardLayout
-  const choice = v && (v === CUSTOM ? !!device.boardCustom : [...BUILT_IN_PRESETS, ...presets].some(p => p.id === v)) ? v : ''
+  const choice = v && (v === CUSTOM ? !!device.boardCustom : v === FIT_LAYOUT || [...BUILT_IN_PRESETS, ...presets].some(p => p.id === v)) ? v : ''
   const pick = (id: string) => {
-    setDeviceAppearance({ ...device, boardLayout: id || undefined })
+    setDeviceAppearance({ ...device, boardLayout: id || FIT_LAYOUT })
     const built = BUILT_IN_PRESETS.find(p => p.id === id)
     announce(t('Board layout: {name}', { name: id === CUSTOM ? t('own layout') : built ? tm(built.name) : presets.find(p => p.id === id)?.name ?? t('family wall') }))
   }
@@ -236,8 +239,8 @@ export function LayoutChips({ onLeave }: { onLeave: () => void }) {
   const [editing, setEditing] = useState(false)
   const set = (patch: DeviceAppearance) => setDeviceAppearance({ ...device, ...patch })
   const options = [
-    { id: '', name: t('Family wall'), detail: t('The default: fits the cards to the screen') },
-    ...BUILT_IN_PRESETS.map(p => ({ id: p.id, name: tm(p.name), detail: tm(PRESET_DETAIL[p.id]) })),
+    ...builtInFirst().map(p => ({ id: p.id, name: tm(p.name), detail: tm(PRESET_DETAIL[p.id]) })),
+    { id: FIT_LAYOUT, name: t('Family wall'), detail: t('Fits the cards to the screen by itself') },
     ...presets.map(p => ({ id: p.id, name: `${p.name} 🏠`, detail: t('The family’s preset') })),
     { id: CUSTOM, name: device.boardCustom ? t('Own layout') : t('Own layout…'), detail: t('Made on this screen') },
   ]
@@ -261,7 +264,7 @@ export function LayoutChips({ onLeave }: { onLeave: () => void }) {
   )
 }
 
-const PRESET_DETAIL: Record<string, string> = { kids: msg('Big text: today, chores, a picture'), kitchen: msg('Meals up front'), parents: msg('Small text: more on the screen'), simple: msg('Clock, a picture and today') }
+const PRESET_DETAIL: Record<string, string> = { family: msg('The default: the day and a card for each kid'), kids: msg('Big text: today, chores, a picture'), kitchen: msg('Meals up front'), parents: msg('Small text: more on the screen'), simple: msg('Clock, a picture and today') }
 
 /** Settings → This display: which layout this screen's Board uses, and its own layout's editor. */
 export function DeviceBoardLayoutRows() {

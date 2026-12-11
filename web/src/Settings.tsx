@@ -50,6 +50,7 @@ import SonosRows from './SonosSettings.tsx'
 import DepartureRows from './DepartureSettings.tsx'
 import HueRows from './HueSettings.tsx'
 import { BoardPresetRows, DeviceBoardLayoutRows } from './BoardEditor.tsx'
+import { FIT_LAYOUT } from './boardLayout.ts'
 import { TEMP_CHECK_OFF } from './tempCheck.ts'
 import { EVENING_TIMES } from './journal.ts'
 import { deviceTimeFormat, formatTime, resolveHour12 } from './timeFormat.ts'
@@ -1575,7 +1576,7 @@ function ScreenFocusRows() {
             ]} />
         </div>
         <DeviceBoardLayoutRows />
-        {!device.boardLayout && <div className="device-pref-row">
+        {device.boardLayout === FIT_LAYOUT && <div className="device-pref-row">
           <span>{t('Board chores & to-dos')}</span>
           <Choose hideLabel label={t('Board chores and to-dos')} value={device.boardLists ?? ''} onChange={next => set({ boardLists: (next || undefined) as DeviceAppearance['boardLists'] })}
             options={[

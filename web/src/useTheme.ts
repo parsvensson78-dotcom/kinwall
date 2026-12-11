@@ -1,6 +1,6 @@
 import type { Lang } from './i18n.ts'
 import { useEffect, useState } from 'react'
-import type { BoardLayout } from './boardLayout.ts'
+import { screenLayout, type BoardLayout } from './boardLayout.ts'
 import type { ClockPos } from './nightClock.ts'
 import type { Appearance, ColorScheme, CustomColors, DeviceDensity, Settings, TextScale, TidbitSettings, Typeface } from './types.ts'
 import { deviceTypeface, resolveTypeface } from './typeface.ts'
@@ -54,7 +54,7 @@ export type DeviceAppearance = Partial<Pick<Appearance, 'themeMode' | 'textScale
   tidbitCards?: TidbitSettings[] // the Board's quote / fact cards, 1-3 with their own sources (tidbits.ts); absent = the family's one card
   screenScale?: number // the whole app's size on this device, percent (screenScale.ts SCREEN_SCALES); absent = Auto
   boardLists?: 'counts' | 'full' // the Board's Chores and Due soon: count tiles or full cards; absent = auto (full on a big screen)
-  boardLayout?: string // the Board's layout (boardLayout.ts): a preset's id or 'custom' (boardCustom); absent = the default arrangement
+  boardLayout?: string // the Board's layout (boardLayout.ts): a preset's id, 'custom' (boardCustom) or 'auto' (fits the cards to the screen); absent = the Family screen
   boardCustom?: BoardLayout // this screen's own layout
   pinList?: string // Get stuff done opens straight into this checklist (getStuffDone.ts pinnedNow)
   pinFrom?: string // ...only between these HH:MM times, on this device's clock; absent = all day
@@ -91,7 +91,7 @@ export type SaverSource = 'drawings' | 'photos' | 'folder' | 'art' | 'nature' | 
 export function readDeviceAppearance(): DeviceAppearance {
   try {
     const v = JSON.parse(localStorage.getItem(DEVICE_KEY) || '{}')
-    if (!v || typeof v !== 'object') return {}
+    if (!v || typeof v !== 'object') return { boardLayout: screenLayout(undefined) }
     // Older builds: `seasonal: true` beside the skin, and accent / background overrides from before
     // color schemes. The accent carries over as a custom accent; the background presets had no
     // equivalent on a device and are dropped. The next save writes the new shape.
@@ -109,11 +109,13 @@ export function readDeviceAppearance(): DeviceAppearance {
     if (!v.font) delete v.font
     v.timeFormat = deviceTimeFormat(v.timeFormat)
     if (!v.timeFormat) delete v.timeFormat
+    // A screen that never picked a Board layout shows the Family screen.
+    v.boardLayout = screenLayout(v.boardLayout)
     // A Cast device (a Nest Hub) is a cast screen unless its link said ?screen=normal.
     if (castScreen(v.cast, navigator.userAgent)) v.cast = true
     else if (v.cast !== false) delete v.cast
     return v
-  } catch { return {} }
+  } catch { return { boardLayout: screenLayout(undefined) } }
 }
 
 /** Writes only a changed value: a write fires 'storage' in every other window of the app. */
