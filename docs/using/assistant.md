@@ -97,6 +97,8 @@ On a screen where **Stop me by saying “stop” or “Bengt”** is on (in the 
 
 ## Talking mode: Göta
 
+With an OpenAI API key, talking mode is the fastest way to talk with the assistant, so it's how Bengt works on every screen: tap the panda or say "Hej Bengt" and a live call starts, with Bengt's own voice and manner. The switch **Two helpers: Bengt and Göta** in the panel's ⚙ settings brings back the slower ask-one-question Bengt alongside a second helper you call, described below. It's set per screen.
+
 With an OpenAI API key (`OPENAI_API_KEY`) the family gets a second helper, **Göta**, a warm, wise older lady, for real conversations. Bengt stays the one you ask by default; Göta is the one you call. Say "Hej Göta" on a screen that listens for wake words (the switch reads **Wake us with “Hej Bengt” or “Hej Göta”**), or tap **📞 Call Göta** in Bengt's panel. Göta's panda wears glasses, a bow and pearls, so you can see who's listening.
 
 A call is live: Göta hears you as you talk, answers in a natural voice within a second or so, and you can talk over her like on the phone. A call ends after five minutes, when it goes quiet for half a minute, or when you tap **End call**; **Back to Bengt** goes back to asking Bengt.

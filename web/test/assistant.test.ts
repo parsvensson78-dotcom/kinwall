@@ -14,6 +14,9 @@ test('wakeMatch: the greeting and the name wake it, and what follows is the ques
   assert.equal(wakeMatch('Hej Bengt', WAKE), '')
   assert.equal(wakeMatch('hej Bengan, vad blir det för mat idag?', WAKE), 'vad blir det för mat idag')
   assert.equal(wakeMatch('Hej Bengt det är Signe jag har bäddat sängen', WAKE), 'det är signe jag har bäddat sängen')
+  assert.equal(wakeMatch('Hej Jöta', ['Hej Göta']), '')
+  assert.equal(wakeMatch('hej göte vad är klockan', ['Hej Göta']), 'vad är klockan')
+  assert.equal(wakeMatch('hej yota', ['Hej Göta']), '')
   assert.equal(wakeMatch('mamma sa hej bengt', WAKE), '', 'anywhere in what was heard')
 })
 

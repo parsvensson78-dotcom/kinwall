@@ -36,6 +36,7 @@ const speechLang = () => SPEECH_LANG[lang()] ?? 'en-US'
 const WAKE_KEY = 'kinwall.assistantWake' // this device listens for the wake word: '1'
 const NATURAL_KEY = 'kinwall.assistantNaturalVoice' // '0': this device reads answers in the browser's voice, not the assistant's own
 const BARGE_KEY = 'kinwall.assistantBargeIn' // on this device, saying "stopp" or the name stops an answer: '1'
+const BENGT_KEY = 'kinwall.assistantBengt' // '1': this device also shows the question-at-a-time assistant; otherwise the one you call is the only one
 const HEARING_KEY = 'kinwall.assistantHearing' // how far away this screen listens: 'near' (default), 'normal' or 'room'
 type Hearing = 'near' | 'normal' | 'room'
 const savedHearing = (): Hearing => { const v = localStorage.getItem(HEARING_KEY); return v === 'normal' || v === 'room' ? v : 'near' }
@@ -44,6 +45,10 @@ const savedHearing = (): Hearing => { const v = localStorage.getItem(HEARING_KEY
 const MIN_CONFIDENCE: Record<Hearing, number> = { near: 0.8, normal: 0.6, room: 0 }
 /** Whether a final result was heard clearly enough for this screen (Chrome gives 0 when it can't say). */
 const clearEnough = (alt: { confidence?: number }, hearing: Hearing) => !alt.confidence || alt.confidence >= MIN_CONFIDENCE[hearing]
+// The wake word needs a greeting and a name, which a TV rarely says, and a short name like "Göta" is
+// heard with low confidence even close by: so it asks for less than "stopp" does.
+const WAKE_CONFIDENCE: Record<Hearing, number> = { near: 0.4, normal: 0.25, room: 0 }
+const wakeClear = (alt: { confidence?: number }, hearing: Hearing) => !alt.confidence || alt.confidence >= WAKE_CONFIDENCE[hearing]
 const VOICE_KEY = 'kinwall.assistantVoice' // this device's voice for it: { name, pitch }
 type VoicePick = { name: string | null; pitch: Pitch }
 function savedVoice(): VoicePick {
@@ -88,6 +93,7 @@ export default function Assistant() {
   useEffect(() => { hearingRef.current = hearing }, [hearing])
   const [who, setWho] = useState<'bengt' | 'voice'>('bengt') // who the panel is talking to: the usual assistant, or the one you call (talking mode)
   const [inCall, setInCall] = useState(false)
+  const [bengtOn, setBengtOn] = useState(() => localStorage.getItem(BENGT_KEY) === '1')
   const [natural, setNatural] = useState(() => localStorage.getItem(NATURAL_KEY) !== '0')
   const naturalRef = useRef(false) // read aloud in the assistant's own voice (OpenAI), when the server can
   const playing = useRef<HTMLAudioElement | null>(null)
@@ -113,7 +119,8 @@ export default function Assistant() {
   const saying = useRef('') // the answer being read aloud, so its echo in the microphone isn't taken as someone talking
   const canHear = typeof window !== 'undefined' && !!Recognizer()
   const callable = !!status?.voice && canTalk()
-  const talkMode = who === 'voice' && callable
+  const onlyCall = callable && !bengtOn // the one you call is the family's only assistant on this screen
+  const talkMode = (who === 'voice' || onlyCall) && callable
 
   useEffect(() => { api.getAssistant().then(setStatus).catch(() => setStatus(null)) }, [])
   useEffect(() => { turnsRef.current = turns }, [turns])
@@ -302,7 +309,7 @@ export default function Assistant() {
           if (why === 'time') setNote(t('That call is over. Tap me to talk again.'))
           else if (why === 'error') setNote(t("I can't reach the internet right now. Try again soon."))
         },
-      }, sdp => api.startVoiceCall(sdp, hearingRef.current), first)
+      }, sdp => api.startVoiceCall(sdp, hearingRef.current, onlyCall ? 'main' : 'call'), first)
       if (!openRef.current) { call.hangUp(); return }
       callRef.current = call
     } catch (e) {
@@ -313,7 +320,7 @@ export default function Assistant() {
         : e instanceof DOMException && e.name === 'NotAllowedError' ? t('The microphone is blocked. Allow it in the browser to talk to me.')
         : t("The call couldn't start: {reason}", { reason: e instanceof Error ? e.message : String(e) }))
     }
-  }, [hangUp, stopListening, hush])
+  }, [hangUp, stopListening, hush, onlyCall])
 
   /** Opens the panel: `as` 'voice' calls the talking-mode assistant (its own name and wake word). */
   const openPanel = useCallback((question?: string, as: 'bengt' | 'voice' = 'bengt') => {
@@ -321,11 +328,12 @@ export default function Assistant() {
     setOpen(true)
     openRef.current = true
     setLastUse(Date.now())
+    if (onlyCall) as = 'voice'
     setWho(as)
     if (as === 'voice' && callable) void talk(question)
     else if (question?.trim()) void ask(question)
     else if (canHear) listen()
-  }, [ask, listen, canHear, callable, talk])
+  }, [ask, listen, canHear, callable, onlyCall, talk])
 
   const close = useCallback(() => {
     openRef.current = false
@@ -415,12 +423,12 @@ export default function Assistant() {
         failures = 0
         for (let i = e.resultIndex; i < e.results.length; i++) {
           const res = e.results[i]
-          const forCall = status.voice && canTalk() ? wakeMatch(res[0].transcript, status.voiceWakeWords ?? []) : null
-          const rest = forCall ?? wakeMatch(res[0].transcript, status.wakeWords)
+          const forCall = status.voice && canTalk() && !onlyCall ? wakeMatch(res[0].transcript, status.voiceWakeWords ?? []) : null
+          const rest = forCall ?? wakeMatch(res[0].transcript, status.wakeWords) // with only one assistant, its own wake word starts the call
           if (rest === null) continue
           // Woken: wait for the end of what was said, so "Hej Bengt, vad blir det för mat?" asks at once.
           if (!res.isFinal) continue
-          if (!clearEnough(res[0], hearingRef.current)) continue // a TV or someone across the room
+          if (!wakeClear(res[0], hearingRef.current)) continue // a TV or someone across the room
           stopped = true
           r.onend = null
           try { r.abort() } catch { /* already stopped */ }
@@ -453,14 +461,15 @@ export default function Assistant() {
       wakeRec.current = null
       if (r) { r.onend = null; try { r.abort() } catch { /* already stopped */ } }
     }
-  }, [status, wakeOn, open, openPanel])
+  }, [status, wakeOn, open, openPanel, onlyCall])
 
   useEffect(() => () => { stopListening(); hush(); callRef.current?.hangUp() }, [stopListening, hush])
 
   if (!status?.enabled) return null
   const mainName = status.name
-  const callName = status.voiceName ?? ''
+  const callName = onlyCall ? mainName : status.voiceName ?? '' // with only one assistant, the call is that one
   const name = talkMode ? callName : mainName
+  const otherName = status.voiceName ?? ''
   const wakeWord = status.wakeWords[0] ?? t('Hi {name}', { name: mainName })
   const callWake = status.voiceWakeWords?.[0] ?? t('Hi {name}', { name: callName })
   // Only the latest question and answer show; earlier turns fold away so the panel stays calm.
@@ -482,7 +491,7 @@ export default function Assistant() {
         <div className="assistant-panel" role="dialog" aria-modal="true" aria-label={name}>
           <div className="assistant-head">
             <h2>{name}</h2>
-            <button type="button" className="icon-btn" onClick={() => setShowSettings(v => !v)} aria-pressed={showSettings} aria-label={t('Settings for {name} on this screen', { name: mainName })}><SettingsIcon /></button>
+            <button type="button" className="icon-btn" onClick={() => setShowSettings(v => !v)} aria-pressed={showSettings} aria-label={t('Settings for {name} on this screen', { name })}><SettingsIcon /></button>
             <button type="button" className="icon-btn" onClick={close} aria-label={t('Close')}><XIcon /></button>
           </div>
           <div className="assistant-main">
@@ -491,7 +500,7 @@ export default function Assistant() {
               {talkMode && (
                 <button type="button" className={`assistant-orb ${inCall ? 'in-call' : ''} ${phase}`} onClick={() => (inCall ? (hangUp(), setPhase('ready')) : void talk())}
                   aria-label={inCall ? t('End the call with {name}', { name }) : t('Call {name}', { name })} aria-pressed={inCall}>
-                  <Panda mood={phase} auntie />
+                  <Panda mood={phase} auntie={!onlyCall} />
                   <span className="assistant-orb-word">{inCall ? t('End call') : t('Call')}</span>
                 </button>
               )}
@@ -502,7 +511,7 @@ export default function Assistant() {
                   <span className="assistant-orb-word">{phase === 'listening' ? t('Listening') : phase === 'thinking' ? t('Thinking') : phase === 'speaking' ? t('Talking') : t('Talk')}</span>
                 </button>
               )}
-              {talkMode && (
+              {talkMode && !onlyCall && (
                 <button type="button" className="btn assistant-switch" onClick={() => { hangUp(); setWho('bengt'); setPhase('ready'); setNote('') }}>
                   {t('Back to {name}', { name: mainName })}
                 </button>
@@ -517,10 +526,10 @@ export default function Assistant() {
               <div className="assistant-settings">
                 {canHear && (
                   <Switch checked={wakeOn} onChange={on => { setWakeOn(on); localStorage.setItem(WAKE_KEY, on ? '1' : '0') }}
-                    label={callable ? t('Wake us with “{wake}” or “{call}” on this screen', { wake: wakeWord, call: callWake }) : t('Wake me with “{wake}” on this screen', { wake: wakeWord })}
-                    hint={callable ? t('The microphone stays on while the screen is awake, and the browser’s speech service listens for our names.') : t('The microphone stays on while the screen is awake, and the browser’s speech service listens for my name.')} />
+                    label={onlyCall ? t('Wake me with “{wake}” on this screen', { wake: wakeWord }) : callable ? t('Wake us with “{wake}” or “{call}” on this screen', { wake: wakeWord, call: callWake }) : t('Wake me with “{wake}” on this screen', { wake: wakeWord })}
+                    hint={onlyCall ? t('The microphone stays on while the screen is awake, and the browser’s speech service listens for my name.') : callable ? t('The microphone stays on while the screen is awake, and the browser’s speech service listens for our names.') : t('The microphone stays on while the screen is awake, and the browser’s speech service listens for my name.')} />
                 )}
-                {canHear && (
+                {canHear && !onlyCall && (
                   <Switch checked={bargeOn} onChange={on => { setBargeOn(on); localStorage.setItem(BARGE_KEY, on ? '1' : '0') }}
                     label={t('Stop me by saying “stop” or “{name}”', { name: mainName })}
                     hint={t('While I talk, I listen for that. Best on a screen with good speakers and microphone; on a phone on speaker I might stop myself.')} />
@@ -531,12 +540,12 @@ export default function Assistant() {
                     options={[{ key: 'near', label: t('Close by') }, { key: 'normal', label: t('Normal') }, { key: 'room', label: t('Whole room') }]} />
                   <p className="settings-row-sub">{t('Close by: only someone at the screen, so a TV or people talking further away don’t wake or stop me.')}</p>
                 </>}
-                {status.speech && (
+                {status.speech && !onlyCall && (
                   <Switch checked={natural} onChange={on => { hush(); setNatural(on); localStorage.setItem(NATURAL_KEY, on ? '1' : '0') }}
                     label={t('Use {name}’s own voice', { name: mainName })}
                     hint={t('A natural voice through OpenAI. Off: the browser’s voice reads the answers.')} />
                 )}
-                {!(natural && status.speech) && <div className="assistant-voice">
+                {!(natural && status.speech) && !onlyCall && <div className="assistant-voice">
                   {voices.length > 0 && (
                     <Choose label={t('Voice')} sheet value={voiceName ?? ''} onChange={name => changeVoice({ name: String(name) })}
                       options={voicesFor(voices, speechLang()).map(v => ({ value: v.name, label: v.name }))} />
@@ -545,8 +554,13 @@ export default function Assistant() {
                   <Segmented label={t('Voice pitch')} value={voicePick.pitch} onChange={pitch => changeVoice({ pitch })}
                     options={[{ key: 'light', label: t('Light') }, { key: 'normal', label: t('Normal') }, { key: 'deep', label: t('Deep') }]} />
                 </div>}
-                {parentDevice && <button type="button" className="link-btn" onClick={() => setShowLog(true)}>{callable ? t('What {name} and {other} have done', { name: mainName, other: callName }) : t('What {name} has done', { name: mainName })}</button>}
-                <p className="assistant-foot">{tn(status.left, '{n} question left today', '{n} questions left today')}</p>
+                {callable && (
+                  <Switch checked={bengtOn} onChange={on => { hangUp(); setBengtOn(on); localStorage.setItem(BENGT_KEY, on ? '1' : '0'); if (!on) setWho('voice') }}
+                    label={t('Two helpers: {name} and {other}', { name: mainName, other: otherName })}
+                    hint={t('{name} answers one question at a time, and you call {other} for a conversation. Off: {name} talks with you live, which is the fastest.', { name: mainName, other: otherName })} />
+                )}
+                {parentDevice && <button type="button" className="link-btn" onClick={() => setShowLog(true)}>{callable && !onlyCall ? t('What {name} and {other} have done', { name: mainName, other: callName }) : t('What {name} has done', { name: mainName })}</button>}
+                {!onlyCall && <p className="assistant-foot">{tn(status.left, '{n} question left today', '{n} questions left today')}</p>}
                 <button type="button" className="btn assistant-switch" onClick={() => setShowSettings(false)}>{t('Done')}</button>
               </div>
             ) : (

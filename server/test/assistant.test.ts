@@ -657,3 +657,16 @@ test("Bengt's own voice: OpenAI reads his answer in a deep, warm voice, when the
   assert.match(sent.body.instructions, /brisk and natural/, 'everyday pace, not slow and over-clear');
   assert.match(sent.body.instructions, /Never slow, never over-articulated/);
 });
+
+test('Talking mode as the only assistant: the call is Bengt himself, a grandpa with his own voice', async (t) => {
+  t.after(() => { mock.restoreAll(); mock.timers.reset(); openai.length = 0; });
+  const { req } = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake', OPENAI_API_KEY: 'sk-openai-test-fake' });
+  const r = await req('/api/assistant/voice', 'POST', { sdp: 'v=0\r\no=- offer', as: 'main' });
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  const session = JSON.parse(openai[0].form.get('session') as string);
+  assert.equal(session.audio.output.voice, 'cedar');
+  assert.match(session.instructions, /Your name is Bengt/);
+  assert.match(session.instructions, /You are a Swedish grandfather from Sweden/);
+  assert.match(session.instructions, /warm, friendly grandpa/);
+  assert.doesNotMatch(session.instructions, /two helpers|Göta|grandmother/);
+});

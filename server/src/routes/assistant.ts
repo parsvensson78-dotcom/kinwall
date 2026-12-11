@@ -68,6 +68,7 @@ export const VoiceCallSchema = z
   .object({
     sdp: z.string().min(1).max(20_000).openapi({ description: "The browser's WebRTC offer." }),
     hearing: z.enum(['near', 'normal', 'room']).default('near').openapi({ description: "How far away the assistant listens on this screen: near (only someone right at the screen; the default, so a TV or people across the room don't start or stop it), normal, or room." }),
+    as: z.enum(['call', 'main']).default('call').openapi({ description: "call: the second helper the family calls (ASSISTANT_VOICE_NAME, voice ASSISTANT_VOICE). main: talking mode is the family's only assistant, with the usual name and wake word (ASSISTANT_NAME) and the usual voice (ASSISTANT_SPEECH_VOICE)." }),
   })
   .openapi('AssistantVoiceCall');
 export const VoiceAnswerSchema = z
@@ -461,13 +462,15 @@ export function createAssistantRoutes(call: AppCaller) {
       const calls = Math.max(1, Math.floor((voiceMinutes(env) * 60) / CALL_SECONDS));
       if (!(await checkRate(db, `assistant-voice:${today}`, calls, 24 * 60 * 60 * 1000))) return c.json({ error: t("That's all the talking for today. Try again tomorrow!") }, 429);
       if (!(await checkRate(db, `assistant-day:${today}`, dailyLimit(env), 24 * 60 * 60 * 1000))) return c.json({ error: t("That's all the questions for today. Try again tomorrow!") }, 429);
-      const { sdp, hearing } = c.req.valid('json');
+      const { sdp, hearing, as } = c.req.valid('json');
+      const alone = as === 'main';
+      const callName = alone ? assistantName(env) : voiceName(env);
       const refund = () => Promise.all([refundRate(db, `assistant-voice:${today}`), refundRate(db, `assistant-day:${today}`)]).catch(() => {});
       const turn = await prepareTurn(call, env, c.req.header('Authorization') ?? '', lang, settings, now);
       const session = {
         type: 'realtime',
         model: env.ASSISTANT_VOICE_MODEL || DEFAULT_VOICE_MODEL,
-        instructions: `${systemPrompt(settings.familyName || 'Kinwall', lang, voiceName(env), env.ASSISTANT_ABOUT_FAMILY ?? '')}\n${voiceNotes(assistantName(env), lang)}\n\n<family_information>\n${turn.context}\n</family_information>`,
+        instructions: `${systemPrompt(settings.familyName || 'Kinwall', lang, callName, env.ASSISTANT_ABOUT_FAMILY ?? '')}\n${voiceNotes(assistantName(env), lang, alone)}\n\n<family_information>\n${turn.context}\n</family_information>`,
         tools: turn.tools.map((x) => ({ type: 'function', name: x.name, description: x.description ?? '', parameters: x.input_schema })),
         tool_choice: 'auto',
         max_output_tokens: 1024,
@@ -479,7 +482,7 @@ export function createAssistantRoutes(call: AppCaller) {
             noise_reduction: { type: 'far_field' },
             turn_detection: { type: 'server_vad', threshold: HEARING_THRESHOLD[hearing], prefix_padding_ms: 300, silence_duration_ms: 700, create_response: true, interrupt_response: true },
           },
-          output: { voice: env.ASSISTANT_VOICE || 'marin' },
+          output: { voice: alone ? env.ASSISTANT_SPEECH_VOICE || DEFAULT_SPEECH_VOICE : env.ASSISTANT_VOICE || 'marin' },
         },
       };
       // A newer model the account can't use yet: try the plain realtime mini once.
@@ -501,7 +504,7 @@ export function createAssistantRoutes(call: AppCaller) {
         console.error(`assistant voice: OpenAI answered ${res!.status}${reason ? `: ${reason}` : ''}`);
         if (res!.status === 401) return c.json({ error: t("The voice assistant's key isn't working. Ask a grown-up to check it.") }, 502);
         if (res!.status === 429) return c.json({ error: t('Lots of questions right now. Try again in a minute.') }, 429);
-        return c.json({ error: reason ? t("{name} couldn't start. OpenAI said: {reason}", { name: voiceName(env), reason }) : t('Something went wrong. Try again soon.') }, 502);
+        return c.json({ error: reason ? t("{name} couldn't start. OpenAI said: {reason}", { name: callName, reason }) : t('Something went wrong. Try again soon.') }, 502);
       } catch {
         await refund();
         console.error('assistant voice: could not reach OpenAI');
