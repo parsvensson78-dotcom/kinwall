@@ -6970,11 +6970,15 @@
   "End the call with {name}": "Avsluta samtalet med {name}",
   "End call": "Lägg på",
   "Tap the panda to call me.": "Tryck på pandan för att ringa mig.",
-  "📞 Call {name} for a real conversation": "📞 Ring {name} för ett riktigt samtal",
   "Wake us with “{wake}” or “{call}” on this screen": "Väck oss med ”{wake}” eller ”{call}” på den här skärmen",
   "What {name} and {other} have done": "Vad {name} och {other} har gjort",
   "The microphone stays on while the screen is awake, and the browser’s speech service listens for our names.": "Mikrofonen är på medan skärmen är vaken, och webbläsarens taltjänst lyssnar efter våra namn.",
   "Use {name}’s own voice": "Använd {name}s egen röst",
   "A natural voice through OpenAI. Off: the browser’s voice reads the answers.": "En naturlig röst via OpenAI. Avstängd: webbläsarens röst läser svaren.",
-  "The call couldn't start: {reason}": "Samtalet kunde inte starta: {reason}"
+  "The call couldn't start: {reason}": "Samtalet kunde inte starta: {reason}",
+  "📞 Call {name}": "📞 Ring {name}",
+  "Settings for {name} on this screen": "Inställningar för {name} på den här skärmen",
+  "Hide earlier": "Dölj tidigare",
+  "Show {n} earlier message": "Visa {n} tidigare meddelande",
+  "Show {n} earlier messages": "Visa {n} tidigare meddelanden"
 }

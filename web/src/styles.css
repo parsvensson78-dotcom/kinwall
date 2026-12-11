@@ -4684,13 +4684,27 @@ html:root[data-cast] {
 }
 @media (min-width: 700px) { .assistant-backdrop { align-items: center; } }
 .assistant-panel {
-  width: min(560px, 100%); max-height: min(88dvh, 760px); overflow-y: auto; display: flex; flex-direction: column; gap: 14px;
-  background: var(--card); color: var(--text); border-radius: var(--radius); box-shadow: var(--shadow); padding: 16px 18px 18px;
+  width: min(560px, 100%); max-height: min(88dvh, 760px); overflow: hidden; display: flex; flex-direction: column; gap: 12px;
+  background: var(--card); color: var(--text); border-radius: var(--radius); box-shadow: var(--shadow); padding: 14px 18px 18px;
 }
-.assistant-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.assistant-head h2 { margin: 0; font-size: 1.375rem; }
+/* The head stays put: the name, the settings button and the close button are always in reach. */
+.assistant-head { display: flex; align-items: center; gap: 8px; flex: none; }
+.assistant-head h2 { margin: 0 auto 0 0; font-size: 1.375rem; }
 .assistant-head .icon-btn { flex: none; }
-.assistant-talk { display: flex; flex-direction: column; gap: 8px; min-height: 64px; }
+.assistant-head .icon-btn[aria-pressed="true"] { background: var(--accent-soft); }
+/* The panda and its buttons beside the conversation on wide screens, above it on narrow ones. */
+.assistant-main { display: flex; flex-direction: column; gap: 12px; min-height: 0; flex: 1; }
+.assistant-side { display: flex; flex-direction: column; align-items: center; gap: 10px; flex: none; }
+.assistant-chat, .assistant-settings { display: flex; flex-direction: column; gap: 12px; min-height: 0; flex: 1; }
+.assistant-talk { display: flex; flex-direction: column; gap: 8px; min-height: 64px; overflow-y: auto; flex: 1; }
+.assistant-settings { overflow-y: auto; }
+.assistant-earlier { align-self: center; flex: none; }
+@media (min-width: 760px) {
+  .assistant-panel { width: min(860px, 100%); }
+  .assistant-main { flex-direction: row; align-items: stretch; }
+  .assistant-side { width: 200px; justify-content: center; }
+  .assistant-chat, .assistant-settings { min-height: 300px; }
+}
 .assistant-bubble { margin: 0; padding: 10px 14px; border-radius: 18px; max-width: 88%; font-size: 1.125rem; line-height: 1.4; }
 .assistant-bubble.from-you { align-self: flex-end; background: var(--accent-soft); color: var(--text); border-bottom-right-radius: 6px; }
 .assistant-bubble.from-bengt { align-self: flex-start; background: var(--bg-alt); border-bottom-left-radius: 6px; }
@@ -4753,6 +4767,12 @@ html:root[data-cast] {
 .assistant-voice { display: flex; flex-direction: column; gap: 8px; }
 .assistant-log li { display: flex; flex-direction: column; gap: 2px; padding: 10px 0; border-bottom: 1px solid var(--border); }
 .assistant-foot { margin: 0; color: var(--text-dim); font-size: 0.8125rem; text-align: center; }
+@media (max-width: 759px) {
+  .assistant-orb .panda, .assistant-face .panda { width: 96px; height: 96px; }
+}
+@media (max-height: 520px) {
+  .assistant-orb .panda, .assistant-face .panda { width: 84px; height: 84px; }
+}
 /* ---------- Sonos (Sonos.tsx) ----------
    A "now playing" card in the wall's day column and the Board's clock, and a sheet with every room.
    Big round play buttons and −/+ for volume: easy for small hands from across the hall. */

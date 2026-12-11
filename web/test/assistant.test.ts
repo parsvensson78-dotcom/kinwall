@@ -1,7 +1,7 @@
 // The voice assistant's wake word and speech pieces (src/assistant.ts).
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { nextHistory, speechChunks, wakeMatch, wakeNames, interruptedBy } from '../src/assistant.ts'
+import { nextHistory, speechChunks, wakeMatch, wakeNames, interruptedBy, sentenceSplitter, speakable } from '../src/assistant.ts'
 
 const WAKE = ['Hej Bengt', 'Hej Bengan']
 
@@ -91,4 +91,18 @@ test('voicePieces: the first sentence alone, so the voice starts sooner, then bi
   assert.deepEqual(voicePieces(''), [])
   const long = 'Ett. ' + 'Ord '.repeat(200) + '.'
   assert.ok(voicePieces(long).every(p => p.length <= 400))
+})
+
+test('sentenceSplitter: whole sentences as soon as they are complete, short ones joined, markdown out', () => {
+  const s = sentenceSplitter()
+  assert.deepEqual(s.push('Idag ska **Maya** till sim'), [])
+  assert.deepEqual(s.push('ningen klockan fyra. Leo'), ['Idag ska Maya till simningen klockan fyra.'])
+  assert.deepEqual(s.push(' har fotboll. Bra! Och'), ['Leo har fotboll.'])
+  assert.deepEqual(s.push(' i morgon är det fredag.'), [])
+  assert.deepEqual(s.end(), ['Bra! Och i morgon är det fredag.'])
+  assert.deepEqual(s.end(), [])
+  const one = sentenceSplitter()
+  assert.deepEqual(one.push('Ja!'), [])
+  assert.deepEqual(one.end(), ['Ja!'])
+  assert.equal(speakable('Se [här](https://x.se) - *nu*'), 'Se här - nu')
 })

@@ -95,7 +95,7 @@ On a screen where **Stop me by saying “stop” or “Bengt”** is on (in the 
 
 ## Talking mode: Göta
 
-With an OpenAI API key (`OPENAI_API_KEY`) the family gets a second helper, **Göta**, a warm, wise older lady, for real conversations. Bengt stays the one you ask by default; Göta is the one you call. Say "Hej Göta" on a screen that listens for wake words (the switch reads **Wake us with “Hej Bengt” or “Hej Göta”**), or tap **📞 Call Göta for a real conversation** in Bengt's panel. Göta's panda wears glasses, a bow and pearls, so you can see who's listening.
+With an OpenAI API key (`OPENAI_API_KEY`) the family gets a second helper, **Göta**, a warm, wise older lady, for real conversations. Bengt stays the one you ask by default; Göta is the one you call. Say "Hej Göta" on a screen that listens for wake words (the switch reads **Wake us with “Hej Bengt” or “Hej Göta”**), or tap **📞 Call Göta** in Bengt's panel. Göta's panda wears glasses, a bow and pearls, so you can see who's listening.
 
 A call is live: Göta hears you as you talk, answers in a natural voice within a second or so, and you can talk over her like on the phone. A call ends after five minutes, when it goes quiet for half a minute, or when you tap **End call**; **Back to Bengt** goes back to asking Bengt.
 
@@ -103,11 +103,15 @@ Göta has her own warm voice and manner, Bengt's rules, knows the family's week,
 
 She costs more per use than a question to Bengt: roughly a few cents a minute of talking, paid to OpenAI. Each call also counts as a question toward the day's cap, and `ASSISTANT_VOICE_MINUTES` (30 unless set) caps the day's talking.
 
+## The panel
+
+The panda sits beside the conversation on a tablet or wall screen, and above it on a phone. Only the latest question and answer show; **Show earlier messages** brings back the rest. The answer appears and is read aloud while it is still being written, so the first sentence starts right away. This screen's settings (the wake word, stopping by voice, the voice itself and what Bengt has done) are behind the ⚙ button at the top.
+
 ## Its voice
 
-With an OpenAI API key (`OPENAI_API_KEY`), Bengt reads his answers in his own natural voice: a warm, deep man's voice from OpenAI's text-to-speech (`ASSISTANT_SPEECH_VOICE`, `cedar` unless set). Claude still does the thinking; only the reading aloud changes. It costs a fraction of a cent per answer. **Use Bengt’s own voice** in his panel turns it off on a screen, and then the browser's voices below are used. If the natural voice can't be reached, the browser's voice takes over by itself.
+With an OpenAI API key (`OPENAI_API_KEY`), Bengt reads his answers in his own natural voice: a warm, deep man's voice from OpenAI's text-to-speech (`ASSISTANT_SPEECH_VOICE`, `cedar` unless set). Claude still does the thinking; only the reading aloud changes. It costs a fraction of a cent per answer. **Use Bengt’s own voice** (under the ⚙ button in his panel) turns it off on a screen, and then the browser's voices below are used. If the natural voice can't be reached, the browser's voice takes over by itself.
 
-The answer is read with one of the device's own voices. Under **Voice** in the assistant's window, pick one (a man's voice and the natural-sounding ones are listed first) and set **Voice pitch** to Light, Normal or Deep (the default: Bengt is a grown man). Each screen keeps its own choice.
+The answer is read with one of the device's own voices. Under **Voice** in the assistant's settings (⚙), pick one (a man's voice and the natural-sounding ones are listed first) and set **Voice pitch** to Light, Normal or Deep (the default: Bengt is a grown man). Each screen keeps its own choice.
 
 Which voices there are depends on the device:
 

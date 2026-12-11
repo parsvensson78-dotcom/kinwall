@@ -391,6 +391,7 @@ const DISPLAY_ALLOWED: { method: string; pattern: RegExp }[] = [
   // which it files itself, and tidying the calendar, which it offers only to full-access devices.
   { method: 'GET', pattern: /^\/api\/assistant$/ },
   { method: 'POST', pattern: /^\/api\/assistant$/ },
+  { method: 'POST', pattern: /^\/api\/assistant\/stream$/ },
   { method: 'POST', pattern: /^\/api\/assistant\/voice$/ },
   { method: 'POST', pattern: /^\/api\/assistant\/speech$/ },
   { method: 'POST', pattern: /^\/api\/assistant\/voice\/tool$/ },

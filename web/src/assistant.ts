@@ -124,3 +124,44 @@ export function voicePieces(text: string, max = 400): string[] {
   if (!first) return []
   return [first, ...speechChunks(rest.join(' '), max)]
 }
+
+/** Markdown and links taken out, so the answer reads aloud and shows cleanly (as the server does). */
+export function speakable(text: string): string {
+  return text
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/https?:\/\/\S+/g, '')
+    .replace(/[*_#`>]+/g, '')
+    .replace(/^\s*[-•]\s+/gm, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+/** Cuts an answer that arrives in pieces into whole sentences, so each can be read aloud as soon
+ *  as it is complete. `push` returns the sentences a piece completed; `end` returns what is left.
+ *  A very short sentence ("Bra!") waits for the next one, so the voice doesn't stutter. */
+export function sentenceSplitter(short = 12) {
+  let buf = ''
+  let carry = ''
+  return {
+    push(piece: string): string[] {
+      buf += piece
+      const out: string[] = []
+      let m: RegExpMatchArray | null
+      // A sentence ends at . ! ? or … followed by a space and more text.
+      while ((m = buf.match(/^([\s\S]*?[.!?…]+["”»)]?)\s+(?=\S)/))) {
+        buf = buf.slice(m[0].length)
+        const s = speakable(carry ? carry + ' ' + m[1] : m[1])
+        if (s.length < short) { carry = s; continue }
+        carry = ''
+        if (s) out.push(s)
+      }
+      return out
+    },
+    end(): string[] {
+      const s = speakable(carry ? carry + ' ' + buf : buf)
+      buf = ''
+      carry = ''
+      return s ? [s] : []
+    },
+  }
+}

@@ -388,6 +388,48 @@ export const api = {
   askAssistant: (question: string, history: { role: 'user' | 'assistant'; text: string }[]) => MOCK
     ? import('./mock-assistant.ts').then(m => m.mockAssistantAnswer(question))
     : req<AssistantAnswer>('api/assistant', { method: 'POST', body: JSON.stringify({ question, history }), quiet: true }),
+  /** Asks the assistant and hands over the answer as it is written (`onText`), so the first
+   *  sentence can be read aloud while the rest is still coming. Resolves with the whole answer. */
+  askAssistantStream: async (question: string, history: { role: 'user' | 'assistant'; text: string }[], onText: (text: string) => void): Promise<AssistantAnswer> => {
+    if (MOCK) {
+      const res = await import('./mock-assistant.ts').then(m => m.mockAssistantAnswer(question))
+      onText(res.answer)
+      return res
+    }
+    let res: Response
+    try {
+      res = await fetch(apiUrl('api/assistant/stream'), { method: 'POST', headers: { Authorization: 'Bearer ' + (getKey() ?? ''), 'Content-Type': 'application/json', 'Accept-Language': lang() }, body: JSON.stringify({ question, history }), signal: AbortSignal.timeout(60_000) })
+    } catch { throw new ApiError(0, tm(OFFLINE_MESSAGE)) }
+    if (!res.ok || !res.body) {
+      const err = await res.json().catch(() => null) as { error?: string } | null
+      throw new ApiError(res.status, err?.error ?? failureMessage(res.status, res.statusText))
+    }
+    const reader = res.body.pipeThrough(new TextDecoderStream()).getReader()
+    let buf = ''
+    let done: AssistantAnswer | null = null
+    const line = (l: string) => {
+      if (!l.trim()) return
+      const msg = JSON.parse(l) as { text?: string; answer?: string; ticked?: AssistantAnswer['ticked']; error?: string }
+      if (typeof msg.text === 'string') onText(msg.text)
+      else if (msg.error) throw new ApiError(502, msg.error)
+      else if (typeof msg.answer === 'string') done = { answer: msg.answer, ticked: msg.ticked ?? [] }
+    }
+    try {
+      for (;;) {
+        const { value, done: end } = await reader.read()
+        if (end) break
+        buf += value
+        let i: number
+        while ((i = buf.indexOf('\n')) >= 0) { line(buf.slice(0, i)); buf = buf.slice(i + 1) }
+      }
+      line(buf)
+    } catch (e) {
+      if (e instanceof ApiError) throw e
+      throw new ApiError(0, tm(OFFLINE_MESSAGE))
+    }
+    if (!done) throw new ApiError(502, tm(OFFLINE_MESSAGE))
+    return done
+  },
   /** The assistant's answer read aloud in its own voice (MP3), when the server has an OpenAI key. */
   assistantSpeech: async (text: string): Promise<Blob> => {
     if (MOCK) throw new ApiError(503, '')

@@ -46,19 +46,46 @@ async function setup(extra: Partial<Env> = {}, reply: (sent: Sent) => Response =
       return openaiCall(openai.length);
     }
     if (new URL(req.url).hostname !== 'api.anthropic.com') return realFetch(input, init);
-    const s = { url: req.url, headers: req.headers, body: await req.json() };
+    const s: Sent = { url: req.url, headers: req.headers, body: await req.json() };
+    // The instructions go as one cached text block; tests read them as one string.
+    if (Array.isArray(s.body.system)) { s.body.systemBlocks = s.body.system; s.body.system = s.body.system.map((b: any) => b.text).join('\n'); }
     sent.push(s);
-    return reply(s);
+    const res = reply(s);
+    return s.body.stream ? asStream(res) : res;
   });
   const req = async (p: string, method = 'GET', body?: unknown, key = ADMIN) => {
     const res = await createApp().request(p, { method, body: body === undefined ? undefined : JSON.stringify(body), headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', 'Accept-Language': 'sv' } }, env);
-    return { status: res.status, json: (await res.json().catch(() => null)) as any };
+    const text = await res.text();
+    let json: any = null;
+    try { json = JSON.parse(text); } catch { /* not JSON: a stream */ }
+    return { status: res.status, json, text };
   };
   await req('/api/settings', 'PATCH', { timezone: 'Europe/Stockholm', familyName: 'Our Family' });
   const maya = (await req('/api/members', 'POST', { name: 'Maya', color: '#7ED9A6' })).json;
   const leo = (await req('/api/members', 'POST', { name: 'Leo', color: '#5B8DEF' })).json;
   await req('/api/members', 'POST', { name: 'Alex', color: '#FF8FA3', grownUp: true });
   return { req, sent, maya, leo, db };
+}
+
+/** A Messages API reply as the server-sent events the SDK reads when it streams. */
+async function asStream(res: Response): Promise<Response> {
+  if (!res.ok) return res;
+  const m = (await res.json()) as any;
+  const ev = (type: string, data: object) => `event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`;
+  let out = ev('message_start', { message: { ...m, content: [], stop_reason: null } });
+  m.content.forEach((b: any, index: number) => {
+    if (b.type === 'text') {
+      out += ev('content_block_start', { index, content_block: { type: 'text', text: '' } });
+      for (const piece of b.text.match(/[^.!?]+[.!?]*\s*/g) ?? []) out += ev('content_block_delta', { index, delta: { type: 'text_delta', text: piece } });
+    } else {
+      out += ev('content_block_start', { index, content_block: { ...b, input: {} } });
+      out += ev('content_block_delta', { index, delta: { type: 'input_json_delta', partial_json: JSON.stringify(b.input) } });
+    }
+    out += ev('content_block_stop', { index });
+  });
+  out += ev('message_delta', { delta: { stop_reason: m.stop_reason, stop_sequence: null }, usage: m.usage });
+  out += ev('message_stop', {});
+  return new Response(out, { headers: { 'Content-Type': 'text/event-stream' } });
 }
 
 function claude(text: string, stop_reason = 'end_turn') {
@@ -100,6 +127,10 @@ test("asks Claude with the family's day and answers in plain speakable text", as
   assert.equal(body.model, 'claude-sonnet-5-5');
   assert.equal(body.fallbacks, 'default');
   assert.match(headers.get('anthropic-beta') ?? '', /server-side-fallback-2026-07-01/);
+  // Quick: the instructions and tools are cached, and Sonnet 5.5 answers without pondering first.
+  assert.deepEqual(body.systemBlocks.at(-1).cache_control, { type: 'ephemeral' });
+  assert.deepEqual(body.cache_control, { type: 'ephemeral' });
+  assert.deepEqual(body.thinking, { type: 'between_tools' });
   assert.match(body.system, /Always answer in Swedish/);
   assert.match(body.system, /Our Family/);
   assert.match(body.system, /Your name is Bengt/);
@@ -143,6 +174,36 @@ test("\"It's Maya, I brushed my teeth\": Bengt ticks it off for Maya through the
   const board = (await req('/api/board?days=1')).json;
   const row = board.otherChores.find((x: any) => x.id === choreId);
   assert.ok(!row || row.done || row.pending, JSON.stringify(row));
+});
+
+test('streamed: the answer arrives sentence by sentence so the screen can start reading at once, tools still work', async (t) => {
+  t.after(() => { mock.restoreAll(); mock.timers.reset(); });
+  let choreId = '';
+  let mayaId = '';
+  const { req, sent, maya } = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake' }, (s) =>
+    s.body.messages.at(-1).content[0]?.type === 'tool_result'
+      ? claude('Snyggt jobbat, **Maya**! Nu är tänderna rena. Bra!')
+      : Response.json({ id: 'msg_1', type: 'message', role: 'assistant', model: 'claude-sonnet-5-5', stop_reason: 'tool_use', stop_sequence: null, usage: { input_tokens: 10, output_tokens: 5 },
+          content: [{ type: 'tool_use', id: 'toolu_1', name: 'complete_chore', input: { chore_id: choreId, member_id: mayaId } }] }));
+  mayaId = maya.id;
+  choreId = (await req('/api/chores', 'POST', { title: 'Borsta tänderna', emoji: '🪥', memberId: maya.id, dueDate: '2026-12-11' })).json.id;
+  const r = await req('/api/assistant/stream', 'POST', { question: 'Det är Maya, jag har borstat tänderna' });
+  assert.equal(r.status, 200, r.text);
+  const lines = r.text.trim().split('\n').map((l: string) => JSON.parse(l));
+  const pieces = lines.filter((l: any) => 'text' in l).map((l: any) => l.text);
+  assert.ok(pieces.length >= 3, 'more than one piece: ' + JSON.stringify(pieces));
+  assert.equal(pieces.join('').trim(), 'Snyggt jobbat, **Maya**! Nu är tänderna rena. Bra!');
+  const done = lines.at(-1);
+  assert.equal(done.answer, 'Snyggt jobbat, Maya! Nu är tänderna rena. Bra!');
+  assert.equal(done.ticked.length, 1);
+  assert.equal(sent.length, 2);
+  assert.equal(sent[0].body.stream, true);
+  assert.equal((await req('/api/assistant')).json.left, 99, 'counts as a question');
+
+  // The caps answer before any streaming starts, as plain JSON.
+  const off = await setup();
+  const r2 = await off.req('/api/assistant/stream', 'POST', { question: 'Hej' });
+  assert.equal(r2.status, 503);
 });
 
 test('a daily cap: once used up, no more calls to Claude today', async (t) => {
@@ -509,6 +570,10 @@ test('Talking mode: Kinwall connects the call to OpenAI with Bengt, the family\'
   assert.match(session.instructions, /Your name is Göta/);
   assert.match(session.instructions, /You and Bengt are the family's two helpers/);
   assert.match(session.instructions, /warm, wise older lady/);
+  // A native Swedish accent: told so in English and in Swedish, and heard in Swedish.
+  assert.match(session.instructions, /speak only Swedish, as a native speaker/);
+  assert.match(session.instructions, /som en infödd svensk/);
+  assert.equal(session.audio.input.transcription.language, 'sv');
   assert.match(session.instructions, /Always answer in Swedish/);
   assert.match(session.instructions, /live spoken conversation/);
   assert.match(session.instructions, /Bädda sängen/);

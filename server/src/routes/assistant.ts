@@ -148,33 +148,46 @@ export async function prepareTurn(call: AppCaller, env: Env, auth: string, lang:
   const members = membersRes.results.map((m) => ({ id: m.id, name: m.name, grownUp: !!m.grown_up }));
   // The children's own reward ideas, told to Bengt earlier (a list the grown-ups also see in Lists).
   const wishListName = t('Reward wishes');
-  const wishes = await (async () => {
+  const wishesP = (async () => {
     const id = await wishList((method, path, body) => call(env, auth, lang, method, path, body), wishListName, false);
     if (!id) return [];
     const r = await call(env, auth, lang, 'GET', `/api/lists/${encodeURIComponent(id)}?suggestions=false`);
     return r.status === 200 ? (r.json.items as { title: string; done: boolean }[]).filter((x) => !x.done).map((x) => x.title).slice(0, 30) : [];
   })().catch(() => [] as string[]);
+  // Everything else the turn needs, at the same time: each is a quick look, and they add up.
+  const [wishes, music, lights, transit, device] = await Promise.all([
+    wishesP,
+    sonosState(env).then((s) => s === 'ready', () => false),
+    hueState(env).then((s) => s === 'ready', () => false),
+    // Departures only once a grown-up has picked the family's stops (Settings, General).
+    readDepartureStops(db).then((s) => s.length > 0, () => false),
+    call(env, auth, lang, 'GET', '/api/me').then((r) => (r.status === 200 && typeof r.json?.keyName === 'string' ? (r.json.keyName as string) : null)).catch(() => null),
+  ]);
   const context = familyContext({
     now, tz, lang, today, members, board, points, ladder, wishes, features: settings.features,
     awayOn: (date) => new Set(members.filter((m) => away.isAway(m.id, date)).map((m) => m.id)),
   });
   const ticked: { choreId: string; memberId: string; pending: boolean }[] = [];
   const api: ApiCall = (method, path, body) => call(env, auth, 'en', method, path, body);
-  const music = (await sonosState(env).catch(() => 'off')) === 'ready';
-  const lights = (await hueState(env).catch(() => 'off')) === 'ready';
   const ideas = env.GITHUB_ISSUES_TOKEN && /^[\w.-]+\/[\w.-]+$/.test(env.ASSISTANT_IDEAS_REPO ?? '') ? { token: env.GITHUB_ISSUES_TOKEN, repo: env.ASSISTANT_IDEAS_REPO! } : null;
-  // Departures only once a grown-up has picked the family's stops (Settings, General).
-  const transit = (await readDepartureStops(db).catch(() => [])).length > 0;
   const tools = [COMPLETE_CHORE, ADD_EVENT, ADD_TO_LIST, REPORT_GRADE, WISH_REWARD, SET_FEATURE, REVIEW_CALENDAR, CHANGE_EVENT, LOG_REFUSAL, ...(music ? [SONOS] : []), ...(lights ? [LIGHTS] : []), ...(ideas ? [SUGGEST_FEATURE] : []), ...(transit ? [DEPARTURES] : [])];
   // Grades become a chore for a grown-up to confirm; wall screens can't add chores, so the server adds it.
   const admin: ApiCall | null = env.ADMIN_API_KEY ? (method, path, body) => call(env, 'Bearer ' + env.ADMIN_API_KEY, lang, method, path, body) : null;
   const logged: { action: string; detail: string }[] = [];
-  const device = await call(env, auth, lang, 'GET', '/api/me').then((r) => (r.status === 200 && typeof r.json?.keyName === 'string' ? (r.json.keyName as string) : null)).catch(() => null);
   const gradeTitle = (subject: string, grade: string) => t('Grade in {subject}: {grade}', { subject, grade });
   const ids = members.map((m) => m.id);
 
   /** Does what a tool asks and says how it went, in words for the model. */
   async function run(name: string, input: unknown): Promise<string> {
+    try {
+      return await runTool(name, input);
+    } catch (err) {
+      // A tool that throws (a speaker or service that fails) is a spoken "that didn't work", never a broken answer.
+      console.error(`assistant: the ${name} tool failed`, err instanceof Error ? err.name : 'error');
+      return `Error: that didn't work just now (${name}). Say so briefly and suggest trying again or using the screen's own controls.`;
+    }
+  }
+  async function runTool(name: string, input: unknown): Promise<string> {
     let out = 'Error: unknown tool.';
     if (name === 'complete_chore') {
       const r = await tickChore(api, today, input, ids);
@@ -211,6 +224,107 @@ export async function prepareTurn(call: AppCaller, env: Env, auth: string, lang:
   }
   const flushLog = async () => { if (logged.length) await writeLog(db, device, logged.splice(0)); };
   return { context, tools, ticked, run, flushLog, today, tz };
+}
+
+type Asked = z.infer<typeof AssistantAskSchema>;
+type Ready = { env: Env; lang: Lang; t: ReturnType<typeof words>['t']; settings: Awaited<ReturnType<typeof readSettings>>; turn: Awaited<ReturnType<typeof prepareTurn>>; question: string; history: Asked['history'] };
+
+/** The checks every question passes (a key, the caps), then the family's week and the tools. */
+async function beginQuestion(env: Env, lang: Lang, auth: string, body: Asked, call: AppCaller): Promise<Ready | { error: string; status: 429 | 503 }> {
+  const { t } = words(lang);
+  if (!env.ANTHROPIC_API_KEY) return { error: t('The voice assistant is off.'), status: 503 };
+  const db = env.DB;
+  const now = new Date();
+  const settings = await readSettings(db);
+  const today = todayInTz(settings.timezone ?? hostTimezone(), now);
+  if (!(await checkRate(db, 'assistant-minute', PER_MINUTE, 60_000))) return { error: t('Lots of questions right now. Try again in a minute.'), status: 429 };
+  if (!(await checkRate(db, `assistant-day:${today}`, dailyLimit(env), 24 * 60 * 60 * 1000))) return { error: t("That's all the questions for today. Try again tomorrow!"), status: 429 };
+  const turn = await prepareTurn(call, env, auth, lang, settings, now);
+  return { env, lang, t, settings, turn, question: body.question, history: body.history };
+}
+
+/** Asks Claude, running the tools it asks for, and returns the spoken answer. `onText` gets the
+ *  answer as it is written, for the streamed route. */
+async function answerQuestion(r: Ready, onText?: (text: string) => void): Promise<z.infer<typeof AssistantAnswerSchema> | { error: string; status: 429 | 502 }> {
+  const { env, t, settings, turn, question, history } = r;
+  const { tools, ticked, context } = turn;
+  const turns = history.slice(-MAX_TURNS);
+  while (turns.length && turns[0].role !== 'user') turns.shift(); // the conversation starts with a question
+  const messages: Anthropic.Beta.BetaMessageParam[] = [
+    ...turns.map((h) => ({ role: h.role, content: h.text })),
+    { role: 'user', content: `<family_information>\n${context}\n</family_information>\n\nQuestion: ${question}` },
+  ];
+  const model = env.ASSISTANT_MODEL || DEFAULT_MODEL;
+  const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, maxRetries: 1, timeout: 30_000 });
+  // The instructions and tools are the same for every question: cached, they cost less and the
+  // answer starts sooner. Thinking is off where the model allows it (a spoken answer needs no
+  // pondering, and the wait is what the family notices).
+  const system: Anthropic.Beta.BetaTextBlockParam[] = [{ type: 'text', text: systemPrompt(settings.familyName || 'Kinwall', r.lang, assistantName(env), env.ASSISTANT_ABOUT_FAMILY ?? ''), cache_control: { type: 'ephemeral' } }];
+  const thinking: Anthropic.Beta.BetaThinkingConfigParam | undefined = model === 'claude-sonnet-5-5' ? ({ type: 'between_tools' } as Anthropic.Beta.BetaThinkingConfigParam) : undefined;
+  try {
+    let text = '';
+    for (let step = 0; step < MAX_STEPS; step++) {
+      const last = step === MAX_STEPS - 1;
+      const params: Anthropic.Beta.MessageCreateParamsNonStreaming = {
+        model,
+        max_tokens: 1024,
+        system,
+        ...(thinking ? { thinking } : {}),
+        output_config: { effort: 'low' },
+        cache_control: { type: 'ephemeral' },
+        tools,
+        tool_choice: last ? { type: 'none' } : { type: 'auto' },
+        messages,
+      };
+      // Haiku has no server-side fallback; the larger models retry a declined question on a
+      // fallback model chosen by Anthropic, so a harmless question doesn't go unanswered.
+      const full = model.startsWith('claude-haiku') ? params : { ...params, betas: ['server-side-fallback-2026-07-01'] as Anthropic.Beta.AnthropicBeta[], fallbacks: 'default' as const };
+      let res: Anthropic.Beta.BetaMessage;
+      if (onText) {
+        const stream = client.beta.messages.stream(full);
+        stream.on('text', (d) => onText(d));
+        res = await stream.finalMessage();
+      } else res = await client.beta.messages.create(full);
+      if (res.stop_reason === 'refusal') return { answer: t("I can't answer that one. Ask a grown-up!"), ticked };
+      text = res.content.map((b) => (b.type === 'text' ? b.text : '')).join(' ');
+      const uses = res.content.filter((b) => b.type === 'tool_use');
+      if (res.stop_reason !== 'tool_use' || !uses.length) break;
+      onText?.(' ');
+      messages.push({ role: 'assistant', content: res.content });
+      const results: Anthropic.Beta.BetaToolResultBlockParam[] = [];
+      for (const u of uses) {
+        const out = await turn.run(u.name, u.input);
+        results.push({ type: 'tool_result', tool_use_id: u.id, content: out, ...(out.startsWith('Error') ? { is_error: true } : {}) });
+      }
+      messages.push({ role: 'user', content: results });
+      await turn.flushLog();
+    }
+    const answer = spokenText(text);
+    return { answer: answer || t("Sorry, I didn't get that. Can you say it again?"), ticked };
+  } catch (err) {
+    // Never log the question or the answer: only what kind of failure it was.
+    if (err instanceof Anthropic.AuthenticationError) {
+      console.error('assistant: Anthropic rejected the API key');
+      return { error: t("The voice assistant's key isn't working. Ask a grown-up to check it."), status: 502 };
+    }
+    if (err instanceof Anthropic.RateLimitError) {
+      console.error('assistant: Anthropic rate limit');
+      return { error: t('Lots of questions right now. Try again in a minute.'), status: 429 };
+    }
+    if (err instanceof Anthropic.APIConnectionError) {
+      console.error('assistant: could not reach Anthropic');
+      return { error: t("I can't reach the internet right now. Try again soon."), status: 502 };
+    }
+    if (err instanceof Anthropic.BadRequestError && /credit/i.test(err.message)) {
+      console.error('assistant: the Anthropic account is out of credits');
+      return { error: t('The voice assistant has run out of credits. Ask a grown-up to top it up.'), status: 502 };
+    }
+    if (err instanceof Anthropic.APIError) {
+      console.error(`assistant: Anthropic answered ${err.status}`);
+      return { error: t('Something went wrong. Try again soon.'), status: 502 };
+    }
+    throw err;
+  }
 }
 
 export function createAssistantRoutes(call: AppCaller) {
@@ -265,89 +379,50 @@ export function createAssistantRoutes(call: AppCaller) {
       },
     }),
     async (c) => {
-      const lang = await requestLang(c);
-      const { t } = words(lang);
-      const env = c.env;
-      if (!env.ANTHROPIC_API_KEY) return c.json({ error: t('The voice assistant is off.') }, 503);
-      const { question, history } = c.req.valid('json');
-      const db = env.DB;
-      const now = new Date();
-      const settings = await readSettings(db);
-      const tz = settings.timezone ?? hostTimezone();
-      const today = todayInTz(tz, now);
-      if (!(await checkRate(db, 'assistant-minute', PER_MINUTE, 60_000))) return c.json({ error: t('Lots of questions right now. Try again in a minute.') }, 429);
-      if (!(await checkRate(db, `assistant-day:${today}`, dailyLimit(env), 24 * 60 * 60 * 1000))) return c.json({ error: t("That's all the questions for today. Try again tomorrow!") }, 429);
-
-      const auth = c.req.header('Authorization') ?? '';
-      const turn = await prepareTurn(call, env, auth, lang, settings, now);
-      const { tools, ticked, context } = turn;
-      const turns = history.slice(-MAX_TURNS);
-      while (turns.length && turns[0].role !== 'user') turns.shift(); // the conversation starts with a question
-      const messages: Anthropic.Beta.BetaMessageParam[] = [
-        ...turns.map((h) => ({ role: h.role, content: h.text })),
-        { role: 'user', content: `<family_information>\n${context}\n</family_information>\n\nQuestion: ${question}` },
-      ];
-      const model = env.ASSISTANT_MODEL || DEFAULT_MODEL;
-      const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, maxRetries: 1, timeout: 30_000 });
-      try {
-        let text = '';
-        for (let step = 0; step < MAX_STEPS; step++) {
-          const last = step === MAX_STEPS - 1;
-          const params: Anthropic.Beta.MessageCreateParamsNonStreaming = {
-            model,
-            max_tokens: 2048,
-            system: systemPrompt(settings.familyName || 'Kinwall', lang, assistantName(env), env.ASSISTANT_ABOUT_FAMILY ?? ''),
-            output_config: { effort: 'low' },
-            tools,
-            tool_choice: last ? { type: 'none' } : { type: 'auto' },
-            messages,
-          };
-          // Haiku has no server-side fallback; the larger models retry a declined question on a
-          // fallback model chosen by Anthropic, so a harmless question doesn't go unanswered.
-          const res = model.startsWith('claude-haiku')
-            ? await client.beta.messages.create(params)
-            : await client.beta.messages.create({ ...params, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' });
-          if (res.stop_reason === 'refusal') return c.json({ answer: t("I can't answer that one. Ask a grown-up!"), ticked }, 200);
-          text = res.content.map((b) => (b.type === 'text' ? b.text : '')).join(' ');
-          const uses = res.content.filter((b) => b.type === 'tool_use');
-          if (res.stop_reason !== 'tool_use' || !uses.length) break;
-          messages.push({ role: 'assistant', content: res.content });
-          const results: Anthropic.Beta.BetaToolResultBlockParam[] = [];
-          for (const u of uses) {
-            const out = await turn.run(u.name, u.input);
-            results.push({ type: 'tool_result', tool_use_id: u.id, content: out, ...(out.startsWith('Error') ? { is_error: true } : {}) });
-          }
-          messages.push({ role: 'user', content: results });
-          await turn.flushLog();
-        }
-        const answer = spokenText(text);
-        return c.json({ answer: answer || t("Sorry, I didn't get that. Can you say it again?"), ticked }, 200);
-      } catch (err) {
-        // Never log the question or the answer: only what kind of failure it was.
-        if (err instanceof Anthropic.AuthenticationError) {
-          console.error('assistant: Anthropic rejected the API key');
-          return c.json({ error: t("The voice assistant's key isn't working. Ask a grown-up to check it.") }, 502);
-        }
-        if (err instanceof Anthropic.RateLimitError) {
-          console.error('assistant: Anthropic rate limit');
-          return c.json({ error: t('Lots of questions right now. Try again in a minute.') }, 429);
-        }
-        if (err instanceof Anthropic.APIConnectionError) {
-          console.error('assistant: could not reach Anthropic');
-          return c.json({ error: t("I can't reach the internet right now. Try again soon.") }, 502);
-        }
-        if (err instanceof Anthropic.BadRequestError && /credit/i.test(err.message)) {
-          console.error('assistant: the Anthropic account is out of credits');
-          return c.json({ error: t('The voice assistant has run out of credits. Ask a grown-up to top it up.') }, 502);
-        }
-        if (err instanceof Anthropic.APIError) {
-          console.error(`assistant: Anthropic answered ${err.status}`);
-          return c.json({ error: t('Something went wrong. Try again soon.') }, 502);
-        }
-        throw err;
-      }
+      const begun = await beginQuestion(c.env, await requestLang(c), c.req.header('Authorization') ?? '', c.req.valid('json'), call);
+      if ('error' in begun) return c.json({ error: begun.error }, begun.status);
+      const res = await answerQuestion(begun);
+      return 'error' in res ? c.json({ error: res.error }, res.status) : c.json(res, 200);
     },
   );
+
+  routes.openapi(
+    createRoute({
+      method: 'post',
+      path: '/api/assistant/stream',
+      tags: ['Assistant'],
+      summary: "Ask the voice assistant a question and get the answer as it is written, so the screen can start reading the first sentence aloud straight away. Newline-delimited JSON: {\"text\": \"…\"} pieces of the answer, then one {\"answer\", \"ticked\"} line (as POST /api/assistant) or one {\"error\"} line. Same rules and caps as POST /api/assistant.",
+      security: [{ Bearer: [] }],
+      request: { body: { content: { 'application/json': { schema: AssistantAskSchema } }, required: true } },
+      responses: {
+        200: { description: 'ok', content: { 'application/x-ndjson': { schema: z.string() } } },
+        429: { description: "today's or this minute's questions are used up", content: { 'application/json': { schema: ErrorSchema } } },
+        503: { description: 'the assistant is off (no API key)', content: { 'application/json': { schema: ErrorSchema } } },
+      },
+    }),
+    async (c) => {
+      const begun = await beginQuestion(c.env, await requestLang(c), c.req.header('Authorization') ?? '', c.req.valid('json'), call);
+      if ('error' in begun) return c.json({ error: begun.error }, begun.status as 429 | 503);
+      const enc = new TextEncoder();
+      const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>();
+      const writer = writable.getWriter();
+      const send = (line: unknown) => writer.write(enc.encode(JSON.stringify(line) + '\n')).catch(() => {});
+      const work = (async () => {
+        try {
+          const res = await answerQuestion(begun, (text) => void send({ text }));
+          await send(res);
+        } catch {
+          console.error('assistant: the streamed answer failed');
+          await send({ error: begun.t('Something went wrong. Try again soon.') });
+        } finally {
+          await writer.close().catch(() => {});
+        }
+      })();
+      try { c.executionCtx.waitUntil(work); } catch { /* no execution context outside Workers (tests, Node): the stream keeps it going */ }
+      return new Response(readable, { status: 200, headers: { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store' } }) as never;
+    },
+  );
+
   routes.openapi(
     createRoute({
       method: 'post',
@@ -379,7 +454,7 @@ export function createAssistantRoutes(call: AppCaller) {
       const session = {
         type: 'realtime',
         model: env.ASSISTANT_VOICE_MODEL || DEFAULT_VOICE_MODEL,
-        instructions: `${systemPrompt(settings.familyName || 'Kinwall', lang, voiceName(env), env.ASSISTANT_ABOUT_FAMILY ?? '')}\n${voiceNotes(assistantName(env))}\n\n<family_information>\n${turn.context}\n</family_information>`,
+        instructions: `${systemPrompt(settings.familyName || 'Kinwall', lang, voiceName(env), env.ASSISTANT_ABOUT_FAMILY ?? '')}\n${voiceNotes(assistantName(env), lang)}\n\n<family_information>\n${turn.context}\n</family_information>`,
         tools: turn.tools.map((x) => ({ type: 'function', name: x.name, description: x.description ?? '', parameters: x.input_schema })),
         tool_choice: 'auto',
         max_output_tokens: 1024,

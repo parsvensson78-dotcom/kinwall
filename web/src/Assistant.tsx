@@ -8,14 +8,14 @@ import { useApp } from './AppContext.tsx'
 import Sheet from './Sheet.tsx'
 import { ApiError } from './apiError.ts'
 import { formatDate, lang, msg, t, tm, tn } from './i18n.ts'
-import { XIcon } from './icons.tsx'
+import { SettingsIcon, XIcon } from './icons.tsx'
 import { Panda } from './Panda.tsx'
 import { Segmented, Switch } from './a11y.tsx'
 import { Choose } from './PickField.tsx'
 import { speak, stopSpeaking } from './pluginSpeech.ts'
 import { FRAME_WAKE_EVENT } from './PhotoFrame.tsx'
 import { canTalk, startTalk, type TalkCall } from './talkMode.ts'
-import { PITCHES, nextHistory, pickVoice, speechChunks, voicesFor, wakeMatch, interruptedBy, voicePieces, type Pitch, type Turn, type VoiceInfo } from './assistant.ts'
+import { PITCHES, nextHistory, pickVoice, speechChunks, voicesFor, wakeMatch, interruptedBy, sentenceSplitter, speakable, type Pitch, type Turn, type VoiceInfo } from './assistant.ts'
 
 // The browser's speech recognition (Chrome and Edge, on Windows and Android). Not in TypeScript's DOM types.
 type Recognition = {
@@ -70,6 +70,8 @@ export default function Assistant() {
   const [note, setNote] = useState('') // a problem, said plainly
   const { parentDevice } = useApp()
   const [showLog, setShowLog] = useState(false)
+  const [showSettings, setShowSettings] = useState(false) // this screen's voice settings, folded away by default
+  const [showEarlier, setShowEarlier] = useState(false) // earlier turns of the conversation, folded away by default
   const [typed, setTyped] = useState('')
   const [wakeOn, setWakeOn] = useState(() => localStorage.getItem(WAKE_KEY) === '1')
   const [bargeOn, setBargeOn] = useState(() => localStorage.getItem(BARGE_KEY) === '1')
@@ -130,20 +132,41 @@ export default function Assistant() {
     a.onerror = () => done(false)
     a.play().catch(err => { console.warn('assistant voice: could not play', err); done(false) })
   }), [])
-  /** Reads `text` in the assistant's own voice, the first sentence first while the rest is fetched.
-   *  Returns how many pieces it said; the caller reads the rest in the browser's voice. */
-  const sayNaturally = useCallback(async (text: string, run: number): Promise<string[]> => {
-    const pieces = voicePieces(text)
-    const fetchPiece = (piece: string) => api.assistantSpeech(piece).catch(err => { console.warn('assistant voice: no audio', err); return null })
-    let next = pieces.length ? fetchPiece(pieces[0]) : null
-    for (let i = 0; i < pieces.length; i++) {
-      const audio = await next
-      next = i + 1 < pieces.length ? fetchPiece(pieces[i + 1]) : null
-      if (run !== talkRun.current || !openRef.current) return []
-      if (!audio || !(await playPiece(audio, run))) return pieces.slice(i)
-      if (run !== talkRun.current) return []
+  /** Reads an answer aloud sentence by sentence while it is still arriving: each sentence's sound
+   *  is fetched as soon as the sentence is complete and played in turn. A sentence without sound
+   *  (no OpenAI voice, blocked, too slow) is read in the browser's voice instead. */
+  const voiceQueue = useCallback((run: number) => {
+    const texts: string[] = []
+    const sounds: Promise<Blob | null>[] = []
+    let ended = false
+    let wake: (() => void) | null = null
+    const nudge = () => { const w = wake; wake = null; w?.() }
+    const live = () => run === talkRun.current && openRef.current
+    const done = (async () => {
+      for (let i = 0; ; i++) {
+        while (i >= texts.length && !ended) await new Promise<void>(r => { wake = r })
+        if (i >= texts.length || !live()) return
+        saying.current = texts.slice(0, i + 1).join(' ')
+        const audio = await sounds[i]
+        if (!live()) return
+        if (audio && await playPiece(audio, run)) continue
+        if (!live()) return
+        setPhase('speaking')
+        for (const chunk of speechChunks(texts[i])) {
+          if (!live()) return
+          await speak(chunk, 1, speechLang(), voiceRef.current)
+        }
+      }
+    })()
+    return {
+      push(text: string) {
+        texts.push(text)
+        sounds.push(naturalRef.current ? api.assistantSpeech(text).catch(err => { console.warn('assistant voice: no audio', err); return null }) : Promise.resolve(null))
+        nudge()
+      },
+      end() { ended = true; nudge() },
+      done,
     }
-    return []
   }, [playPiece])
 
   const stopListening = useCallback(() => {
@@ -161,31 +184,39 @@ export default function Assistant() {
     setPhase('thinking')
     setLastUse(Date.now())
     const prior = turnsRef.current
+    const run = ++talkRun.current
     setTurns(ts => [...ts, { role: 'user', text: q }])
+    // The answer shows and is read aloud while it is still being written.
+    const voice = voiceQueue(run)
+    const split = sentenceSplitter()
+    let written = ''
     try {
-      const res = await api.askAssistant(q, prior)
+      const res = await api.askAssistantStream(q, prior, piece => {
+        if (run !== talkRun.current || !openRef.current) return
+        written += piece
+        const shown = speakable(written)
+        if (shown) setTurns(nextHistory(prior, q, shown, 12))
+        for (const sentence of split.push(piece)) voice.push(sentence)
+      })
       api.getAssistant().then(setStatus).catch(() => {})
-      if (!openRef.current) return
-      setTurns(ts => nextHistory(ts.slice(0, -1), q, res.answer, 12))
-      const run = ++talkRun.current
-      saying.current = res.answer
-      // The assistant's own voice: the mouth moves once the sound starts. Whatever it couldn't say
-      // (no sound came) the browser's voice reads.
-      const left = naturalRef.current ? await sayNaturally(res.answer, run) : [res.answer]
-      if (left.length) setPhase('speaking')
-      for (const chunk of left.flatMap(p => speechChunks(p))) {
-        if (!openRef.current || run !== talkRun.current) break
-        await speak(chunk, 1, speechLang(), voiceRef.current)
-      }
+      if (!openRef.current || run !== talkRun.current) { voice.end(); return }
+      setTurns(nextHistory(prior, q, res.answer, 12))
+      // Pieces the stream didn't carry (a refusal, or "Sorry, I didn't get that") are said whole.
+      const left = written.trim() ? split.end() : [res.answer]
+      for (const sentence of left) voice.push(sentence)
+      voice.end()
+      await voice.done
       if (!openRef.current || run !== talkRun.current) return // stopped: whatever stopped it carries on
       setLastUse(Date.now())
       listenRef.current(true) // a follow-up ("and tomorrow?") without tapping again
     } catch (e) {
-      setTurns(ts => ts.slice(0, -1))
+      voice.end()
+      if (run !== talkRun.current) return
+      setTurns(prior)
       setNote(e instanceof ApiError ? e.message : t("I can't reach the internet right now. Try again soon."))
       setPhase('ready')
     }
-  }, [stopListening, sayNaturally])
+  }, [stopListening, voiceQueue])
 
   /** Listens for one question. `followUp`: after an answer, silence just ends the conversation's turn. */
   const listen = useCallback((followUp = false) => {
@@ -295,6 +326,8 @@ export default function Assistant() {
     setHeard('')
     setNote('')
     setTurns([])
+    setShowEarlier(false)
+    setShowSettings(false)
   }, [stopListening, hangUp, hush])
 
   // A conversation left alone closes by itself.
@@ -413,8 +446,12 @@ export default function Assistant() {
   const name = talkMode ? callName : mainName
   const wakeWord = status.wakeWords[0] ?? t('Hi {name}', { name: mainName })
   const callWake = status.voiceWakeWords?.[0] ?? t('Hi {name}', { name: callName })
+  // Only the latest question and answer show; earlier turns fold away so the panel stays calm.
+  const lastQuestion = turns.map(x => x.role).lastIndexOf('user')
+  const latest = lastQuestion >= 0 ? turns.slice(lastQuestion) : turns
+  const earlier = lastQuestion > 0 ? turns.slice(0, lastQuestion) : []
   const submitTyped = (e: FormEvent) => { e.preventDefault(); const q = typed; setTyped(''); hangUp(); void ask(q) }
-  const phaseText = phase === 'listening' ? t("I'm listening…") : phase === 'thinking' ? t('Let me think…') : phase === 'speaking' ? '' : talkMode ? (inCall ? '' : t('Tap the panda to call me.')) : canHear ? t('Tap the microphone and ask me something.') : t('Type a question below.')
+  const phaseText = phase === 'listening' ? t("I'm listening…") : phase === 'thinking' ? t('Let me think…') : phase === 'speaking' ? '' : turns.length || heard ? '' : talkMode ? (inCall ? '' : t('Tap the panda to call me.')) : canHear ? t('Tap the microphone and ask me something.') : t('Type a question below.')
 
   return <>
     {!open && (
@@ -428,69 +465,87 @@ export default function Assistant() {
         <div className="assistant-panel" role="dialog" aria-modal="true" aria-label={name}>
           <div className="assistant-head">
             <h2>{name}</h2>
+            <button type="button" className="icon-btn" onClick={() => setShowSettings(v => !v)} aria-pressed={showSettings} aria-label={t('Settings for {name} on this screen', { name: mainName })}><SettingsIcon /></button>
             <button type="button" className="icon-btn" onClick={close} aria-label={t('Close')}><XIcon /></button>
           </div>
-          <div className="assistant-talk" aria-live="polite">
-            {turns.map((turn, i) => <p key={i} className={`assistant-bubble ${turn.role === 'user' ? 'from-you' : 'from-bengt'}`}>{turn.text}</p>)}
-            {heard && <p className="assistant-bubble from-you hearing">{heard}</p>}
-            {phaseText && <p className="assistant-phase">{phaseText}</p>}
-            {note && <p className="assistant-note" role="alert">{note}</p>}
-          </div>
-          {!canHear && !talkMode && <div className="assistant-face"><Panda mood={phase} /></div>}
-          {talkMode && (
-            <button type="button" className={`assistant-orb ${inCall ? 'in-call' : ''} ${phase}`} onClick={() => (inCall ? (hangUp(), setPhase('ready')) : void talk())}
-              aria-label={inCall ? t('End the call with {name}', { name }) : t('Call {name}', { name })} aria-pressed={inCall}>
-              <Panda mood={phase} auntie />
-              <span className="assistant-orb-word">{inCall ? t('End call') : t('Call')}</span>
-            </button>
-          )}
-          {talkMode && (
-            <button type="button" className="btn assistant-switch" onClick={() => { hangUp(); setWho('bengt'); setPhase('ready'); setNote('') }}>
-              {t('Back to {name}', { name: mainName })}
-            </button>
-          )}
-          {canHear && !talkMode && (
-            <button type="button" className={`assistant-orb ${phase}`} onClick={() => (phase === 'listening' ? stopListening() : listen())}
-              aria-label={phase === 'listening' ? t('Stop listening') : t('Talk to {name}', { name })} aria-pressed={phase === 'listening'}>
-              <Panda mood={phase} />
-              <span className="assistant-orb-word">{phase === 'listening' ? t('Listening') : phase === 'thinking' ? t('Thinking') : phase === 'speaking' ? t('Talking') : t('Talk')}</span>
-            </button>
-          )}
-          {callable && !talkMode && (
-            <button type="button" className="btn assistant-switch" onClick={() => { stopListening(); setWho('voice'); void talk() }}>
-              {t('📞 Call {name} for a real conversation', { name: callName })}
-            </button>
-          )}
-          {!talkMode && <form className="assistant-type" onSubmit={submitTyped}>
-            <input className="field" value={typed} onChange={e => setTyped(e.target.value)} maxLength={500} placeholder={t('Or type a question…')} aria-label={t('Question for {name}', { name })} />
-            <button type="submit" className="btn btn-primary" disabled={!typed.trim() || phase === 'thinking'}>{t('Ask')}</button>
-          </form>}
-          {canHear && (
-            <Switch checked={wakeOn} onChange={on => { setWakeOn(on); localStorage.setItem(WAKE_KEY, on ? '1' : '0') }}
-              label={callable ? t('Wake us with “{wake}” or “{call}” on this screen', { wake: wakeWord, call: callWake }) : t('Wake me with “{wake}” on this screen', { wake: wakeWord })}
-              hint={callable ? t('The microphone stays on while the screen is awake, and the browser’s speech service listens for our names.') : t('The microphone stays on while the screen is awake, and the browser’s speech service listens for my name.')} />
-          )}
-          {canHear && !talkMode && (
-            <Switch checked={bargeOn} onChange={on => { setBargeOn(on); localStorage.setItem(BARGE_KEY, on ? '1' : '0') }}
-              label={t('Stop me by saying “stop” or “{name}”', { name })}
-              hint={t('While I talk, I listen for that. Best on a screen with good speakers and microphone; on a phone on speaker I might stop myself.')} />
-          )}
-          {!talkMode && status.speech && (
-            <Switch checked={natural} onChange={on => { hush(); setNatural(on); localStorage.setItem(NATURAL_KEY, on ? '1' : '0') }}
-              label={t('Use {name}’s own voice', { name: mainName })}
-              hint={t('A natural voice through OpenAI. Off: the browser’s voice reads the answers.')} />
-          )}
-          {!talkMode && !(natural && status.speech) && <div className="assistant-voice">
-            {voices.length > 0 && (
-              <Choose label={t('Voice')} sheet value={voiceName ?? ''} onChange={name => changeVoice({ name: String(name) })}
-                options={voicesFor(voices, speechLang()).map(v => ({ value: v.name, label: v.name }))} />
+          <div className="assistant-main">
+            <div className="assistant-side">
+              {!canHear && !talkMode && <div className="assistant-face"><Panda mood={phase} /></div>}
+              {talkMode && (
+                <button type="button" className={`assistant-orb ${inCall ? 'in-call' : ''} ${phase}`} onClick={() => (inCall ? (hangUp(), setPhase('ready')) : void talk())}
+                  aria-label={inCall ? t('End the call with {name}', { name }) : t('Call {name}', { name })} aria-pressed={inCall}>
+                  <Panda mood={phase} auntie />
+                  <span className="assistant-orb-word">{inCall ? t('End call') : t('Call')}</span>
+                </button>
+              )}
+              {canHear && !talkMode && (
+                <button type="button" className={`assistant-orb ${phase}`} onClick={() => (phase === 'listening' ? stopListening() : listen())}
+                  aria-label={phase === 'listening' ? t('Stop listening') : t('Talk to {name}', { name })} aria-pressed={phase === 'listening'}>
+                  <Panda mood={phase} />
+                  <span className="assistant-orb-word">{phase === 'listening' ? t('Listening') : phase === 'thinking' ? t('Thinking') : phase === 'speaking' ? t('Talking') : t('Talk')}</span>
+                </button>
+              )}
+              {talkMode && (
+                <button type="button" className="btn assistant-switch" onClick={() => { hangUp(); setWho('bengt'); setPhase('ready'); setNote('') }}>
+                  {t('Back to {name}', { name: mainName })}
+                </button>
+              )}
+              {callable && !talkMode && (
+                <button type="button" className="btn assistant-switch" onClick={() => { stopListening(); setWho('voice'); void talk() }}>
+                  {t('📞 Call {name}', { name: callName })}
+                </button>
+              )}
+            </div>
+            {showSettings ? (
+              <div className="assistant-settings">
+                {canHear && (
+                  <Switch checked={wakeOn} onChange={on => { setWakeOn(on); localStorage.setItem(WAKE_KEY, on ? '1' : '0') }}
+                    label={callable ? t('Wake us with “{wake}” or “{call}” on this screen', { wake: wakeWord, call: callWake }) : t('Wake me with “{wake}” on this screen', { wake: wakeWord })}
+                    hint={callable ? t('The microphone stays on while the screen is awake, and the browser’s speech service listens for our names.') : t('The microphone stays on while the screen is awake, and the browser’s speech service listens for my name.')} />
+                )}
+                {canHear && (
+                  <Switch checked={bargeOn} onChange={on => { setBargeOn(on); localStorage.setItem(BARGE_KEY, on ? '1' : '0') }}
+                    label={t('Stop me by saying “stop” or “{name}”', { name: mainName })}
+                    hint={t('While I talk, I listen for that. Best on a screen with good speakers and microphone; on a phone on speaker I might stop myself.')} />
+                )}
+                {status.speech && (
+                  <Switch checked={natural} onChange={on => { hush(); setNatural(on); localStorage.setItem(NATURAL_KEY, on ? '1' : '0') }}
+                    label={t('Use {name}’s own voice', { name: mainName })}
+                    hint={t('A natural voice through OpenAI. Off: the browser’s voice reads the answers.')} />
+                )}
+                {!(natural && status.speech) && <div className="assistant-voice">
+                  {voices.length > 0 && (
+                    <Choose label={t('Voice')} sheet value={voiceName ?? ''} onChange={name => changeVoice({ name: String(name) })}
+                      options={voicesFor(voices, speechLang()).map(v => ({ value: v.name, label: v.name }))} />
+                  )}
+                  <div className="settings-row-label" aria-hidden="true">{t('Voice pitch')}</div>
+                  <Segmented label={t('Voice pitch')} value={voicePick.pitch} onChange={pitch => changeVoice({ pitch })}
+                    options={[{ key: 'light', label: t('Light') }, { key: 'normal', label: t('Normal') }, { key: 'deep', label: t('Deep') }]} />
+                </div>}
+                {parentDevice && <button type="button" className="link-btn" onClick={() => setShowLog(true)}>{callable ? t('What {name} and {other} have done', { name: mainName, other: callName }) : t('What {name} has done', { name: mainName })}</button>}
+                <p className="assistant-foot">{tn(status.left, '{n} question left today', '{n} questions left today')}</p>
+                <button type="button" className="btn assistant-switch" onClick={() => setShowSettings(false)}>{t('Done')}</button>
+              </div>
+            ) : (
+              <div className="assistant-chat">
+                <div className="assistant-talk" aria-live="polite">
+                  {earlier.length > 0 && (
+                    <button type="button" className="link-btn assistant-earlier" aria-expanded={showEarlier} onClick={() => setShowEarlier(v => !v)}>
+                      {showEarlier ? t('Hide earlier') : tn(earlier.length, 'Show {n} earlier message', 'Show {n} earlier messages')}
+                    </button>
+                  )}
+                  {(showEarlier ? turns : latest).map((turn, i) => <p key={i} className={`assistant-bubble ${turn.role === 'user' ? 'from-you' : 'from-bengt'}`}>{turn.text}</p>)}
+                  {heard && <p className="assistant-bubble from-you hearing">{heard}</p>}
+                  {phaseText && <p className="assistant-phase">{phaseText}</p>}
+                  {note && <p className="assistant-note" role="alert">{note}</p>}
+                </div>
+                {!talkMode && <form className="assistant-type" onSubmit={submitTyped}>
+                  <input className="field" value={typed} onChange={e => setTyped(e.target.value)} maxLength={500} placeholder={t('Or type a question…')} aria-label={t('Question for {name}', { name })} />
+                  <button type="submit" className="btn btn-primary" disabled={!typed.trim() || phase === 'thinking'}>{t('Ask')}</button>
+                </form>}
+              </div>
             )}
-            <div className="settings-row-label" aria-hidden="true">{t('Voice pitch')}</div>
-            <Segmented label={t('Voice pitch')} value={voicePick.pitch} onChange={pitch => changeVoice({ pitch })}
-              options={[{ key: 'light', label: t('Light') }, { key: 'normal', label: t('Normal') }, { key: 'deep', label: t('Deep') }]} />
-          </div>}
-          {parentDevice && <button type="button" className="link-btn" onClick={() => setShowLog(true)}>{callable ? t('What {name} and {other} have done', { name: mainName, other: callName }) : t('What {name} has done', { name: mainName })}</button>}
-          <p className="assistant-foot">{tn(status.left, '{n} question left today', '{n} questions left today')}</p>
+          </div>
         </div>
       </div>
     )}

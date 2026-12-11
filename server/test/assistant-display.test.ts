@@ -6,5 +6,6 @@ import { isDisplayAllowed } from '../src/auth.ts';
 test('a display key may ask the assistant, not read its log', () => {
   assert.equal(isDisplayAllowed('GET', '/api/assistant'), true);
   assert.equal(isDisplayAllowed('POST', '/api/assistant'), true);
+  assert.equal(isDisplayAllowed('POST', '/api/assistant/stream'), true);
   assert.equal(isDisplayAllowed('GET', '/api/assistant/log'), false);
 });
