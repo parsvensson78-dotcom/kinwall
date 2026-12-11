@@ -361,7 +361,15 @@ const routinePath = (id: string) => ['api', 'routine-mode', U(id)].join('/')
 
 const recipeTagsPath = 'api/recipe-tags'
 
+export type AssistantStatus = { enabled: boolean; left: number; name: string; wakeWords: string[] }
+export type AssistantAnswer = { answer: string; ticked: { choreId: string; memberId: string; pending: boolean }[] }
+
 export const api = {
+  getAssistant: () => MOCK ? import('./mock-assistant.ts').then(m => m.mockAssistantStatus()) : get<AssistantStatus>('api/assistant'),
+  // quiet: asking isn't saving anything, so no "Saved" flash (a ticked chore shows on the board itself).
+  askAssistant: (question: string, history: { role: 'user' | 'assistant'; text: string }[]) => MOCK
+    ? import('./mock-assistant.ts').then(m => m.mockAssistantAnswer(question))
+    : req<AssistantAnswer>('api/assistant', { method: 'POST', body: JSON.stringify({ question, history }), quiet: true }),
   getWeeklyPlanning: (weekStart?: string) => get<WeeklyPlanning>('api/weekly-plan' + qs({ weekStart })),
   saveWeeklyDraft: (weekStart: string, revision: number, draft: PlanningDraft) => put<WeeklyPlanning>('api/weekly-plan/' + encodeURIComponent(weekStart), { revision, draft }),
   applyWeeklyPlan: (weekStart: string, input: { revision: number; sourceVersion: number; requestId: string; draft: PlanningDraft }) => post<WeeklyPlanning>('api/weekly-plan/' + encodeURIComponent(weekStart) + '/apply', input),

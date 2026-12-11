@@ -1,0 +1,268 @@
+// The voice assistant (docs/using/assistant.md): a microphone button on every screen while the
+// server has a Claude key. Tap it, or say the wake word on a screen that listens for it, ask out
+// loud, and the answer is shown and read aloud. "It's Signe, I made my bed" ticks the chore off.
+// Logic in assistant.ts; the server side is server/src/routes/assistant.ts.
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { api, type AssistantStatus } from './api.ts'
+import { ApiError } from './apiError.ts'
+import { lang, t, tn } from './i18n.ts'
+import { MicIcon, XIcon } from './icons.tsx'
+import { Switch } from './a11y.tsx'
+import { speak, stopSpeaking } from './pluginSpeech.ts'
+import { nextHistory, speechChunks, wakeMatch, type Turn } from './assistant.ts'
+
+// The browser's speech recognition (Chrome and Edge, on Windows and Android). Not in TypeScript's DOM types.
+type Recognition = {
+  lang: string; continuous: boolean; interimResults: boolean; maxAlternatives: number
+  start(): void; stop(): void; abort(): void
+  onresult: ((e: { resultIndex: number; results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }) => void) | null
+  onerror: ((e: { error: string }) => void) | null
+  onend: (() => void) | null
+}
+type RecognitionCtor = new () => Recognition
+const Recognizer = (): RecognitionCtor | undefined => {
+  const w = window as unknown as { SpeechRecognition?: RecognitionCtor; webkitSpeechRecognition?: RecognitionCtor }
+  return w.SpeechRecognition ?? w.webkitSpeechRecognition
+}
+const SPEECH_LANG: Record<string, string> = { sv: 'sv-SE', en: 'en-US', de: 'de-DE', fr: 'fr-FR', es: 'es-ES' }
+const speechLang = () => SPEECH_LANG[lang()] ?? 'en-US'
+
+const WAKE_KEY = 'kinwall.assistantWake' // this device listens for the wake word: '1'
+const CLOSE_AFTER_MS = 45_000 // an open conversation nobody uses closes, and the wake word listens again
+
+type Phase = 'ready' | 'listening' | 'thinking' | 'speaking'
+
+export default function Assistant() {
+  const [status, setStatus] = useState<AssistantStatus | null>(null)
+  const [open, setOpen] = useState(false)
+  const [phase, setPhase] = useState<Phase>('ready')
+  const [heard, setHeard] = useState('') // what the microphone is hearing right now
+  const [turns, setTurns] = useState<Turn[]>([])
+  const [note, setNote] = useState('') // a problem, said plainly
+  const [typed, setTyped] = useState('')
+  const [wakeOn, setWakeOn] = useState(() => localStorage.getItem(WAKE_KEY) === '1')
+  const [lastUse, setLastUse] = useState(0)
+  const rec = useRef<Recognition | null>(null)
+  const wakeRec = useRef<Recognition | null>(null)
+  const turnsRef = useRef<Turn[]>([])
+  const openRef = useRef(false)
+  const canHear = typeof window !== 'undefined' && !!Recognizer()
+
+  useEffect(() => { api.getAssistant().then(setStatus).catch(() => setStatus(null)) }, [])
+  useEffect(() => { turnsRef.current = turns }, [turns])
+  useEffect(() => { openRef.current = open }, [open])
+
+  const stopListening = useCallback(() => {
+    const r = rec.current
+    rec.current = null
+    if (r) { r.onend = null; r.onresult = null; r.onerror = null; try { r.abort() } catch { /* already stopped */ } }
+  }, [])
+
+  const ask = useCallback(async (question: string) => {
+    const q = question.trim()
+    if (!q) return
+    stopListening()
+    setHeard('')
+    setNote('')
+    setPhase('thinking')
+    setLastUse(Date.now())
+    const prior = turnsRef.current
+    setTurns(ts => [...ts, { role: 'user', text: q }])
+    try {
+      const res = await api.askAssistant(q, prior)
+      api.getAssistant().then(setStatus).catch(() => {})
+      if (!openRef.current) return
+      setTurns(ts => nextHistory(ts.slice(0, -1), q, res.answer, 12))
+      setPhase('speaking')
+      for (const chunk of speechChunks(res.answer)) {
+        if (!openRef.current) break
+        await speak(chunk, 1, speechLang())
+      }
+      if (!openRef.current) return
+      setLastUse(Date.now())
+      listenRef.current(true) // a follow-up ("and tomorrow?") without tapping again
+    } catch (e) {
+      setTurns(ts => ts.slice(0, -1))
+      setNote(e instanceof ApiError ? e.message : t("I can't reach the internet right now. Try again soon."))
+      setPhase('ready')
+    }
+  }, [stopListening])
+
+  /** Listens for one question. `followUp`: after an answer, silence just ends the conversation's turn. */
+  const listen = useCallback((followUp = false) => {
+    const Ctor = Recognizer()
+    stopListening()
+    stopSpeaking()
+    if (!Ctor) { setPhase('ready'); return }
+    const r = new Ctor()
+    r.lang = speechLang()
+    r.continuous = false
+    r.interimResults = true
+    r.maxAlternatives = 1
+    let final = ''
+    r.onresult = (e) => {
+      let interim = ''
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const res = e.results[i]
+        if (res.isFinal) final += res[0].transcript
+        else interim += res[0].transcript
+      }
+      setHeard((final + ' ' + interim).trim())
+    }
+    r.onerror = (e) => {
+      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') setNote(t('The microphone is blocked. Allow it in the browser to talk to me.'))
+      else if (e.error === 'network') setNote(t("I can't reach the internet right now. Try again soon."))
+    }
+    r.onend = () => {
+      if (rec.current !== r) return
+      rec.current = null
+      if (final.trim()) void ask(final)
+      else { setHeard(''); setPhase('ready'); if (!followUp) setLastUse(Date.now()) }
+    }
+    rec.current = r
+    setPhase('listening')
+    setNote('')
+    try { r.start() } catch { setPhase('ready') }
+  }, [ask, stopListening])
+  const listenRef = useRef(listen)
+  useEffect(() => { listenRef.current = listen }, [listen])
+
+  const openPanel = useCallback((question?: string) => {
+    setOpen(true)
+    openRef.current = true
+    setLastUse(Date.now())
+    if (question?.trim()) void ask(question)
+    else if (canHear) listen()
+  }, [ask, listen, canHear])
+
+  const close = useCallback(() => {
+    openRef.current = false
+    setOpen(false)
+    stopListening()
+    stopSpeaking()
+    setPhase('ready')
+    setHeard('')
+    setNote('')
+    setTurns([])
+  }, [stopListening])
+
+  // A conversation left alone closes by itself.
+  useEffect(() => {
+    if (!open || phase !== 'ready') return
+    const id = setTimeout(close, Math.max(1000, lastUse + CLOSE_AFTER_MS - Date.now()))
+    return () => clearTimeout(id)
+  }, [open, phase, lastUse, close])
+
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close() }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [open, close])
+
+  // The wake word: while this screen listens for it and nothing else is using the microphone.
+  useEffect(() => {
+    const Ctor = Recognizer()
+    if (!status?.enabled || !wakeOn || open || !Ctor) return
+    let stopped = false
+    let failures = 0
+    let restart: ReturnType<typeof setTimeout> | undefined
+    const begin = () => {
+      if (stopped || document.hidden) return
+      const r = new Ctor()
+      r.lang = speechLang()
+      r.continuous = true
+      r.interimResults = true
+      r.maxAlternatives = 1
+      r.onresult = (e) => {
+        failures = 0
+        for (let i = e.resultIndex; i < e.results.length; i++) {
+          const res = e.results[i]
+          const rest = wakeMatch(res[0].transcript, status.wakeWords)
+          if (rest === null) continue
+          // Woken: wait for the end of what was said, so "Hej Bengt, vad blir det för mat?" asks at once.
+          if (!res.isFinal) continue
+          stopped = true
+          r.onend = null
+          try { r.abort() } catch { /* already stopped */ }
+          wakeRec.current = null
+          openPanel(rest.split(' ').length >= 2 ? rest : undefined)
+          return
+        }
+      }
+      r.onerror = (e) => {
+        if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { stopped = true; setNote(t('The microphone is blocked. Allow it in the browser to talk to me.')) }
+        else if (e.error !== 'no-speech' && e.error !== 'aborted') failures++
+      }
+      r.onend = () => {
+        if (wakeRec.current === r) wakeRec.current = null
+        if (stopped) return
+        // Chrome ends a listening session after a while or a network hiccup: start again, slower after failures.
+        restart = setTimeout(begin, Math.min(30_000, 300 * 2 ** failures))
+      }
+      wakeRec.current = r
+      try { r.start() } catch { restart = setTimeout(begin, 2000) }
+    }
+    const onVisible = () => { if (!document.hidden && !wakeRec.current && !stopped) begin() }
+    document.addEventListener('visibilitychange', onVisible)
+    begin()
+    return () => {
+      stopped = true
+      clearTimeout(restart)
+      document.removeEventListener('visibilitychange', onVisible)
+      const r = wakeRec.current
+      wakeRec.current = null
+      if (r) { r.onend = null; try { r.abort() } catch { /* already stopped */ } }
+    }
+  }, [status, wakeOn, open, openPanel])
+
+  useEffect(() => () => { stopListening(); stopSpeaking() }, [stopListening])
+
+  if (!status?.enabled) return null
+  const name = status.name
+  const wakeWord = status.wakeWords[0] ?? t('Hi {name}', { name })
+  const submitTyped = (e: FormEvent) => { e.preventDefault(); const q = typed; setTyped(''); void ask(q) }
+  const phaseText = phase === 'listening' ? t("I'm listening…") : phase === 'thinking' ? t('Let me think…') : phase === 'speaking' ? '' : canHear ? t('Tap the microphone and ask me something.') : t('Type a question below.')
+
+  return <>
+    {!open && (
+      <button type="button" className="assistant-fab" onClick={() => openPanel()} aria-label={t('Ask {name}', { name })}>
+        <MicIcon />
+        <span className="assistant-fab-name" aria-hidden="true">{name}</span>
+      </button>
+    )}
+    {open && (
+      <div className="assistant-backdrop" onClick={e => { if (e.target === e.currentTarget) close() }}>
+        <div className="assistant-panel" role="dialog" aria-modal="true" aria-label={name}>
+          <div className="assistant-head">
+            <h2>{name}</h2>
+            <button type="button" className="icon-btn" onClick={close} aria-label={t('Close')}><XIcon /></button>
+          </div>
+          <div className="assistant-talk" aria-live="polite">
+            {turns.map((turn, i) => <p key={i} className={`assistant-bubble ${turn.role === 'user' ? 'from-you' : 'from-bengt'}`}>{turn.text}</p>)}
+            {heard && <p className="assistant-bubble from-you hearing">{heard}</p>}
+            {phaseText && <p className="assistant-phase">{phaseText}</p>}
+            {note && <p className="assistant-note" role="alert">{note}</p>}
+          </div>
+          {canHear && (
+            <button type="button" className={`assistant-orb ${phase}`} onClick={() => (phase === 'listening' ? stopListening() : listen())}
+              aria-label={phase === 'listening' ? t('Stop listening') : t('Talk to {name}', { name })} aria-pressed={phase === 'listening'}>
+              <MicIcon width={40} height={40} />
+              <span className="assistant-orb-word">{phase === 'listening' ? t('Listening') : phase === 'thinking' ? t('Thinking') : phase === 'speaking' ? t('Talking') : t('Talk')}</span>
+            </button>
+          )}
+          <form className="assistant-type" onSubmit={submitTyped}>
+            <input className="field" value={typed} onChange={e => setTyped(e.target.value)} maxLength={500} placeholder={t('Or type a question…')} aria-label={t('Question for {name}', { name })} />
+            <button type="submit" className="btn btn-primary" disabled={!typed.trim() || phase === 'thinking'}>{t('Ask')}</button>
+          </form>
+          {canHear && (
+            <Switch checked={wakeOn} onChange={on => { setWakeOn(on); localStorage.setItem(WAKE_KEY, on ? '1' : '0') }}
+              label={t('Wake me with “{wake}” on this screen', { wake: wakeWord })}
+              hint={t('The microphone stays on while the screen is awake, and the browser’s speech service listens for my name.')} />
+          )}
+          <p className="assistant-foot">{tn(status.left, '{n} question left today', '{n} questions left today')}</p>
+        </div>
+      </div>
+    )}
+  </>
+}

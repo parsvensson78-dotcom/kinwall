@@ -43,6 +43,7 @@
   * [Activities (Paint)](using/activities.md)
 * [Add to Kinwall from your phone](using/share-to-kinwall.md)
 * [Timers](using/timers.md)
+* [Voice assistant](using/assistant.md)
 * [Photos](using/photos.md)
 * [Household Contacts Directory](using/contacts.md)
 * [Notifications](using/notifications.md)

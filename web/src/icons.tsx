@@ -232,3 +232,7 @@ export const SearchIcon = (p: P) => (
 export const PhoneIcon = (p: P) => (
   <svg {...base(p)}><path d="M13.832 16.568a1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 6.392 6.384" /></svg>
 )
+// Microphone: the voice assistant (Assistant.tsx).
+export const MicIcon = (p: P) => (
+  <svg {...base(p)}><rect x="9" y="2" width="6" height="12" rx="3" /><path d="M19 10v1a7 7 0 0 1-14 0v-1" /><path d="M12 18v4" /></svg>
+)

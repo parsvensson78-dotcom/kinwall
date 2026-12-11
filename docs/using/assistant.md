@@ -1,0 +1,42 @@
+# Voice assistant
+
+Kinwall can have a voice assistant on every screen: a microphone button bottom left. Tap it (or say the wake word on a screen that listens for it), ask a question out loud, and the answer is shown and read aloud. It's called **Bengt** unless the host names it something else.
+
+It runs on [Claude](https://www.anthropic.com/claude) from Anthropic, and it's **off until the host adds an Anthropic API key** (see [Turning it on](#turning-it-on)). The family pays Anthropic for each question; there's a daily cap so it can't run away.
+
+## What it knows
+
+Each question goes to Claude with what the wall already shows for today and tomorrow:
+
+* who's in the family, and who is home or away (including [every-other-week](away.md) schedules),
+* the calendar's events (title, time, who and where; never an event's notes),
+* chores, schoolwork and late chores, meals, birthdays, to-dos due soon,
+* the weather.
+
+It never sees health data, medications, journals, contacts or photos. Questions and answers aren't stored, and the server doesn't log them.
+
+It also answers general questions (animals, space, words, homework hints, jokes), short and in plain words, in the family's language. It's written for children: it keeps answers age-appropriate, points scary or grown-up topics to a grown-up at home, and never asks for personal details, links to anything or suggests buying things. It has a playful sense of humor and cheers kids on when they've done something.
+
+## Ticking off chores by voice
+
+"Hej Bengt, det är Signe, jag har bäddat sängen" ticks Signe's "Bädda sängen" off for today, just like a tap: a chore that needs a parent's OK waits for one, a chore with a checklist still needs its steps ticked on the screen, and a kid's own phone can only tick off that kid's chores. If it isn't sure who is speaking or which chore they mean, it asks first.
+
+## The wake word
+
+On a wall screen, open the assistant and turn on **Wake me with "Hej Bengt" on this screen**. While the screen is awake, it listens for "Hej Bengt" or "Hej Bengan", then for the question; "Hej Bengt, vad blir det för mat?" asks straight away. The setting belongs to that screen only.
+
+While the wake word is on, the microphone stays on and the browser's speech service (Google's, in Chrome and Edge) hears what's said near the screen. Leave it off where that isn't OK; the button always works.
+
+Listening needs Chrome or Edge (Windows, Android). Other browsers get a box to type the question instead. The answer is read with the device's own voice: on Windows, add Swedish under **Settings → Time & language → Speech** for a Swedish voice.
+
+## Turning it on
+
+1. Make an account at [platform.claude.com](https://platform.claude.com), add some credit under **Billing**, and set a monthly spend limit there.
+2. Create an API key under **API keys**.
+3. Give it to the server as the secret `ANTHROPIC_API_KEY` (on Cloudflare: **Workers → kinwall → Settings → Variables and secrets → Add → Secret**). The microphone button shows on every screen after a reload.
+
+[Configuration](../self-hosting/configuration.md#server-variables) lists the other settings: the model (`ASSISTANT_MODEL`), the daily cap (`ASSISTANT_DAILY_LIMIT`, 100 by default), the name and the wake words.
+
+## What it costs
+
+With the default model, Claude Sonnet 5.5, a question costs roughly one US cent (about 10 öre), a little more when it ticks off a chore. 30 questions a day is around 9 dollars a month; the daily cap of 100 keeps it under about 30 dollars. `ASSISTANT_MODEL=claude-haiku-5-5` costs about a twentieth of that and answers faster, a little less cleverly.

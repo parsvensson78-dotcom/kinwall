@@ -4640,6 +4640,55 @@ html:root[data-cast] {
 .cd-edit-more { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
 .cd-edit-more .btn { flex: none; }
 
+/* ---------- Voice assistant (Assistant.tsx) ----------
+   The microphone button sits bottom left, clear of a screen's own add button (.fab, bottom right). */
+.assistant-fab {
+  position: fixed; z-index: 60; left: 16px; bottom: calc(var(--tab-h) + var(--safe-b) + 16px);
+  display: flex; align-items: center; gap: 8px; flex: none;
+  min-width: 56px; height: 56px; padding: 0 16px; border: 0; border-radius: 28px;
+  background: var(--accent-strong); color: #fff; box-shadow: var(--shadow); font: inherit; font-weight: 700; font-size: 1.0625rem;
+}
+.assistant-fab-name { display: none; }
+@media (min-width: 700px) { .assistant-fab-name { display: inline; } }
+.app-shell-rail .assistant-fab { bottom: calc(var(--safe-b) + 16px); }
+.app-shell-rail-left .assistant-fab { left: calc(var(--rail-w) + 16px); }
+.assistant-fab:active, .assistant-orb:active { transform: scale(0.95); }
+.assistant-backdrop {
+  position: fixed; inset: 0; z-index: 150; display: flex; align-items: flex-end; justify-content: center;
+  background: color-mix(in srgb, #000 45%, transparent); padding: 12px; padding-bottom: calc(var(--safe-b) + 12px);
+}
+@media (min-width: 700px) { .assistant-backdrop { align-items: center; } }
+.assistant-panel {
+  width: min(560px, 100%); max-height: min(88dvh, 760px); overflow-y: auto; display: flex; flex-direction: column; gap: 14px;
+  background: var(--card); color: var(--text); border-radius: var(--radius); box-shadow: var(--shadow); padding: 16px 18px 18px;
+}
+.assistant-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.assistant-head h2 { margin: 0; font-size: 1.375rem; }
+.assistant-head .icon-btn { flex: none; }
+.assistant-talk { display: flex; flex-direction: column; gap: 8px; min-height: 64px; }
+.assistant-bubble { margin: 0; padding: 10px 14px; border-radius: 18px; max-width: 88%; font-size: 1.125rem; line-height: 1.4; }
+.assistant-bubble.from-you { align-self: flex-end; background: var(--accent-soft); color: var(--text); border-bottom-right-radius: 6px; }
+.assistant-bubble.from-bengt { align-self: flex-start; background: var(--bg-alt); border-bottom-left-radius: 6px; }
+.assistant-bubble.hearing { opacity: 0.7; font-style: italic; }
+.assistant-phase { margin: 0; color: var(--text-dim); text-align: center; }
+.assistant-note { margin: 0; color: var(--danger); text-align: center; font-weight: 600; }
+.assistant-orb {
+  align-self: center; flex: none; width: 116px; height: 116px; border-radius: 50%; border: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  background: var(--accent-strong); color: #fff; font: inherit; font-weight: 700; box-shadow: var(--shadow);
+}
+.assistant-orb.thinking, .assistant-orb.speaking { background: var(--accent); }
+.assistant-orb-word { font-size: 0.875rem; }
+@keyframes assistant-pulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 55%, transparent); } 100% { box-shadow: 0 0 0 26px transparent; } }
+@media (prefers-reduced-motion: no-preference) {
+  .assistant-orb.listening { animation: assistant-pulse 1.2s ease-out infinite; }
+  .assistant-orb.speaking { animation: assistant-pulse 2s ease-out infinite; }
+}
+.assistant-type { display: flex; gap: 8px; }
+.assistant-type .field { flex: 1; min-width: 0; min-height: 44px; }
+.assistant-type .btn { flex: none; }
+.assistant-foot { margin: 0; color: var(--text-dim); font-size: 0.8125rem; text-align: center; }
+
 /* ---------- Pointer and hover ----------
    Anything clickable shows a pointer; a disabled control shows not-allowed. :where() keeps this at
    zero specificity, so a component's own cursor (a grab handle, a crosshair) still wins. */
@@ -4657,7 +4706,7 @@ html:root[data-cast] {
     .setup-choice, .setup-provider-card, .get-started-item
   ):not(:disabled, :focus-visible, .active, .selected, .done, [aria-pressed="true"], [aria-current]):hover { border-color: var(--accent); }
   /* Everything else: a faint wash of the text color over its own background (darker in light, lighter in dark). */
-  :where(.leaderboard-pill, a.chores-away-line, .btn-primary, .btn-danger, .swipe-delete, .icon-btn, .fab, .today-btn, .segmented button, .tab-btn, .nav-rail-btn, .who-btn,
+  :where(.leaderboard-pill, a.chores-away-line, .btn-primary, .btn-danger, .swipe-delete, .icon-btn, .fab, .assistant-fab, .assistant-orb, .today-btn, .segmented button, .tab-btn, .nav-rail-btn, .who-btn,
     .family-row, .family-pick, .board-tile, .kids-tile, .snap-row, .shop-row, .board-empty-tap, .notif-item, .member-list-item, .cal-edit-btn,
     .schedule-item, .month-cell, .list-item-row, .lists-section-head, .add-row-btn, .trk-book-main, .trk-visit-main, .trk-memory, .lib-book,
     .activity-card, .cd-gift, .rw-person, .school-work-main, .school-work.compact, button.school-plan-day, .school-kid-toggle, .chore-card-edit, .list-card-edit, button.plugin-chore-chip, .recipe-step, .menu-pick, .order-tick, .order-row, .note, .more-row, .setup-chore-tap, .board-poll-btn, .board-slot-row, .board-slot-chip, a.board-slot-full, button.board-slot-full, .board-slot-head-link, .fw-chip, .fw-dinner, .catalog-row-main, .paint-btn, .trip-plan-link, .paint-brush-tile, .paint-stamp, .paint-size, .settings-acc-btn, button.profile-bonus-row, .toast-action, .outing-pile-head, .outing-pile-item):not(:disabled, .active):hover {

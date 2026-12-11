@@ -1,0 +1,77 @@
+// The voice assistant's logic (Assistant.tsx draws it; server/src/routes/assistant.ts answers):
+// spotting the wake word in what the microphone heard, and cutting an answer into pieces a speech
+// voice reads well. Pure, so it's tested on its own (test/assistant.test.ts).
+
+/** Lowercase words only: no punctuation, accents kept (Swedish å ä ö matter). */
+export function normalizeSpeech(text: string): string {
+  return text.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim()
+}
+
+// Speech recognition hears "hej" as "hey", "hallå" or "hi", and a name like "Bengt" as "bengts",
+// "bengtan" or "bent". So the greeting is any of these, and the name matches on its first sound.
+const GREETINGS = ['hej', 'hey', 'hejsan', 'hallå', 'hallo', 'hi', 'hello', 'he', 'ok', 'okej']
+
+/** The wake phrases ("Hej Bengt", "Hej Bengan") as name stems to listen for after a greeting. */
+export function wakeNames(wakeWords: string[]): string[] {
+  const names = new Set<string>()
+  for (const w of wakeWords) {
+    const words = normalizeSpeech(w).split(' ').filter(Boolean)
+    const name = words.find(x => !GREETINGS.includes(x)) ?? words.at(-1)
+    if (name) names.add(name)
+  }
+  return [...names]
+}
+
+/** Whether `heard` starts with (or contains) a greeting followed by one of the names, and what was
+ *  said after it: "hej bengt vad blir det för mat" -> "vad blir det för mat". null: not woken. */
+export function wakeMatch(heard: string, wakeWords: string[]): string | null {
+  const words = normalizeSpeech(heard).split(' ').filter(Boolean)
+  const names = wakeNames(wakeWords)
+  for (let i = 0; i < words.length - 1; i++) {
+    if (!GREETINGS.includes(words[i])) continue
+    const next = words[i + 1]
+    if (names.some(n => sameName(next, n))) return words.slice(i + 2).join(' ')
+  }
+  return null
+}
+
+/** "bengt" heard as "bengt", "bengts", "bengtan", "bengan", "bänkt", "bent": same first letters, close enough. */
+function sameName(heard: string, name: string): boolean {
+  if (heard === name) return true
+  const fold = (s: string) => s.replace(/ä/g, 'e').replace(/[åá]/g, 'a').replace(/[öó]/g, 'o')
+  const h = fold(heard), n = fold(name)
+  if (h.startsWith(n) || n.startsWith(h) && h.length >= 4) return true
+  return h.length >= 4 && h.slice(0, 3) === n.slice(0, 3) && editDistance(h, n) <= 2
+}
+
+function editDistance(a: string, b: string): number {
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)])
+  for (let j = 1; j <= b.length; j++) d[0][j] = j
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1))
+  }
+  return d[a.length][b.length]
+}
+
+/** An answer in pieces of at most `max` characters, split between sentences where it can. */
+export function speechChunks(text: string, max = 220): string[] {
+  const sentences = text.replace(/\s+/g, ' ').trim().match(/[^.!?]+[.!?]*\s*/g) ?? []
+  const chunks: string[] = []
+  let cur = ''
+  for (const s of sentences) {
+    if ((cur + s).length > max && cur) { chunks.push(cur.trim()); cur = '' }
+    if (s.length > max) {
+      for (let i = 0; i < s.length; i += max) chunks.push(s.slice(i, i + max).trim())
+      continue
+    }
+    cur += s
+  }
+  if (cur.trim()) chunks.push(cur.trim())
+  return chunks.filter(Boolean)
+}
+
+/** Earlier turns of this conversation that go along with the next question (the server keeps the last few). */
+export type Turn = { role: 'user' | 'assistant'; text: string }
+export function nextHistory(history: Turn[], question: string, answer: string, keep = 8): Turn[] {
+  return [...history, { role: 'user' as const, text: question }, { role: 'assistant' as const, text: answer }].slice(-keep)
+}

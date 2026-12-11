@@ -37,6 +37,7 @@ import { DialogProvider, useDialog } from './dialog.tsx'
 import { expireSigninCookie, resolveKeyLink, takeKeyLink } from './keyLink.ts'
 import NotificationBell from './Notifications.tsx'
 const InboxButton = lazy(() => import('./Inbox.tsx')) // the quick-capture inbox, parents only
+const Assistant = lazy(() => import('./Assistant.tsx')) // the voice assistant, while the server has a Claude key
 import { InstallNudge } from './Install.tsx'
 import { latestOnly } from './latest.ts'
 import { appPlatform, inNativeApp, tellAppHere, tellAppLeaveDemo, tellAppNight, tellAppSignedOut } from './native.ts'
@@ -1511,6 +1512,7 @@ function AppRoutes({ urlKey }: { urlKey: string | null }) {
         </div>
         {navMode === 'right' && <Nav tab={navTab} mode={navMode} items={nav} toApprove={toApprove} rewardRequests={rewardRequests} />}
         <BirthdayWelcome />
+        <Suspense fallback={null}><Assistant /></Suspense>
         <SaveIndicator />
         {toastMsg && (toastMsg.action
           ? <div className="toast toast-with-action" onPointerEnter={() => setHeldToast(toastMsg)} onPointerLeave={() => setHeldToast(null)} onFocus={() => setHeldToast(toastMsg)} onBlur={() => setHeldToast(null)}>
