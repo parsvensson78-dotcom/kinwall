@@ -43,7 +43,7 @@ test('kid columns: no kid home only when there are kids and every one is away', 
   assert.equal(noKidHome(kidColumns([m('Alex', { grownUp: true })], [], [], '2026-12-10')), false, 'no kids at all is not "no kid home"')
 })
 
-test('kid columns: a "just one of them" chore shows for each kid who can do it, ticked for all once done', () => {
+test('kid columns: a "just one of them" chore shows for each kid who can do it, and only for the one who did it once done', () => {
   const walk = c('walk', null, { eligibleMemberIds: ['Maya', 'Leo'] })
   const anyone = c('anyone', null)
   const cols = kidColumns([m('Maya'), m('Leo'), m('Sam')], [walk, anyone], [], '2026-12-11')
@@ -53,6 +53,13 @@ test('kid columns: a "just one of them" chore shows for each kid who can do it, 
   assert.equal(cols[1].chores[0].memberId, 'Leo')
   assert.deepEqual(cols[0].chores[0].shared, ['Leo'])
   assert.equal(tapAction(cols[1].chores[0]), 'complete')
-  const done = kidColumns([m('Maya'), m('Leo')], [{ ...walk, completed: true }], [], '2026-12-11')
-  assert.deepEqual(done.map(k => [k.done, k.total]), [[1, 1], [1, 1]])
+  // Maya walked him: ticked on her card, gone from Leo's (it's nothing left for him to do).
+  const done = kidColumns([m('Maya'), m('Leo')], [{ ...walk, completed: true, completedBy: 'Maya' }], [], '2026-12-11')
+  assert.deepEqual(done.map(k => [k.chores.map(x => x.id), k.done, k.total]), [[['walk'], 1, 1], [[], 0, 0]])
+  // Waiting for a parent's OK counts as done, the same way.
+  const waiting = kidColumns([m('Maya'), m('Leo')], [{ ...walk, pending: true, completedBy: 'Leo' }], [], '2026-12-11')
+  assert.deepEqual(waiting.map(k => k.chores.length), [0, 1])
+  // Ticked by a grown-up for no one in particular: done, so off every kid's card.
+  const byNobody = kidColumns([m('Maya'), m('Leo')], [{ ...walk, completed: true, completedBy: null }], [], '2026-12-11')
+  assert.deepEqual(byNobody.map(k => k.chores.length), [0, 0])
 })

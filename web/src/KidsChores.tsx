@@ -60,10 +60,10 @@ export function KidColumn({ col, points, today, tap, wall }: { col: KidColumnDat
               const ticked = c.completed || !!c.pending
               const state = c.pending ? t("waiting for a parent's OK") : c.completed ? t('done') : c.checklist ? t('{done} of {total}', { done: c.checklist.done, total: c.checklist.total }) : ''
               // The row's second line on the wall: what it earns, or that it's done.
-              // A "just one of them" chore: who can do it while it's open, who did it once it's done.
-              const by = c.shared && c.completedBy && c.completedBy !== m.id ? c.completedBy : null
+              // A "just one of them" chore: who can do it while it's open (once done, only the kid who
+              // did it still has it).
               const who = c.shared ? `🤝 ${new Intl.ListFormat(intlLocale(), { type: 'disjunction' }).format([m.id, ...c.shared].map(nameOf))}` : ''
-              const sub = c.pending ? `⏳ ${t("waiting for a parent's OK")}` : c.completed ? (by ? t('Done by {name}', { name: nameOf(by) }) : t('Done!'))
+              const sub = c.pending ? `⏳ ${t("waiting for a parent's OK")}` : c.completed ? t('Done!')
                 : c.checklist ? state : who || (points && c.points ? tn(c.points, '+{n} point', '+{n} points') : '')
               return (
                 <li key={c.id}>
