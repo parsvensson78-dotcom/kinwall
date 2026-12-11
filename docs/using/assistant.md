@@ -87,6 +87,12 @@ While the wake word is on, the microphone stays on and the browser's speech serv
 
 Listening needs Chrome or Edge (Windows, Android). Other browsers get a box to type the question instead.
 
+## Stopping it mid-answer
+
+Tap the panda while it talks: it stops at once, the rest of the answer too, and listens for your next question.
+
+On a screen where **Stop me by saying “stop” or “Bengt”** is on (in the assistant's panel, per screen, off to begin with), you can also just say "stopp", "tyst", "vänta" or its name while it talks. It listens only for those words while it talks, and ignores its own voice coming back through the microphone. This works best on a screen with good speakers and microphone, like a tablet on the wall; on a phone on speaker it can now and then stop itself.
+
 ## Its voice
 
 The answer is read with one of the device's own voices. Under **Voice** in the assistant's window, pick one (a man's voice and the natural-sounding ones are listed first) and set **Voice pitch** to Light, Normal or Deep (the default: Bengt is a grown man). Each screen keeps its own choice.

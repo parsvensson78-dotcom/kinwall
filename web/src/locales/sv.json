@@ -6963,5 +6963,7 @@
   "ZIP code": "Postnummer",
   "Zoom": "Zooma",
   "Zoom in": "Zooma in",
-  "Zoom out": "Zooma ut"
+  "Zoom out": "Zooma ut",
+  "Stop me by saying “stop” or “{name}”": "Avbryt mig genom att säga ”stopp” eller ”{name}”",
+  "While I talk, I listen for that. Best on a screen with good speakers and microphone; on a phone on speaker I might stop myself.": "Medan jag pratar lyssnar jag efter det. Fungerar bäst på en skärm med bra högtalare och mikrofon. På en telefon med högtalaren på kan jag råka avbryta mig själv."
 }

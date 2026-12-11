@@ -14,7 +14,7 @@ import { Segmented, Switch } from './a11y.tsx'
 import { Choose } from './PickField.tsx'
 import { speak, stopSpeaking } from './pluginSpeech.ts'
 import { FRAME_WAKE_EVENT } from './PhotoFrame.tsx'
-import { PITCHES, nextHistory, pickVoice, speechChunks, voicesFor, wakeMatch, type Pitch, type Turn, type VoiceInfo } from './assistant.ts'
+import { PITCHES, nextHistory, pickVoice, speechChunks, voicesFor, wakeMatch, interruptedBy, type Pitch, type Turn, type VoiceInfo } from './assistant.ts'
 
 // The browser's speech recognition (Chrome and Edge, on Windows and Android). Not in TypeScript's DOM types.
 type Recognition = {
@@ -33,6 +33,7 @@ const SPEECH_LANG: Record<string, string> = { sv: 'sv-SE', en: 'en-US', de: 'de-
 const speechLang = () => SPEECH_LANG[lang()] ?? 'en-US'
 
 const WAKE_KEY = 'kinwall.assistantWake' // this device listens for the wake word: '1'
+const BARGE_KEY = 'kinwall.assistantBargeIn' // on this device, saying "stopp" or the name stops an answer: '1'
 const VOICE_KEY = 'kinwall.assistantVoice' // this device's voice for it: { name, pitch }
 type VoicePick = { name: string | null; pitch: Pitch }
 function savedVoice(): VoicePick {
@@ -69,6 +70,7 @@ export default function Assistant() {
   const [showLog, setShowLog] = useState(false)
   const [typed, setTyped] = useState('')
   const [wakeOn, setWakeOn] = useState(() => localStorage.getItem(WAKE_KEY) === '1')
+  const [bargeOn, setBargeOn] = useState(() => localStorage.getItem(BARGE_KEY) === '1')
   const [lastUse, setLastUse] = useState(0)
   const [voicePick, setVoicePick] = useState<VoicePick>(savedVoice)
   const voices = useVoices()
@@ -86,6 +88,8 @@ export default function Assistant() {
   const wakeRec = useRef<Recognition | null>(null)
   const turnsRef = useRef<Turn[]>([])
   const openRef = useRef(false)
+  const talkRun = useRef(0) // bumped to stop an answer being read aloud, its later sentences too
+  const saying = useRef('') // the answer being read aloud, so its echo in the microphone isn't taken as someone talking
   const canHear = typeof window !== 'undefined' && !!Recognizer()
 
   useEffect(() => { api.getAssistant().then(setStatus).catch(() => setStatus(null)) }, [])
@@ -113,12 +117,14 @@ export default function Assistant() {
       api.getAssistant().then(setStatus).catch(() => {})
       if (!openRef.current) return
       setTurns(ts => nextHistory(ts.slice(0, -1), q, res.answer, 12))
+      const run = ++talkRun.current
+      saying.current = res.answer
       setPhase('speaking')
       for (const chunk of speechChunks(res.answer)) {
-        if (!openRef.current) break
+        if (!openRef.current || run !== talkRun.current) break
         await speak(chunk, 1, speechLang(), voiceRef.current)
       }
-      if (!openRef.current) return
+      if (!openRef.current || run !== talkRun.current) return // stopped: whatever stopped it carries on
       setLastUse(Date.now())
       listenRef.current(true) // a follow-up ("and tomorrow?") without tapping again
     } catch (e) {
@@ -132,6 +138,7 @@ export default function Assistant() {
   const listen = useCallback((followUp = false) => {
     const Ctor = Recognizer()
     stopListening()
+    talkRun.current++
     stopSpeaking()
     if (!Ctor) { setPhase('ready'); return }
     const r = new Ctor()
@@ -180,6 +187,7 @@ export default function Assistant() {
     openRef.current = false
     setOpen(false)
     stopListening()
+    talkRun.current++
     stopSpeaking()
     setPhase('ready')
     setHeard('')
@@ -200,6 +208,43 @@ export default function Assistant() {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [open, close])
+
+  // Talking over an answer: on a screen that allows it, the microphone listens for "stopp" or the
+  // name while the answer is read aloud, and then listens for the next question.
+  useEffect(() => {
+    const Ctor = Recognizer()
+    if (!open || phase !== 'speaking' || !bargeOn || !Ctor || !status) return
+    let stopped = false
+    let r: Recognition | null = null
+    const begin = () => {
+      if (stopped) return
+      const next = new Ctor()
+      next.lang = speechLang()
+      next.continuous = true
+      next.interimResults = true
+      next.maxAlternatives = 1
+      next.onresult = (e) => {
+        for (let i = e.resultIndex; i < e.results.length; i++) {
+          if (!interruptedBy(e.results[i][0].transcript, saying.current, status.wakeWords)) continue
+          stopped = true
+          next.onend = null
+          try { next.abort() } catch { /* already stopped */ }
+          talkRun.current++
+          stopSpeaking()
+          setTimeout(() => { if (openRef.current) listenRef.current(true) }, 150) // the microphone needs a moment to be free
+          return
+        }
+      }
+      next.onend = () => { if (!stopped) setTimeout(begin, 300) }
+      r = next
+      try { next.start() } catch { /* the microphone is busy: no talking over this answer */ }
+    }
+    begin()
+    return () => {
+      stopped = true
+      if (r) { r.onend = null; r.onresult = null; try { r.abort() } catch { /* already stopped */ } }
+    }
+  }, [open, phase, bargeOn, status])
 
   // The wake word: while this screen listens for it and nothing else is using the microphone.
   useEffect(() => {
@@ -301,6 +346,11 @@ export default function Assistant() {
             <Switch checked={wakeOn} onChange={on => { setWakeOn(on); localStorage.setItem(WAKE_KEY, on ? '1' : '0') }}
               label={t('Wake me with “{wake}” on this screen', { wake: wakeWord })}
               hint={t('The microphone stays on while the screen is awake, and the browser’s speech service listens for my name.')} />
+          )}
+          {canHear && (
+            <Switch checked={bargeOn} onChange={on => { setBargeOn(on); localStorage.setItem(BARGE_KEY, on ? '1' : '0') }}
+              label={t('Stop me by saying “stop” or “{name}”', { name })}
+              hint={t('While I talk, I listen for that. Best on a screen with good speakers and microphone; on a phone on speaker I might stop myself.')} />
           )}
           <div className="assistant-voice">
             {voices.length > 0 && (

@@ -98,3 +98,21 @@ export function pickVoice(voices: VoiceInfo[], lang: string, saved?: string | nu
 /** How deep the voice is: Bengt is a grown-up man, so "deep" is the default. */
 export const PITCHES = { light: 1.2, normal: 1, deep: 0.75 } as const
 export type Pitch = keyof typeof PITCHES
+
+// Words that stop the assistant mid-answer, in the languages Kinwall speaks. Not shown to anyone:
+// they're matched against what the microphone hears.
+const STOP_WORDS = new Set([
+  'stopp', 'stop', 'stoppa', 'tyst', 'vänta', 'sluta', 'avbryt', 'tack', 'okej',
+  'wait', 'quiet', 'enough', 'cancel', 'halt', 'warte', 'arrête', 'attends', 'para', 'espera', 'basta',
+])
+
+/** Whether what the microphone `heard` while the assistant was saying `saying` is someone talking
+ *  over it: a stop word or its name, that isn't just its own voice coming back through the
+ *  microphone (a word it is saying itself doesn't count). */
+export function interruptedBy(heard: string, saying: string, wakeWords: string[]): boolean {
+  const words = normalizeSpeech(heard).split(' ').filter(Boolean)
+  if (!words.length) return false
+  const own = new Set(normalizeSpeech(saying).split(' ').filter(Boolean))
+  const names = wakeNames(wakeWords)
+  return words.some(w => !own.has(w) && (STOP_WORDS.has(w) || names.some(n => sameName(w, n))))
+}

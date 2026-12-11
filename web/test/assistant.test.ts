@@ -1,7 +1,7 @@
 // The voice assistant's wake word and speech pieces (src/assistant.ts).
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { nextHistory, speechChunks, wakeMatch, wakeNames } from '../src/assistant.ts'
+import { nextHistory, speechChunks, wakeMatch, wakeNames, interruptedBy } from '../src/assistant.ts'
 
 const WAKE = ['Hej Bengt', 'Hej Bengan']
 
@@ -53,4 +53,25 @@ test('voices: a Swedish man first, natural voices before robotic ones, a saved p
   assert.equal(pickVoice(voices, 'sv-SE', 'Google svenska'), 'Google svenska')
   assert.equal(pickVoice(voices, 'sv-SE', 'Gone voice'), 'Microsoft Mattias Online (Natural) - Swedish (Sweden)')
   assert.equal(pickVoice([], 'sv-SE'), null)
+})
+
+const SAID = 'Idag ska Maya till simningen klockan fyra, och sedan blir det tacos till middag.'
+
+test('interruptedBy: hears a stop word, or its name, said over it', () => {
+  assert.equal(interruptedBy('stopp', SAID, ['Hej Bengt']), true)
+  assert.equal(interruptedBy('Bengt vänta', SAID, ['Hej Bengt']), true)
+  assert.equal(interruptedBy('tyst', SAID, ['Hej Bengt']), true)
+  assert.equal(interruptedBy('stop', 'Today Maya has swimming.', ['Hey Bengt']), true)
+})
+
+test('interruptedBy: ignores its own voice coming back through the microphone', () => {
+  assert.equal(interruptedBy('simningen klockan fyra', SAID, ['Hej Bengt']), false)
+  assert.equal(interruptedBy('och sedan blir det tacos', SAID, ['Hej Bengt']), false)
+  assert.equal(interruptedBy('', SAID, ['Hej Bengt']), false)
+})
+
+test('interruptedBy: ignores a stop word it is saying itself', () => {
+  const own = 'Det är dags att sluta spela nu och vänta på maten.'
+  assert.equal(interruptedBy('sluta spela nu och vänta', own, ['Hej Bengt']), false)
+  assert.equal(interruptedBy('Bengt sluta', 'Bengt tycker att du är bäst.', ['Hej Bengt']), true, 'a short shout still counts')
 })
