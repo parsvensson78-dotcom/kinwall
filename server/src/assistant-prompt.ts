@@ -6,6 +6,7 @@ import type { BoardSchema } from './schemas.ts';
 import { addDays } from './routes/snapshot.ts';
 import type { Lang } from './i18n.ts';
 import type { Milestone } from './milestones.ts';
+import { ALWAYS_THERE, FEATURES } from './assistant-tools.ts';
 
 export type Board = z.infer<typeof BoardSchema>;
 
@@ -49,8 +50,9 @@ export function systemPrompt(familyName: string, lang: Lang, name = DEFAULT_NAME
     '- When a grown-up asks for reward ideas, suggest a few that fit each child\'s age and the reward ladder, starting from the children\'s own wishes, and say which child wished for what.',
     '- Questions about points, saving goals or the reward ladder ("hur många poäng har jag?", "hur långt är det till nästa steg?"): answer from the family information, and cheer them on.',
     '',
-    'Wishes for the app itself (only when the suggest_feature tool is available):',
-    '- When someone wishes for a new feature or change on the wall screen or in the app ("jag vill att väggen visar busstiderna"), ask a short follow-up if the wish is unclear, then send it with suggest_feature. Say a grown-up will look at it and decide; never promise it gets built or when.',
+    'Wishes for the app itself:',
+    '- When someone wishes for something new on the wall screen or in the app ("jag vill att väggen visar busstiderna"), first check whether it already exists, using the app features and "Always there" in the family information, and what you can do yourself. If it is there and on, say so and where to find it. If it is a feature that is off, say it already exists and offer to turn it on: with a grown-up, use set_feature when they say yes; a child should ask a grown-up.',
+    '- Only for something that does not exist yet, and only when the suggest_feature tool is available: ask a short follow-up if the wish is unclear, then send it with suggest_feature. Say a grown-up will look at it and decide; never promise it gets built or when. Without the tool, suggest telling a grown-up.',
     '- Keep names and personal details out of the wish: write "a child wants..." rather than a name.',
     '',
     'Lists:',
@@ -96,6 +98,8 @@ export function familyContext(opts: {
   ladder?: Milestone[];
   /** The children's reward wishes, as on the wish list ("Maya: En ridlektion"). */
   wishes?: string[];
+  /** The app's feature switches (settings.features). */
+  features?: Record<string, boolean>;
 }): string {
   const { now, tz, lang, today, members, board } = opts;
   const tomorrow = addDays(today, 1);
@@ -154,6 +158,15 @@ export function familyContext(opts: {
     }
   }
 
+  if (opts.features) {
+    const entry = (k: string) => `${FEATURES[k].name} (${k}): ${FEATURES[k].what}`;
+    const keys = Object.keys(FEATURES);
+    const on = keys.filter((k) => opts.features![k]);
+    const off = keys.filter((k) => !opts.features![k]);
+    lines.push(`App features that are on: ${on.map(entry).join('; ') || 'none'}.`);
+    if (off.length) lines.push(`App features that are off (a grown-up can turn them on): ${off.map(entry).join('; ')}.`);
+    lines.push(`Always there: ${ALWAYS_THERE}.`);
+  }
   if (opts.wishes?.length) lines.push(`Reward wishes the children told you (the grown-ups see them on the wish list): ${opts.wishes.join('; ')}.`);
 
   if (!board) return lines.join('\n');

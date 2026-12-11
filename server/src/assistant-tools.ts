@@ -360,3 +360,63 @@ export async function suggestFeature(token: string, repo: string, input: unknown
     return 'Not sent: the development to-do list could not be reached. Tell them to tell a grown-up instead.';
   }
 }
+
+/** The app's feature switches (Settings → Features), in plain words for Claude. */
+export const FEATURES: Record<string, { name: string; what: string }> = {
+  chores: { name: 'Chores and points', what: 'chores with points, rewards, the reward ladder, the sticker book, the leaderboard' },
+  lists: { name: 'Lists', what: 'grocery, shopping, to-do and packing lists' },
+  meals: { name: 'Meals', what: 'the meal plan, recipes, dinner on the board' },
+  photos: { name: 'Photos', what: "family pictures, the board's picture card and the picture frame" },
+  contacts: { name: 'Contacts', what: "the family's address book" },
+  paint: { name: 'Paint', what: 'drawing on the screen' },
+  notes: { name: 'Notes', what: 'comments on events and list items' },
+  messages: { name: 'Family messages', what: "sending a message that pops up on the family's phones and screens" },
+  trackersReading: { name: 'Reading', what: 'books being read and library books due back' },
+  trackersMemories: { name: 'Memories', what: 'saving family memories and milestones' },
+  trackersHealth: { name: 'Health', what: 'checkups, vaccines, measurements and medications (kept encrypted)' },
+  newscast: { name: 'Newscast', what: "a short spoken summary of the family's day" },
+  announcements: { name: 'Announcements', what: 'scheduled family messages shown on the board' },
+  inbox: { name: 'Inbox', what: 'quick notes for grown-ups to sort later' },
+  polls: { name: 'Polls', what: 'family votes ("pizza or tacos on Friday?")' },
+  outings: { name: 'Outings', what: 'ideas and events for trips and activities nearby' },
+  trips: { name: 'Trips', what: 'travel plans and packing' },
+  upkeep: { name: 'Home upkeep', what: 'reminders for house and car maintenance' },
+  school: { name: 'School', what: 'timetable, homework and tests' },
+  checkIns: { name: 'Check-ins', what: 'how-are-you check-ins, daily goals, the energy battery, journals and insights' },
+};
+
+/** What is always there, whatever the switches: so a wish for one of these gets an answer, not an issue. */
+export const ALWAYS_THERE =
+  'the family calendar (with Google Calendar sync, events, birthdays, countdowns), the weather, timers, the Night screen, the picture frame, every-other-week schedules and away days, board layouts (including the Family screen), notifications, and this voice assistant';
+
+export const SET_FEATURE: Anthropic.Beta.BetaTool = {
+  name: 'set_feature',
+  description:
+    "Turn one of the app's features on or off (the keys in parentheses in the family information). Only when a grown-up asks for it or agrees to it. It only works on a grown-up's own phone; on the wall screen it says so.",
+  input_schema: {
+    type: 'object',
+    properties: {
+      feature: { type: 'string', description: 'The feature key, e.g. polls.' },
+      on: { type: 'boolean' },
+    },
+    required: ['feature', 'on'],
+    additionalProperties: false,
+  },
+  strict: true,
+};
+
+/** Turns a feature switch on or off, leaving the rest as they are; the answer Claude reads. */
+export async function setFeature(call: ApiCall, input: unknown): Promise<string> {
+  const i = (input ?? {}) as { feature?: unknown; on?: unknown };
+  const key = typeof i.feature === 'string' ? i.feature.trim() : '';
+  const f = FEATURES[key];
+  if (!f) return `Error: there is no feature called "${key}". The features are: ${Object.keys(FEATURES).join(', ')}.`;
+  const on = i.on !== false;
+  const current = await call('GET', '/api/settings');
+  if (current.status !== 200) return 'Not changed: the settings could not be read.';
+  if (current.json.features?.[key] === on) return `${f.name} is already ${on ? 'on' : 'off'}.`;
+  const res = await call('PATCH', '/api/settings', { features: { ...current.json.features, [key]: on } });
+  if (res.status === 200) return `${f.name} is now ${on ? 'on' : 'off'}${on ? `: ${f.what}. It shows in the menu after the app reloads` : ''}.`;
+  if (res.status === 403) return `Not changed: only a grown-up's own phone can turn features on or off. They can say it to you there, or use Settings → Features.`;
+  return 'Not changed: something went wrong.';
+}

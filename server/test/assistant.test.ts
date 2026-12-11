@@ -89,7 +89,7 @@ test("asks Claude with the family's day and answers in plain speakable text", as
   assert.match(body.system, /Always answer in Swedish/);
   assert.match(body.system, /Our Family/);
   assert.match(body.system, /Your name is Bengt/);
-  assert.deepEqual(body.tools.map((x: any) => x.name), ['complete_chore', 'add_event', 'add_to_list', 'report_grade', 'wish_reward']);
+  assert.deepEqual(body.tools.map((x: any) => x.name), ['complete_chore', 'add_event', 'add_to_list', 'report_grade', 'wish_reward', 'set_feature']);
   // History starts with a question, then the new question carries the family's day.
   assert.deepEqual(body.messages.map((m: any) => m.role), ['user', 'assistant', 'user']);
   const last = body.messages.at(-1).content as string;
@@ -203,7 +203,7 @@ test('without Sonos connected, Bengt gets no music tool', async (t) => {
   t.after(() => { mock.restoreAll(); mock.timers.reset(); });
   const { req, sent } = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake' });
   await req('/api/assistant', 'POST', { question: 'Spela musik' });
-  assert.deepEqual(sent[0].body.tools.map((x: any) => x.name), ['complete_chore', 'add_event', 'add_to_list', 'report_grade', 'wish_reward']);
+  assert.deepEqual(sent[0].body.tools.map((x: any) => x.name), ['complete_chore', 'add_event', 'add_to_list', 'report_grade', 'wish_reward', 'set_feature']);
 });
 
 test('"Lägg in tandläkaren på tisdag klockan tre": Bengt puts it on the family calendar at 15:00 Stockholm time', async (t) => {
@@ -354,4 +354,29 @@ test('without a GitHub token, Bengt gets no feature-wish tool', async (t) => {
   const { req, sent } = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake', ASSISTANT_IDEAS_REPO: 'example/kinwall' });
   await req('/api/assistant', 'POST', { question: 'Hej' });
   assert.ok(!sent[0].body.tools.some((x: any) => x.name === 'suggest_feature'));
+});
+
+test("Bengt knows the app's features, and turns an off one on for a grown-up instead of wishing for it", async (t) => {
+  t.after(() => { mock.restoreAll(); mock.timers.reset(); });
+  let input: Record<string, unknown> = {};
+  const { req, sent } = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake' }, (s) =>
+    s.body.messages.at(-1).content[0]?.type === 'tool_result'
+      ? claude(String(s.body.messages.at(-1).content[0].content))
+      : Response.json({ id: 'msg_1', type: 'message', role: 'assistant', model: 'claude-sonnet-5-5', stop_reason: 'tool_use', stop_sequence: null, usage: { input_tokens: 10, output_tokens: 5 },
+          content: [{ type: 'tool_use', id: 'toolu_1', name: 'set_feature', input }] }));
+  const before = (await req('/api/settings')).json.features;
+  assert.equal((await req('/api/settings', 'PATCH', { features: { ...before, polls: false } })).status, 200);
+  input = { feature: 'polls', on: true };
+  const r = await req('/api/assistant', 'POST', { question: 'Kan vi rösta om saker i familjen?' });
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  assert.match(r.json.answer, /Polls is now on/);
+  const context = sent[0].body.messages.at(-1).content as string;
+  assert.match(context, /App features that are on: [^\n]*Chores and points/);
+  assert.match(context, /App features that are off[^\n]*Polls \(polls\)/);
+  assert.match(sent[0].body.system, /already exists/);
+  const after = (await req('/api/settings')).json.features;
+  assert.equal(after.polls, true);
+  assert.deepEqual({ ...after, polls: false }, { ...before, polls: false }, 'nothing else changed');
+  input = { feature: 'rocket', on: true };
+  assert.match((await req('/api/assistant', 'POST', { question: 'Raketer' })).json.answer, /no feature called/i);
 });

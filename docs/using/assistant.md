@@ -40,6 +40,8 @@ Kids can tell it what they'd like to earn: "Hej Bengt, det är Signe, jag önska
 
 ## Wishes for the app
 
+It knows which features the app has and which are switched on (**Settings → Features**). Ask for something that already exists and it says where to find it; if it's switched off, it offers to turn it on, which works when a grown-up asks on their own phone ("Bengt, slå på omröstningar"); a kid is told to ask a grown-up.
+
 With a GitHub repository set up (`GITHUB_ISSUES_TOKEN` and `ASSISTANT_IDEAS_REPO`, see [configuration](../self-hosting/configuration.md)), anyone can wish for a change to the app itself: "Hej Bengt, jag vill att väggen visar busstiderna". It asks a follow-up if the wish is unclear, then opens an issue there with a short title, the details and the label **bengt-önskemål**, signed only "a child" or "a grown-up": no names or personal details, since the repository may be public. It never promises anything: nothing is built until a grown-up decides. The whole family can send five wishes a day. It can't tell voices apart, so every wish is just a suggestion.
 
 ## Adding to a list
