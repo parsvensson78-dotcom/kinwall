@@ -7015,5 +7015,7 @@
   "Find speakers on the home network": "Hitta högtalare i hemmanätverket",
   "Pick one, then call me to hear it. It’s saved on this screen.": "Välj en röst och ring mig sedan för att höra den. Valet sparas på den här skärmen.",
   "{voice}, a man’s voice": "{voice}, mansröst",
-  "{voice}, a woman’s voice": "{voice}, kvinnoröst"
+  "{voice}, a woman’s voice": "{voice}, kvinnoröst",
+  "Swedish voice (GPT-Live)": "Svensk röst (GPT-Live)",
+  "OpenAI’s newer voice, made for {name} as a Swedish grandpa. Off: the older voices below.": "OpenAI:s nyare röst, gjord för {name} som en svensk farfar. Av: de äldre rösterna nedan."
 }

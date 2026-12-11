@@ -12,7 +12,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { createRoute, z } from '@hono/zod-openapi';
 import { createRouter } from '../router.ts';
 import { hostTimezone, type Env } from '../env.ts';
-import { checkRate, refundRate } from '../ratelimit.ts';
+import { addRate, checkRate, refundRate } from '../ratelimit.ts';
 import { ErrorSchema } from '../schemas.ts';
 import { readSettings } from './settings.ts';
 import { todayInTz } from './members.ts';
@@ -24,6 +24,7 @@ import { sonosState } from '../sonos.ts';
 import { hueState } from '../hue.ts';
 import { LIGHTS, runLights } from '../assistant-hue.ts';
 import { SPOTIFY, runSpotify, type HomePlay } from '../assistant-spotify.ts';
+import { LIVE_GREETING, liveSession, liveVoice, liveVoicePrompt } from '../assistant-live.ts';
 import { spotifyState } from '../spotify.ts';
 import { loadAway } from '../away.ts';
 import type { Milestone } from '../milestones.ts';
@@ -71,6 +72,8 @@ export const VoiceCallSchema = z
     sdp: z.string().min(1).max(20_000).openapi({ description: "The browser's WebRTC offer." }),
     hearing: z.enum(['near', 'normal', 'room']).default('near').openapi({ description: "How far away the assistant listens on this screen: near (only someone right at the screen; the default, so a TV or people across the room don't start or stop it), normal, or room." }),
     voice: z.enum(REALTIME_VOICES).optional().openapi({ description: "The voice this screen picked for the call (one of OpenAI's realtime voices). Empty: the server's default." }),
+    engine: z.enum(['realtime', 'live']).default('realtime').openapi({ description: "realtime: OpenAI's realtime voice. live: GPT-Live, which speaks in a voice made from a description of the assistant (made once and kept); if it can't start, the call uses realtime." }),
+    first: z.string().trim().max(500).optional().openapi({ description: 'What was said after the wake word, as the first question (GPT-Live; the realtime call gets it from the browser).' }),
     as: z.enum(['call', 'main']).default('call').openapi({ description: "call: the second helper the family calls (ASSISTANT_VOICE_NAME, voice ASSISTANT_VOICE). main: talking mode is the family's only assistant, with the usual name and wake word (ASSISTANT_NAME) and the usual voice (ASSISTANT_SPEECH_VOICE)." }),
   })
   .openapi('AssistantVoiceCall');
@@ -78,8 +81,12 @@ export const VoiceAnswerSchema = z
   .object({
     sdp: z.string().openapi({ description: "OpenAI's WebRTC answer: the browser connects its microphone and speaker to it." }),
     maxSeconds: z.number().int().openapi({ description: 'The browser hangs up after this long.' }),
+    engine: z.enum(['realtime', 'live']).openapi({ description: 'Which voice model answered: the browser reads its events accordingly.' }),
   })
   .openapi('AssistantVoiceAnswer');
+export const VoiceEndSchema = z
+  .object({ seconds: z.number().min(0).max(3600).openapi({ description: 'How long the call lasted.' }) })
+  .openapi('AssistantVoiceEnd');
 export const VoiceToolSchema = z
   .object({ name: z.string().min(1).max(64), input: z.record(z.string(), z.unknown()).default({}) })
   .openapi('AssistantVoiceTool');
@@ -467,10 +474,10 @@ export function createAssistantRoutes(call: AppCaller) {
       const now = new Date();
       const settings = await readSettings(db);
       const today = todayInTz(settings.timezone ?? hostTimezone(), now);
-      const calls = Math.max(1, Math.floor((voiceMinutes(env) * 60) / CALL_SECONDS));
-      if (!(await checkRate(db, `assistant-voice:${today}`, calls, 24 * 60 * 60 * 1000))) return c.json({ error: t("That's all the talking for today. Try again tomorrow!") }, 429);
+      // Counted in minutes: one when a call starts, the rest when the browser says how long it lasted.
+      if (!(await checkRate(db, `assistant-voice:${today}`, voiceMinutes(env), 24 * 60 * 60 * 1000))) return c.json({ error: t("That's all the talking for today. Try again tomorrow!") }, 429);
       if (!(await checkRate(db, `assistant-day:${today}`, dailyLimit(env), 24 * 60 * 60 * 1000))) return c.json({ error: t("That's all the questions for today. Try again tomorrow!") }, 429);
-      const { sdp, hearing, as, voice } = c.req.valid('json');
+      const { sdp, hearing, as, voice, engine, first } = c.req.valid('json');
       const alone = as === 'main';
       const callName = alone ? assistantName(env) : voiceName(env);
       const refund = () => Promise.all([refundRate(db, `assistant-voice:${today}`), refundRate(db, `assistant-day:${today}`)]).catch(() => {});
@@ -493,6 +500,36 @@ export function createAssistantRoutes(call: AppCaller) {
           output: { voice: voice ?? (alone ? env.ASSISTANT_SPEECH_VOICE || DEFAULT_SPEECH_VOICE : env.ASSISTANT_VOICE || 'marin') },
         },
       };
+      if (engine === 'live') {
+        // GPT-Live in the family's own voice; when it can't start, the realtime call below takes over.
+        try {
+          const voiceId = await liveVoice(env, lang, callName);
+          const live = liveSession({
+            env,
+            instructions: session.instructions,
+            backend: systemPrompt(settings.familyName || 'Kinwall', lang, callName, env.ASSISTANT_ABOUT_FAMILY ?? '') + '\n\nYou do the tasks the voice assistant hands you, with your tools, and reply in one short sentence saying what happened.\n\n<family_information>\n' + turn.context + '\n</family_information>',
+            tools: turn.tools,
+            voice: voiceId,
+            voicePrompt: liveVoicePrompt(lang, callName),
+            first,
+            greeting: LIVE_GREETING,
+          });
+          const res = await fetch('https://api.openai.com/v1/live/sessions', {
+            method: 'POST',
+            headers: { Authorization: 'Bearer ' + env.OPENAI_API_KEY, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ session: live, transport: { type: 'webrtc', sdp } }),
+            signal: AbortSignal.timeout(20_000),
+          });
+          if (res.ok) {
+            const answer = (await res.json()) as { transport?: { sdp?: string } };
+            if (answer.transport?.sdp) return c.json({ sdp: answer.transport.sdp, maxSeconds: CALL_SECONDS, engine: 'live' as const }, 200);
+          }
+          const reason = await res.json().then((j: any) => String(j?.error?.message ?? '').slice(0, 300)).catch(() => '');
+          console.error('assistant live: OpenAI answered ' + res.status + (reason ? ': ' + reason : '') + '; using realtime');
+        } catch (err) {
+          console.error('assistant live: ' + String(err).slice(0, 200) + '; using realtime');
+        }
+      }
       // A newer model the account can't use yet: try the plain realtime mini once.
       const models = [...new Set([session.model, FALLBACK_VOICE_MODEL])];
       try {
@@ -502,7 +539,7 @@ export function createAssistantRoutes(call: AppCaller) {
           form.set('sdp', sdp); // plain fields: as a Blob it arrives as a file, and OpenAI says "sdp" is missing
           form.set('session', JSON.stringify({ ...session, model }));
           res = await fetch('https://api.openai.com/v1/realtime/calls', { method: 'POST', headers: { Authorization: 'Bearer ' + env.OPENAI_API_KEY, Accept: 'application/sdp' }, body: form, signal: AbortSignal.timeout(20_000) });
-          if (res.ok) return c.json({ sdp: await res.text(), maxSeconds: CALL_SECONDS }, 200);
+          if (res.ok) return c.json({ sdp: await res.text(), maxSeconds: CALL_SECONDS, engine: 'realtime' as const }, 200);
           if (![400, 403, 404].includes(res.status)) break;
         }
         // The call never started: it doesn't count against today's talking or questions.
@@ -548,6 +585,26 @@ export function createAssistantRoutes(call: AppCaller) {
       await turn.flushLog();
       const home = turn.home();
       return c.json({ output, ticked: turn.ticked, ...(home ? { home } : {}) }, 200);
+    },
+  );
+  routes.openapi(
+    createRoute({
+      method: 'post',
+      path: '/api/assistant/voice/end',
+      tags: ['Assistant'],
+      summary: "Say how long a talking-mode call lasted, so the day's talking minutes count the time actually used (a call counts one minute when it starts).",
+      security: [{ Bearer: [] }],
+      request: { body: { content: { 'application/json': { schema: VoiceEndSchema } }, required: true } },
+      responses: { 200: { description: 'ok', content: { 'application/json': { schema: z.object({ ok: z.boolean() }) } } } },
+    }),
+    async (c) => {
+      const { seconds } = c.req.valid('json');
+      const settings = await readSettings(c.env.DB);
+      const today = todayInTz(settings.timezone ?? hostTimezone(), new Date());
+      // The first minute was counted at the start; a call lasts five minutes at most.
+      const more = Math.min(Math.ceil(Math.min(seconds, CALL_SECONDS) / 60), CALL_SECONDS / 60) - 1;
+      await addRate(c.env.DB, `assistant-voice:${today}`, more);
+      return c.json({ ok: true }, 200);
     },
   );
   routes.openapi(

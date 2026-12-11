@@ -55,6 +55,11 @@ export async function refundRate(db: KinwallDb, key: string): Promise<void> {
   await db.prepare('UPDATE rate_limits SET count = MAX(count - 1, 0) WHERE key = ?').bind(key).run();
 }
 
+/** Counts `n` more against `key` in its current window (e.g. the rest of a call's minutes). */
+export async function addRate(db: KinwallDb, key: string, n: number): Promise<void> {
+  if (n > 0) await db.prepare('UPDATE rate_limits SET count = count + ? WHERE key = ?').bind(Math.floor(n), key).run();
+}
+
 /** Clears a key's window, e.g. when the thing being guessed is replaced. */
 export async function resetRate(db: KinwallDb, key: string): Promise<void> {
   await db.prepare('DELETE FROM rate_limits WHERE key = ?').bind(key).run();

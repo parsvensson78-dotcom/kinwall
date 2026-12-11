@@ -22,6 +22,9 @@ const openai: { url: string; headers: Headers; form: FormData }[] = [];
 let openaiCall: (n: number) => Response = () => new Response('v=0\r\no=- answer', { status: 201, headers: { 'Content-Type': 'application/sdp' } });
 /** Speech asked of OpenAI's text-to-speech, in the order asked. */
 const speech: { headers: Headers; body: any }[] = [];
+/** GPT-Live calls: the voice made and the sessions started, in order. */
+const live: { url: string; body: any }[] = [];
+let liveAnswer: () => Response = () => Response.json({ transport: { type: 'webrtc', sdp: 'v=0\r\no=- live answer' } }, { status: 201 });
 
 async function setup(extra: Partial<Env> = {}, reply: (sent: Sent) => Response = () => claude('Idag ska **Maya** till simningen klockan fyra.')) {
   mock.timers.reset();
@@ -41,6 +44,14 @@ async function setup(extra: Partial<Env> = {}, reply: (sent: Sent) => Response =
       if (req.url.endsWith('/v1/audio/speech')) {
         speech.push({ headers: req.headers, body: await req.json() });
         return new Response(new Uint8Array([0xff, 0xf3, 1, 2]), { headers: { 'Content-Type': 'audio/mpeg' } });
+      }
+      if (req.url.endsWith('/v1/audio/voices')) {
+        live.push({ url: req.url, body: await req.json() });
+        return Response.json({ id: 'voice_fake_bengt', name: 'Bengt (Kinwall)', type: 'prompt' }, { status: 201 });
+      }
+      if (req.url.endsWith('/v1/live/sessions')) {
+        live.push({ url: req.url, body: await req.json() });
+        return liveAnswer();
       }
       openai.push({ url: req.url, headers: req.headers, form: await req.formData() });
       return openaiCall(openai.length);
@@ -617,7 +628,9 @@ test('Talking mode: off without an OpenAI key, and calls stop at the day\'s minu
   assert.equal((await req('/api/assistant')).json.left, 100);
   assert.equal((await req('/api/assistant/voice', 'POST', { sdp: 'v=0', hearing: 'room' })).status, 200);
   assert.equal(JSON.parse(openai[0].form.get('session') as string).audio.input.turn_detection.threshold, 0.5, 'a screen can listen to the whole room');
+  assert.equal((await req('/api/assistant/voice/end', 'POST', { seconds: 300 })).status, 200); // a full five-minute call
   assert.equal((await req('/api/assistant/voice', 'POST', { sdp: 'v=0' })).status, 200);
+  assert.equal((await req('/api/assistant/voice/end', 'POST', { seconds: 300 })).status, 200); // ten minutes used
   const third = await req('/api/assistant/voice', 'POST', { sdp: 'v=0' });
   assert.equal(third.status, 429);
   assert.equal(openai.length, 2);
@@ -674,4 +687,48 @@ test('Talking mode as the only assistant: the call is Bengt himself, a grandpa w
   assert.equal((await req('/api/assistant/voice', 'POST', { sdp: 'v=0\r\no=- offer', as: 'main', voice: 'ash' })).status, 200);
   assert.equal(JSON.parse(openai[1].form.get('session') as string).audio.output.voice, 'ash');
   assert.equal((await req('/api/assistant/voice', 'POST', { sdp: 'v=0\r\no=- offer', as: 'main', voice: 'nobody' })).status, 400);
+});
+
+test('GPT-Live: Bengt talks in his own Swedish voice, made once, and hands tasks to a model with his tools', async (t) => {
+  t.after(() => { mock.restoreAll(); mock.timers.reset(); openai.length = 0; live.length = 0; liveAnswer = () => Response.json({ transport: { type: 'webrtc', sdp: 'v=0\r\no=- live answer' } }, { status: 201 }); });
+  const { req } = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake', OPENAI_API_KEY: 'sk-openai-test-fake' });
+  const r = await req('/api/assistant/voice', 'POST', { sdp: 'v=0\r\no=- offer', as: 'main', engine: 'live', first: 'sätt igång The Beatles i köket' });
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  assert.deepEqual(r.json, { sdp: 'v=0\r\no=- live answer', maxSeconds: 300, engine: 'live' });
+  const [made, started] = live;
+  assert.equal(made.url, 'https://api.openai.com/v1/audio/voices');
+  assert.equal(made.body.type, 'prompt');
+  assert.match(made.body.prompt, /native speaker of Swedish/);
+  assert.equal(started.url, 'https://api.openai.com/v1/live/sessions');
+  assert.equal(started.body.transport.sdp, 'v=0\r\no=- offer');
+  const s = started.body.session;
+  assert.equal(s.model, 'gpt-live-1.1');
+  assert.deepEqual(s.audio.output.voice, { id: 'voice_fake_bengt' });
+  assert.match(s.instructions, /^# Voice\nA warm, friendly grandfather/);
+  assert.match(s.instructions, /Your name is Bengt/);
+  assert.equal(s.delegation.type, 'responses');
+  assert.ok(s.delegation.responses.tools.some((x: any) => x.type === 'function' && x.name === 'complete_chore'));
+  assert.match(s.delegation.responses.instructions, /<family_information>/);
+  assert.deepEqual(s.input, [{ type: 'message', role: 'user', content: [{ type: 'input_text', text: 'sätt igång The Beatles i köket' }] }]);
+  // The voice is made once and kept; woken without a question, he only says hello.
+  assert.equal((await req('/api/assistant/voice', 'POST', { sdp: 'v=0\r\no=- offer', as: 'main', engine: 'live' })).status, 200);
+  assert.equal(live.filter((x) => x.url.endsWith('/voices')).length, 1);
+  assert.equal(live.at(-1)!.body.session.input[0].role, 'developer');
+  // When GPT-Live can't start, the realtime call takes over.
+  liveAnswer = () => Response.json({ error: { message: 'model not available' } }, { status: 403 });
+  const r3 = await req('/api/assistant/voice', 'POST', { sdp: 'v=0\r\no=- offer', as: 'main', engine: 'live' });
+  assert.equal(r3.status, 200);
+  assert.equal(r3.json.engine, 'realtime');
+  assert.equal(openai.length, 1);
+});
+
+test('Talking minutes count the time actually talked, not five minutes a call', async (t) => {
+  t.after(() => { mock.restoreAll(); mock.timers.reset(); openai.length = 0; });
+  const { req } = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake', OPENAI_API_KEY: 'sk-openai-test-fake', ASSISTANT_VOICE_MINUTES: '3' });
+  const call = () => req('/api/assistant/voice', 'POST', { sdp: 'v=0\r\no=- offer', as: 'main' });
+  assert.equal((await call()).status, 200);
+  assert.equal((await req('/api/assistant/voice/end', 'POST', { seconds: 20 })).status, 200); // a short call: one minute
+  assert.equal((await call()).status, 200);
+  assert.equal((await req('/api/assistant/voice/end', 'POST', { seconds: 70 })).status, 200); // two minutes: 3 in all
+  assert.equal((await call()).status, 429);
 });

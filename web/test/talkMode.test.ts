@@ -1,7 +1,7 @@
 // Talking mode: what the model's events mean for the panel (src/talkMode.ts).
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readVoiceEvent } from '../src/talkMode.ts'
+import { readVoiceEvent, readLiveEvent } from '../src/talkMode.ts'
 
 test('readVoiceEvent: the panda follows the conversation', () => {
   assert.deepEqual(readVoiceEvent({ type: 'input_audio_buffer.speech_started' }), { kind: 'mood', mood: 'listening' })
@@ -31,4 +31,14 @@ test('readVoiceEvent: errors and everything else', () => {
   assert.equal(readVoiceEvent({ type: 'response.output_audio.delta' }), null)
   assert.equal(readVoiceEvent(null), null)
   assert.equal(readVoiceEvent('x'), null)
+})
+
+test('readLiveEvent: GPT-Live transcripts come in pieces, and handed-off tasks as function calls', () => {
+  assert.deepEqual(readLiveEvent({ type: 'session.input_transcript.delta', delta: 'spela ' }), { kind: 'heardPiece', text: 'spela ' })
+  assert.deepEqual(readLiveEvent({ type: 'session.output_transcript.delta', delta: 'Hej!' }), { kind: 'saidPiece', text: 'Hej!' })
+  assert.deepEqual(readLiveEvent({ type: 'response.event', delegation_id: 'd1', event: { type: 'response.output_item.done', item: { type: 'function_call', call_id: 'c1', name: 'spotify', arguments: '{"action":"play","query":"The Beatles"}' } } }),
+    { kind: 'tool', callId: 'c1', name: 'spotify', input: { action: 'play', query: 'The Beatles' } })
+  assert.deepEqual(readLiveEvent({ type: 'response.event', event: { type: 'response.completed', response: { output: [] } } }), { kind: 'turnDone' })
+  assert.equal(readLiveEvent({ type: 'response.event', event: { type: 'response.output_item.done', item: { type: 'message' } } }), null)
+  assert.deepEqual(readLiveEvent({ type: 'session.delegation.created', delegation: { id: 'd1' } }), { kind: 'mood', mood: 'thinking' })
 })

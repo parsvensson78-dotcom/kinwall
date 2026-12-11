@@ -99,13 +99,15 @@ On a screen where **Stop me by saying “stop” or “Bengt”** is on (in the 
 
 With an OpenAI API key, talking mode is the fastest way to talk with the assistant, so it's how Bengt works on every screen: tap the panda or say "Hej Bengt" and a live call starts, with Bengt's own voice and manner. The switch **Two helpers: Bengt and Göta** in the panel's ⚙ settings brings back the slower ask-one-question Bengt alongside a second helper you call, described below. It's set per screen. When a call goes quiet the panel closes at once, so "Hej Bengt" is heard again right away, and whatever you say after it is the first question: "Hej Bengt, sätt igång The Beatles i köket". **Voice** in ⚙ picks Bengt's voice for this screen from OpenAI's voices (Ash unless you pick another).
 
+**Swedish voice (GPT-Live)**, on by default, uses OpenAI's newer GPT-Live model instead: Kinwall describes Bengt's voice to OpenAI once ("a warm Swedish grandpa, standard Swedish pronunciation") and he talks in that voice from then on. GPT-Live talks; anything that needs doing (chores, music, lights and the rest) it hands to a second OpenAI model with Bengt's tools, run by the screen like any call. If GPT-Live can't start, the call uses the older voices. Talking minutes count the time a call actually lasted, a minute at least.
+
 With an OpenAI API key (`OPENAI_API_KEY`) the family gets a second helper, **Göta**, a warm, wise older lady, for real conversations. Bengt stays the one you ask by default; Göta is the one you call. Say "Hej Göta" on a screen that listens for wake words (the switch reads **Wake us with “Hej Bengt” or “Hej Göta”**), or tap **📞 Call Göta** in Bengt's panel. Göta's panda wears glasses, a bow and pearls, so you can see who's listening.
 
 A call is live: Göta hears you as you talk, answers in a natural voice within a second or so, and you can talk over her like on the phone. A call ends after five minutes, when it goes quiet for half a minute, or when you tap **End call**; **Back to Bengt** goes back to asking Bengt.
 
 Göta has her own warm voice and manner, Bengt's rules, knows the family's week, and can do the same things (chores, lists, the calendar, music, lights, grades and the rest), each logged with Bengt's under **What Bengt and Göta have done**. She never gives points either. Only her voice and listening come from OpenAI's realtime voice (`gpt-realtime-2.1-mini` unless the host picks another). `ASSISTANT_VOICE_NAME` renames her.
 
-She costs more per use than a question to Bengt: roughly a few cents a minute of talking, paid to OpenAI. Each call also counts as a question toward the day's cap, and `ASSISTANT_VOICE_MINUTES` (60 unless set, so twelve calls) caps the day's talking.
+She costs more per use than a question to Bengt: roughly a few cents a minute of talking, paid to OpenAI. Each call also counts as a question toward the day's cap, and `ASSISTANT_VOICE_MINUTES` (60 unless set) caps the day's talking.
 
 ## The panel
 

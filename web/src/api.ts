@@ -448,7 +448,8 @@ export const api = {
     return res.blob()
   },
   /** Talking mode: hands the browser's WebRTC offer to the server, which connects it to OpenAI. */
-  startVoiceCall: (sdp: string, hearing: 'near' | 'normal' | 'room' = 'near', as: 'call' | 'main' = 'call', voice?: string) => req<{ sdp: string; maxSeconds: number }>('api/assistant/voice', { method: 'POST', body: JSON.stringify({ sdp, hearing, as, ...(voice ? { voice } : {}) }), quiet: true }),
+  startVoiceCall: (sdp: string, hearing: 'near' | 'normal' | 'room' = 'near', as: 'call' | 'main' = 'call', voice?: string, engine: 'realtime' | 'live' = 'realtime', first?: string) => req<{ sdp: string; maxSeconds: number; engine: 'realtime' | 'live' }>('api/assistant/voice', { method: 'POST', body: JSON.stringify({ sdp, hearing, as, engine, ...(voice ? { voice } : {}), ...(first?.trim() ? { first: first.trim().slice(0, 500) } : {}) }), quiet: true }),
+  voiceEnd: (seconds: number) => req<{ ok: boolean }>('api/assistant/voice/end', { method: 'POST', body: JSON.stringify({ seconds }), quiet: true }),
   voiceTool: (name: string, input: unknown) => req<{ output: string; ticked: AssistantAnswer['ticked']; home?: import('./homeSonos.ts').HomeMusic }>('api/assistant/voice/tool', { method: 'POST', body: JSON.stringify({ name, input }), quiet: true }),
   getWeeklyPlanning: (weekStart?: string) => get<WeeklyPlanning>('api/weekly-plan' + qs({ weekStart })),
   saveWeeklyDraft: (weekStart: string, revision: number, draft: PlanningDraft) => put<WeeklyPlanning>('api/weekly-plan/' + encodeURIComponent(weekStart), { revision, draft }),

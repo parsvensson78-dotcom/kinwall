@@ -38,6 +38,7 @@ const WAKE_KEY = 'kinwall.assistantWake' // this device listens for the wake wor
 const NATURAL_KEY = 'kinwall.assistantNaturalVoice' // '0': this device reads answers in the browser's voice, not the assistant's own
 const BARGE_KEY = 'kinwall.assistantBargeIn' // on this device, saying "stopp" or the name stops an answer: '1'
 const BENGT_KEY = 'kinwall.assistantBengt' // '1': this device also shows the question-at-a-time assistant; otherwise the one you call is the only one
+const ENGINE_KEY = 'kinwall.assistantEngine' // 'realtime': this screen's live call uses the older voice model; else GPT-Live
 const CALL_VOICE_KEY = 'kinwall.assistantCallVoice' // this screen's OpenAI voice for live calls ('' = the server's)
 // OpenAI's realtime voices, as a family hears them. Ash is the default man's voice for the live call.
 const CALL_VOICES = [
@@ -98,6 +99,9 @@ export default function Assistant() {
   const [bargeOn, setBargeOn] = useState(() => localStorage.getItem(BARGE_KEY) === '1')
   const [hearing, setHearing] = useState<Hearing>(savedHearing)
   const hearingRef = useRef<Hearing>(hearing)
+  const [liveOn, setLiveOn] = useState(() => localStorage.getItem(ENGINE_KEY) !== 'realtime')
+  const liveRef = useRef(liveOn)
+  useEffect(() => { liveRef.current = liveOn }, [liveOn])
   const [callVoice, setCallVoice] = useState(() => localStorage.getItem(CALL_VOICE_KEY) ?? '')
   const callVoiceRef = useRef(callVoice)
   useEffect(() => { callVoiceRef.current = callVoice }, [callVoice])
@@ -313,6 +317,7 @@ export default function Assistant() {
         heard: text => add('user', text),
         said: text => add('assistant', text),
         // Music Spotify can't start on a Sonos speaker: this screen starts it through the home network if it can.
+        lasted: seconds => { api.voiceEnd(seconds).catch(() => {}) },
         tool: (name, input) => api.voiceTool(name, input).then(async r => (r.home ? await playAtHome(r.home) : null) ?? r.output),
         ended: why => {
           // The only assistant: a call that went quiet closes the panel at once, so "Hej Bengt" is heard again.
@@ -324,7 +329,7 @@ export default function Assistant() {
           if (why === 'time') setNote(t('That call is over. Tap me to talk again.'))
           else if (why === 'error') setNote(t("I can't reach the internet right now. Try again soon."))
         },
-      }, sdp => api.startVoiceCall(sdp, hearingRef.current, onlyCall ? 'main' : 'call', callVoiceRef.current || (onlyCall ? 'ash' : undefined)), first)
+      }, sdp => api.startVoiceCall(sdp, hearingRef.current, onlyCall ? 'main' : 'call', callVoiceRef.current || (onlyCall ? 'ash' : undefined), onlyCall && liveRef.current ? 'live' : 'realtime', first), first)
       if (!openRef.current) { call.hangUp(); return }
       callRef.current = call
     } catch (e) {
@@ -576,6 +581,11 @@ export default function Assistant() {
                     hint={t('{name} answers one question at a time, and you call {other} for a conversation. Off: {name} talks with you live, which is the fastest.', { name: mainName, other: otherName })} />
                 )}
                 {onlyCall && (
+                  <Switch checked={liveOn} onChange={on => { hangUp(); setLiveOn(on); localStorage.setItem(ENGINE_KEY, on ? 'live' : 'realtime') }}
+                    label={t('Swedish voice (GPT-Live)')}
+                    hint={t('OpenAI’s newer voice, made for {name} as a Swedish grandpa. Off: the older voices below.', { name: mainName })} />
+                )}
+                {onlyCall && !liveOn && (
                   <Choose label={t('Voice')} sheet value={callVoice || 'ash'} hint={t('Pick one, then call me to hear it. It’s saved on this screen.')}
                     onChange={v => { hangUp(); setCallVoice(String(v)); localStorage.setItem(CALL_VOICE_KEY, String(v)) }}
                     options={CALL_VOICES.map(v => ({ value: v.value, label: v.man ? t('{voice}, a man’s voice', { voice: v.value[0].toUpperCase() + v.value.slice(1) }) : t('{voice}, a woman’s voice', { voice: v.value[0].toUpperCase() + v.value.slice(1) }) }))} />

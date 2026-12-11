@@ -49,6 +49,36 @@ export function readVoiceEvent(raw: unknown): VoiceAction | null {
   }
 }
 
+/** GPT-Live's events (engine 'live'): transcripts come in pieces, and the tasks it hands off come
+ *  back as a Responses model's function calls, wrapped in response.event. */
+export function readLiveEvent(raw: unknown): VoiceAction | { kind: 'heardPiece' | 'saidPiece'; text: string } | null {
+  const ev = raw as Record<string, unknown> | null
+  if (!ev || typeof ev.type !== 'string') return null
+  switch (ev.type) {
+    case 'session.input_transcript.delta': return typeof ev.delta === 'string' && ev.delta ? { kind: 'heardPiece', text: ev.delta } : null
+    case 'session.output_transcript.delta': return typeof ev.delta === 'string' && ev.delta ? { kind: 'saidPiece', text: ev.delta } : null
+    case 'session.delegation.created': return { kind: 'mood', mood: 'thinking' }
+    case 'response.event': {
+      const inner = ev.event as Record<string, unknown> | undefined
+      if (!inner || typeof inner.type !== 'string') return null
+      if (inner.type === 'response.output_item.done') {
+        const item = inner.item as Record<string, unknown> | undefined
+        if (item?.type !== 'function_call' || typeof item.call_id !== 'string' || typeof item.name !== 'string') return null
+        let input: unknown = {}
+        try { input = JSON.parse(typeof item.arguments === 'string' && item.arguments ? item.arguments : '{}') } catch { input = {} }
+        return { kind: 'tool', callId: item.call_id, name: item.name, input }
+      }
+      if (inner.type === 'response.completed' || inner.type === 'response.done' || inner.type === 'response.incomplete') return { kind: 'turnDone' }
+      return null
+    }
+    case 'error': {
+      const e = ev.error as Record<string, unknown> | undefined
+      return { kind: 'error', message: typeof e?.message === 'string' ? e.message : 'error' }
+    }
+    default: return null
+  }
+}
+
 export type TalkHandlers = {
   mood: (mood: PandaMood) => void
   heard: (text: string) => void
@@ -57,6 +87,8 @@ export type TalkHandlers = {
   tool: (name: string, input: unknown) => Promise<string>
   /** The call ended: 'quiet' (nobody talked for a while), 'time' (the call's minutes are up), 'error'. */
   ended: (why: 'quiet' | 'time' | 'error') => void
+  /** However it ended: how many seconds the call was connected, for the day's talking minutes. */
+  lasted?: (seconds: number) => void
 }
 
 export type TalkCall = { hangUp: () => void }
@@ -70,7 +102,7 @@ export const canTalk = () =>
 /** Starts a call. `connect` hands the offer to the server; `first` is something already said
  *  (after the wake word), else the assistant says hello. Throws when the microphone or the
  *  connection fails. */
-export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promise<{ sdp: string; maxSeconds: number }>, first?: string): Promise<TalkCall> {
+export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promise<{ sdp: string; maxSeconds: number; engine?: 'realtime' | 'live' }>, first?: string): Promise<TalkCall> {
   const mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } })
   const pc = new RTCPeerConnection()
   // In the page (hidden), and started by hand: some browsers won't play a detached element's stream.
@@ -88,12 +120,27 @@ export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promi
   let timer: ReturnType<typeof setTimeout> | undefined
   let quiet: ReturnType<typeof setTimeout> | undefined
   const pending: Promise<void>[] = []
+  let engine: 'realtime' | 'live' = 'realtime'
+  let connectedAt = 0
+  // GPT-Live writes out speech in pieces: each side's words gather until the other side talks.
+  let heardText = ''
+  let saidText = ''
+  let calm: ReturnType<typeof setTimeout> | undefined
+  const flush = () => {
+    if (heardText.trim()) h.heard(heardText.trim())
+    if (saidText.trim()) h.said(saidText.trim())
+    heardText = ''
+    saidText = ''
+  }
   const send = (ev: unknown) => { if (dc.readyState === 'open') dc.send(JSON.stringify(ev)) }
   const end = (why?: 'quiet' | 'time' | 'error') => {
     if (over) return
     over = true
     clearTimeout(timer)
     clearTimeout(quiet)
+    clearTimeout(calm)
+    if (engine === 'live') { flush(); send({ type: 'session.close' }) }
+    if (connectedAt) h.lasted?.(Math.round((Date.now() - connectedAt) / 1000))
     try { dc.close() } catch { /* closed */ }
     try { pc.close() } catch { /* closed */ }
     for (const t of mic.getTracks()) t.stop()
@@ -104,6 +151,7 @@ export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promi
   const stillThere = () => { clearTimeout(quiet); quiet = setTimeout(() => end('quiet'), QUIET_MS) }
 
   dc.onopen = () => {
+    if (engine === 'live') { stillThere(); return } // GPT-Live got the first words or the hello with the session
     if (first?.trim()) send({ type: 'conversation.item.create', item: { type: 'message', role: 'user', content: [{ type: 'input_text', text: first.trim() }] } })
     // Model-facing: woken without a question, it only says hello and waits (no news about the day).
     else send({ type: 'conversation.item.create', item: { type: 'message', role: 'system', content: [{ type: 'input_text', text: GREETING_NOTE }] } })
@@ -113,6 +161,7 @@ export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promi
   dc.onmessage = e => {
     let raw: unknown
     try { raw = JSON.parse(String(e.data)) } catch { return }
+    if (engine === 'live') { onLive(raw); return }
     const a = readVoiceEvent(raw)
     if (!a || over) return
     if (a.kind === 'mood') { stillThere(); h.mood(a.mood) }
@@ -128,12 +177,41 @@ export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promi
       void Promise.all(all).then(() => { if (!over) send({ type: 'response.create' }) })
     } else if (a.kind === 'error') console.warn('talking mode:', a.message)
   }
+  const onLive = (raw: unknown) => {
+    const a = readLiveEvent(raw)
+    if (!a || over) return
+    if (a.kind === 'heardPiece') {
+      stillThere()
+      if (saidText) { h.said(saidText.trim()); saidText = '' }
+      heardText += a.text
+      h.mood('listening')
+    } else if (a.kind === 'saidPiece') {
+      stillThere()
+      if (heardText) { h.heard(heardText.trim()); heardText = '' }
+      saidText += a.text
+      h.mood('speaking')
+      // No event says the voice stopped: a moment without new words means it's listening again.
+      clearTimeout(calm)
+      calm = setTimeout(() => { if (!over) { flush(); h.mood('listening') } }, 1500)
+    } else if (a.kind === 'mood') h.mood(a.mood)
+    else if (a.kind === 'tool') {
+      h.mood('thinking')
+      pending.push(h.tool(a.name, a.input)
+        .catch(() => 'Error: that did not work.')
+        .then(output => send({ type: 'response.item.create', item: { type: 'function_call_output', call_id: a.callId, output } })))
+    } else if (a.kind === 'turnDone' && pending.length) {
+      const all = pending.splice(0)
+      void Promise.all(all).then(() => { if (!over) send({ type: 'response.create' }) })
+    } else if (a.kind === 'error') console.warn('talking mode (live):', a.message)
+  }
   pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed') end('error') }
 
   try {
     const offer = await pc.createOffer()
     await pc.setLocalDescription(offer)
     const answer = await connect(offer.sdp ?? '')
+    engine = answer.engine ?? 'realtime'
+    connectedAt = Date.now()
     await pc.setRemoteDescription({ type: 'answer', sdp: answer.sdp })
     timer = setTimeout(() => end('time'), answer.maxSeconds * 1000)
   } catch (err) {
