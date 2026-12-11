@@ -46,6 +46,8 @@ function fakeSpotify() {
       if (p === '/v1/me/player/devices') return json({ devices: s.devices });
       if (p === '/v1/search') {
         const q = url.searchParams.get('q');
+        // Spotify's search can put someone's odd playlist first: only Spotify's own "This Is" counts.
+        if (q?.startsWith('This Is ')) return json({ playlists: { items: [{ name: '- English Songs', uri: 'spotify:playlist:odd', owner: { id: 'someone', display_name: 'someone' } }, { name: 'This Is The Beatles', uri: 'spotify:playlist:thisis', owner: { id: 'spotify', display_name: 'Spotify' } }] } });
         if (q === 'zzzz') return json({ artists: { items: [] }, playlists: { items: [] }, albums: { items: [] }, tracks: { items: [] } });
         return json({
           artists: { items: [{ name: 'The Beatles', uri: 'spotify:artist:beatles' }] },
@@ -193,7 +195,7 @@ test('"Spela The Beatles i köket": Bengt finds the artist and starts it on the 
     // A screen at home can start it on the Sonos speaker itself: an artist goes as their playlist.
     const home: unknown[] = [];
     await runSpotify(t.env, { action: 'play', query: 'The Beatles', room: 'köket' }, undefined, undefined, (p) => home.push(p));
-    assert.deepEqual(home, [{ room: 'köket', uri: 'spotify:playlist:best', kind: 'playlist', name: 'Beatles Best', by: 'The Beatles' }]);
+    assert.deepEqual(home, [{ room: 'köket', uri: 'spotify:playlist:thisis', kind: 'playlist', name: 'This Is The Beatles', by: 'The Beatles' }]);
     fake.s.devices = all;
     fake.s.premium = false;
     assert.match(await runSpotify(t.env, { action: 'play', query: 'The Beatles' }), /Premium/);

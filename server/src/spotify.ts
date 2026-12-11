@@ -180,12 +180,25 @@ export async function spotifyPlay(env: SpotifyEnv, opts: { query: string; kind?:
 /** Spotify's own playlist of an artist's best-known songs is called "This Is <artist>" (a search, not copy). */
 const THIS_IS = ['This', 'Is', ''].join(' ');
 
+/** Spotify's own "This Is" playlist for the artist. Search puts other people's playlists first
+ *  at times (one called "- English Songs" played instead of The Beatles), so only Spotify's own,
+ *  named for the artist, counts. */
+async function thisIs(env: SpotifyEnv, artist: string): Promise<Found | null> {
+  const want = (THIS_IS + artist).toLowerCase();
+  const q = new URLSearchParams({ q: THIS_IS + artist, type: 'playlist', limit: '10' });
+  const res = await call(env, 'GET', '/search?' + q);
+  if (!res.ok) return null;
+  const j = (await res.json()) as { playlists?: { items?: ({ name: string; uri: string; owner?: { id?: string } } | null)[] } };
+  const hit = j.playlists?.items?.find((x) => x && x.owner?.id === 'spotify' && x.name.toLowerCase() === want);
+  return hit ? { kind: 'playlist', name: hit.name, by: artist, uri: hit.uri } : null;
+}
+
 /** What a Sonos speaker plays through the home network for `found`: an artist as Spotify's
  *  "This Is" playlist for them (Sonos plays albums, playlists and songs from Spotify, not artists). */
 export async function homePlayable(env: SpotifyEnv, found: Found): Promise<Found> {
   if (found.kind !== 'artist') return found;
-  const list = await spotifyFind(env, THIS_IS + found.name, 'playlist').catch(() => null);
-  if (list) return { ...list, by: found.name };
+  const list = await thisIs(env, found.name).catch(() => null);
+  if (list) return list;
   const album = await spotifyFind(env, found.name, 'album').catch(() => null);
   return album ?? found;
 }

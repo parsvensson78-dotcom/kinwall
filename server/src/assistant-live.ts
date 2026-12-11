@@ -26,6 +26,9 @@ export const liveVoicePrompt = (lang: Lang, name: string) =>
   (LANG_VOICE[lang] ?? `A warm, friendly grandfather in his late sixties, a native speaker of the language he speaks, with a natural accent and an everyday conversational pace.`) + ` His name is ${name}.`;
 
 /** The family's Live voice: made once from the description, then reused. null: it couldn't be made. */
+/** Why the voice couldn't be made last time, for the assistant's log. */
+export let lastVoiceError = '';
+
 export async function liveVoice(env: Env, lang: Lang, name: string): Promise<string | null> {
   const prompt = liveVoicePrompt(lang, name);
   const row = await env.DB.prepare('SELECT value FROM settings WHERE key = ?').bind(VOICE_KEY).first<{ value: string }>();
@@ -40,7 +43,8 @@ export async function liveVoice(env: Env, lang: Lang, name: string): Promise<str
     signal: AbortSignal.timeout(20_000),
   }).catch(() => null);
   if (!res?.ok) {
-    console.error('assistant live: making the voice failed' + (res ? ' with ' + res.status + ': ' + (await res.text().catch(() => '')).slice(0, 200) : ''));
+    lastVoiceError = res ? res.status + ': ' + (await res.text().catch(() => '')).slice(0, 200) : 'no answer';
+    console.error('assistant live: making the voice failed with ' + lastVoiceError);
     return null;
   }
   const id = ((await res.json().catch(() => null)) as { id?: string } | null)?.id;
@@ -93,4 +97,4 @@ export const liveFailed = (status: number, why: string) =>
   'GPT-Live did not start (' + (status ? 'OpenAI answered ' + status + (why ? ': ' + why : '') : why) + '); the call used the realtime voice.';
 
 /** The assistant log's line when OpenAI wouldn't make the family's own GPT-Live voice. */
-export const LIVE_NO_VOICE = "GPT-Live couldn't make Bengt's own voice, so the call used a stock voice.";
+export const liveNoVoice = () => "GPT-Live couldn't make Bengt's own voice (" + lastVoiceError + '), so the call used a stock voice.';

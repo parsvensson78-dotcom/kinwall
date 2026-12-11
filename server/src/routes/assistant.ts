@@ -25,7 +25,7 @@ import { hueState } from '../hue.ts';
 import { LIGHTS, runLights } from '../assistant-hue.ts';
 import { SPOTIFY, runSpotify, type HomePlay } from '../assistant-spotify.ts';
 import { TV, runTv, type HomeCast } from '../assistant-tv.ts';
-import { LIVE_GREETING, liveSession, liveVoice, liveVoicePrompt, liveFailed, LIVE_NO_VOICE } from '../assistant-live.ts';
+import { LIVE_GREETING, liveSession, liveVoice, liveVoicePrompt, liveFailed, liveNoVoice } from '../assistant-live.ts';
 import { spotifyState } from '../spotify.ts';
 import { loadAway } from '../away.ts';
 import type { Milestone } from '../milestones.ts';
@@ -514,7 +514,7 @@ export function createAssistantRoutes(call: AppCaller) {
         // GPT-Live in the family's own voice; when it can't start, the realtime call below takes over.
         try {
           const voiceId = await liveVoice(env, lang, callName);
-          if (!voiceId) await writeLog(env.DB, null, [{ action: 'voice', detail: LIVE_NO_VOICE }]);
+          if (!voiceId) await writeLog(env.DB, null, [{ action: 'voice', detail: liveNoVoice() }]);
           const live = liveSession({
             env,
             instructions: session.instructions,
