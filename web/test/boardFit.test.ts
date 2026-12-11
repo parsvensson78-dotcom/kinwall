@@ -1,7 +1,7 @@
 // node --test test/ (npm test). Fitting a Board card's rows to its space.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { boardAreas, boardChores, boardFixed, boardShort, tidbitCardsThatFit, castFit, boardItems, moreLabel, pollHost, slotLayout, rowsThatFit, chipFit, tileChips, tileColumns, todayOrder, chipWords, withTimedChores, stripFit } from '../src/boardFit.ts'
+import { boardAreas, boardChores, boardFixed, boardShort, tidbitCardsThatFit, castFit, boardItems, moreLabel, pollHost, slotLayout, rowsThatFit, chipFit, tileChips, tileColumns, todayOrder, chipWords, withTimedChores, stripFit, eventFaces } from '../src/boardFit.ts'
 
 const rows = (...bottoms: number[]) => bottoms.map(bottom => ({ bottom }))
 
@@ -224,4 +224,22 @@ test('stripFit: every chip on one line when they fit, else the ones that fit in 
   assert.deepEqual(stripFit([100, 300, 80], 300, 40), [true, false, true], 'a chip too wide for what is left goes behind +N; a later one that fits still shows')
   assert.deepEqual(stripFit([300, 20], 200, 40), [false, true], 'a first chip wider than the line: the rest, then +N')
   assert.deepEqual(stripFit([], 100, 40), [])
+})
+
+test('eventFaces: a few people show as faces', () => {
+  assert.deepEqual(eventFaces(['a'], 6), { everyone: false, shown: ['a'], more: 0 })
+  assert.deepEqual(eventFaces(['a', 'b', 'c'], 6), { everyone: false, shown: ['a', 'b', 'c'], more: 0 })
+  assert.deepEqual(eventFaces([], 6), { everyone: false, shown: [], more: 0 })
+})
+
+test('eventFaces: the whole family is one word, not a row of faces that squeezes the title', () => {
+  assert.deepEqual(eventFaces(['a', 'b', 'c', 'd', 'e', 'f'], 6), { everyone: true, shown: [], more: 0 })
+  assert.deepEqual(eventFaces(['a', 'b', 'c'], 3), { everyone: true, shown: [], more: 0 })
+  // Two people are just two faces, even when that's everyone.
+  assert.deepEqual(eventFaces(['a', 'b'], 2), { everyone: false, shown: ['a', 'b'], more: 0 })
+})
+
+test('eventFaces: many but not all show two faces and how many more', () => {
+  assert.deepEqual(eventFaces(['a', 'b', 'c', 'd'], 6), { everyone: false, shown: ['a', 'b'], more: 2 })
+  assert.deepEqual(eventFaces(['a', 'b', 'c', 'd', 'e'], 6), { everyone: false, shown: ['a', 'b'], more: 3 })
 })

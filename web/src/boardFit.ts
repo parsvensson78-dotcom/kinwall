@@ -193,3 +193,12 @@ export function withTimedChores<E, C extends { dueTime: string | null; done: boo
   }
   return [...out, ...left.slice(i).map(chore => ({ chore }))]
 }
+
+/** Whose faces an event row shows. The whole family (more than two people) is one word, "Everyone",
+ *  and four or more but not all are two faces and "+2", so a row of six avatars never squeezes the
+ *  title in a narrow column (the Family screen's Today). */
+export function eventFaces<T>(who: T[], family: number): { everyone: boolean; shown: T[]; more: number } {
+  if (who.length > 2 && who.length >= family) return { everyone: true, shown: [], more: 0 }
+  if (who.length > 3) return { everyone: false, shown: who.slice(0, 2), more: who.length - 2 }
+  return { everyone: false, shown: who, more: 0 }
+}

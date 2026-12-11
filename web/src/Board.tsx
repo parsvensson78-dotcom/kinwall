@@ -40,7 +40,7 @@ import { usePollSlot } from './Polls.tsx'
 import { useSchoolLunchSlot } from './SchoolLunchSlot.tsx'
 import { useLateChoresSlot } from './LateChores.tsx'
 import { BasketIcon, CartIcon } from './icons.tsx'
-import { boardAreas, boardChores, boardFixed, boardShort, castFit, boardItems, moreLabel, pollHost, rowsThatFit, slotLayout, tidbitCardsThatFit, chipFit, type ChipFit, tileChips, tileColumns, todayOrder, chipWords, withTimedChores, stripFit } from './boardFit.ts'
+import { boardAreas, boardChores, boardFixed, boardShort, castFit, boardItems, moreLabel, pollHost, rowsThatFit, slotLayout, tidbitCardsThatFit, chipFit, type ChipFit, tileChips, tileColumns, todayOrder, chipWords, withTimedChores, stripFit, eventFaces } from './boardFit.ts'
 import { columnRows, type BoardCardSpec, cardOn, layoutAreas, layoutFor, type BoardCardId, type CardDensity } from './boardLayout.ts'
 import { leadOf, leadText } from './leadTime.ts'
 import { onMinute } from './minuteTick.ts'
@@ -955,6 +955,7 @@ function EventLine({ e, tz, byId, onTap, past }: { e: SnapshotEvent; tz: string;
   const bar = who.length > 1
     ? `linear-gradient(${who.map((m, i) => `${m.color} ${(i * 100) / who.length}% ${((i + 1) * 100) / who.length}%`).join(', ')})`
     : who[0]?.color ?? e.color
+  const faces = eventFaces(who, byId.size)
   const when = e.allDay ? t('All day') : formatTime(e.start, tz)
   // Its category's emoji, as on Calendar, so a category-colored event there (⚽ Sports, green) reads
   // as the same one here, where its bar is in the person's color.
@@ -969,7 +970,9 @@ function EventLine({ e, tz, byId, onTap, past }: { e: SnapshotEvent; tz: string;
           <span className="snap-title">{e.busy === false && <span className="ev-free-mark">{t('Free ·')}</span>}{emoji && !e.title.startsWith(emoji) && `${emoji} `}{e.title}</span>
           {(leadOf(e) || e.location) && <span className="snap-meta">{[leadText(e, t => formatTime(t, tz)), e.location && `📍 ${e.location.split('\n')[0]}`].filter(Boolean).join(' · ')}</span>}
         </span>
-        {who.length > 0 && <span className="board-avatars" aria-hidden="true">{who.map(m => <Avatar key={m.id} m={m} />)}</span>}
+        {faces.everyone
+          ? <span className="board-everyone" aria-hidden="true">{t('Everyone')}</span>
+          : who.length > 0 && <span className="board-avatars" aria-hidden="true">{faces.shown.map(m => <Avatar key={m.id} m={m} />)}{faces.more > 0 && <span className="board-avatar board-avatar-more">{'+' + faces.more}</span>}</span>}
       </button>
     </li>
   )

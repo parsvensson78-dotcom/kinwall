@@ -3120,6 +3120,8 @@ button.board-empty-tap { display: block; width: 100%; text-align: left; backgrou
 .fw-main > .fw-day { overflow: hidden; gap: 10px; }
 /* The voice assistant's button floats bottom left, over this column: keep its cards (music, lights) clear of it. */
 body:has(.assistant-fab) .fw-main > .fw-day { padding-bottom: 76px; }
+/* The other layouts end above it too, so the bottom-left card can scroll out from under it. */
+body:has(.assistant-fab) .board { padding-bottom: calc(var(--pad) + 64px); }
 .fw-day-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
 .fw-h { margin: 0; font-size: 1.5rem; font-weight: 900; line-height: 1.2; }
 .fw-h-small { font-size: 1.25rem; }
@@ -3347,6 +3349,8 @@ a.btn { text-decoration: none; } /* a link that looks like a button (the Board's
 
 .board-avatars { display: flex; gap: 2px; flex-shrink: 0; align-self: center; }
 .board-avatar { width: 28px; height: 28px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 0.9375rem; flex-shrink: 0; }
+.board-avatar-more { background: var(--bg-alt); color: var(--text-dim); font-size: 0.8125rem; font-weight: 800; }
+.board-everyone { flex: none; align-self: center; padding: 4px 10px; border-radius: 999px; background: var(--bg-alt); color: var(--text-dim); font-size: 0.875rem; font-weight: 800; white-space: nowrap; }
 .board-bar { width: 5px; align-self: stretch; border-radius: 3px; flex-shrink: 0; }
 .board-event { align-items: flex-start; }
 .board-when { font-size: 0.8125rem; font-weight: 800; color: var(--text-dim); font-variant-numeric: tabular-nums; }
