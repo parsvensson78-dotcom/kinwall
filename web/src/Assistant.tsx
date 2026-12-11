@@ -10,6 +10,7 @@ import { MicIcon, XIcon } from './icons.tsx'
 import { Segmented, Switch } from './a11y.tsx'
 import { Choose } from './PickField.tsx'
 import { speak, stopSpeaking } from './pluginSpeech.ts'
+import { FRAME_WAKE_EVENT } from './PhotoFrame.tsx'
 import { PITCHES, nextHistory, pickVoice, speechChunks, voicesFor, wakeMatch, type Pitch, type Turn, type VoiceInfo } from './assistant.ts'
 
 // The browser's speech recognition (Chrome and Edge, on Windows and Android). Not in TypeScript's DOM types.
@@ -162,6 +163,7 @@ export default function Assistant() {
   useEffect(() => { listenRef.current = listen }, [listen])
 
   const openPanel = useCallback((question?: string) => {
+    window.dispatchEvent(new Event(FRAME_WAKE_EVENT)) // the picture frame steps aside, like a tap
     setOpen(true)
     openRef.current = true
     setLastUse(Date.now())

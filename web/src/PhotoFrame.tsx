@@ -18,6 +18,8 @@ import { announce } from './a11y.tsx'
 
 /** Settings' "Show it now": the frame shows on this device until a tap or key, wall screen or not. */
 export const FRAME_PREVIEW_EVENT = 'kinwall:photo-frame-preview'
+/** The voice assistant heard its wake word: the frame steps aside so its panel shows, like a tap. */
+export const FRAME_WAKE_EVENT = 'kinwall:photo-frame-wake'
 /** Minutes untouched before the frame shows, as offered in Settings. */
 export const FRAME_AFTER = [2, 5, 10, 15, 30] as const
 /** Seconds each picture stays: a photo frame changes faster than the Night screen. */
@@ -42,10 +44,13 @@ export default function PhotoFrame({ settings, wall }: { settings: Settings; wal
     const stopTick = onMinute(() => setNow(new Date()))
     const onPreview = () => { setManual(true); announce(t('Picture frame on. Tap or press any key to end.')) }
     window.addEventListener(FRAME_PREVIEW_EVENT, onPreview)
-    return () => { stopTick(); events.forEach(ev => window.removeEventListener(ev, touch)); window.removeEventListener(FRAME_PREVIEW_EVENT, onPreview) }
+    window.addEventListener(FRAME_WAKE_EVENT, touch)
+    return () => { stopTick(); events.forEach(ev => window.removeEventListener(ev, touch)); window.removeEventListener(FRAME_PREVIEW_EVENT, onPreview); window.removeEventListener(FRAME_WAKE_EVENT, touch) }
   }, [])
-  // Something left open in a sheet (a half-filled form) waits for Back to Home when idle to close it.
-  const due = photoFrameDue({ ...settings, wall, frameAfter: device.frameAfter, now, lastActive: lastActive.current }) && !document.querySelector('.sheet')
+  // Something left open in a sheet (a half-filled form) waits for Back to Home when idle to close it;
+  // a conversation with the voice assistant keeps the frame away until its panel closes.
+  const talking = !!document.querySelector('.assistant-backdrop')
+  const due = photoFrameDue({ ...settings, wall, frameAfter: device.frameAfter, now, lastActive: lastActive.current, talking }) && !document.querySelector('.sheet')
   const on = manual || due
   const frame = useRef<HTMLDivElement>(null)
   useEffect(() => { showing.current = on; if (on) frame.current?.focus({ preventScroll: true }) }, [on])
