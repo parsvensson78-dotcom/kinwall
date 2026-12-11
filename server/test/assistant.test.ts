@@ -499,8 +499,9 @@ test('Talking mode: Kinwall connects the call to OpenAI with Bengt, the family\'
   const { url, headers, form } = openai[0];
   assert.equal(url, 'https://api.openai.com/v1/realtime/calls');
   assert.equal(headers.get('authorization'), 'Bearer sk-openai-test-fake');
-  assert.equal(await (form.get('sdp') as Blob).text(), 'v=0\r\no=- offer');
-  const session = JSON.parse(await (form.get('session') as Blob).text());
+  // Plain text fields, not files: OpenAI doesn't find a field sent as a file ("sdp" is required).
+  assert.equal(form.get('sdp'), 'v=0\r\no=- offer');
+  const session = JSON.parse(form.get('session') as string);
   assert.equal(session.type, 'realtime');
   assert.equal(session.model, 'gpt-realtime-2.1-mini');
   assert.equal(session.audio.output.voice, 'marin');
@@ -552,7 +553,7 @@ test('Göta: a model the account cannot use falls back to the plain realtime min
   openaiCall = (n) => n === 1 ? Response.json({ error: { message: 'The model gpt-realtime-2.1-mini does not exist or you do not have access to it.' } }, { status: 404 }) : new Response('v=0\r\no=- answer', { status: 201 });
   const r = await req('/api/assistant/voice', 'POST', { sdp: 'v=0' });
   assert.equal(r.status, 200, JSON.stringify(r.json));
-  assert.equal(JSON.parse(await (openai[1].form.get('session') as Blob).text()).model, 'gpt-realtime-mini');
+  assert.equal(JSON.parse(openai[1].form.get('session') as string).model, 'gpt-realtime-mini');
   openai.length = 0;
   openaiCall = () => Response.json({ error: { message: "Invalid value: 'x'. Supported values are: 'y'." } }, { status: 400 });
   const bad = await req('/api/assistant/voice', 'POST', { sdp: 'v=0' });

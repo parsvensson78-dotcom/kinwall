@@ -395,8 +395,8 @@ export function createAssistantRoutes(call: AppCaller) {
         let res: Response | null = null;
         for (const model of models) {
           const form = new FormData();
-          form.set('sdp', new Blob([sdp], { type: 'application/sdp' }));
-          form.set('session', new Blob([JSON.stringify({ ...session, model })], { type: 'application/json' }));
+          form.set('sdp', sdp); // plain fields: as a Blob it arrives as a file, and OpenAI says "sdp" is missing
+          form.set('session', JSON.stringify({ ...session, model }));
           res = await fetch('https://api.openai.com/v1/realtime/calls', { method: 'POST', headers: { Authorization: 'Bearer ' + env.OPENAI_API_KEY, Accept: 'application/sdp' }, body: form, signal: AbortSignal.timeout(20_000) });
           if (res.ok) return c.json({ sdp: await res.text(), maxSeconds: CALL_SECONDS }, 200);
           if (![400, 403, 404].includes(res.status)) break;
