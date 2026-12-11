@@ -110,7 +110,10 @@ export async function castAtHome(cast: HomeCast): Promise<string | null> {
   try {
     const q = '?device=' + encodeURIComponent(tv) + (cast.url ? '&url=' + encodeURIComponent(cast.url) : '')
     const res = await castHelper((cast.url ? '/play' : '/stop') + q, 20000)
-    if (!res.ok) return 'Error: the TV ' + tv + " didn't start it."
+    if (!res.ok) {
+      const why = await res.json().then((j: { error?: string }) => j.error ?? '', () => '')
+      return 'Error: the TV ' + tv + " didn't start it" + (why ? ' (' + String(why).slice(0, 150) + ')' : '') + '.'
+    }
   } catch { return 'Error: the TV ' + tv + " didn't answer." }
   return cast.url ? 'The fireplace is on, on ' + tv + '.' : 'Stopped ' + tv + '.'
 }
