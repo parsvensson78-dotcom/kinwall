@@ -57,9 +57,14 @@ Google Photos is connected for the whole family under [Night](general.md#night) 
 
 ## Picture frame
 
-A wall screen can double as a photo frame in the daytime. **Show pictures** is **Off** (the default) or **After 2, 5, 10, 15 or 30 min without a touch**: once nobody has touched the screen for that long, it shows the family's pictures full screen and bright, a new one every 30 seconds, with the time, the date and the picture's caption in the bottom corner. A tap (or any key) brings back what was there; that tap doesn't press anything underneath.
+A wall screen can double as a photo frame, or a quiet clock, in the daytime. **When nobody touches it** is **Off** (the default) or **After 2, 5, 10, 15 or 30 min without a touch**. A tap (or any key) brings back what was there; that tap doesn't press anything underneath. Saying the voice assistant's wake word wakes it too, and while a conversation lasts the time starts over.
 
-* The pictures are the same as the Board's picture card: this screen's [Night screen](#night-screen-on-this-device) sources if it has any, otherwise the family's own ([family photos](../using/photos.md), [Google Photos](../using/photos.md#google-photos) when it's connected, the server's [photo folder](../using/photos.md#photo-folder)), or nature photos until there are some.
+**Show** picks what it shows:
+
+* **Pictures**: the family's pictures full screen and bright, a new one every 30 seconds, with the time, the date and the picture's caption in the bottom corner.
+* **Clock**: a dim, thin clock on black with the date, each kid at home with today's points and how many chores are done, the next departures from the family's [stops](general.md#departures) (with when to leave, if a time to get there is set) and the weather. Few pixels are lit and none brightly, and the whole layout drifts a little every minute so nothing wears into the screen.
+
+* With **Pictures**, they're the same as the Board's picture card: this screen's [Night screen](#night-screen-on-this-device) sources if it has any, otherwise the family's own ([family photos](../using/photos.md), [Google Photos](../using/photos.md#google-photos) when it's connected, the server's [photo folder](../using/photos.md#photo-folder)), or nature photos until there are some.
 * During the [night hours](../using/night.md), with **Rest at night** on, the Night screen takes over instead. With **Rest at night** off, the pictures carry on overnight.
 * It waits while a sheet is open; **Back to Home when idle** closes it first.
 * It starts on its own only on wall screens: paired displays, and devices with **Use as a wall screen** on. **Show it now** shows it on any device until a tap.

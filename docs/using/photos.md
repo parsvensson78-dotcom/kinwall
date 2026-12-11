@@ -47,7 +47,7 @@ JPEG, PNG, WebP and anything else your browser can open. HEIC photos straight fr
 ## Where photos show up
 
 * **Board view**: the picture card rotates through this display's screensaver sources (its own, or the family's). If none are chosen, it shows your family photos, the server's [photo folder](#photo-folder) if it has one, and [Google Photos](#google-photos) when it's connected (or nature photos until there are some). A photo's caption shows along the bottom of the card; photos without one show just the picture.
-* **Picture frame**: a wall screen can show them full screen in the daytime after a few minutes without a touch. See [Picture frame](../settings/this-display.md#picture-frame).
+* **Picture frame**: a wall screen can show them full screen in the daytime after a few minutes without a touch (or a dim clock instead). See [Picture frame](../settings/this-display.md#picture-frame).
 * **Screensaver**: turn on **Family photos** under **What they show** (**Settings → General**, tap **Change** under **Night**, for the whole family or under **Night screen on this device** for one screen).
 
 ## Photo folder

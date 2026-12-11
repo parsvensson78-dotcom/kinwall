@@ -1825,25 +1825,37 @@ function nightHoldNote(s: Settings): string | null {
 }
 
 /** Only on this device: the picture frame (PhotoFrame.tsx). After some minutes untouched in the
- * daytime, a wall screen shows the family's pictures until a tap. Off by default. */
+ * daytime, a wall screen shows the family's pictures, or a dim clock with departures and weather
+ * (IdleClock.tsx), until a tap. Off by default. */
 function PhotoFrameSection() {
   const device = useDeviceAppearance()
   const after = device.frameAfter
-  const summary: Chip[] = after ? [{ icon: '🖼️', label: t('After {n} min', { n: after }) }] : [{ icon: '🖼️', label: t('Off') }]
+  const clock = device.frameLook === 'clock'
+  const summary: Chip[] = after
+    ? [{ icon: clock ? '🕰️' : '🖼️', label: clock ? t('Clock') : t('Pictures') }, { icon: '⏱️', label: t('After {n} min', { n: after }) }]
+    : [{ icon: '🖼️', label: t('Off') }]
   return (
-    <SummarySection id="picture-frame" title={t('Picture frame')} summary={summary} keywords={[t('Family photos'), t('Slideshow'), t('Show it now')]}>
+    <SummarySection id="picture-frame" title={t('Picture frame')} summary={summary} keywords={[t('Family photos'), t('Slideshow'), t('Show it now'), t('Clock'), t('Departures')]}>
       <div className="settings-row" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 8 }}>
         <div className="device-pref-row">
-          <span>{t('Show pictures')}</span>
-          <Choose hideLabel label={t('Show pictures')} value={after ?? 0} sheet onChange={next => {
+          <span>{t('When nobody touches it')}</span>
+          <Choose hideLabel label={t('When nobody touches it')} value={after ?? 0} sheet onChange={next => {
               setDeviceAppearance({ ...device, frameAfter: next || undefined })
-              announce(next ? t('Pictures show after {n} minutes without a touch', { n: next }) : t('Picture frame off'))
+              announce(next ? (clock ? t('The clock shows after {n} minutes without a touch', { n: next }) : t('Pictures show after {n} minutes without a touch', { n: next })) : t('Picture frame off'))
             }}
             options={[{ value: 0, label: t('Off') }, ...FRAME_AFTER.map(n => ({ value: n as number, label: t('After {n} min without a touch', { n }) }))]} />
         </div>
-        <div className="settings-row-sub">{t('In the daytime, when nobody has touched this wall screen for a while, it shows the family’s pictures with the time until someone taps it. The same pictures as the Board’s picture card. At night the Night screen takes over.')}</div>
+        <div className="settings-row-label" aria-hidden="true">{t('Show')}</div>
+        <Segmented label={t('Show')} value={clock ? 'clock' : 'pictures'}
+          onChange={v => setDeviceAppearance({ ...device, frameLook: v === 'clock' ? 'clock' : undefined })}
+          options={[{ key: 'pictures', label: t('Pictures') }, { key: 'clock', label: t('Clock') }]} />
+        <div className="settings-row-sub">{clock
+          ? t('In the daytime, when nobody has touched this wall screen for a while, it shows a dim clock with the next buses and trains and the weather until someone taps it. It moves a little every minute so nothing wears into the screen. At night the Night screen takes over.')
+          : t('In the daytime, when nobody has touched this wall screen for a while, it shows the family’s pictures with the time until someone taps it. The same pictures as the Board’s picture card. At night the Night screen takes over.')}</div>
         <button className="btn btn-secondary saver-preview-btn" onClick={() => window.dispatchEvent(new Event(FRAME_PREVIEW_EVENT))}>{t('Show it now')}</button>
-        <div className="settings-row-sub">{t('Shows the picture frame until you tap the screen. It only starts on its own on wall screens: paired displays, and devices with Use as a wall screen on under This screen.')}</div>
+        <div className="settings-row-sub">{clock
+          ? t('Shows the clock until you tap the screen. It only starts on its own on wall screens: paired displays, and devices with Use as a wall screen on under This screen.')
+          : t('Shows the picture frame until you tap the screen. It only starts on its own on wall screens: paired displays, and devices with Use as a wall screen on under This screen.')}</div>
       </div>
     </SummarySection>
   )

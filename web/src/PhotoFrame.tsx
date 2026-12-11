@@ -1,6 +1,7 @@
 // Picture frame: a wall screen nobody has touched for a while (Settings → This display → Picture
 // frame, wallScreen.ts photoFrameDue) shows the family's pictures full screen, bright, with the time
-// in a corner, until a tap or key. The same pictures as the Board's picture card (saverSources.ts
+// in a corner, until a tap or key. Or, with Show set to Clock, a dim clock with the next buses,
+// trains and the weather (IdleClock.tsx). The same pictures as the Board's picture card (saverSources.ts
 // boardSources). At night the Night screen (App.tsx QuietOverlay) takes over instead.
 import { useEffect, useRef, useState } from 'react'
 import { api } from './api.ts'
@@ -15,6 +16,7 @@ import { formatTime } from './timeFormat.ts'
 import { intlLocale, t } from './i18n.ts'
 import { useBackClose } from './backStack.ts'
 import { announce } from './a11y.tsx'
+import IdleClock from './IdleClock.tsx'
 
 /** Settings' "Show it now": the frame shows on this device until a tap or key, wall screen or not. */
 export const FRAME_PREVIEW_EVENT = 'kinwall:photo-frame-preview'
@@ -41,7 +43,9 @@ export default function PhotoFrame({ settings, wall }: { settings: Settings; wal
     }
     const events = ['pointerdown', 'keydown']
     events.forEach(ev => window.addEventListener(ev, touch))
-    const stopTick = onMinute(() => setNow(new Date()))
+    // A conversation with the voice assistant counts as a touch while it lasts, so the frame waits its
+    // full time after the talk ends, not from when it began.
+    const stopTick = onMinute(() => { if (document.querySelector('.assistant-backdrop')) lastActive.current = Date.now(); setNow(new Date()) })
     const onPreview = () => { setManual(true); announce(t('Picture frame on. Tap or press any key to end.')) }
     window.addEventListener(FRAME_PREVIEW_EVENT, onPreview)
     window.addEventListener(FRAME_WAKE_EVENT, touch)
@@ -58,9 +62,11 @@ export default function PhotoFrame({ settings, wall }: { settings: Settings; wal
   useBackClose(wake, on) // the app's Back button: like a tap
   if (!on) return null
   return (
-    <div ref={frame} className="quiet-overlay photo-frame" role="button" tabIndex={0} aria-label={t('Wake display')} onClick={wake}
+    <div ref={frame} className={`quiet-overlay photo-frame${device.frameLook === 'clock' ? ' photo-frame-clock-look' : ''}`} role="button" tabIndex={0} aria-label={t('Wake display')} onClick={wake}
       onKeyDown={e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); wake() } }}>
-      <FramePictures settings={settings} device={device} now={now} />
+      {device.frameLook === 'clock'
+        ? <IdleClock now={now} tz={clockTimeZone(settings.timezone, device)} />
+        : <FramePictures settings={settings} device={device} now={now} />}
     </div>
   )
 }

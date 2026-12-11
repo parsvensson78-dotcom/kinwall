@@ -65,6 +65,7 @@ export type DeviceAppearance = Partial<Pick<Appearance, 'themeMode' | 'textScale
   saverBright?: 'medium' // absent = low
   saverClock?: false // corner clock; absent = shown
   frameAfter?: number // Picture frame: minutes untouched before family pictures show (wallScreen.ts photoFrameDue); absent = off
+  frameLook?: 'clock' // Picture frame shows the dim idle clock with departures and weather (IdleClock.tsx); absent = pictures
   clockPos?: ClockPos // Night screen clock (big or corner) stays here; absent = moves around (burn-in guard)
   skin?: ColorScheme // this device's color scheme (a skins.ts id or 'seasonal'); absent = the household's
   custom?: CustomColors // hex, layered on the scheme; surfaces ignored in low-stim

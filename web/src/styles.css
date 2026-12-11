@@ -2283,6 +2283,41 @@ a.chores-away-line { display: block; min-height: 44px; padding-block: 12px; text
 .photo-frame-time { font-size: clamp(2.2rem, 6vw, 4rem); font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
 .photo-frame-date { margin-top: 4px; font-size: clamp(0.95rem, 2vw, 1.35rem); font-weight: 700; }
 .photo-frame-caption { margin-top: 8px; font-size: clamp(0.95rem, 1.8vw, 1.3rem); font-weight: 600; overflow-wrap: anywhere; }
+/* The idle clock (IdleClock.tsx): Picture frame set to Clock. Thin, dim text on black, so few
+   pixels are lit and none brightly; the whole layout drifts a few vmin each minute (idleClock.ts
+   driftFor) so no digit or edge stays on the same pixels. Clock left, buses, trains and weather right. */
+.photo-frame-clock-look { background: #000; }
+.idle-clock {
+  position: absolute; inset: 0; display: grid; grid-template-columns: 1.25fr 1fr; align-items: center; gap: clamp(24px, 5vw, 64px);
+  padding: clamp(24px, 6vmin, 90px) clamp(24px, 6vw, 90px); color: #7d7871;
+  transform: translate(var(--dx, 0), var(--dy, 0));
+}
+@media (prefers-reduced-motion: no-preference) { .idle-clock { transition: transform 3s ease-in-out; } }
+.idle-clock-alone { grid-template-columns: 1fr; justify-items: center; text-align: center; }
+.idle-clock-time { font-size: clamp(5rem, 17vw, 15rem); font-weight: 200; line-height: 0.9; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.idle-clock-date { margin-top: 14px; padding-left: 0.3em; font-size: clamp(1.1rem, 2.3vw, 2rem); font-weight: 300; color: #5f5a54; }
+.idle-clock-time { white-space: nowrap; }
+.idle-clock-ampm { font-size: 0.3em; letter-spacing: 0; margin-left: 0.15em; }
+.idle-clock-alone .idle-clock-date { padding-left: 0; }
+.idle-clock-side { display: flex; flex-direction: column; gap: clamp(20px, 4.5vh, 44px); padding-left: clamp(20px, 4vw, 56px); border-left: 1px solid #1f1d1b; min-width: 0; }
+.idle-clock-head { font-size: clamp(0.8rem, 1.4vw, 1.2rem); font-weight: 400; color: #55514c; letter-spacing: 0.06em; text-transform: uppercase; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-bottom: 6px; }
+.idle-clock-value { font-size: clamp(1.3rem, 2.6vw, 2.4rem); font-weight: 300; font-variant-numeric: tabular-nums; }
+.idle-clock-next { color: #8a847c; }
+.idle-clock-later { color: #5f5a54; font-size: 0.72em; }
+.idle-clock-leave, .idle-clock-none { margin-top: 4px; font-size: clamp(0.9rem, 1.5vw, 1.25rem); font-weight: 300; color: #5f5a54; }
+/* The kids at home, a dim row under the date: today's points and chores done. */
+.idle-clock-kids { list-style: none; margin: clamp(16px, 4vh, 40px) 0 0; padding: 0 0 0 0.3em; display: flex; flex-wrap: wrap; gap: 8px clamp(16px, 3vw, 36px); font-size: clamp(0.95rem, 1.7vw, 1.45rem); font-weight: 300; color: #6a655f; }
+.idle-clock-alone .idle-clock-kids { justify-content: center; padding-left: 0; }
+.idle-clock-kid { white-space: nowrap; }
+.idle-clock-kid-points { color: #8a847c; }
+.idle-clock-kid-done { color: #55514c; font-size: 0.85em; }
+/* Portrait phones and narrow screens: the clock on top, the rest below it. */
+@media (max-width: 760px), (orientation: portrait) {
+  .idle-clock { grid-template-columns: 1fr; align-content: center; }
+  .idle-clock-side { border-left: 0; padding-left: 0; border-top: 1px solid #1f1d1b; padding-top: clamp(16px, 3vh, 32px); }
+  .idle-clock-time { font-size: clamp(4.5rem, 24vw, 12rem); }
+}
+@media (max-height: 500px) and (orientation: landscape) { .idle-clock-time { font-size: clamp(4rem, 14vw, 9rem); } .idle-clock-side { gap: 12px; } }
 
 /* ---------- Accessibility (see docs/accessibility.md) ---------- */
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }

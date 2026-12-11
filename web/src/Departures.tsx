@@ -8,7 +8,7 @@ import { formatTime } from './timeFormat.ts'
 import { onMinute } from './minuteTick.ts'
 import { MINUTES_UP_TO, POLL_MS, SHOWN, minutesUntil, modeName, showLines, stopEmoji, upcoming, type Departure, type StopDepartures } from './departures.ts'
 
-function useDepartures() {
+export function useDepartures() {
   const [stops, setStops] = useState<StopDepartures[] | null>(null)
   const [now, setNow] = useState(() => Date.now())
   const alive = useRef(true)

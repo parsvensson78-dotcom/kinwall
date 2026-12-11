@@ -5669,7 +5669,6 @@
   "Show only {name}": "Visa bara {name}",
   "Show permitted phone numbers on wall": "Visa tillåtna telefonnummer på väggen",
   "Show photos from albums you choose in Google Photos on the family's screens. When you connect, Google asks you to let Kinwall:": "Visa foton från album du väljer i Google Foto på familjens skärmar. När du kopplar ber Google dig låta Kinwall:",
-  "Show pictures": "Visa bilder",
   "Show planner on Home": "Visa planeraren på Hem",
   "Show store": "Visa butik",
   "Show the goal on the Board": "Visa målet på tavlan",
@@ -7019,5 +7018,14 @@
   "Swedish voice (GPT-Live)": "Svensk röst (GPT-Live)",
   "OpenAI’s newer voice, made for {name} as a Swedish grandpa. Off: the older voices below.": "OpenAI:s nyare röst, gjord för {name} som en svensk farfar. Av: de äldre rösterna nedan.",
   "Put something on the TV": "Satte på något på tv:n",
-  "On the home network": "I hemmanätverket"
+  "On the home network": "I hemmanätverket",
+  "Clock": "Klocka",
+  "In the daytime, when nobody has touched this wall screen for a while, it shows a dim clock with the next buses and trains and the weather until someone taps it. It moves a little every minute so nothing wears into the screen. At night the Night screen takes over.": "På dagen, när ingen har rört väggskärmen på en stund, visar den en dämpad klocka med nästa bussar och tåg och vädret tills någon trycker på den. Den flyttar sig lite varje minut så att inget nöts in i skärmen. På natten tar nattskärmen över.",
+  "Leave in {n} min": "Gå om {n} min",
+  "Leave now": "Gå nu",
+  "Pictures": "Bilder",
+  "Shows the clock until you tap the screen. It only starts on its own on wall screens: paired displays, and devices with Use as a wall screen on under This screen.": "Visar klockan tills du trycker på skärmen. Den startar bara av sig själv på väggskärmar: parkopplade skärmar och enheter där Använd som väggskärm är på under Den här skärmen.",
+  "The clock shows after {n} minutes without a touch": "Klockan visas efter {n} minuter utan tryck",
+  "When nobody touches it": "När ingen rör den",
+  "Points today": "Poäng idag"
 }
