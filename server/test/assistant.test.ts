@@ -614,6 +614,25 @@ test('Talking mode: a tool Bengt asks for runs as before, and is logged', async 
   assert.ok(log.includes('complete_chore') && log.includes('refused'), JSON.stringify(log));
 });
 
+test('Talking mode: the TV tool tells the wall screen what to cast on the Chromecast', async (t) => {
+  t.after(() => { mock.restoreAll(); mock.timers.reset(); openai.length = 0; });
+  const { req } = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake', OPENAI_API_KEY: 'sk-openai-test-fake' });
+  const fire = await req('/api/assistant/voice/tool', 'POST', { name: 'tv', input: { action: 'fireplace', room: 'vardagsrummet' } });
+  assert.equal(fire.status, 200, JSON.stringify(fire.json));
+  assert.equal(fire.json.cast.room, 'vardagsrummet');
+  assert.match(fire.json.cast.url, /^https:\/\/www\.youtube\.com\//);
+  assert.match(fire.json.output, /wall screen/); // stands only when no helper answers
+  const stop = await req('/api/assistant/voice/tool', 'POST', { name: 'tv', input: { action: 'stop' } });
+  assert.deepEqual(stop.json.cast, { room: '', url: '' });
+  const odd = await req('/api/assistant/voice/tool', 'POST', { name: 'tv', input: { action: 'dance' } });
+  assert.equal(odd.json.cast, undefined);
+  // How it went on the home network goes in the log.
+  assert.equal((await req('/api/assistant/voice/home', 'POST', { detail: 'The fireplace is on, on Vardagsrum TV.' })).status, 200);
+  assert.ok((await req('/api/assistant/log')).json.some((l: any) => l.action === 'home' && /fireplace is on/.test(l.detail)));
+  const own = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake', OPENAI_API_KEY: 'sk-openai-test-fake', ASSISTANT_FIREPLACE_URL: 'https://example.com/fire.mp4' });
+  assert.equal((await own.req('/api/assistant/voice/tool', 'POST', { name: 'tv', input: { action: 'fireplace' } })).json.cast.url, 'https://example.com/fire.mp4');
+});
+
 test('Talking mode: off without an OpenAI key, and calls stop at the day\'s minutes', async (t) => {
   t.after(() => { mock.restoreAll(); mock.timers.reset(); openai.length = 0; });
   const off = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake' });
@@ -720,6 +739,8 @@ test('GPT-Live: Bengt talks in his own Swedish voice, made once, and hands tasks
   assert.equal(r3.status, 200);
   assert.equal(r3.json.engine, 'realtime');
   assert.equal(openai.length, 1);
+  const why = (await req('/api/assistant/log')).json.find((l: any) => l.action === 'voice');
+  assert.match(why.detail, /GPT-Live did not start \(OpenAI answered 403: model not available\)/);
 });
 
 test('Talking minutes count the time actually talked, not five minutes a call', async (t) => {

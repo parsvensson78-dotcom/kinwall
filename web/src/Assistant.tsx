@@ -15,7 +15,7 @@ import { Choose } from './PickField.tsx'
 import { speak, stopSpeaking } from './pluginSpeech.ts'
 import { FRAME_WAKE_EVENT } from './PhotoFrame.tsx'
 import { canTalk, startTalk, type TalkCall } from './talkMode.ts'
-import { homeRooms, playAtHome } from './homeSonos.ts'
+import { NO_HELPER, castAtHome, homeRooms, playAtHome } from './homeSonos.ts'
 import { PITCHES, nextHistory, pickVoice, speechChunks, voicesFor, wakeMatch, interruptedBy, sentenceSplitter, speakable, type Pitch, type Turn, type VoiceInfo } from './assistant.ts'
 
 // The browser's speech recognition (Chrome and Edge, on Windows and Android). Not in TypeScript's DOM types.
@@ -96,6 +96,7 @@ export default function Assistant() {
   const [showEarlier, setShowEarlier] = useState(false) // earlier turns of the conversation, folded away by default
   const [typed, setTyped] = useState('')
   const [wakeOn, setWakeOn] = useState(() => localStorage.getItem(WAKE_KEY) === '1')
+  const [woke, setWoke] = useState(false) // the wake word was heard; the rest of the sentence is coming
   const [bargeOn, setBargeOn] = useState(() => localStorage.getItem(BARGE_KEY) === '1')
   const [hearing, setHearing] = useState<Hearing>(savedHearing)
   const hearingRef = useRef<Hearing>(hearing)
@@ -318,7 +319,14 @@ export default function Assistant() {
         said: text => add('assistant', text),
         // Music Spotify can't start on a Sonos speaker: this screen starts it through the home network if it can.
         lasted: seconds => { api.voiceEnd(seconds).catch(() => {}) },
-        tool: (name, input) => api.voiceTool(name, input).then(async r => (r.home ? await playAtHome(r.home) : null) ?? r.output),
+        tool: async (name, input) => {
+          const r = await api.voiceTool(name, input)
+          if (!r.home && !r.cast) return r.output
+          const done = r.home ? await playAtHome(r.home) : await castAtHome(r.cast!)
+          // Into the log, so a grown-up can see why music or the TV didn't start. Model-facing English.
+          void api.voiceHome(done ?? NO_HELPER).catch(() => {})
+          return done ?? r.output
+        },
         ended: why => {
           // The only assistant: a call that went quiet closes the panel at once, so "Hej Bengt" is heard again.
           if (why === 'quiet' && onlyCall) { closeRef.current(); return }
@@ -358,6 +366,7 @@ export default function Assistant() {
   const close = useCallback(() => {
     openRef.current = false
     setOpen(false)
+    setWoke(false)
     hangUp()
     stopListening()
     talkRun.current++
@@ -433,6 +442,8 @@ export default function Assistant() {
     let stopped = false
     let failures = 0
     let restart: ReturnType<typeof setTimeout> | undefined
+    let giveUp: ReturnType<typeof setTimeout> | undefined
+    let shown = false // the panel shows while the rest of the sentence is heard
     const begin = () => {
       if (stopped || document.hidden) return
       const r = new Ctor()
@@ -447,14 +458,31 @@ export default function Assistant() {
           const forCall = status.voice && canTalk() && !onlyCall ? wakeMatch(res[0].transcript, status.voiceWakeWords ?? []) : null
           const rest = forCall ?? wakeMatch(res[0].transcript, status.wakeWords) // with only one assistant, its own wake word starts the call
           if (rest === null) continue
-          // Woken: wait for the end of what was said, so "Hej Bengt, vad blir det för mat?" asks at once.
-          if (!res.isFinal) continue
-          if (!wakeClear(res[0], hearingRef.current)) continue // a TV or someone across the room
-          stopped = true
-          r.onend = null
-          try { r.abort() } catch { /* already stopped */ }
-          wakeRec.current = null
-          openPanel(rest.split(' ').length >= 2 ? rest : undefined, forCall !== null ? 'voice' : 'bengt')
+          const go = (said: string, asCall: boolean) => {
+            stopped = true
+            clearTimeout(giveUp)
+            r.onend = null
+            try { r.abort() } catch { /* already stopped */ }
+            wakeRec.current = null
+            openPanel(said.split(' ').length >= 2 ? said : undefined, asCall ? 'voice' : 'bengt')
+            setWoke(false)
+          }
+          if (!res.isFinal) {
+            // Heard the name: show the panel at once, and start when the sentence ends, so "Hej Bengt,
+            // vad blir det för mat?" still asks in one go. The browser can take a second or two to
+            // say a sentence ended, so after a pause it starts with what it has.
+            if (!wakeClear(res[0], hearingRef.current)) continue
+            if (!shown) { shown = true; window.dispatchEvent(new Event(FRAME_WAKE_EVENT)); setPhase('listening'); setWoke(true) }
+            clearTimeout(giveUp)
+            const asCall = forCall !== null
+            giveUp = setTimeout(() => { if (!stopped) go(rest, asCall) }, 1200)
+            continue
+          }
+          if (!wakeClear(res[0], hearingRef.current)) { // a TV or someone across the room
+            if (shown) { shown = false; clearTimeout(giveUp); setWoke(false) }
+            continue
+          }
+          go(rest, forCall !== null)
           return
         }
       }
@@ -477,6 +505,7 @@ export default function Assistant() {
     return () => {
       stopped = true
       clearTimeout(restart)
+      clearTimeout(giveUp)
       document.removeEventListener('visibilitychange', onVisible)
       const r = wakeRec.current
       wakeRec.current = null
@@ -501,13 +530,13 @@ export default function Assistant() {
   const phaseText = phase === 'listening' ? t("I'm listening…") : phase === 'thinking' ? t('Let me think…') : phase === 'speaking' ? '' : turns.length || heard ? '' : talkMode ? (inCall ? '' : t('Tap the panda to call me.')) : canHear ? t('Tap the microphone and ask me something.') : t('Type a question below.')
 
   return <>
-    {!open && (
+    {!open && !woke && (
       <button type="button" className="assistant-fab" onClick={() => openPanel()} aria-label={t('Ask {name}', { name: mainName })}>
         <Panda />
         <span className="assistant-fab-name" aria-hidden="true">{mainName}</span>
       </button>
     )}
-    {open && (
+    {(open || woke) && (
       <div className="assistant-backdrop" onClick={e => { if (e.target === e.currentTarget) close() }}>
         <div className="assistant-panel" role="dialog" aria-modal="true" aria-label={name}>
           <div className="assistant-head">
@@ -637,6 +666,9 @@ const LOG_ACTIONS: Record<string, string> = {
   suggest_feature: msg('Sent a wish for the app'),
   add_to_list: msg('Added to a list'),
   set_feature: msg('Switched a feature'),
+  tv: msg('Put something on the TV'),
+  home: msg('On the home network'),
+  voice: msg('Voice'),
   sonos: msg('Music'),
   lights: msg('Lights'),
   refused: msg('Said no'),

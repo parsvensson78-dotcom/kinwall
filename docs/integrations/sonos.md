@@ -59,6 +59,17 @@ What it needs:
 - On the wall screen's computer: [Node.js](https://nodejs.org) 22, and the helper running at startup on `http://localhost:5005`. Put a `settings.json` beside it with `{ "ip": "127.0.0.1" }` so only that computer can use it.
 - Chrome on that computer allowed to reach the local network: open the assistant's ⚙ settings and tap **Find speakers on the home network** once, then allow it when Chrome asks. The speakers it finds are listed.
 
+How it went on the speaker, or that no helper answered, shows in the assistant's log (**What it has done**), so a grown-up can see why music didn't start.
+
+## A fireplace on the TV
+
+The same wall screen can put a video on a TV's Chromecast: "Hej Bengt, tänd brasan på tv:n" plays a fireplace there (`ASSISTANT_FIREPLACE_URL` picks another video), and "släck brasan" stops it. Chromecasts are only reachable on the home network too, so it goes through a second small helper on the screen's computer, `scripts/windows/kinwall-cast.py`. It uses [catt](https://github.com/skorokithakis/catt) (free, open source) and answers only that computer, on `http://localhost:5006`.
+
+What it needs:
+
+- On the wall screen's computer: [Python](https://www.python.org) 3.10 or newer, `pip install catt`, and the helper running at startup (`pythonw kinwall-cast.py`).
+- The TV's Chromecast on the same network. When there are several, the assistant picks the one whose name matches the room ("vardagsrummet" finds "Vardagsrum TV"); with one, it uses that.
+
 ## For developers
 
 The [REST API](rest-api.md#sonos) has the same controls, and on the server `server/src/sonos.ts`

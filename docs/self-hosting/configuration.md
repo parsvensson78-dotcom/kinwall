@@ -22,6 +22,7 @@ Kinwall is configured with environment variables. On Docker and Node they're pro
 | `ASSISTANT_VOICE` | `marin` | Its voice, one of OpenAI's realtime voices. |
 | `ASSISTANT_LIVE_MODEL` | `gpt-live-1.1` | The GPT-Live model for a screen's "Swedish voice (GPT-Live)" calls. |
 | `ASSISTANT_LIVE_BACKEND` | `gpt-5.4-mini` | The OpenAI model that does GPT-Live's tasks with the assistant's tools. |
+| `ASSISTANT_FIREPLACE_URL` | a YouTube fireplace | What a talking-mode call puts on the TV for "tänd brasan på tv:n": a YouTube link or a video file. Needs the [cast helper](../integrations/sonos.md#a-fireplace-on-the-tv) on the wall screen's computer. |
 | `ASSISTANT_VOICE_MINUTES` | `60` | Talking-mode minutes per day, counted by how long each call lasted (a minute at least). |
 | `ASSISTANT_ABOUT_FAMILY` | — | A few plain sentences the assistant should know about the family that the app doesn't, such as pets or who the grown-ups are. Up to 2,000 characters. |
 | `ASSISTANT_WAKE_WORDS` | `Hej Bengt, Hej Bengan` | Comma-separated phrases that wake it on a screen that listens for them (with `ASSISTANT_NAME` set: `Hej <name>`). |

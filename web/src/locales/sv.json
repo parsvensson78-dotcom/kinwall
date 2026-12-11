@@ -7017,5 +7017,7 @@
   "{voice}, a man’s voice": "{voice}, mansröst",
   "{voice}, a woman’s voice": "{voice}, kvinnoröst",
   "Swedish voice (GPT-Live)": "Svensk röst (GPT-Live)",
-  "OpenAI’s newer voice, made for {name} as a Swedish grandpa. Off: the older voices below.": "OpenAI:s nyare röst, gjord för {name} som en svensk farfar. Av: de äldre rösterna nedan."
+  "OpenAI’s newer voice, made for {name} as a Swedish grandpa. Off: the older voices below.": "OpenAI:s nyare röst, gjord för {name} som en svensk farfar. Av: de äldre rösterna nedan.",
+  "Put something on the TV": "Satte på något på tv:n",
+  "On the home network": "I hemmanätverket"
 }

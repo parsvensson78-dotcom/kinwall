@@ -6,6 +6,9 @@
 
 export const HOME_SONOS = 'http://localhost:5005'
 
+/** For the assistant's log when no helper answered on this computer (English, like the log). */
+export const NO_HELPER = 'The helper on this computer did not answer.'
+
 export type HomeMusic = { room: string; uri: string; kind: string; name: string; by: string | null }
 type Zone = { coordinator: { roomName: string; state?: { playbackState?: string } }; members: { roomName: string }[] }
 
@@ -42,12 +45,16 @@ async function local(path: string, ms = 4000): Promise<Response> {
 
 /** The rooms the helper sees, or null when there's no helper (or Chrome said no). */
 export async function homeRooms(): Promise<{ name: string; playing: boolean }[] | null> {
-  try {
-    const res = await local('/zones', 3000)
-    if (!res.ok) return null
-    const zones = (await res.json()) as Zone[]
-    return zones.flatMap(z => z.members.map(m => ({ name: m.roomName, playing: z.coordinator.state?.playbackState === 'PLAYING' })))
-  } catch { return null }
+  // Twice: the helper can be slow to answer while it looks for the speakers.
+  for (const ms of [5000, 8000]) {
+    try {
+      const res = await local('/zones', ms)
+      if (!res.ok) continue
+      const zones = (await res.json()) as Zone[]
+      return zones.flatMap(z => z.members.map(m => ({ name: m.roomName, playing: z.coordinator.state?.playbackState === 'PLAYING' })))
+    } catch { /* try once more */ }
+  }
+  return null
 }
 
 /** Starts the music in the room. What happened, in words for the assistant, or null when this
@@ -63,4 +70,47 @@ export async function playAtHome(music: HomeMusic): Promise<string | null> {
   } catch { return 'Error: the speaker in ' + room + " didn't answer." }
   // Model-facing, so English and not translated.
   return 'Playing ' + music.kind + ' "' + music.name + '"' + (music.by ? ' by ' + music.by : '') + ' in ' + room + '.'
+}
+
+// TVs: a Chromecast is reached the same way, through the cast helper (scripts/windows/kinwall-cast.py)
+// on localhost:5006. `url` empty stops what the TV casts.
+export const HOME_CAST = 'http://localhost:5006'
+export type HomeCast = { room: string; url: string }
+
+async function castHelper(path: string, ms: number): Promise<Response> {
+  const ctl = new AbortController()
+  const timer = setTimeout(() => ctl.abort(), ms)
+  try {
+    return await fetch(HOME_CAST + path, { mode: 'cors', signal: ctl.signal, targetAddressSpace: 'loopback' } as RequestInit)
+  } finally { clearTimeout(timer) }
+}
+
+/** The TV for what was said: "vardagsrummet" finds "Vardagsrum TV" (a word of its name), and with one
+ *  TV it's always that one. */
+export function pickTv(tvs: string[], said: string): string | null {
+  if (tvs.length === 1) return tvs[0]
+  const hit = pickHomeRoom(tvs.map(name => ({ name, playing: false })), said)
+  if (hit || !said.trim()) return hit
+  const w = letters(said)
+  return tvs.find(tv => tv.split(/\s+/).some(part => { const k = letters(part); return k.length >= 4 && w.length >= 4 && (k.startsWith(w) || w.startsWith(k)) })) ?? null
+}
+
+/** Puts the video on the room's TV (or stops it). What happened, in words for the assistant, or
+ *  null when this screen has no cast helper (the server's answer stands). */
+export async function castAtHome(cast: HomeCast): Promise<string | null> {
+  let tvs: string[]
+  try {
+    const res = await castHelper('/devices', 8000)
+    if (!res.ok) return null
+    tvs = (await res.json()) as string[]
+  } catch { return null }
+  if (!tvs.length) return 'Error: no TV with a Chromecast answered on the home network.'
+  const tv = pickTv(tvs, cast.room)
+  if (!tv) return 'Error: which TV? The TVs are: ' + tvs.join(', ') + '.'
+  try {
+    const q = '?device=' + encodeURIComponent(tv) + (cast.url ? '&url=' + encodeURIComponent(cast.url) : '')
+    const res = await castHelper((cast.url ? '/play' : '/stop') + q, 20000)
+    if (!res.ok) return 'Error: the TV ' + tv + " didn't start it."
+  } catch { return 'Error: the TV ' + tv + " didn't answer." }
+  return cast.url ? 'The fireplace is on, on ' + tv + '.' : 'Stopped ' + tv + '.'
 }

@@ -24,6 +24,7 @@ import { sonosState } from '../sonos.ts';
 import { hueState } from '../hue.ts';
 import { LIGHTS, runLights } from '../assistant-hue.ts';
 import { SPOTIFY, runSpotify, type HomePlay } from '../assistant-spotify.ts';
+import { TV, runTv, type HomeCast } from '../assistant-tv.ts';
 import { LIVE_GREETING, liveSession, liveVoice, liveVoicePrompt } from '../assistant-live.ts';
 import { spotifyState } from '../spotify.ts';
 import { loadAway } from '../away.ts';
@@ -87,6 +88,9 @@ export const VoiceAnswerSchema = z
 export const VoiceEndSchema = z
   .object({ seconds: z.number().min(0).max(3600).openapi({ description: 'How long the call lasted.' }) })
   .openapi('AssistantVoiceEnd');
+export const VoiceHomeSchema = z
+  .object({ detail: z.string().min(1).max(300).openapi({ description: 'How playing or casting through the helper on the screen\'s computer went, as told to the assistant.' }) })
+  .openapi('AssistantVoiceHome');
 export const VoiceToolSchema = z
   .object({ name: z.string().min(1).max(64), input: z.record(z.string(), z.unknown()).default({}) })
   .openapi('AssistantVoiceTool');
@@ -98,6 +102,10 @@ export const VoiceToolResultSchema = z
       .object({ room: z.string(), uri: z.string(), kind: z.string(), name: z.string(), by: z.string().nullable() })
       .optional()
       .openapi({ description: "Spotify music that Spotify can't start on the room's Sonos speaker: a screen with the home speaker helper (a local Sonos HTTP API on this computer) starts it itself, and output then no longer applies." }),
+    cast: z
+      .object({ room: z.string(), url: z.string() })
+      .optional()
+      .openapi({ description: "What to put on a TV's Chromecast (url empty: stop): a screen with the cast helper on its computer (localhost:5006) does it, and output then no longer applies." }),
   })
   .openapi('AssistantVoiceToolResult');
 export const AssistantAnswerSchema = z
@@ -192,9 +200,10 @@ export async function prepareTurn(call: AppCaller, env: Env, auth: string, lang:
   });
   const ticked: { choreId: string; memberId: string; pending: boolean }[] = [];
   let home: HomePlay | null = null; // music for the screen to start on a Sonos speaker itself
+  let cast: HomeCast | null = null; // what the screen should put on a TV's Chromecast
   const api: ApiCall = (method, path, body) => call(env, auth, 'en', method, path, body);
   const ideas = env.GITHUB_ISSUES_TOKEN && /^[\w.-]+\/[\w.-]+$/.test(env.ASSISTANT_IDEAS_REPO ?? '') ? { token: env.GITHUB_ISSUES_TOKEN, repo: env.ASSISTANT_IDEAS_REPO! } : null;
-  const tools = [COMPLETE_CHORE, ADD_EVENT, ADD_TO_LIST, REPORT_GRADE, WISH_REWARD, SET_FEATURE, REVIEW_CALENDAR, CHANGE_EVENT, LOG_REFUSAL, ...(music ? [SONOS] : []), ...(spotify ? [SPOTIFY] : []), ...(lights ? [LIGHTS] : []), ...(ideas ? [SUGGEST_FEATURE] : []), ...(transit ? [DEPARTURES] : [])];
+  const tools = [COMPLETE_CHORE, ADD_EVENT, ADD_TO_LIST, REPORT_GRADE, WISH_REWARD, SET_FEATURE, REVIEW_CALENDAR, CHANGE_EVENT, LOG_REFUSAL, ...(env.OPENAI_API_KEY ? [TV] : []), ...(music ? [SONOS] : []), ...(spotify ? [SPOTIFY] : []), ...(lights ? [LIGHTS] : []), ...(ideas ? [SUGGEST_FEATURE] : []), ...(transit ? [DEPARTURES] : [])];
   // Grades become a chore for a grown-up to confirm; wall screens can't add chores, so the server adds it.
   const admin: ApiCall | null = env.ADMIN_API_KEY ? (method, path, body) => call(env, 'Bearer ' + env.ADMIN_API_KEY, lang, method, path, body) : null;
   const logged: { action: string; detail: string }[] = [];
@@ -245,12 +254,13 @@ export async function prepareTurn(call: AppCaller, env: Env, auth: string, lang:
     // Spotify's Web API never lists Sonos speakers (they're restricted devices), so waking the
     // room first doesn't help: the tool's answer sends the model to the Sonos favorites instead.
     else if (name === 'spotify' && spotify) out = await runSpotify(env, input, undefined, undefined, (p) => { home = p; });
+    else if (name === 'tv' && env.OPENAI_API_KEY) { const r = runTv(env, input); out = r.out; cast = r.cast; }
     const line = logLine(name, input, out);
     if (line) logged.push(line);
     return out;
   }
   const flushLog = async () => { if (logged.length) await writeLog(db, device, logged.splice(0)); };
-  return { context, tools, ticked, run, flushLog, today, tz, home: () => home };
+  return { context, tools, ticked, run, flushLog, today, tz, home: () => home, cast: () => cast };
 }
 
 type Asked = z.infer<typeof AssistantAskSchema>;
@@ -526,8 +536,10 @@ export function createAssistantRoutes(call: AppCaller) {
           }
           const reason = await res.json().then((j: any) => String(j?.error?.message ?? '').slice(0, 300)).catch(() => '');
           console.error('assistant live: OpenAI answered ' + res.status + (reason ? ': ' + reason : '') + '; using realtime');
+          await writeLog(env.DB, null, [{ action: 'voice', detail: 'GPT-Live did not start (OpenAI answered ' + res.status + (reason ? ': ' + reason : '') + '); the call used the realtime voice.' }]);
         } catch (err) {
           console.error('assistant live: ' + String(err).slice(0, 200) + '; using realtime');
+          await writeLog(env.DB, null, [{ action: 'voice', detail: 'GPT-Live did not start (' + String(err).slice(0, 200) + '); the call used the realtime voice.' }]);
         }
       }
       // A newer model the account can't use yet: try the plain realtime mini once.
@@ -584,7 +596,8 @@ export function createAssistantRoutes(call: AppCaller) {
       const output = turn.tools.some((x) => x.name === name) ? await turn.run(name, input) : 'Error: unknown tool.';
       await turn.flushLog();
       const home = turn.home();
-      return c.json({ output, ticked: turn.ticked, ...(home ? { home } : {}) }, 200);
+      const cast = turn.cast();
+      return c.json({ output, ticked: turn.ticked, ...(home ? { home } : {}), ...(cast ? { cast } : {}) }, 200);
     },
   );
   routes.openapi(
@@ -604,6 +617,24 @@ export function createAssistantRoutes(call: AppCaller) {
       // The first minute was counted at the start; a call lasts five minutes at most.
       const more = Math.min(Math.ceil(Math.min(seconds, CALL_SECONDS) / 60), CALL_SECONDS / 60) - 1;
       await addRate(c.env.DB, `assistant-voice:${today}`, more);
+      return c.json({ ok: true }, 200);
+    },
+  );
+  routes.openapi(
+    createRoute({
+      method: 'post',
+      path: '/api/assistant/voice/home',
+      tags: ['Assistant'],
+      summary: "Add to the assistant's log how music or a TV video went on the home network, after a screen played it through the helper on its own computer.",
+      security: [{ Bearer: [] }],
+      request: { body: { content: { 'application/json': { schema: VoiceHomeSchema } }, required: true } },
+      responses: { 200: { description: 'ok', content: { 'application/json': { schema: z.object({ ok: z.boolean() }) } } } },
+    }),
+    async (c) => {
+      const { detail } = c.req.valid('json');
+      const me = await call(c.env, c.req.header('Authorization') ?? '', 'en', 'GET', '/api/me').catch(() => null);
+      const device = me?.status === 200 && typeof me.json?.keyName === 'string' ? (me.json.keyName as string) : null;
+      await writeLog(c.env.DB, device, [{ action: 'home', detail }]);
       return c.json({ ok: true }, 200);
     },
   );
