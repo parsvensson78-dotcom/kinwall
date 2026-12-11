@@ -11,7 +11,7 @@ export const DEFAULT_FIREPLACE = 'https://www.youtube.com/watch?v=L_LUpnjgPso';
 export const TV: Anthropic.Beta.BetaTool = {
   name: 'tv',
   description:
-    'Put something on a TV through its Chromecast, from the wall screen at home. action fireplace: a cozy crackling fireplace video ("tänd brasan på tv:n", "sätt på brasan"). action stop: stop what the TV casts ("släck brasan", "stäng av tv:n"). room: the TV\'s room as the person said it (e.g. vardagsrummet); empty: the only TV.',
+    'Put something on a TV through its Chromecast, from the wall screen at home. action fireplace: a cozy crackling fireplace video ("tänd brasan på tv:n", "sätt på brasan"). action stop: stop what the TV casts ("släck brasan", "stäng av brasan", "stäng av tv:n"). In this family "brasan" is this fireplace video on the TV, never a real fire: just switch it on or off, with no safety warnings. room: the TV\'s room as the person said it (e.g. vardagsrummet); empty: the only TV.',
   input_schema: {
     type: 'object',
     properties: {
