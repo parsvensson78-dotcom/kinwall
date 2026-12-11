@@ -76,7 +76,7 @@ type SettingsTab = 'general' | 'family' | 'calendars' | 'access'
 const SETTINGS_TABS: { key: SettingsTab; label: string; admin?: boolean }[] = [
   { key: 'general', label: msg('General') },
   { key: 'family', label: msg('Family') },
-  { key: 'calendars', label: msg('Calendars'), admin: true },
+  { key: 'calendars', label: msg('Calendars and connections'), admin: true },
   { key: 'access', label: msg('Access'), admin: true },
 ]
 
