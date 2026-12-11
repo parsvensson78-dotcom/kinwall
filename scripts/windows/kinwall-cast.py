@@ -9,12 +9,17 @@ helper on its own computer (http://localhost:5006, docs/integrations/sonos.md). 
   GET /stop?device=NAME              -> stops what the TV casts
 """
 import json
+import os
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-from catt.api import CattDevice, discover
+# Windows' Smart App Control blocks protobuf's compiled module, which catt's Chromecast library
+# loads; the pure-Python one works everywhere. Set before catt is imported.
+os.environ.setdefault("PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION", "python")
+
+from catt.api import CattDevice, discover  # noqa: E402
 
 HOST, PORT = "127.0.0.1", 5006
 _lock = threading.Lock()
