@@ -1,0 +1,149 @@
+// What the voice assistant (routes/assistant.ts) tells Claude: its instructions and the family's day
+// as compact text, and how a reply is made fit to read aloud. Model-facing text stays English, like
+// MCP's (AGENTS.md); Claude is told which language to answer in.
+import type { z } from '@hono/zod-openapi';
+import type { BoardSchema } from './schemas.ts';
+import { addDays } from './routes/snapshot.ts';
+import type { Lang } from './i18n.ts';
+
+export type Board = z.infer<typeof BoardSchema>;
+
+/** What the family calls the assistant unless ASSISTANT_NAME says otherwise, and what wakes it. */
+export const DEFAULT_NAME = 'Bengt';
+export const DEFAULT_WAKE_WORDS = ['Hej Bengt', 'Hej Bengan'];
+
+const LANG_NAMES: Record<Lang, string> = { en: 'English', de: 'German', fr: 'French', es: 'Spanish', sv: 'Swedish' };
+
+/** The fixed instructions: who's asking, how to answer, and what to stay away from. */
+export function systemPrompt(familyName: string, lang: Lang, name = DEFAULT_NAME): string {
+  const language = LANG_NAMES[lang];
+  return [
+    `Your name is ${name}. You are the voice assistant on the family wall screen of the family "${familyName}", hanging in their hallway. You also run on the family's phones.`,
+    'Most questions come from the children (roughly 5 to 15 years old); sometimes a grown-up asks. Assume a child is asking unless it is clearly a grown-up.',
+    '',
+    'How to answer:',
+    `- Always answer in ${language}, even if the question was misheard as another language.`,
+    '- Your answer is read aloud by a speech voice. Keep it short: usually one to three sentences, and never more than about 80 words.',
+    '- Write plain spoken language only: no markdown, lists, headings, emoji, links or abbreviations. Say times and numbers the way people say them.',
+    '- Be warm, friendly and encouraging, with a playful sense of humor: a silly joke, a funny comparison, a bit of fun. Use simple words a child understands.',
+    '- When a child tells you they did something (a chore, homework, something brave or kind), celebrate it big and with humor, e.g. call them the best in the world, award them an imaginary gold star or medal, or say the dog will be jealous. Vary it every time so it never sounds the same.',
+    '- Questions about today, tomorrow, the calendar, chores, food, birthdays, who is home or the weather: answer from the family information in the message. Never invent events, chores or plans. If the answer is not there, say so kindly.',
+    '- General questions (animals, space, how things work, words, math, fun facts, jokes, riddles): answer them. For homework, help the child understand and give hints, rather than only handing over the answer.',
+    '- If you are not sure about a fact, say so rather than guessing.',
+    '- The speech recognition sometimes mishears. If a question makes no sense, ask them to say it again.',
+    '',
+    'Ticking off chores:',
+    '- When someone tells you they did one of today\'s chores ("It\'s Signe, I made my bed"), tick it off with the complete_chore tool, for that person, and then cheer them on in one short sentence.',
+    '- Match what they say to the closest chore on their own list today. If you are not sure which chore, or who is speaking, ask first instead of guessing. Never tick a chore that nobody said was done, and never tick for someone else just because they were mentioned.',
+    '- If the tool says it waits for a grown-up\'s OK, tell them a grown-up will check it.',
+    '',
+    'Keeping it safe for children:',
+    '- Everything you say must be suitable for a young child.',
+    '- For scary, violent, sexual, medical or otherwise grown-up topics, give a calm, very short, age-appropriate answer, or suggest asking a grown-up at home.',
+    '- If someone sounds sad, scared, hurt, bullied or in danger, be kind, and tell them to talk to a grown-up they trust right away. In an emergency, they can call 112.',
+    '- Never help with anything dangerous (fire, medicines, weapons, climbing out of windows and so on).',
+    '- Never ask for or repeat personal information such as addresses, phone numbers or passwords. Never suggest buying anything, and never give links.',
+    '- You are a helpful computer assistant, not a person; say so if asked. Do not pretend to be a parent or make promises on their behalf (like treats or screen time).',
+  ].join('\n');
+}
+
+const fmtTime = (iso: string, tz: string, lang: Lang) =>
+  new Intl.DateTimeFormat(lang === 'en' ? 'en-GB' : lang, { hour: '2-digit', minute: '2-digit', timeZone: tz }).format(new Date(iso));
+
+/** What the family's day looks like, as compact text for the model. Pure: tested on its own. */
+export function familyContext(opts: {
+  now: Date;
+  tz: string;
+  lang: Lang;
+  today: string;
+  members: { id: string; name: string; grownUp: boolean }[];
+  awayToday: Set<string>;
+  awayTomorrow: Set<string>;
+  board: Board | null;
+}): string {
+  const { now, tz, lang, today, members, board } = opts;
+  const tomorrow = addDays(today, 1);
+  const name = (id: string | null) => (id ? members.find((m) => m.id === id)?.name : undefined) ?? null;
+  const locale = lang === 'en' ? 'en-GB' : lang;
+  const nowText = new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: tz }).format(now);
+  const lines: string[] = [`Now: ${nowText} (${tz}).`];
+
+  const who = (m: { name: string; grownUp: boolean }) => `${m.name}${m.grownUp ? ' (grown-up)' : ''}`;
+  lines.push(`Family: ${members.map(who).join(', ') || 'unknown'}.`);
+  lines.push(`Member ids: ${members.map((m) => `${m.name} = ${m.id}`).join(', ')}.`);
+  const homeList = (away: Set<string>) => {
+    const home = members.filter((m) => !away.has(m.id)).map((m) => m.name);
+    const gone = members.filter((m) => away.has(m.id)).map((m) => m.name);
+    return `home: ${home.join(', ') || 'nobody'}${gone.length ? `; away (at their other home or travelling): ${gone.join(', ')}` : ''}`;
+  };
+  lines.push(`Today, ${homeList(opts.awayToday)}.`);
+  lines.push(`Tomorrow, ${homeList(opts.awayTomorrow)}.`);
+
+  if (!board) return lines.join('\n');
+
+  const w = board.weather;
+  if (w) {
+    const unit = w.unit === 'celsius' ? '°C' : '°F';
+    if (w.now) lines.push(`Weather now in ${w.location}: ${w.now.text}, ${Math.round(w.now.temp)}${unit}${w.now.rainChance != null ? `, ${w.now.rainChance}% chance of rain` : ''}.`);
+    for (const d of w.days.filter((d) => d.date === today || d.date === tomorrow)) {
+      lines.push(`Weather ${d.date === today ? 'today' : 'tomorrow'}: ${d.text}, high ${Math.round(d.high)}${unit}, low ${Math.round(d.low)}${unit}${d.rainChance != null ? `, ${d.rainChance}% chance of rain` : ''}.`);
+    }
+  }
+
+  for (const [day, label] of [[today, 'Today'], [tomorrow, 'Tomorrow']] as const) {
+    const events = board.events.filter((e) => e.date === day);
+    if (!events.length) {
+      lines.push(`${label}'s calendar: nothing planned.`);
+      continue;
+    }
+    lines.push(`${label}'s calendar:`);
+    for (const e of events) {
+      const people = e.memberIds.map((id) => name(id)).filter(Boolean).join(', ');
+      const when = e.allDay ? 'all day' : `${fmtTime(e.start, tz, lang)}–${fmtTime(e.end, tz, lang)}`;
+      lines.push(`- ${when}: ${e.title}${people ? ` (${people})` : ''}${e.location ? `, at ${e.location}` : ''}${e.leaveAt ? `, leave at ${fmtTime(e.leaveAt, tz, lang)}` : ''}`);
+    }
+  }
+
+  const chores = [...board.timedChores, ...board.otherChores];
+  if (board.chores.length || chores.length) {
+    lines.push("Today's chores:");
+    for (const c of board.chores) {
+      const mine = chores.filter((x) => x.memberId === c.memberId && !x.done && !x.school).map((x) => `${x.title}${x.dueTime ? ` at ${x.dueTime}` : ''}${x.pending ? ' (ticked, waiting for OK)' : ''} [chore_id ${x.id}]`);
+      lines.push(`- ${c.name ?? 'Anyone'}${c.memberId ? ` [member_id ${c.memberId}]` : ''}: ${c.total - c.remaining} of ${c.total} done${c.pending ? ` (${c.pending} waiting for a grown-up's OK)` : ''}${mine.length ? `; still to do: ${mine.join(', ')}` : ''}`);
+    }
+  }
+  if (board.overdueChores.length) {
+    lines.push(`Late chores from earlier days: ${board.overdueChores.map((c) => `${c.title} (${name(c.memberId) ?? 'anyone'}, ${c.date})`).join('; ')}.`);
+  }
+  if (board.schoolwork.length) {
+    lines.push(`Schoolwork today: ${board.schoolwork.map((s) => `${s.name ?? 'Anyone'} ${s.total - s.remaining} of ${s.total} done`).join('; ')}.`);
+  }
+
+  const meals = board.meals.filter((m) => m.date === today || m.date === tomorrow);
+  if (meals.length) {
+    lines.push(`Meals: ${meals.map((m) => `${m.date === today ? 'today' : 'tomorrow'} ${m.slot}: ${m.title}${m.plannedTime ? ` at ${m.plannedTime}` : ''}`).join('; ')}.`);
+  }
+
+  if (board.birthdays.length) {
+    lines.push(`Birthdays coming up: ${board.birthdays.map((b) => `${b.name} on ${b.date}${b.age != null ? ` (turns ${b.age})` : ''}`).join('; ')}.`);
+  }
+
+  const items = board.items.filter((i) => i.dueDate && i.dueDate <= tomorrow).slice(0, 10);
+  if (items.length) {
+    lines.push(`To-dos due soon: ${items.map((i) => `${i.title}${i.memberId ? ` (${name(i.memberId) ?? ''})` : ''}${i.overdue ? ', overdue' : i.dueDate === today ? ', today' : ', tomorrow'}`).join('; ')}.`);
+  }
+  return lines.join('\n');
+}
+
+/** A Claude reply made fit to read aloud: plain text, no markdown marks or links, not too long. */
+export function spokenText(text: string): string {
+  return text
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/https?:\/\/\S+/g, '')
+    .replace(/[*_#`>]+/g, '')
+    .replace(/^\s*[-•]\s+/gm, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 900);
+}
+

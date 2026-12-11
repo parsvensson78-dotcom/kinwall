@@ -84,6 +84,7 @@ import { pluginsRoutes, servePluginFile, PLUGIN_LIMITS } from './routes/plugins.
 import { liveActivitiesRoutes } from './routes/live-activities.ts';
 import { securityEventsRoutes } from './routes/security-events.ts';
 import { newscastRoutes } from './routes/newscast.ts';
+import { createAssistantRoutes } from './routes/assistant.ts';
 import { pollsRoutes } from './routes/polls.ts';
 import { outingsRoutes } from './routes/outings.ts';
 import { outingFeedsRoutes } from './routes/outing-feeds.ts';
@@ -256,6 +257,13 @@ export function createApp() {
   app.route('/', tidbitRoutes);
   app.route('/', trackersRoutes);
   app.route('/', newscastRoutes);
+  // The assistant reads the Board and ticks chores as the asking device, through the app itself (as mcp.ts does).
+  app.route('/', createAssistantRoutes(async (env, auth, lang, method, path, body) => {
+    const headers: Record<string, string> = { Authorization: auth, 'Accept-Language': lang };
+    if (body !== undefined) headers['Content-Type'] = 'application/json';
+    const res = await app.request(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) }, env);
+    return { status: res.status, json: await res.json().catch(() => null) };
+  }));
   app.route('/', pollsRoutes);
   app.route('/', travelRoutes);
   app.route('/', awayRoutes);

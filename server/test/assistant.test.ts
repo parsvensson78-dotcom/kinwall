@@ -1,0 +1,160 @@
+// Voice assistant: off without a key; with one, Claude gets the family's day (who's home, events,
+// chores) and answers short and speakable; daily cap; refusals and failures answer calmly and never
+// log what was asked.
+import { test, mock } from 'node:test';
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import { createApp } from '../src/app.ts';
+import { openDb, applyMigrations } from '../src/d1-sqlite.ts';
+import { spokenText } from '../src/assistant-prompt.ts';
+import type { Env } from '../src/env.ts';
+
+const MIGRATIONS = path.join(import.meta.dirname, '..', 'migrations');
+const ADMIN = 'kw_test_admin';
+const NOW = new Date('2026-12-11T09:00:00Z'); // Friday, 10 am in Stockholm
+
+type Sent = { url: string; headers: Headers; body: any };
+
+async function setup(extra: Partial<Env> = {}, reply: (sent: Sent) => Response = () => claude('Idag ska **Maya** till simningen klockan fyra.')) {
+  mock.timers.reset();
+  mock.timers.enable({ apis: ['Date'], now: NOW });
+  const db = openDb(':memory:');
+  applyMigrations(db, MIGRATIONS);
+  const env = { DB: db as unknown as D1Database, ADMIN_API_KEY: ADMIN, ENCRYPTION_KEY: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=', ...extra } as Env;
+  const sent: Sent[] = [];
+  const realFetch = globalThis.fetch;
+  mock.method(globalThis, 'fetch', async (input: string | URL | Request, init?: RequestInit) => {
+    const req = new Request(input, init);
+    if (new URL(req.url).hostname !== 'api.anthropic.com') return realFetch(input, init);
+    const s = { url: req.url, headers: req.headers, body: await req.json() };
+    sent.push(s);
+    return reply(s);
+  });
+  const req = async (p: string, method = 'GET', body?: unknown) => {
+    const res = await createApp().request(p, { method, body: body === undefined ? undefined : JSON.stringify(body), headers: { Authorization: `Bearer ${ADMIN}`, 'Content-Type': 'application/json', 'Accept-Language': 'sv' } }, env);
+    return { status: res.status, json: (await res.json().catch(() => null)) as any };
+  };
+  await req('/api/settings', 'PATCH', { timezone: 'Europe/Stockholm', familyName: 'Our Family' });
+  const maya = (await req('/api/members', 'POST', { name: 'Maya', color: '#7ED9A6' })).json;
+  const leo = (await req('/api/members', 'POST', { name: 'Leo', color: '#5B8DEF' })).json;
+  await req('/api/members', 'POST', { name: 'Alex', color: '#FF8FA3', grownUp: true });
+  return { req, sent, maya, leo, db };
+}
+
+function claude(text: string, stop_reason = 'end_turn') {
+  return Response.json({ id: 'msg_test', type: 'message', role: 'assistant', model: 'claude-sonnet-5-5', content: [{ type: 'text', text }], stop_reason, stop_sequence: null, usage: { input_tokens: 10, output_tokens: 5 } });
+}
+
+test('off without an API key: no mic, and asking says so without calling Claude', async (t) => {
+  t.after(() => { mock.restoreAll(); mock.timers.reset(); });
+  const { req, sent } = await setup();
+  assert.deepEqual((await req('/api/assistant')).json, { enabled: false, left: 0, name: 'Bengt', wakeWords: ['Hej Bengt', 'Hej Bengan'] });
+  const r = await req('/api/assistant', 'POST', { question: 'Vad händer idag?' });
+  assert.equal(r.status, 503);
+  assert.equal(r.json.error, 'Röstassistenten är avstängd.');
+  assert.equal(sent.length, 0);
+});
+
+test("asks Claude with the family's day and answers in plain speakable text", async (t) => {
+  t.after(() => { mock.restoreAll(); mock.timers.reset(); });
+  const { req, sent, maya, leo } = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake' });
+  // Leo is at his other home today and tomorrow.
+  const draft = { label: 'Hos pappa', tripId: null, people: [{ memberId: leo.id, startDate: '2026-12-11', endDate: '2026-12-12', leaveDayAway: true, returnDayAway: true }], handoffs: [], keepDue: [] };
+  const preview = await req('/api/away/preview', 'POST', draft);
+  const awayRes = await req('/api/away', 'POST', { ...draft, token: preview.json.token });
+  assert.ok(awayRes.status < 300, JSON.stringify(awayRes.json));
+  assert.equal((await req('/api/chores', 'POST', { title: 'Borsta tänderna', emoji: '🪥', memberId: maya.id, dueDate: '2026-12-11' })).status, 201);
+  assert.deepEqual((await req('/api/assistant')).json, { enabled: true, left: 100, name: 'Bengt', wakeWords: ['Hej Bengt', 'Hej Bengan'] });
+
+  const r = await req('/api/assistant', 'POST', { question: 'Vad ska jag göra idag?', history: [{ role: 'assistant', text: 'Hej!' }, { role: 'user', text: 'Hej' }, { role: 'assistant', text: 'Hej, vad vill du veta?' }] });
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  assert.equal(r.json.answer, 'Idag ska Maya till simningen klockan fyra.', 'markdown taken out');
+
+  assert.equal(sent.length, 1);
+  const { body, headers } = sent[0];
+  assert.equal(headers.get('authorization'), 'Bearer sk-ant-test-fake');
+  assert.equal(body.model, 'claude-sonnet-5-5');
+  assert.equal(body.fallbacks, 'default');
+  assert.match(headers.get('anthropic-beta') ?? '', /server-side-fallback-2026-07-01/);
+  assert.match(body.system, /Always answer in Swedish/);
+  assert.match(body.system, /Our Family/);
+  assert.match(body.system, /Your name is Bengt/);
+  assert.deepEqual(body.tools.map((x: any) => x.name), ['complete_chore']);
+  // History starts with a question, then the new question carries the family's day.
+  assert.deepEqual(body.messages.map((m: any) => m.role), ['user', 'assistant', 'user']);
+  const last = body.messages.at(-1).content as string;
+  assert.match(last, /Question: Vad ska jag göra idag\?$/);
+  assert.match(last, /Family: Maya, Leo, Alex \(grown-up\)/);
+  assert.match(last, /Borsta tänderna/);
+  assert.match(last, /Today, home: Maya, Alex; away \(at their other home or travelling\): Leo/);
+  assert.equal((await req('/api/assistant')).json.left, 99);
+});
+
+test("\"It's Maya, I brushed my teeth\": Bengt ticks it off for Maya through the usual chore checks", async (t) => {
+  t.after(() => { mock.restoreAll(); mock.timers.reset(); });
+  let choreId = '';
+  let mayaId = '';
+  const { req, sent, maya } = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake' }, (s) =>
+    s.body.messages.at(-1).content[0]?.type === 'tool_result'
+      ? claude('Snyggt jobbat, Maya!')
+      : Response.json({ id: 'msg_1', type: 'message', role: 'assistant', model: 'claude-sonnet-5-5', stop_reason: 'tool_use', stop_sequence: null, usage: { input_tokens: 10, output_tokens: 5 },
+          content: [{ type: 'tool_use', id: 'toolu_1', name: 'complete_chore', input: { chore_id: choreId, member_id: mayaId } }] }));
+  mayaId = maya.id;
+  choreId = (await req('/api/chores', 'POST', { title: 'Borsta tänderna', emoji: '🪥', memberId: maya.id, dueDate: '2026-12-11' })).json.id;
+  const r = await req('/api/assistant', 'POST', { question: 'Hej det är Maya, jag har borstat tänderna' });
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  assert.equal(r.json.answer, 'Snyggt jobbat, Maya!');
+  assert.equal(r.json.ticked.length, 1);
+  assert.deepEqual({ choreId: r.json.ticked[0].choreId, memberId: r.json.ticked[0].memberId }, { choreId, memberId: maya.id });
+  assert.equal(sent.length, 2);
+  assert.match(sent[0].body.messages.at(-1).content, new RegExp(`Borsta tänderna \\[chore_id ${choreId}\\]`));
+  const result = sent[1].body.messages.at(-1).content[0];
+  assert.equal(result.tool_use_id, 'toolu_1');
+  assert.match(result.content, /^Ticked/);
+  const board = (await req('/api/board?days=1')).json;
+  const row = board.otherChores.find((x: any) => x.id === choreId);
+  assert.ok(!row || row.done || row.pending, JSON.stringify(row));
+});
+
+test('a daily cap: once used up, no more calls to Claude today', async (t) => {
+  t.after(() => { mock.restoreAll(); mock.timers.reset(); });
+  const { req, sent } = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake', ASSISTANT_DAILY_LIMIT: '1' });
+  assert.equal((await req('/api/assistant', 'POST', { question: 'Hur långt bort är månen?' })).status, 200);
+  const r = await req('/api/assistant', 'POST', { question: 'Och solen?' });
+  assert.equal(r.status, 429);
+  assert.equal(r.json.error, 'Nu är dagens frågor slut. Fråga igen i morgon!');
+  assert.equal(sent.length, 1);
+});
+
+test('the model can be changed; Haiku goes without the fallback', async (t) => {
+  t.after(() => { mock.restoreAll(); mock.timers.reset(); });
+  const { req, sent } = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake', ASSISTANT_MODEL: 'claude-haiku-5-5' });
+  assert.equal((await req('/api/assistant', 'POST', { question: 'Berätta ett skämt' })).status, 200);
+  assert.equal(sent[0].body.model, 'claude-haiku-5-5');
+  assert.equal(sent[0].body.fallbacks, undefined);
+});
+
+test('a declined question gets a calm answer', async (t) => {
+  t.after(() => { mock.restoreAll(); mock.timers.reset(); });
+  const { req } = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake' }, () => claude('', 'refusal'));
+  const r = await req('/api/assistant', 'POST', { question: 'Något olämpligt' });
+  assert.equal(r.status, 200);
+  assert.equal(r.json.answer, 'Det kan jag inte svara på. Fråga en vuxen!');
+});
+
+test("a failure says what to do, and never logs the question", async (t) => {
+  t.after(() => { mock.restoreAll(); mock.timers.reset(); });
+  const logged: string[] = [];
+  mock.method(console, 'error', (...a: unknown[]) => { logged.push(a.map(String).join(' ')); });
+  mock.method(console, 'log', (...a: unknown[]) => { logged.push(a.map(String).join(' ')); });
+  const { req } = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-bad' }, () => Response.json({ type: 'error', error: { type: 'authentication_error', message: 'invalid x-api-key' } }, { status: 401 }));
+  const r = await req('/api/assistant', 'POST', { question: 'Hemlig fråga om Maya' });
+  assert.equal(r.status, 502);
+  assert.equal(r.json.error, 'Röstassistentens nyckel fungerar inte. Be en vuxen kolla den.');
+  assert.ok(logged.length > 0);
+  assert.ok(logged.every((l) => !l.includes('Hemlig')), logged.join('\n'));
+});
+
+test('spoken text: no markdown, bullets or links', () => {
+  assert.equal(spokenText('# Svar\n- **Ett**: läs [här](https://x.se)\n- Två, se https://x.se'), 'Svar Ett: läs här Två, se');
+});

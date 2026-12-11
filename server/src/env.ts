@@ -13,6 +13,11 @@ export type Env = NativePushEnv & FcmEnv & {
   OPEN_LIBRARY_CONTACT?: string; // operator email in Open Library's User-Agent; default: support@kinwall.family
   OPEN_LIBRARY_JSON?: (path: string) => Promise<unknown>; // host-coordinated public metadata client
   ADMIN_API_KEY?: string;
+  ANTHROPIC_API_KEY?: string; // turns on the voice assistant (routes/assistant.ts); the family pays Anthropic per question
+  ASSISTANT_MODEL?: string; // the Claude model it asks (default claude-sonnet-5-5)
+  ASSISTANT_DAILY_LIMIT?: string; // questions per household day (default 100)
+  ASSISTANT_NAME?: string; // what the family calls it (default Bengt)
+  ASSISTANT_WAKE_WORDS?: string; // comma-separated phrases that wake it (default "Hej Bengt, Hej Bengan")
   SYNC_INTERVAL_MINUTES?: string;
   CORS_ORIGINS?: string;
   GOOGLE_CLIENT_ID?: string;

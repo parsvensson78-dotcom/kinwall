@@ -11,6 +11,11 @@ Kinwall is configured with environment variables. On Docker and Node they're pro
 | `OPEN_LIBRARY_CONTACT` | `support@kinwall.family` | The contact email sent in the Open Library User-Agent. You can override it with your operator email. Metadata requests are spaced at least 334 ms apart with a contact email; an empty value uses at least one second. Use a real address Open Library can contact. |
 | `OPEN_METEO_URL` | Open-Meteo's public API | Your own [Open-Meteo](https://open-meteo.com/) server for the weather, such as `https://meteo.example.com` (with or without `/v1/forecast`). Town search for the family's location still uses Open-Meteo's public geocoding. On Cloudflare the server must be reachable from the internet. |
 | `OPEN_METEO_API_KEY` | none | Sent as `apikey` with every forecast request, for Open-Meteo's paid API or a server of your own that asks for one. Keep it as a secret. |
+| `ANTHROPIC_API_KEY` | none | Turns on the [voice assistant](../using/assistant.md). An API key from [platform.claude.com](https://platform.claude.com); the family pays Anthropic per question. Keep it as a secret. |
+| `ASSISTANT_MODEL` | `claude-sonnet-5-5` | The Claude model the assistant asks. `claude-haiku-5-5` is much cheaper and faster. |
+| `ASSISTANT_DAILY_LIMIT` | `100` | Questions per day for the whole family; after that it says to try again tomorrow. |
+| `ASSISTANT_NAME` | `Bengt` | What the assistant is called. |
+| `ASSISTANT_WAKE_WORDS` | `Hej Bengt, Hej Bengan` | Comma-separated phrases that wake it on a screen that listens for them (with `ASSISTANT_NAME` set: `Hej <name>`). |
 | `PUBLIC_URL` | — | The base URL, e.g. `https://cal.home.example`. Used for OAuth redirect URIs and as the passkey domain (without it, passkeys use the address the request came in on; in the Home Assistant app, the Home Assistant address the browser is on). It can also be set in **Settings → Calendars → Calendar providers**; the variable always wins. |
 | `WEBAUTHN_RP_ID` | host of `PUBLIC_URL` | Passkey rpID override, for multi-tenant hosts that serve families on subdomains (e.g. `example.com` for `smiths.example.com`). The instance's origin must be that host or one of its subdomains. |
 | `ADMIN_API_KEY` | — | A permanent admin key that also works as the first-run setup code. Without it, the setup code is printed to the log. |

@@ -26,9 +26,9 @@ const SKIP_CALLS = new Set([...ALL_CALLS, 'require', 'import', 'querySelector', 
 const UI_ATTRS = new Set(['aria-label', 'title', 'placeholder', 'label', 'alt', 'hint', 'subtitle', 'description', 'emptyText', 'confirmLabel', 'heading'])
 // Not UI copy: demo data, content files (translated as content later), test helpers.
 const SKIP_FILES = /^(mock[\w-]*|tidbits|coloringPages|catalog|choreLibrary)\.ts$/
-// Server: MCP and OpenAPI text stays English (AGENTS.md), and so do the migrations.
+// Server: MCP, OpenAPI and the voice assistant's instructions to Claude stay English (AGENTS.md), and so do the migrations.
 // Shared suggestion reasons are English MCP output; the web translates their rule/fact codes.
-const SERVER_SKIP_FILES = /^(mcp|travel-mcp|schemas|meal-schemas|worker-migrations|redact|recipe-tag-suggestions)\.ts$/
+const SERVER_SKIP_FILES = /^(mcp|travel-mcp|assistant-prompt|schemas|meal-schemas|worker-migrations|redact|recipe-tag-suggestions)\.ts$/
 // Server: what isn't for people: OpenAPI and zod text, SQL, logs, headers.
 const SERVER_SKIP_CALLS = new Set(['describe', 'openapi', 'refine', 'regex', 'header', 'bind', 'all', 'first', 'run', 'createRoute', 'json'])
 const SERVER_SKIP_PROPS = new Set(['description', 'summary', 'example', 'path', 'method', 'tags', 'name', 'key', 'kind', 'url', 'tag', 'id', 'source'])
