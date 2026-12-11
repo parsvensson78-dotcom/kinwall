@@ -190,6 +190,15 @@ curl -X POST -H "Authorization: Bearer $KEY" -H 'Content-Type: application/json'
   -d '{"on":true}' https://kinwall.example/api/displays/night-screen
 ```
 
+## Departures
+
+The next departures from the family's stops in Stockholm county, from SL's open Transport API (no key). Every key may read them; picking stops is for admin keys and parent devices.
+
+* `GET /api/departures` returns one entry per stop, in order: `{ siteId, name, departures, error? }`. Each departure is `{ line, mode, destination, at, scheduled, live, late, cancelled, platform, note }`: `at` is when it leaves (UTC; SL's forecast when `live`), `scheduled` the timetable time, `late` minutes late, `note` SL's most important notice. `error: true` means SL didn't answer just now. Cached 30 seconds; poll no more often than that.
+* `GET /api/departures/stops` and `PUT /api/departures/stops` with up to four `{ siteId, name, filters }`, where each filter is `{ mode, line, dir }` (`line` is `null` for trains, metro and trams, which go by direction alone) and no filters shows everything.
+* `GET /api/departures/search?q=märsta` finds SL stops: `{ siteId, name, also }`.
+* `GET /api/departures/choices/{siteId}` lists what leaves a stop in the next two hours as filters, with `lines` and `towards`.
+
 ## Sonos
 
 [Sonos](sonos.md) speakers, through Sonos's cloud Control API. Connecting and disconnecting are for admin keys and parent devices; display keys may read the rooms and play, pause, skip, change the volume and start favorites. There are no webhook events or MCP tools for it yet.

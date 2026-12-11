@@ -47,6 +47,7 @@ import { InstallRow } from './Install.tsx'
 import { appChoreNudgeAnyone, setAppChoreNudgeAnyone, appNativePush, appPushReady, appPushProblem, setAppPushEnabled, addAppTile, appKidDoses, appLiveActivities, appMedicineNames, appNotificationSettings, appPlatform, appQuickSettingsTiles, appStatusBarHidden, inNativeApp, liveActivitiesLine, openAppNotificationSettings, setAppKidDoses, setAppMedicineNames, setAppStatusBarHidden } from './native.ts'
 import { useDialog } from './dialog.tsx'
 import SonosRows from './SonosSettings.tsx'
+import DepartureRows from './DepartureSettings.tsx'
 import { BoardPresetRows, DeviceBoardLayoutRows } from './BoardEditor.tsx'
 import { TEMP_CHECK_OFF } from './tempCheck.ts'
 import { EVENING_TIMES } from './journal.ts'
@@ -197,6 +198,7 @@ export default function SettingsView() {
                 <SettingsGroup title={t('For the whole family')} sub={t('Every screen and phone in the household uses these.')}>
                   <GeneralSection settings={settings} onSaved={reloadCore} toast={toast} isDisplay={false} />
                   <WeatherSection settings={settings} onSaved={reloadCore} toast={toast} />
+                  <Section id="departures" title={t('Departures')} keywords={[t('Bus'), t('Commuter train'), 'SL']}><DepartureRows /></Section>
                   <FeaturesSection settings={settings} onSaved={reloadCore} toast={toast} />
                   <AppearanceSection settings={settings} onSaved={reloadCore} toast={toast} />
                   <NightSection settings={settings} onSaved={reloadCore} toast={toast} />

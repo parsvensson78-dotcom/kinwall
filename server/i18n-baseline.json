@@ -5,6 +5,7 @@
   "bus.ts": 2,
   "colors.ts": 4,
   "crypto.ts": 1,
+  "departures.ts": 7,
   "entry.ts": 1,
   "meals.ts": 2,
   "node.ts": 3,

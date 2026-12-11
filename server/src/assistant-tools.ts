@@ -5,6 +5,7 @@
 import type Anthropic from '@anthropic-ai/sdk';
 import { pickRoom, roomKey, type SonosFavorite, type SonosRoom } from './sonos.ts';
 import { zonedTimeToUtc } from './recurrence.ts';
+import { departuresText, type StopDepartures } from './departures.ts';
 
 /** Kinwall's own API, called as the asking device. */
 export type ApiCall = (method: string, path: string, body?: unknown) => Promise<{ status: number; json: any }>;
@@ -419,4 +420,19 @@ export async function setFeature(call: ApiCall, input: unknown): Promise<string>
   if (res.status === 200) return `${f.name} is now ${on ? 'on' : 'off'}${on ? `: ${f.what}. It shows in the menu after the app reloads` : ''}.`;
   if (res.status === 403) return `Not changed: only a grown-up's own phone can turn features on or off. They can say it to you there, or use Settings → Features.`;
   return 'Not changed: something went wrong.';
+}
+
+export const DEPARTURES: Anthropic.Beta.BetaTool = {
+  name: 'departures',
+  description:
+    "The next buses and trains from the family's own stops, live from SL (Stockholm public transport). Use it when someone asks when the next bus or train leaves, whether they will make it, or if it is late. Answer with how many minutes are left and the clock time; say if one is late or cancelled.",
+  input_schema: { type: 'object', properties: {}, additionalProperties: false },
+  strict: true,
+};
+
+/** The departures for the voice assistant, through GET /api/departures as the asking device. */
+export async function nextDepartures(call: ApiCall, tz: string, now = new Date()): Promise<string> {
+  const r = await call('GET', '/api/departures');
+  if (r.status !== 200) return "Error: the departures couldn't be fetched just now.";
+  return departuresText(r.json as StopDepartures[], tz, now);
 }

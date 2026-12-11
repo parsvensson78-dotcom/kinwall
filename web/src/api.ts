@@ -1,4 +1,5 @@
 import type { SonosAction, SonosFavorite, SonosStatus } from './sonos.ts'
+import type { DepartureChoice, DepartureStop, StopDepartures, StopMatch } from './departures.ts'
 import type { PlanningDraft, WeeklyPlanning } from './weekly-planning.ts'
 import type { Announcement, AnnouncementInput, Announcements } from './announcements.ts';
 import type { InboxItem, InboxSort } from './inbox.ts';
@@ -289,6 +290,10 @@ async function send<T>(path: string, opts: RequestInit & { useAdmin?: boolean })
   if (MOCK && /^api\/(outings|outing-categories|outing-feeds|share|events\/[^/]+\/outing)([/?]|$)/.test(path)) {
     const { mockOutingRequest } = await import('./mock-outings.ts')
     return mockOutingRequest(path, opts) as Promise<T>
+  }
+  if (MOCK && /^api\/departures([/?]|$)/.test(path)) {
+    const { mockDeparturesRequest } = await import('./mock-departures.ts')
+    return mockDeparturesRequest(path, opts) as Promise<T>
   }
   if (MOCK && /^api\/sonos([/?]|$)/.test(path)) {
     const { mockSonosRequest } = await import('./mock-sonos.ts')
@@ -885,6 +890,12 @@ export const api = {
   sonosVolume: (roomId: string, change: { volume?: number; delta?: number; muted?: boolean }) => req<{ ok: true }>(sonosRoom(roomId, 'volume'), { method: 'PUT', body: JSON.stringify(change), quiet: true }),
   getSonosFavorites: () => get<{ favorites: SonosFavorite[] }>('api/sonos/favorites'),
   playSonosFavorite: (roomId: string, favoriteId: string) => req<{ ok: true }>(sonosRoom(roomId, 'favorite'), { method: 'POST', body: JSON.stringify({ favoriteId }), quiet: true }),
+  // Departures from the family's stops (routes/departures.ts): every screen reads them; stops are for parent devices.
+  getDepartures: () => req<StopDepartures[]>('api/departures', { quiet: true }),
+  getDepartureStops: () => get<DepartureStop[]>('api/departures/stops', true),
+  saveDepartureStops: (stops: DepartureStop[]) => put<DepartureStop[]>('api/departures/stops', stops, true),
+  searchDepartureStops: (q: string) => get<StopMatch[]>('api/departures/search?q=' + encodeURIComponent(q), true),
+  getDepartureChoices: (siteId: number) => get<DepartureChoice[]>('api/departures/choices/' + siteId, true),
   getGooglePhotos: (useAdmin?: boolean) => MOCK ? mock.getGooglePhotos() : get<GooglePhotos>('api/google-photos', useAdmin),
   connectGooglePhotos: () => MOCK ? mock.connectGooglePhotos() : post<GooglePhotos>('api/google-photos/connect', undefined, true),
   disconnectGooglePhotos: () => MOCK ? mock.disconnectGooglePhotos() : del<GooglePhotos>('api/google-photos', true),

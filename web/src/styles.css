@@ -4711,6 +4711,37 @@ html:root[data-cast] {
 .fw-none-head .fw-sonos { margin-left: auto; max-width: 22rem; }
 .board-clock-music:empty { display: none; }
 .board-clock-music { margin-top: 10px; }
+/* ---------- Departures (Departures.tsx) ----------
+   The next bus and train from the family's stops: the stop's name, then big minute counts, readable
+   across the hall. In the wall's day column, the Board's clock card, and the no-kids header. */
+.departures { flex: none; min-width: 0; }
+.dep-stops { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.dep-stop { padding: 8px 12px; border-radius: var(--radius-sm); background: var(--bg-alt); min-width: 0; }
+.dep-stop-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.dep-emoji { flex: none; font-size: 1.375rem; line-height: 1; }
+.dep-stop-name { min-width: 0; font-weight: 800; line-height: 1.25; overflow-wrap: anywhere; }
+.dep-times { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; }
+.dep-time { display: flex; align-items: baseline; gap: 6px; font-variant-numeric: tabular-nums; }
+.dep-time:first-child .dep-when { font-size: 1.5rem; font-weight: 900; }
+.dep-when { font-size: 1.125rem; font-weight: 800; white-space: nowrap; }
+.dep-line { padding: 0 6px; border-radius: 6px; border: 2px solid var(--border); font-size: 0.875rem; font-weight: 800; }
+.dep-late { font-size: 0.875rem; font-weight: 800; color: var(--danger); }
+.dep-cancelled { font-size: 1rem !important; font-weight: 700 !important; color: var(--text-dim); }
+.dep-none, .dep-note { margin: 4px 0 0; color: var(--text-dim); font-size: 0.9375rem; line-height: 1.3; }
+.fw-departures .dep-stops { flex-direction: row; flex-wrap: wrap; gap: 8px; }
+.fw-departures .dep-stop { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; padding: 6px 14px; }
+.fw-departures .dep-stop-name { font-size: 0.9375rem; color: var(--text-dim); }
+.fw-departures .dep-stop-head .dep-emoji { font-size: 1.125rem; }
+.fw-departures .dep-times { margin: 0; gap: 0 12px; }
+.fw-departures .dep-stop-name { overflow-wrap: normal; }
+.board-clock-departures:empty { display: none; }
+.board-clock-departures { margin-top: 10px; }
+.dep-settings-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.dep-settings-stop { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.dep-settings-stop > .btn, .dep-settings-stop > .link-btn { flex: none; min-height: 44px; }
+.dep-settings-name { flex: 1; min-width: 0; font-weight: 800; }
+.dep-settings-field { display: flex; flex-direction: column; gap: 6px; }
+.dep-choices { display: flex; flex-direction: column; gap: 8px; }
 .sonos-chip-open { flex: 1; min-width: 0; min-height: 44px; display: flex; align-items: center; gap: 8px; padding: 0 6px; border: none; border-radius: 999px; background: none; color: inherit; font: inherit; text-align: left; }
 .sonos-chip-icon { font-size: 1.5rem; line-height: 1; }
 .sonos-chip-text { min-width: 0; display: flex; flex-direction: column; line-height: 1.2; }

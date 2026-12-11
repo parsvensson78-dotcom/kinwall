@@ -77,6 +77,7 @@ import { photoFolderRoutes } from './routes/photo-folder.ts';
 import { snapshotRoutes } from './routes/snapshot.ts';
 import { weatherRoutes } from './routes/weather.ts';
 import { sonosRoutes } from './routes/sonos.ts';
+import { departuresRoutes } from './routes/departures.ts';
 import { booksRoutes } from './routes/books.ts';
 import { libraryRoutes } from './routes/library.ts';
 import { tidbitRoutes } from './routes/tidbits.ts';
@@ -254,6 +255,7 @@ export function createApp() {
   app.route('/', snapshotRoutes);
   app.route('/', weatherRoutes);
   app.route('/', sonosRoutes);
+  app.route('/', departuresRoutes);
   app.route('/', booksRoutes);
   app.route('/', libraryRoutes);
   app.route('/', tidbitRoutes);

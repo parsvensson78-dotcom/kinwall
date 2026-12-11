@@ -13,6 +13,7 @@ import { zonedParts } from './date.ts'
 import { addDays } from './upkeep-rules.ts'
 import { SlidersIcon } from './icons.tsx'
 import { SonosChip } from './Sonos.tsx'
+import { DeparturesCard } from './Departures.tsx'
 import type { Board as BoardData, EventInstance, Member, SnapshotEvent } from './types.ts'
 
 const dayDate = (d: string) => new Date(`${d}T00:00`)
@@ -40,6 +41,7 @@ export default function FamilyWall({ data, events, now, tz, clockTz, members, on
   const nobody = noKidHome(kids)
 
   const head = (
+    <>
     <header className="fw-head">
       <div className="fw-time">{formatTime(now, clockTz)}</div>
       <div className="fw-when">
@@ -53,6 +55,9 @@ export default function FamilyWall({ data, events, now, tz, clockTz, members, on
       </div>}
       {onLayout && <button type="button" className="icon-btn fw-layout" onClick={onLayout} aria-haspopup="dialog" aria-label={t('Layout and filter')}><SlidersIcon width={20} height={20} /></button>}
     </header>
+    {/* The next bus and train, once a grown-up picked the stops: a strip under the clock, in sight on the way out. */}
+    <DeparturesCard className="fw-departures" />
+    </>
   )
 
   // No kid home: the grown-ups' week, a column a day, with when each kid is back.

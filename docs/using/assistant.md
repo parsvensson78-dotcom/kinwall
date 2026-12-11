@@ -56,6 +56,10 @@ With a GitHub repository set up (`GITHUB_ISSUES_TOKEN` and `ASSISTANT_IDEAS_REPO
 
 With [Sonos connected](../integrations/rest-api.md#sonos), it can play, pause and skip, change the volume and play a Sonos favorite: "Hej Bengt, spela Barnlåtar i köket", "lite högre", "pausa musiken". Without a room it uses the only room, or the one that's playing. By voice the volume goes up to 60 at most, so a shouted "max!" stays bearable; the Sonos app and the Music card go higher. It goes through the same limits as the Music card.
 
+## Buses and trains
+
+With [stops picked](../settings/general.md#departures) in Settings → General → Departures, it answers "Hej Bengt, när går nästa buss?" or "hinner jag med tåget?" with the minutes left and the clock time, live from SL, and says when one is late or cancelled.
+
 ## The wake word
 
 On a wall screen, open the assistant and turn on **Wake me with "Hej Bengt" on this screen**. While the screen is awake, it listens for "Hej Bengt" or "Hej Bengan", then for the question; "Hej Bengt, vad blir det för mat?" asks straight away. The setting belongs to that screen only. It also listens while the [picture frame](../settings/this-display.md#picture-frame) shows: the wake word puts the frame away like a tap, and the frame stays away until the conversation is over.

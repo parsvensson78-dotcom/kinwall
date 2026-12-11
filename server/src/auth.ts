@@ -386,6 +386,8 @@ const DISPLAY_ALLOWED: { method: string; pattern: RegExp }[] = [
   { method: 'GET', pattern: /^\/api\/sonos(\/favorites)?$/ },
   { method: 'POST', pattern: /^\/api\/sonos\/rooms\/[^/]+\/(play|pause|toggle|next|previous|favorite)$/ },
   { method: 'PUT', pattern: /^\/api\/sonos\/rooms\/[^/]+\/volume$/ },
+  // Departures from the family's stops (routes/departures.ts): every screen reads them; picking stops is for parents.
+  { method: 'GET', pattern: /^\/api\/departures$/ },
   { method: 'GET', pattern: /^\/api\/tidbits$/ },
   { method: 'GET', pattern: /^\/api\/plugins$/ },
   { method: 'GET', pattern: /^\/api\/plugins\/[a-z0-9-]+\/data$/ },

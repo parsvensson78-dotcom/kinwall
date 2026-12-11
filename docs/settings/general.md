@@ -43,6 +43,12 @@ French, Spanish and Swedish are partial translations; untranslated text falls ba
 | **Weather location** | A town or city for the forecast in [snapshots](../using/snapshot.md). **Set** / **Change** searches by name; **Remove** turns weather off. The Kinwall server does the lookup and the forecast fetch ([Open-Meteo](https://open-meteo.com), cached for an hour), not this device. API: `location` `{ name, lat, lon, countryCode? }` or `null`. |
 | **Temperature** | °F or °C, shown once a location is set. Defaults to °F for a US location (or a US timezone), °C elsewhere. API: `temperatureUnit` `fahrenheit` / `celsius`. |
 
+### Departures
+
+| Setting | Notes |
+|---|---|
+| **Departures** | Up to four bus, train or boat stops in Stockholm county (SL). Their next departures, live, show in a strip under the clock on the [Family screen](../using/calendar.md#family-screen) and in the Board's clock card; the voice assistant can [answer "when's the next bus?"](../using/assistant.md#buses-and-trains). **Add a stop** searches SL's stops by name. Pick what to show from it (for example bus 584 towards Märsta, or commuter trains in one direction; nothing picked shows everything) and give it a short **Name on the screen**. The Kinwall server asks SL ([open Transport API](https://www.trafiklab.se/api/our-apis/sl/transport/), no key needed) at most every 30 seconds per stop; only stop numbers are sent. Parent devices only. API: [Departures](../integrations/rest-api.md#departures). |
+
 ### Quotes & facts
 
 What the Board's quote card shows. The row shows what's on; **Change** opens a sheet with the choices. The card takes turns through every source that's on, changing every half hour, and every screen on the family's choice shows the same one. Turn everything off to hide the card. A screen can show its own picks, or several cards, instead: see [This screen → Board quotes & facts](this-display.md#this-screen). API: `tidbits` (see below).

@@ -641,6 +641,7 @@
   "error|Show now is available for this occurrence within an hour of its start.": "Visa nu är tillgängligt för det här tillfället inom en timme före start.",
   "error|sign in as an admin to approve apps": "logga in som administratör för att godkänna appar",
   "error|sign in as an admin to manage connected apps": "logga in som administratör för att hantera kopplade appar",
+  "error|SL didn't answer. Try again in a moment.": "SL svarade inte. Försök igen om en stund.",
   "error|Someone else just marked it. Try again.": "Någon annan markerade den precis. Försök igen.",
   "error|Something went wrong. Please try again.": "Något gick fel. Försök igen.",
   "error|Sonos didn't answer. Try again in a moment.": "Sonos svarade inte. Försök igen om en stund.",
