@@ -44,6 +44,77 @@ Push-Location $dir
 & $npm install --omit=dev --no-audit --no-fund
 Pop-Location
 
+Write-Host 'Rättar Spotify-uppspelningen för Sonos S2...'
+# Original lib/actions/spotify.js sends sn=1 and old item ids, which current Sonos S2
+# speakers reject with a 500. This version matches what the Sonos app sends.
+@'
+'use strict';
+// Patched for Kinwall: Sonos S2 + Spotify (sid 9 / service type 2311).
+// Item ids follow SoCo's share-link plugin: track 00032020, album 1004206c, playlist 1006206c.
+
+const SID = process.env.SPOTIFY_SID || '9';
+const SERVICE_TYPE = process.env.SPOTIFY_SERVICE_TYPE || '2311';
+const SN = process.env.SPOTIFY_SN || '2';
+const ACCOUNT = process.env.SPOTIFY_ACCOUNT || '0';
+
+const KINDS = {
+  track: { prefix: '', key: '00032020', cls: 'object.item.audioItem.musicTrack' },
+  album: { prefix: 'x-rincon-cpcontainer:1004206c', key: '1004206c', cls: 'object.container.album.musicAlbum' },
+  playlist: { prefix: 'x-rincon-cpcontainer:1006206c', key: '1006206c', cls: 'object.container.playlistContainer' },
+  artist: { prefix: 'x-rincon-cpcontainer:100e206c', key: '100e206c', cls: 'object.container.playlistContainer' },
+};
+
+function normalize(spotifyUri) {
+  try { spotifyUri = decodeURIComponent(spotifyUri); } catch (e) { /* keep as is */ }
+  // spotify:user:spotify:playlist:ID -> spotify:playlist:ID
+  const m = /^spotify:user:[^:]+:playlist:(.+)$/.exec(spotifyUri);
+  return m ? `spotify:playlist:${m[1]}` : spotifyUri;
+}
+
+function metadataFor(itemId, cls) {
+  return `<DIDL-Lite xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/" xmlns:r="urn:schemas-rinconnetworks-com:metadata-1-0/" xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/"><item id="${itemId}" parentID="" restricted="true"><dc:title></dc:title><upnp:class>${cls}</upnp:class><desc id="cdudn" nameSpace="urn:schemas-rinconnetworks-com:metadata-1-0/">SA_RINCON${SERVICE_TYPE}_X_#Svc${SERVICE_TYPE}-${ACCOUNT}-Token</desc></item></DIDL-Lite>`;
+}
+
+function build(spotifyUri) {
+  const norm = normalize(spotifyUri);
+  const kind = norm.split(':')[1];
+  const k = KINDS[kind];
+  if (!k) throw new Error(`Unsupported Spotify URI: ${spotifyUri}`);
+  const enc = encodeURIComponent(norm);
+  const uri = kind === 'track'
+    ? `x-sonos-spotify:${enc}?sid=${SID}&flags=8232&sn=${SN}`
+    : `${k.prefix}${enc}`;
+  return { uri, metadata: metadataFor(`${k.key}${enc}`, k.cls) };
+}
+
+function spotify(player, values) {
+  const action = values[0];
+  let built;
+  try { built = build(values[1]); } catch (err) { return Promise.reject(err); }
+  const { uri, metadata } = built;
+  console.log('[spotify]', action, uri);
+  const c = player.coordinator;
+  const fail = (step) => (err) => { console.error(`[spotify] ${step} failed:`, err && err.message); throw err; };
+
+  if (action == 'queue') {
+    return c.addURIToQueue(uri, metadata).catch(fail('addURIToQueue'));
+  } else if (action == 'now') {
+    const nextTrackNo = c.state.trackNo + 1;
+    return Promise.resolve()
+      .then(() => c.setAVTransport(`x-rincon-queue:${c.uuid}#0`)).catch(fail('setAVTransport'))
+      .then(() => c.addURIToQueue(uri, metadata, true, nextTrackNo)).catch(fail('addURIToQueue'))
+      .then((s) => c.trackSeek(s.firsttracknumberenqueued)).catch(fail('trackSeek'))
+      .then(() => c.play());
+  } else if (action == 'next') {
+    return c.addURIToQueue(uri, metadata, true, c.state.trackNo + 1).catch(fail('addURIToQueue'));
+  }
+}
+
+module.exports = function (api) {
+  api.registerAction('spotify', spotify);
+};
+'@ | Set-Content (Join-Path $dir 'lib\actions\spotify.js') -Encoding UTF8
+
 Write-Host 'Lägger in autostart...'
 $startup = [Environment]::GetFolderPath('Startup')
 $vbs = Join-Path $startup 'sonos-helper.vbs'
