@@ -312,3 +312,51 @@ export async function addToList(call: ApiCall, input: unknown): Promise<string> 
   const already = rows.filter((r) => r.existing === 'open').map((r) => r.title);
   return [fresh.length ? `Added to ${list.name}: ${fresh.join(', ')}.` : '', already.length ? `Already on ${list.name}: ${already.join(', ')}.` : ''].filter(Boolean).join(' ');
 }
+
+/** Feature wishes a day, for the whole family: a kid can't fill the issue list in one evening. */
+export const IDEAS_PER_DAY = 5;
+export const IDEA_LABEL = 'bengt-önskemål';
+
+export const SUGGEST_FEATURE: Anthropic.Beta.BetaTool = {
+  name: 'suggest_feature',
+  description:
+    "Send a wish for a new feature or change to the wall screen app itself (\"jag vill att väggen visar busstiderna\", \"kan du få en knapp för...\") to the family's development to-do list, where a grown-up decides later whether it gets built. Not for rewards, chores, events or list items: those have their own tools. title: short, in the family's language. details: what they want and why, in a few sentences, with NO names, ages, addresses or other personal details (the list may be public). who: 'child' or 'grown-up', your best guess.",
+  input_schema: {
+    type: 'object',
+    properties: {
+      title: { type: 'string' },
+      details: { type: 'string' },
+      who: { type: 'string', enum: ['child', 'grown-up'] },
+    },
+    required: ['title', 'details', 'who'],
+    additionalProperties: false,
+  },
+  strict: true,
+};
+
+/** Opens a GitHub issue for a feature wish; the answer Claude reads. Never names anyone. */
+export async function suggestFeature(token: string, repo: string, input: unknown): Promise<string> {
+  const i = (input ?? {}) as { title?: unknown; details?: unknown; who?: unknown };
+  const title = typeof i.title === 'string' ? i.title.trim().slice(0, 120) : '';
+  const details = typeof i.details === 'string' ? i.details.trim().slice(0, 2000) : '';
+  if (!title) return 'Error: what is the wish?';
+  const who = i.who === 'grown-up' ? 'a grown-up' : 'a child';
+  const body = `${details}\n\n---\nWished by: ${who}, by voice to the family's assistant. Nothing is built until a grown-up decides.`;
+  try {
+    const res = await fetch(`https://api.github.com/repos/${repo}/issues`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'User-Agent': 'kinwall-assistant', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title, body, labels: [IDEA_LABEL] }),
+    });
+    if (res.status === 201) {
+      const issue = (await res.json()) as { number: number };
+      return `Sent as wish #${issue.number}. Tell them a grown-up will look at it and decide; never promise it will be built.`;
+    }
+    console.error(`assistant: GitHub answered ${res.status} to a feature wish`);
+    return res.status === 401 || res.status === 403 || res.status === 404 || res.status === 410
+      ? "Not sent: the development to-do list isn't set up right (a grown-up can check the GitHub token and that issues are on). Tell them to tell a grown-up instead."
+      : 'Not sent: something went wrong. Tell them to tell a grown-up instead.';
+  } catch {
+    return 'Not sent: the development to-do list could not be reached. Tell them to tell a grown-up instead.';
+  }
+}

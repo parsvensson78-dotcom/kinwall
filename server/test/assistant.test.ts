@@ -14,6 +14,8 @@ const ADMIN = 'kw_test_admin';
 const NOW = new Date('2026-12-11T09:00:00Z'); // Friday, 10 am in Stockholm
 
 type Sent = { url: string; headers: Headers; body: any };
+/** Issues made on GitHub by the feature-wish tool, in the order made. */
+const github: Sent[] = [];
 
 async function setup(extra: Partial<Env> = {}, reply: (sent: Sent) => Response = () => claude('Idag ska **Maya** till simningen klockan fyra.')) {
   mock.timers.reset();
@@ -25,6 +27,10 @@ async function setup(extra: Partial<Env> = {}, reply: (sent: Sent) => Response =
   const realFetch = globalThis.fetch;
   mock.method(globalThis, 'fetch', async (input: string | URL | Request, init?: RequestInit) => {
     const req = new Request(input, init);
+    if (new URL(req.url).hostname === 'api.github.com') {
+      github.push({ url: req.url, headers: req.headers, body: await req.json() });
+      return Response.json({ number: 42, html_url: 'https://github.com/example/kinwall/issues/42' }, { status: 201 });
+    }
     if (new URL(req.url).hostname !== 'api.anthropic.com') return realFetch(input, init);
     const s = { url: req.url, headers: req.headers, body: await req.json() };
     sent.push(s);
@@ -313,4 +319,39 @@ test('"Lägg till mjölk och bananer på inköpslistan": Bengt adds them to the 
   const titles = async (id: string) => ((await req(`/api/lists/${id}?suggestions=false`)).json.items as any[]).map((i) => i.title).sort();
   assert.deepEqual(await titles(groceries.id), ['Mjölk', 'bananer']);
   assert.deepEqual(await titles(ikea.id), ['Lampa']);
+});
+
+test('"Jag vill att väggen visar busstiderna": a feature wish becomes a GitHub issue on the family\'s repo, without names, a few a day', async (t) => {
+  t.after(() => { mock.restoreAll(); mock.timers.reset(); });
+  github.length = 0;
+  const wish = { title: 'Visa busstiderna på väggen', details: 'När nästa buss går från hållplatsen, på tavlan på morgonen.', who: 'child' };
+  const { req, sent } = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake', GITHUB_ISSUES_TOKEN: 'github_pat_fake', ASSISTANT_IDEAS_REPO: 'example/kinwall' }, (s) =>
+    s.body.messages.at(-1).content[0]?.type === 'tool_result'
+      ? claude(String(s.body.messages.at(-1).content[0].content))
+      : Response.json({ id: 'msg_1', type: 'message', role: 'assistant', model: 'claude-sonnet-5-5', stop_reason: 'tool_use', stop_sequence: null, usage: { input_tokens: 10, output_tokens: 5 },
+          content: [{ type: 'tool_use', id: 'toolu_1', name: 'suggest_feature', input: wish }] }));
+  assert.ok(sent.length === 0);
+  const r = await req('/api/assistant', 'POST', { question: 'Hej Bengt, jag vill att väggen visar busstiderna' });
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  assert.match(r.json.answer, /Sent as wish 42/);
+  assert.ok(sent[0].body.tools.some((x: any) => x.name === 'suggest_feature'));
+  assert.equal(github.length, 1);
+  assert.equal(github[0].url, 'https://api.github.com/repos/example/kinwall/issues');
+  assert.equal(github[0].headers.get('authorization'), 'Bearer github_pat_fake');
+  assert.equal(github[0].body.title, 'Visa busstiderna på väggen');
+  assert.deepEqual(github[0].body.labels, ['bengt-önskemål']);
+  assert.match(github[0].body.body, /När nästa buss går/);
+  assert.match(github[0].body.body, /Wished by: a child/);
+  assert.doesNotMatch(github[0].body.body, /Maya|Leo|Alex/, 'no names on a public repo');
+  for (let i = 0; i < 4; i++) await req('/api/assistant', 'POST', { question: 'En till idé' });
+  const capped = await req('/api/assistant', 'POST', { question: 'En till idé' });
+  assert.equal(github.length, 5);
+  assert.match(capped.json.answer, /enough wishes for today/);
+});
+
+test('without a GitHub token, Bengt gets no feature-wish tool', async (t) => {
+  t.after(() => { mock.restoreAll(); mock.timers.reset(); });
+  const { req, sent } = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake', ASSISTANT_IDEAS_REPO: 'example/kinwall' });
+  await req('/api/assistant', 'POST', { question: 'Hej' });
+  assert.ok(!sent[0].body.tools.some((x: any) => x.name === 'suggest_feature'));
 });

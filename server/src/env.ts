@@ -17,6 +17,8 @@ export type Env = NativePushEnv & FcmEnv & {
   ASSISTANT_MODEL?: string; // the Claude model it asks (default claude-sonnet-5-5)
   ASSISTANT_DAILY_LIMIT?: string; // questions per household day (default 100)
   ASSISTANT_NAME?: string; // what the family calls it (default Bengt)
+  GITHUB_ISSUES_TOKEN?: string; // a GitHub token that may open issues on ASSISTANT_IDEAS_REPO: the assistant files feature wishes there
+  ASSISTANT_IDEAS_REPO?: string; // owner/repo for those wishes, e.g. "family/kinwall"
   ASSISTANT_WAKE_WORDS?: string; // comma-separated phrases that wake it (default "Hej Bengt, Hej Bengan")
   SYNC_INTERVAL_MINUTES?: string;
   CORS_ORIGINS?: string;
