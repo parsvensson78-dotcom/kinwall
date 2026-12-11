@@ -72,9 +72,15 @@ export const canTalk = () =>
 export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promise<{ sdp: string; maxSeconds: number }>, first?: string): Promise<TalkCall> {
   const mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } })
   const pc = new RTCPeerConnection()
-  const speaker = new Audio()
+  // In the page (hidden), and started by hand: some browsers won't play a detached element's stream.
+  const speaker = document.createElement('audio')
   speaker.autoplay = true
-  pc.ontrack = e => { speaker.srcObject = e.streams[0] }
+  speaker.hidden = true
+  document.body.appendChild(speaker)
+  pc.ontrack = e => {
+    speaker.srcObject = e.streams[0]
+    speaker.play().catch(err => console.warn('talking mode: could not play the voice', err))
+  }
   for (const track of mic.getAudioTracks()) pc.addTrack(track, mic)
   const dc = pc.createDataChannel('oai-events')
   let over = false
@@ -91,6 +97,7 @@ export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promi
     try { pc.close() } catch { /* closed */ }
     for (const t of mic.getTracks()) t.stop()
     speaker.srcObject = null
+    speaker.remove()
     if (why) h.ended(why)
   }
   const stillThere = () => { clearTimeout(quiet); quiet = setTimeout(() => end('quiet'), QUIET_MS) }

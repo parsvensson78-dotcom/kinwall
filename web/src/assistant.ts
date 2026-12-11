@@ -116,3 +116,11 @@ export function interruptedBy(heard: string, saying: string, wakeWords: string[]
   const names = wakeNames(wakeWords)
   return words.some(w => !own.has(w) && (STOP_WORDS.has(w) || names.some(n => sameName(w, n))))
 }
+
+/** An answer cut up for the assistant's own voice: the first sentence alone, so it starts talking
+ *  sooner, then pieces of up to `max` characters, fetched while the one before plays. */
+export function voicePieces(text: string, max = 400): string[] {
+  const [first, ...rest] = speechChunks(text, 220).flatMap(c => c.match(/[^.!?]+[.!?]*\s*/g) ?? [c]).map(s => s.trim()).filter(Boolean)
+  if (!first) return []
+  return [first, ...speechChunks(rest.join(' '), max)]
+}

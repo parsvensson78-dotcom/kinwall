@@ -15,7 +15,7 @@ import { Choose } from './PickField.tsx'
 import { speak, stopSpeaking } from './pluginSpeech.ts'
 import { FRAME_WAKE_EVENT } from './PhotoFrame.tsx'
 import { canTalk, startTalk, type TalkCall } from './talkMode.ts'
-import { PITCHES, nextHistory, pickVoice, speechChunks, voicesFor, wakeMatch, interruptedBy, type Pitch, type Turn, type VoiceInfo } from './assistant.ts'
+import { PITCHES, nextHistory, pickVoice, speechChunks, voicesFor, wakeMatch, interruptedBy, voicePieces, type Pitch, type Turn, type VoiceInfo } from './assistant.ts'
 
 // The browser's speech recognition (Chrome and Edge, on Windows and Android). Not in TypeScript's DOM types.
 type Recognition = {
@@ -114,28 +114,37 @@ export default function Assistant() {
     playing.current = null
     if (a) { a.pause(); a.removeAttribute('src'); a.load() }
   }, [])
-  /** Reads `text` in the assistant's own voice; false when that didn't work (the browser's voice takes over). */
-  const sayNaturally = useCallback(async (text: string, run: number): Promise<boolean> => {
-    let url = ''
-    try {
-      const audio = await api.assistantSpeech(text)
-      if (run !== talkRun.current || !openRef.current) return true
-      url = URL.createObjectURL(audio)
-      const a = new Audio(url)
-      playing.current = a
-      await new Promise<void>((resolve, reject) => {
-        a.onended = () => resolve()
-        a.onpause = () => resolve()
-        a.onerror = () => reject(new Error('audio'))
-        a.play().catch(reject)
-      })
-      return true
-    } catch {
-      return run !== talkRun.current // stopped on purpose: nothing to make up for
-    } finally {
-      if (url) URL.revokeObjectURL(url)
+  /** Plays one piece of the assistant's own voice; true once it has played to the end (or was
+   *  stopped on purpose), false when no sound came: blocked, broken, or silent for too long. */
+  const playPiece = useCallback((audio: Blob, run: number) => new Promise<boolean>(resolve => {
+    const url = URL.createObjectURL(audio)
+    const a = new Audio(url)
+    playing.current = a
+    let started = false
+    const done = (ok: boolean) => { clearTimeout(wait); URL.revokeObjectURL(url); a.onended = a.onerror = a.onpause = a.onplaying = null; resolve(ok) }
+    // No sound within a few seconds (autoplay blocked, a stuck device): the browser's voice takes over.
+    const wait = setTimeout(() => { if (!started) { a.pause(); done(false) } }, 4000)
+    a.onplaying = () => { started = true; if (run === talkRun.current) setPhase('speaking') }
+    a.onended = () => done(true)
+    a.onpause = () => done(run !== talkRun.current || started)
+    a.onerror = () => done(false)
+    a.play().catch(err => { console.warn('assistant voice: could not play', err); done(false) })
+  }), [])
+  /** Reads `text` in the assistant's own voice, the first sentence first while the rest is fetched.
+   *  Returns how many pieces it said; the caller reads the rest in the browser's voice. */
+  const sayNaturally = useCallback(async (text: string, run: number): Promise<string[]> => {
+    const pieces = voicePieces(text)
+    const fetchPiece = (piece: string) => api.assistantSpeech(piece).catch(err => { console.warn('assistant voice: no audio', err); return null })
+    let next = pieces.length ? fetchPiece(pieces[0]) : null
+    for (let i = 0; i < pieces.length; i++) {
+      const audio = await next
+      next = i + 1 < pieces.length ? fetchPiece(pieces[i + 1]) : null
+      if (run !== talkRun.current || !openRef.current) return []
+      if (!audio || !(await playPiece(audio, run))) return pieces.slice(i)
+      if (run !== talkRun.current) return []
     }
-  }, [])
+    return []
+  }, [playPiece])
 
   const stopListening = useCallback(() => {
     const r = rec.current
@@ -160,9 +169,11 @@ export default function Assistant() {
       setTurns(ts => nextHistory(ts.slice(0, -1), q, res.answer, 12))
       const run = ++talkRun.current
       saying.current = res.answer
-      setPhase('speaking')
-      const spoken = naturalRef.current && await sayNaturally(res.answer, run)
-      if (!spoken) for (const chunk of speechChunks(res.answer)) {
+      // The assistant's own voice: the mouth moves once the sound starts. Whatever it couldn't say
+      // (no sound came) the browser's voice reads.
+      const left = naturalRef.current ? await sayNaturally(res.answer, run) : [res.answer]
+      if (left.length) setPhase('speaking')
+      for (const chunk of left.flatMap(p => speechChunks(p))) {
         if (!openRef.current || run !== talkRun.current) break
         await speak(chunk, 1, speechLang(), voiceRef.current)
       }

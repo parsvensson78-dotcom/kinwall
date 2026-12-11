@@ -82,3 +82,13 @@ test('wakeMatch: "Hej Göta" wakes the one you call, not Bengt', () => {
   assert.equal(wakeMatch('hej göta', WAKE), null)
   assert.equal(wakeMatch('hej bengt', ['Hej Göta']), null)
 })
+
+test('voicePieces: the first sentence alone, so the voice starts sooner, then bigger pieces', async () => {
+  const { voicePieces } = await import('../src/assistant.ts')
+  assert.deepEqual(voicePieces('Hej Maya! Idag blir det tacos. Sen ska du till simningen klockan fyra. Glöm inte handduken!'),
+    ['Hej Maya!', 'Idag blir det tacos. Sen ska du till simningen klockan fyra. Glöm inte handduken!'])
+  assert.deepEqual(voicePieces('Bara en mening.'), ['Bara en mening.'])
+  assert.deepEqual(voicePieces(''), [])
+  const long = 'Ett. ' + 'Ord '.repeat(200) + '.'
+  assert.ok(voicePieces(long).every(p => p.length <= 400))
+})

@@ -393,7 +393,7 @@ export const api = {
     if (MOCK) throw new ApiError(503, '')
     let res: Response
     try {
-      res = await fetch(apiUrl('api/assistant/speech'), { method: 'POST', headers: { Authorization: 'Bearer ' + (getKey() ?? ''), 'Content-Type': 'application/json', 'Accept-Language': lang() }, body: JSON.stringify({ text }) })
+      res = await fetch(apiUrl('api/assistant/speech'), { method: 'POST', headers: { Authorization: 'Bearer ' + (getKey() ?? ''), 'Content-Type': 'application/json', 'Accept-Language': lang() }, body: JSON.stringify({ text }), signal: AbortSignal.timeout(10_000) })
     } catch { throw new ApiError(0, tm(OFFLINE_MESSAGE)) }
     if (!res.ok) throw new ApiError(res.status, failureMessage(res.status, res.statusText))
     return res.blob()
