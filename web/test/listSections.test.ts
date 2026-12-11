@@ -1,7 +1,7 @@
 // node --test test/ (npm test). The Lists page's sections by type, and reordering inside one.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { canChangeItem, listSections, listType, reorderWithin, typeFields, aisleGroup } from '../src/listSections.ts'
+import { canChangeItem, groceryListId, listSections, listType, reorderWithin, typeFields, aisleGroup } from '../src/listSections.ts'
 
 type L = { id: string; kind: 'todo' | 'shopping' | 'reusable'; catalog?: 'groceries' | 'shopping' | null; sort: number; createdAt: string }
 const l = (id: string, kind: L['kind'], sort: number, createdAt = '2026-01-01', catalog?: L['catalog']) => ({ id, kind, sort, createdAt, catalog })
@@ -83,4 +83,12 @@ test('listDefaultChanged: refresh other cards only when the saved default change
   assert.equal(listDefaultChanged({ isDefault: false }, { isDefault: false }), false)
   assert.equal(listDefaultChanged({}, { isDefault: false }), false)
   assert.equal(listDefaultChanged(undefined, { isDefault: true }), false, 'first load has no previous card')
+})
+
+test('groceryListId: the default Groceries list, else the first in the family order, else none', () => {
+  const lists = [l('packing', 'reusable', 0), l('market', 'shopping', 3, undefined, 'groceries'), l('hardware', 'shopping', 1, undefined, 'shopping'), l('food', 'shopping', 2, undefined, 'groceries')]
+  assert.equal(groceryListId(lists), 'food')
+  assert.equal(groceryListId(lists.map(x => x.id === 'market' ? { ...x, isDefault: true } : x)), 'market')
+  assert.equal(groceryListId([l('hardware', 'shopping', 0, undefined, 'shopping'), l('packing', 'reusable', 1)]), 'hardware') // no Groceries: the shopping list
+  assert.equal(groceryListId([l('packing', 'reusable', 0)]), null)
 })

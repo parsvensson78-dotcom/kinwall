@@ -35,6 +35,14 @@ export function listSections<T extends Sortable>(lists: T[]): { type: ListType; 
   return SECTIONS.map(s => ({ ...s, lists: sorted.filter(l => listType(l) === s.type) })).filter(s => s.lists.length > 0)
 }
 
+/** The list a "grocery list" link opens (#/lists/groceries, the phone's app shortcut): the default
+ * Groceries list, else the first Groceries list in the family order, else the first Shopping list. */
+export function groceryListId(lists: (Sortable & { isDefault?: boolean })[]): string | null {
+  const sorted = [...lists].sort(byListOrder)
+  const groceries = sorted.filter(l => listType(l) === 'groceries')
+  return (groceries.find(l => l.isDefault) ?? groceries[0] ?? sorted.find(l => listType(l) === 'shopping'))?.id ?? null
+}
+
 /** The whole family order after one section is reordered to `ids`: those lists fill the slots they
  * already had, so every other list (other sections, archived, another member's) keeps its place. */
 export function reorderWithin(all: Ordered[], ids: string[]): string[] {

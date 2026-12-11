@@ -32,7 +32,7 @@ import { shoppingActivity } from './liveActivity.ts'
 import { appBarcodeScanner, endAppActivity, scanBarcode, tellAppActivity, tellAppHere, wallCamera } from './native.ts'
 import { itemKey, matchItems } from './itemSuggest.ts'
 import { SWIPE_REVEAL, swipeAxis, swipeEnd, swipeOffset } from './swipe.ts'
-import { aisleGroup, canChangeItem, itemKind, listSections, listDefaultChanged, listType, reorderWithin, TYPE_LABEL, typeFields, type ItemKind, type ListType } from './listSections.ts'
+import { aisleGroup, canChangeItem, groceryListId, itemKind, listSections, listDefaultChanged, listType, reorderWithin, TYPE_LABEL, typeFields, type ItemKind, type ListType } from './listSections.ts'
 import { activeCatalogFilters, boughtLabel, CATALOG_GROUP_LABELS, CATALOG_SORT_LABELS, catalogDepartments, catalogFilterSummary, catalogStores, catalogTags, catalogView, filterCatalog, groupCatalog, placeLabel, placesFor, placesInput, scanMatch, scanTarget, setCatalogView, sortCatalog, STARTER_TAGS, tagsInput, type CatalogGroup, type CatalogSort } from './catalog.ts'
 import { Face, ChipFace, InlineFaces } from './Face'
 import { useBackClose } from './backStack.ts'
@@ -81,6 +81,8 @@ const keptOptions = (items: ListItem[]) => [...new Set([...KEPT_STARTERS.map(k =
  * checkout says "Done shopping" instead (TRIP_DONE_LABEL). */
 const CHECKOUT_LABEL: Record<ItemKind, string> = { shopping: msg('Clear checked'), reusable: msg('Reset'), todo: msg('Clear checked'), pantry: msg('Clear used up') }
 const TRIP_DONE_LABEL = msg('Done shopping')
+/** The link to the grocery list, whatever its id: #/lists/groceries (and /shop for shopping mode). */
+const GROCERIES_LINK = 'groceries'
 const todayKey = () => dateKey(new Date())
 
 const dueLabel = (item: ListItem) => itemDueLabel(item, todayKey())
@@ -2487,16 +2489,25 @@ export default function Lists() {
     else setLists(ls => ls.map(l => (l.id === list.id ? list : l)))
   }
 
+  // #/lists/groceries (the phone's app shortcut, Bengt): opens the family's grocery list, whatever its id.
+  const groceriesLink = selectedId === GROCERIES_LINK && !lists.some(l => l.id === GROCERIES_LINK)
+  useEffect(() => {
+    if (loading || !groceriesLink) return
+    const id = groceryListId(lists)
+    location.replace(id ? `#/lists/${encodeURIComponent(id)}${shopId === GROCERIES_LINK ? '/shop' : ''}` : '#/lists')
+  }, [loading, groceriesLink, lists, shopId])
+
   // Selected list disappeared (archived / deleted elsewhere): drop back to the list-of-lists on a
   // phone; on the wall display there's room for both, so always have one open.
   useEffect(() => {
-    if (loading) return
+    if (loading || groceriesLink) return
     const gone = selectedId && !lists.find(l => l.id === selectedId)
     if (gone) { setMissing(true); history.replaceState(history.state, '', '#/lists') } // "That list isn't here anymore", and a reload doesn't ask again
     if (gone && shopId === selectedId) { setShopId(null); location.replace('#/lists') }
     if (gone || (!selectedId && !isPhone)) setSelectedId(isPhone ? null : sections[0]?.lists[0]?.id ?? null)
-  }, [lists, sections, loading, selectedId, isPhone, shopId])
+  }, [lists, sections, loading, selectedId, isPhone, shopId, groceriesLink])
 
+  if (groceriesLink && !error) return <div className="content lists-content" />
   if (error) return <div className="content"><div className="state-card">{t("Couldn't load lists.")}</div></div>
 
   if (!loading && lists.length === 0 && archived.length === 0) {

@@ -235,6 +235,8 @@ Shopping mode is the list and nothing else, for your phone in the store: no head
 * The screen stays on while shopping mode is open, and a wall screen doesn't drift back to the calendar.
 * If the app or browser closes mid-trip, opening Kinwall again takes you straight back to shopping mode on this device.
 * A link to `#/lists/<list id>/shop` opens a list straight in shopping mode, at the [default store](../settings/family.md#shopping) when there is one.
+* `#/lists/groceries` opens the family's grocery list whatever its id: the default Groceries list, else the first Groceries list, else the first Shopping list. `#/lists/groceries/shop` opens it in shopping mode.
+* On Android, press and hold the installed app's icon for shortcuts: **Inköpslistan** (the grocery list), **Handla nu** (the grocery list in shopping mode) and **Kalender**. Drag one to the home screen to make it a one-tap icon of its own.
 * Add `?store=<store name>` (`#/lists/<list id>/shop?store=Market`) to start the trip at that store without asking **Where are you shopping?**. The name matches one of the list's stores in any case; `any` means **Any store**. A store that isn't one of the list's asks as usual.
 * In the Kinwall app for iPhone, a trip is also a Live Activity on the Lock Screen and in the Dynamic Island: "Neighborhood market · 5 left · next: Dairy" and the next item, in the store's walking order. **Got it** ticks that item right there, and **Open** opens shopping mode. It follows along as you tick items in the app, and ends at **Done shopping** or **End**.
 
