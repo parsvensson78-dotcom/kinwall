@@ -388,7 +388,7 @@ export const FEATURES: Record<string, { name: string; what: string }> = {
 
 /** What is always there, whatever the switches: so a wish for one of these gets an answer, not an issue. */
 export const ALWAYS_THERE =
-  'the family calendar (with Google Calendar sync, events, birthdays, countdowns), the weather, live bus and train departures from the family’s stops (picked in Settings → General → Departures), Sonos music and Philips Hue lights once a grown-up connects them (Settings → Calendars), timers, the Night screen, the picture frame, every-other-week schedules and away days, board layouts (including the Family screen), notifications, and this voice assistant';
+  'the family calendar (with Google Calendar sync, events, birthdays, countdowns), the weather, live bus and train departures from the family’s stops (picked in Settings → General → Departures), Sonos music, Spotify (any artist or song on the speakers) and Philips Hue lights once a grown-up connects them (Settings → Calendars), timers, the Night screen, the picture frame, every-other-week schedules and away days, board layouts (including the Family screen), notifications, and this voice assistant';
 
 export const SET_FEATURE: Anthropic.Beta.BetaTool = {
   name: 'set_feature',

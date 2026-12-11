@@ -201,6 +201,9 @@ export function useSaveState(): 'idle' | 'saving' | 'saved' {
 // when the network fails or dawdles. Writes: list item and chore ticks go through a persistent
 // outbox (outbox.ts) and replay when the connection returns; every other write says it needs one.
 
+/** Whether Spotify is connected, and the speakers it can play on (GET /api/spotify). */
+export type SpotifyStatus = { state: 'unavailable' | 'off' | 'ready' | 'reconnect'; speakers: string[]; unreachable?: boolean; redirectUri?: string }
+
 export const OFFLINE_MESSAGE = msg("You're offline. This will work when you're back online.")
 // What an ordinary view reads. Not admin-only data (trackers, keys, accounts, webhooks) and never
 // with the temporary admin key.
@@ -303,6 +306,10 @@ async function send<T>(path: string, opts: RequestInit & { useAdmin?: boolean })
   if (MOCK && /^api\/hue([/?]|$)/.test(path)) {
     const { mockHueRequest } = await import('./mock-hue.ts')
     return mockHueRequest(path, opts) as Promise<T>
+  }
+  if (MOCK && /^api\/spotify([/?]|$)/.test(path)) {
+    const { mockSpotifyRequest } = await import('./mock-spotify.ts')
+    return mockSpotifyRequest(path, opts) as Promise<T>
   }
   if (MOCK && /^api\/upkeep([/?]|$)/.test(path)) {
     const { mockUpkeepRequest } = await import('./mock-upkeep.ts')
@@ -962,6 +969,10 @@ export const api = {
   getHue: (useAdmin?: boolean) => get<HueStatus>('api/hue', useAdmin),
   connectHue: () => post<{ url: string }>('api/hue/connect', undefined, true),
   disconnectHue: () => del<{ ok: true }>('api/hue', true),
+  // Spotify (routes/spotify.ts): the voice assistant plays music on the family's speakers.
+  getSpotify: () => get<SpotifyStatus>('api/spotify', true),
+  connectSpotify: () => post<{ url: string }>('api/spotify/connect', undefined, true),
+  disconnectSpotify: () => del<{ ok: true }>('api/spotify', true),
   setHueGroup: (groupId: string, change: { on?: boolean; brightness?: number }) => req<{ ok: true }>('api/hue/groups/' + encodeURIComponent(groupId), { method: 'PUT', body: JSON.stringify(change), quiet: true }),
   recallHueScene: (sceneId: string) => req<{ ok: true }>('api/hue/scenes/' + encodeURIComponent(sceneId), { method: 'POST', quiet: true }),
   getGooglePhotos: (useAdmin?: boolean) => MOCK ? mock.getGooglePhotos() : get<GooglePhotos>('api/google-photos', useAdmin),

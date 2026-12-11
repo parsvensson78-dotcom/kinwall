@@ -1,0 +1,57 @@
+// The voice assistant's Spotify tool: "spela The Beatles i köket" finds the music on Spotify and
+// starts it on that room's speaker through Spotify Connect (spotify.ts). Volume and the Sonos
+// favorites stay with the sonos tool.
+import type Anthropic from '@anthropic-ai/sdk';
+import type { Env } from './env.ts';
+import { SpotifyError, SpotifyNotConnected, SpotifyReconnect, spotifyControl, spotifyPlay, type SpotifyKind } from './spotify.ts';
+
+export const SPOTIFY: Anthropic.Beta.BetaTool = {
+  name: 'spotify',
+  description:
+    "Play music from Spotify on the family's speakers: any artist, album, playlist or song (\"spela The Beatles\", \"spela Frost-låtarna\", \"lugn musik till middagen\"). action play: query is what to search for, in words Spotify understands (an artist's or song's name, or a mood like \"barnlåtar\" or \"lugn jazz\"); kind narrows it (artist, album, playlist, track; leave empty to let Spotify pick, an artist first). room: the room as the person said it (e.g. köket); empty: the speaker that is playing. pause, next and previous work on the speaker that plays Spotify. For volume, use the sonos tool if it is there.",
+  input_schema: {
+    type: 'object',
+    properties: {
+      action: { type: 'string', enum: ['play', 'pause', 'next', 'previous'] },
+      query: { type: 'string', description: 'For play: what to search for.' },
+      kind: { type: 'string', enum: ['artist', 'album', 'playlist', 'track', ''], description: 'For play: what kind of thing, or empty.' },
+      room: { type: 'string', description: 'Room name, or empty.' },
+    },
+    required: ['action'],
+    additionalProperties: false,
+  },
+};
+
+const KINDS = new Set(['artist', 'album', 'playlist', 'track']);
+
+/** Does what the tool asks and says how it went, in words for the model. */
+export async function runSpotify(env: Env, input: unknown): Promise<string> {
+  const i = (input ?? {}) as { action?: string; query?: string; kind?: string; room?: string };
+  const room = typeof i.room === 'string' && i.room.trim() ? i.room.trim() : undefined;
+  try {
+    if (i.action === 'play') {
+      const query = typeof i.query === 'string' ? i.query.trim().slice(0, 200) : '';
+      if (!query) return 'Error: say what to play.';
+      const kind = KINDS.has(i.kind ?? '') ? (i.kind as SpotifyKind) : undefined;
+      const { found, device } = await spotifyPlay(env, { query, kind, room });
+      const by = found.by && found.kind !== 'artist' ? ' by ' + found.by : '';
+      return 'Playing ' + found.kind + ' "' + found.name + '"' + by + ' on ' + device.name + '.';
+    }
+    if (i.action === 'pause' || i.action === 'next' || i.action === 'previous') {
+      const device = await spotifyControl(env, i.action, room);
+      return `Done: ${i.action} on ${device.name}.`;
+    }
+    return 'Error: unknown action.';
+  } catch (err) {
+    if (err instanceof SpotifyNotConnected) return 'Error: Spotify is not connected. A grown-up can connect it in Settings.';
+    if (err instanceof SpotifyReconnect) return 'Error: Spotify needs a grown-up to connect it again in Settings.';
+    if (err instanceof SpotifyError) {
+      if (err.reason === 'nothing found') return 'Error: Spotify found nothing for that. Ask them to say it another way.';
+      if (err.status === 404 && err.reason.startsWith('no such speaker')) return `Error: Spotify can't see that speaker right now. ${err.reason.replace('no such speaker; ', '')}. If the speaker is missing, open Spotify once and pick it there.`;
+      if (err.status === 403) return 'Error: Spotify said no. Playing on speakers needs Spotify Premium.';
+      if (err.status === 404) return "Error: Spotify can't reach that speaker. Ask them to start it once from the Spotify app.";
+      return "Error: Spotify didn't answer just now. Try again in a moment.";
+    }
+    throw err;
+  }
+}

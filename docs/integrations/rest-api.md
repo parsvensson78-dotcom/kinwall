@@ -234,6 +234,15 @@ HALL=$(curl -s -H "Authorization: Bearer $KEY" https://kinwall.example/api/hue |
 curl -X PUT -H "Authorization: Bearer $KEY" -H 'Content-Type: application/json' -d '{"on":true}' https://kinwall.example/api/hue/groups/$HALL
 ```
 
+
+## Spotify
+
+[Spotify](spotify.md), so the voice assistant can play music on the family's speakers through Spotify Connect. Everything here is for admin keys and parent devices; the assistant itself plays the music on the server.
+
+* `GET /api/spotify` returns `{ state, speakers }`. `state` is `unavailable` (no `SPOTIFY_CLIENT_ID`/`_SECRET` on the server), `off`, `ready` or `reconnect` (Spotify stopped accepting the sign-in). When `ready`, `speakers` names the speakers Spotify can play on right now; `unreachable: true` means Spotify didn't answer. `redirectUri` is the redirect URI to register in the Spotify app.
+* `POST /api/spotify/connect` returns `{ url }`, Spotify's sign-in page. Open it in the same browser: Spotify returns to `/api/spotify/callback`, which lands on Settings with `spotify=connected`, `canceled` or `failed`.
+* `DELETE /api/spotify` forgets the sign-in.
+
 ## Google Photos
 
 [Google Photos](../using/photos.md#google-photos) for the Night screen and the Board. Connecting is for admin keys and parent devices; display keys may read the state and get pictures. There are no webhook events or MCP tools for it.

@@ -652,6 +652,7 @@
   "error|Sonos didn't answer. Try again in a moment.": "Sonos didn't answer. Try again in a moment.",
   "error|Sonos is not connected": "Sonos is not connected",
   "error|Sonos isn't set up on this server": "Sonos isn't set up on this server",
+  "error|Spotify isn't set up on this server": "Spotify isn't set up on this server",
   "error|Stay group not found in this trip.": "Stay group not found in this trip.",
   "error|Stay group not found.": "Stay group not found.",
   "error|Stop not found in this trip.": "Stop not found in this trip.",

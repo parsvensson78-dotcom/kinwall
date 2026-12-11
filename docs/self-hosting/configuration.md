@@ -34,6 +34,7 @@ Kinwall is configured with environment variables. On Docker and Node they're pro
 | `GOOGLE_PHOTOS_ENABLED` | — | `1` to offer Google Photos at all. Off by default: it needs Google's Photos partner program. See [Google Photos](#google-photos). |
 | `GOOGLE_PHOTOS_CLIENT_ID`, `GOOGLE_PHOTOS_CLIENT_SECRET` | — | Optional: a **TVs and Limited Input devices** OAuth client for Google Photos, used instead of the Google Calendar client when set. See [Google Photos](#google-photos). |
 | `HUE_CLIENT_ID`, `HUE_CLIENT_SECRET` | — | Optional: your own Hue Remote API app's ClientId and ClientSecret from [developers.meethue.com](https://developers.meethue.com), for the lights on the family's screens and by voice. See [Philips Hue](../integrations/hue.md). Keep the secret as a secret. |
+| `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET` | — | Optional: your own Spotify app's Client ID and Client secret from [developer.spotify.com](https://developer.spotify.com/dashboard), so the voice assistant can play any artist or song on your speakers. Needs Spotify Premium. See [Spotify](../integrations/spotify.md). Keep the secret as a secret. |
 | `SONOS_CLIENT_ID`, `SONOS_CLIENT_SECRET` | — | Optional: your own Sonos app's key and secret from [developer.sonos.com](https://developer.sonos.com), for playing music from the family's screens. See [Sonos](../integrations/sonos.md). Keep the secret as a secret. |
 | `MS_CLIENT_ID`, `MS_CLIENT_SECRET` | — | Microsoft OAuth app. A UI-configured app wins over these. |
 | `MS_TENANT` | `common` | Microsoft tenant. |

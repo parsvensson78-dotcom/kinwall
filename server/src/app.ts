@@ -79,6 +79,7 @@ import { weatherRoutes } from './routes/weather.ts';
 import { sonosRoutes } from './routes/sonos.ts';
 import { departuresRoutes } from './routes/departures.ts';
 import { hueRoutes } from './routes/hue.ts';
+import { spotifyRoutes } from './routes/spotify.ts';
 import { booksRoutes } from './routes/books.ts';
 import { libraryRoutes } from './routes/library.ts';
 import { tidbitRoutes } from './routes/tidbits.ts';
@@ -258,6 +259,7 @@ export function createApp() {
   app.route('/', sonosRoutes);
   app.route('/', departuresRoutes);
   app.route('/', hueRoutes);
+  app.route('/', spotifyRoutes);
   app.route('/', booksRoutes);
   app.route('/', libraryRoutes);
   app.route('/', tidbitRoutes);

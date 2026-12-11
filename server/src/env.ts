@@ -38,6 +38,8 @@ export type Env = NativePushEnv & FcmEnv & {
   SONOS_CLIENT_SECRET?: string;
   HUE_CLIENT_ID?: string; // Philips Hue Remote API (developers.meethue.com): the family's own Hue app, for routes/hue.ts
   HUE_CLIENT_SECRET?: string;
+  SPOTIFY_CLIENT_ID?: string; // Spotify Web API (developer.spotify.com): the family's own Spotify app, for routes/spotify.ts
+  SPOTIFY_CLIENT_SECRET?: string;
   MS_CLIENT_ID?: string;
   MS_CLIENT_SECRET?: string;
   MS_TENANT?: string;

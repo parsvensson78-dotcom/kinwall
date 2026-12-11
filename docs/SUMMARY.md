@@ -79,6 +79,7 @@
 * [n8n](integrations/n8n.md)
 * [Sonos](integrations/sonos.md)
 * [Philips Hue](integrations/hue.md)
+* [Spotify](integrations/spotify.md)
 
 ## Your data
 

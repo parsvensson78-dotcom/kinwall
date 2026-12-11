@@ -72,6 +72,8 @@ On a parent's device, **What Bengt has done** at the bottom of its panel lists w
 
 With [Sonos connected](../integrations/rest-api.md#sonos), it can play, pause and skip, change the volume and play a Sonos favorite: "Hej Bengt, spela Barnlåtar i köket", "lite högre", "pausa musiken". Without a room it uses the only room, or the one that's playing. By voice the volume goes up to 60 at most, so a shouted "max!" stays bearable; the Sonos app and the Music card go higher. It goes through the same limits as the Music card.
 
+With [Spotify connected](../integrations/spotify.md), it can play anything on Spotify too: "spela The Beatles i köket", "spela Frost-låtarna", "lugn jazz till middagen". It finds the artist, album, playlist or song and starts it on that room's speaker.
+
 ## Buses and trains
 
 With [stops picked](../settings/general.md#departures) in Settings → General → Departures, it answers "Hej Bengt, när går nästa buss?" or "hinner jag med tåget?" with the minutes left and the clock time, live from SL, and says when one is late or cancelled.

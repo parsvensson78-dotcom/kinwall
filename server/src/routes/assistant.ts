@@ -23,6 +23,8 @@ import { readDepartureStops } from '../departures.ts';
 import { sonosState } from '../sonos.ts';
 import { hueState } from '../hue.ts';
 import { LIGHTS, runLights } from '../assistant-hue.ts';
+import { SPOTIFY, runSpotify } from '../assistant-spotify.ts';
+import { spotifyState } from '../spotify.ts';
 import { loadAway } from '../away.ts';
 import type { Milestone } from '../milestones.ts';
 import { requestLang, words, type Lang } from '../i18n.ts';
@@ -155,13 +157,14 @@ export async function prepareTurn(call: AppCaller, env: Env, auth: string, lang:
     return r.status === 200 ? (r.json.items as { title: string; done: boolean }[]).filter((x) => !x.done).map((x) => x.title).slice(0, 30) : [];
   })().catch(() => [] as string[]);
   // Everything else the turn needs, at the same time: each is a quick look, and they add up.
-  const [wishes, music, lights, transit, device] = await Promise.all([
+  const [wishes, music, lights, transit, device, spotify] = await Promise.all([
     wishesP,
     sonosState(env).then((s) => s === 'ready', () => false),
     hueState(env).then((s) => s === 'ready', () => false),
     // Departures only once a grown-up has picked the family's stops (Settings, General).
     readDepartureStops(db).then((s) => s.length > 0, () => false),
     call(env, auth, lang, 'GET', '/api/me').then((r) => (r.status === 200 && typeof r.json?.keyName === 'string' ? (r.json.keyName as string) : null)).catch(() => null),
+    spotifyState(env).then((s) => s === 'ready', () => false),
   ]);
   const context = familyContext({
     now, tz, lang, today, members, board, points, ladder, wishes, features: settings.features,
@@ -170,7 +173,7 @@ export async function prepareTurn(call: AppCaller, env: Env, auth: string, lang:
   const ticked: { choreId: string; memberId: string; pending: boolean }[] = [];
   const api: ApiCall = (method, path, body) => call(env, auth, 'en', method, path, body);
   const ideas = env.GITHUB_ISSUES_TOKEN && /^[\w.-]+\/[\w.-]+$/.test(env.ASSISTANT_IDEAS_REPO ?? '') ? { token: env.GITHUB_ISSUES_TOKEN, repo: env.ASSISTANT_IDEAS_REPO! } : null;
-  const tools = [COMPLETE_CHORE, ADD_EVENT, ADD_TO_LIST, REPORT_GRADE, WISH_REWARD, SET_FEATURE, REVIEW_CALENDAR, CHANGE_EVENT, LOG_REFUSAL, ...(music ? [SONOS] : []), ...(lights ? [LIGHTS] : []), ...(ideas ? [SUGGEST_FEATURE] : []), ...(transit ? [DEPARTURES] : [])];
+  const tools = [COMPLETE_CHORE, ADD_EVENT, ADD_TO_LIST, REPORT_GRADE, WISH_REWARD, SET_FEATURE, REVIEW_CALENDAR, CHANGE_EVENT, LOG_REFUSAL, ...(music ? [SONOS] : []), ...(spotify ? [SPOTIFY] : []), ...(lights ? [LIGHTS] : []), ...(ideas ? [SUGGEST_FEATURE] : []), ...(transit ? [DEPARTURES] : [])];
   // Grades become a chore for a grown-up to confirm; wall screens can't add chores, so the server adds it.
   const admin: ApiCall | null = env.ADMIN_API_KEY ? (method, path, body) => call(env, 'Bearer ' + env.ADMIN_API_KEY, lang, method, path, body) : null;
   const logged: { action: string; detail: string }[] = [];
@@ -218,6 +221,7 @@ export async function prepareTurn(call: AppCaller, env: Env, auth: string, lang:
     else if (name === 'sonos' && music) out = await runSonos(api, input);
     else if (name === 'departures' && transit) out = await nextDepartures(api, tz);
     else if (name === 'lights' && lights) out = await runLights(api, input);
+    else if (name === 'spotify' && spotify) out = await runSpotify(env, input);
     const line = logLine(name, input, out);
     if (line) logged.push(line);
     return out;

@@ -1164,5 +1164,6 @@
   "Your {points} are back.": "Dina {points} är tillbaka.",
   "Talking mode is off.": "Samtalsläget är avstängt.",
   "That's all the talking for today. Try again tomorrow!": "Nu har vi pratat klart för idag. Försök igen i morgon!",
-  "{name} couldn't start. OpenAI said: {reason}": "{name} kunde inte starta. OpenAI svarade: {reason}"
+  "{name} couldn't start. OpenAI said: {reason}": "{name} kunde inte starta. OpenAI svarade: {reason}",
+  "error|Spotify isn't set up on this server": "Spotify är inte inställt på den här servern"
 }
