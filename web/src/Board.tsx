@@ -15,6 +15,7 @@ import { zonedParts } from './date.ts'
 import { LoadError } from './a11y.tsx'
 import KidsChores from './KidsChores.tsx'
 import FamilyWall from './FamilyWall.tsx'
+import { SonosChip } from './Sonos.tsx'
 import { FAMILY_WALL } from './familyWall.ts'
 import { dedupeEvents } from './dayLayout.ts'
 import { formatTime } from './timeFormat.ts'
@@ -747,6 +748,8 @@ export default function Board({ show, onTap, chipHost, onLayout }: { show: (e: E
               ))}
             </ul>
           )}
+          {/* Sonos, once a grown-up connected it: always in the tree, so the clock's measuring sees it appear. */}
+          <div className="board-clock-music"><SonosChip /></div>
         </section>}
 
         {has('today') && <Card title={t('Today')} area="today" density={dense('today')} foot={!slotStrip && <TodaySlot fixed={fixed} items={todaySlot} />}>

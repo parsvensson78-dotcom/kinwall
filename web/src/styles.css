@@ -4702,6 +4702,51 @@ html:root[data-cast] {
 .assistant-type .field { flex: 1; min-width: 0; min-height: 44px; }
 .assistant-type .btn { flex: none; }
 .assistant-foot { margin: 0; color: var(--text-dim); font-size: 0.8125rem; text-align: center; }
+/* ---------- Sonos (Sonos.tsx) ----------
+   A "now playing" card in the wall's day column and the Board's clock, and a sheet with every room.
+   Big round play buttons and −/+ for volume: easy for small hands from across the hall. */
+.sonos-chip { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 4px 4px 4px 6px; border-radius: 999px; background: var(--bg-alt); }
+.fw-sonos { flex: none; }
+.fw-none-head .fw-sonos { margin-left: auto; max-width: 22rem; }
+.board-clock-music:empty { display: none; }
+.board-clock-music { margin-top: 10px; }
+.sonos-chip-open { flex: 1; min-width: 0; min-height: 44px; display: flex; align-items: center; gap: 8px; padding: 0 6px; border: none; border-radius: 999px; background: none; color: inherit; font: inherit; text-align: left; }
+.sonos-chip-icon { font-size: 1.5rem; line-height: 1; }
+.sonos-chip-text { min-width: 0; display: flex; flex-direction: column; line-height: 1.2; }
+.sonos-chip-title { font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sonos-chip-room { font-size: 0.875rem; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sonos-play { flex: none; width: 52px; height: 52px; border: none; border-radius: 50%; background: var(--accent-strong); color: var(--accent-ink); font-size: 1.375rem; line-height: 1; display: grid; place-items: center; box-shadow: var(--shadow); }
+.sonos-chip .sonos-play { width: 48px; height: 48px; }
+.sonos-btn { flex: none; min-width: 52px; height: 52px; padding: 0 10px; border: 1px solid var(--border); border-radius: 999px; background: var(--card); color: var(--text); font-size: 1.375rem; font-weight: 800; line-height: 1; display: grid; place-items: center; }
+.sonos-btn:disabled { opacity: 0.45; }
+.sonos-btn[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.sonos-rooms { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
+.sonos-room { display: flex; flex-direction: column; gap: 12px; padding: 14px; border-radius: var(--radius); background: var(--bg-alt); border: 2px solid transparent; }
+.sonos-room.playing { border-color: var(--accent); }
+.sonos-room-head { display: flex; gap: 12px; align-items: center; min-width: 0; }
+.sonos-art { flex: none; width: 64px; height: 64px; border-radius: 12px; object-fit: cover; }
+.sonos-art-empty { display: grid; place-items: center; background: var(--card); font-size: 2rem; }
+.sonos-room-text { min-width: 0; }
+.sonos-room-name { margin: 0; font-size: 1.25rem; font-weight: 900; }
+.sonos-room-status { font-weight: 700; color: var(--text-dim); }
+.sonos-room.playing .sonos-room-status { color: var(--text); }
+.sonos-room-track { font-weight: 700; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.sonos-room-source { font-size: 0.875rem; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sonos-room-controls { display: flex; justify-content: center; align-items: center; gap: 14px; }
+.sonos-room-controls .sonos-play { width: 64px; height: 64px; font-size: 1.625rem; }
+.sonos-volume { display: flex; align-items: center; gap: 8px; }
+.sonos-vol-value { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.sonos-vol-num { font-size: 1.5rem; font-weight: 900; font-variant-numeric: tabular-nums; line-height: 1; }
+.sonos-vol-bar { width: 100%; height: 8px; border-radius: 4px; background: var(--card); overflow: hidden; }
+.sonos-vol-bar > span { display: block; height: 100%; background: var(--accent); }
+.sonos-vol-label { font-size: 0.8125rem; color: var(--text-dim); font-weight: 700; }
+.sonos-h { margin: 20px 0 8px; font-size: 1.125rem; font-weight: 900; }
+.sonos-favs { display: flex; flex-direction: column; gap: 10px; }
+.sonos-fav-grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
+.sonos-fav { min-height: 56px; display: flex; align-items: center; gap: 10px; padding: 6px 12px 6px 6px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); color: var(--text); font: inherit; font-weight: 700; text-align: left; }
+.sonos-fav img, .sonos-fav-icon { flex: none; width: 44px; height: 44px; border-radius: 8px; object-fit: cover; display: grid; place-items: center; background: var(--bg-alt); font-size: 1.375rem; }
+.sonos-fav-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.sonos-uri { word-break: break-all; user-select: all; }
 
 /* ---------- Pointer and hover ----------
    Anything clickable shows a pointer; a disabled control shows not-allowed. :where() keeps this at
@@ -4717,13 +4762,13 @@ html:root[data-cast] {
   :where(.sheet-link, .cd-wrap-pick, .cd-tile, .btn-secondary, button.chip, .emoji-swatch, .color-swatch, .date-chip, .member-avatar, .list-card,
     .list-item-check, .school-work-check, .meal-card, .recipe-card, .use-it-up-open, .meal-add, .contact-card, .contact-import-choice, .contact-action, .scheme-card,
     .meds-set-row, .meds-status-btn, .snap-temp-face, .activity-card-more, .cook-timer-chip, .board-trivia-choices button, .news-react, .news-share, .news-who-btn, .poll-option, .meal-poll, .outing-row,
-    .setup-choice, .setup-provider-card, .get-started-item
+    .setup-choice, .setup-provider-card, .get-started-item, .sonos-btn, .sonos-fav
   ):not(:disabled, :focus-visible, .active, .selected, .done, [aria-pressed="true"], [aria-current]):hover { border-color: var(--accent); }
   /* Everything else: a faint wash of the text color over its own background (darker in light, lighter in dark). */
   :where(.leaderboard-pill, a.chores-away-line, .btn-primary, .btn-danger, .swipe-delete, .icon-btn, .fab, .assistant-fab, .assistant-orb, .today-btn, .segmented button, .tab-btn, .nav-rail-btn, .who-btn,
     .family-row, .family-pick, .board-tile, .kids-tile, .snap-row, .shop-row, .board-empty-tap, .notif-item, .member-list-item, .cal-edit-btn,
     .schedule-item, .month-cell, .list-item-row, .lists-section-head, .add-row-btn, .trk-book-main, .trk-visit-main, .trk-memory, .lib-book,
-    .activity-card, .cd-gift, .rw-person, .school-work-main, .school-work.compact, button.school-plan-day, .school-kid-toggle, .chore-card-edit, .list-card-edit, button.plugin-chore-chip, .recipe-step, .menu-pick, .order-tick, .order-row, .note, .more-row, .setup-chore-tap, .board-poll-btn, .board-slot-row, .board-slot-chip, a.board-slot-full, button.board-slot-full, .board-slot-head-link, .fw-chip, .fw-dinner, .catalog-row-main, .paint-btn, .trip-plan-link, .paint-brush-tile, .paint-stamp, .paint-size, .settings-acc-btn, button.profile-bonus-row, .toast-action, .outing-pile-head, .outing-pile-item):not(:disabled, .active):hover {
+    .activity-card, .cd-gift, .rw-person, .school-work-main, .school-work.compact, button.school-plan-day, .school-kid-toggle, .chore-card-edit, .list-card-edit, button.plugin-chore-chip, .recipe-step, .menu-pick, .order-tick, .order-row, .note, .more-row, .setup-chore-tap, .board-poll-btn, .board-slot-row, .board-slot-chip, a.board-slot-full, button.board-slot-full, .board-slot-head-link, .fw-chip, .fw-dinner, .catalog-row-main, .paint-btn, .trip-plan-link, .paint-brush-tile, .paint-stamp, .paint-size, .settings-acc-btn, button.profile-bonus-row, .toast-action, .outing-pile-head, .outing-pile-item, .sonos-chip-open, .sonos-play):not(:disabled, .active):hover {
     background-image: linear-gradient(color-mix(in srgb, var(--text) 8%, transparent) 0 0);
   }
   /* Switches: a soft accent ring (the "off" track keeps its own inset ring). */

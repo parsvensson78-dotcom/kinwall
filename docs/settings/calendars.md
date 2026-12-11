@@ -48,6 +48,10 @@ Synced calendars bring each event's free/busy ("Show as") along from Google, Out
 
 Below the calendars: connect **Todoist** (its API token), **Google Tasks** or **Microsoft To Do** (the Google and Microsoft sign-ins set up under **Calendar providers**), so a to-do list can sync with one of their lists. Each account shows the lists it syncs, **Reconnect** when its sign-in or token was turned down, and **Remove**. Picking the list to sync is in the list's **Edit → Sync with…**. See [To-do apps](../using/todo-apps.md). Hidden when Lists is turned off.
 
+## Sonos
+
+Connect the family's Sonos speakers so every screen can play, pause, skip and change the volume, and start Sonos favorites. Needs the server's own Sonos app first; see [Sonos](../integrations/sonos.md). Shows the rooms once connected, with **Disconnect Sonos** at the bottom.
+
 ## Calendar providers
 
 * **Public URL**: the base URL used for OAuth redirect URIs and the passkey domain, for example `https://cal.home.example`. The server warns about a bare IP address or plain `http` on a non-localhost host. If `PUBLIC_URL` is set in the environment, this shows "Set via PUBLIC_URL" and is locked.

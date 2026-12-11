@@ -200,7 +200,7 @@ export async function ownerBlock(c: Context<{ Bindings: Env }>, ...memberIds: (s
 // (a one-time registration token in the body, or the WebAuthn assertion itself), and the
 // recovery-code login (the code in the body is the credential).
 const PUBLIC_PATH =
-  /^\/api\/health$|^\/api\/appearance$|^\/api\/oauth\/[^/]+\/callback$|^\/api\/pair$|^\/api\/pair\/poll$|^\/api\/setup$|^\/api\/setup\/claim$|^\/api\/passkeys\/register\/options$|^\/api\/passkeys\/register\/verify$|^\/api\/passkeys\/login\/options$|^\/api\/passkeys\/login\/verify$|^\/api\/recovery\/login$/;
+  /^\/api\/health$|^\/api\/appearance$|^\/api\/oauth\/[^/]+\/callback$|^\/api\/sonos\/callback$|^\/api\/pair$|^\/api\/pair\/poll$|^\/api\/setup$|^\/api\/setup\/claim$|^\/api\/passkeys\/register\/options$|^\/api\/passkeys\/register\/verify$|^\/api\/passkeys\/login\/options$|^\/api\/passkeys\/login\/verify$|^\/api\/recovery\/login$/;
 
 // Central allow-list of what a 'display' scoped key may do (the wall iPad). Anything not
 // listed here is denied for display keys - deny by default, not scattered checks.
@@ -381,6 +381,11 @@ const DISPLAY_ALLOWED: { method: string; pattern: RegExp }[] = [
   { method: 'DELETE', pattern: /^\/api\/newscast\/posts\/[^/]+$/ },
   { method: 'PUT', pattern: /^\/api\/newscast\/reactions$/ },
   { method: 'GET', pattern: /^\/api\/weather$/ },
+  // Sonos: every screen sees what's playing and plays, pauses, skips, sets the volume and starts a
+  // favorite (routes/sonos.ts); connecting and disconnecting are for parent devices.
+  { method: 'GET', pattern: /^\/api\/sonos(\/favorites)?$/ },
+  { method: 'POST', pattern: /^\/api\/sonos\/rooms\/[^/]+\/(play|pause|toggle|next|previous|favorite)$/ },
+  { method: 'PUT', pattern: /^\/api\/sonos\/rooms\/[^/]+\/volume$/ },
   { method: 'GET', pattern: /^\/api\/tidbits$/ },
   { method: 'GET', pattern: /^\/api\/plugins$/ },
   { method: 'GET', pattern: /^\/api\/plugins\/[a-z0-9-]+\/data$/ },

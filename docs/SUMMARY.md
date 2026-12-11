@@ -77,6 +77,7 @@
 * [MCP server](integrations/mcp.md)
 * [Home Assistant](integrations/home-assistant.md)
 * [n8n](integrations/n8n.md)
+* [Sonos](integrations/sonos.md)
 
 ## Your data
 

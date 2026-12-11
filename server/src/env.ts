@@ -25,6 +25,8 @@ export type Env = NativePushEnv & FcmEnv & {
   GOOGLE_PHOTOS_ENABLED?: string; // '1' to offer Google Photos at all (tabled: needs Google's Photos partner program)
   GOOGLE_PHOTOS_CLIENT_ID?: string; // Google Photos (Ambient API): its own "TVs and Limited Input devices" OAuth client; see routes/google-photos.ts
   GOOGLE_PHOTOS_CLIENT_SECRET?: string;
+  SONOS_CLIENT_ID?: string; // Sonos Control API (developer.sonos.com): the family's own Sonos app, for routes/sonos.ts
+  SONOS_CLIENT_SECRET?: string;
   MS_CLIENT_ID?: string;
   MS_CLIENT_SECRET?: string;
   MS_TENANT?: string;

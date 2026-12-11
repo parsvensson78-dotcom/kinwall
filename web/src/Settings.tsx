@@ -46,6 +46,7 @@ import { QrCode } from './App.tsx'
 import { InstallRow } from './Install.tsx'
 import { appChoreNudgeAnyone, setAppChoreNudgeAnyone, appNativePush, appPushReady, appPushProblem, setAppPushEnabled, addAppTile, appKidDoses, appLiveActivities, appMedicineNames, appNotificationSettings, appPlatform, appQuickSettingsTiles, appStatusBarHidden, inNativeApp, liveActivitiesLine, openAppNotificationSettings, setAppKidDoses, setAppMedicineNames, setAppStatusBarHidden } from './native.ts'
 import { useDialog } from './dialog.tsx'
+import SonosRows from './SonosSettings.tsx'
 import { BoardPresetRows, DeviceBoardLayoutRows } from './BoardEditor.tsx'
 import { TEMP_CHECK_OFF } from './tempCheck.ts'
 import { EVENING_TIMES } from './journal.ts'
@@ -234,6 +235,7 @@ export default function SettingsView() {
               <CalendarsSection openAccountId={openAccountId} onOpenedAccount={() => setOpenAccountId(null)} toast={toast} />
               {/* Beside calendars: the same sign-ins, and connected accounts live here. */}
               {settings.features.lists && <Section id="todo-apps" title={t('To-do apps')} keywords={[appName('todoist'), appName('google'), appName('microsoft')]}><TaskAppsRows toast={toast} /></Section>}
+              <Section id="sonos" title={t('Sonos')} keywords={[t('Music'), t('Speakers')]}><SonosRows /></Section>
               <CalendarProvidersSection toast={toast} />
             </>}
             {k === 'access' && <>

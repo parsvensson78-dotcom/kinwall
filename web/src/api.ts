@@ -1,3 +1,4 @@
+import type { SonosAction, SonosFavorite, SonosStatus } from './sonos.ts'
 import type { PlanningDraft, WeeklyPlanning } from './weekly-planning.ts'
 import type { Announcement, AnnouncementInput, Announcements } from './announcements.ts';
 import type { InboxItem, InboxSort } from './inbox.ts';
@@ -289,6 +290,10 @@ async function send<T>(path: string, opts: RequestInit & { useAdmin?: boolean })
     const { mockOutingRequest } = await import('./mock-outings.ts')
     return mockOutingRequest(path, opts) as Promise<T>
   }
+  if (MOCK && /^api\/sonos([/?]|$)/.test(path)) {
+    const { mockSonosRequest } = await import('./mock-sonos.ts')
+    return mockSonosRequest(path, opts) as Promise<T>
+  }
   if (MOCK && /^api\/upkeep([/?]|$)/.test(path)) {
     const { mockUpkeepRequest } = await import('./mock-upkeep.ts')
     return mockUpkeepRequest(path, opts) as Promise<T>
@@ -363,6 +368,7 @@ const recipeTagsPath = 'api/recipe-tags'
 
 export type AssistantStatus = { enabled: boolean; left: number; name: string; wakeWords: string[] }
 export type AssistantAnswer = { answer: string; ticked: { choreId: string; memberId: string; pending: boolean }[] }
+const sonosRoom = (roomId: string, what: string) => 'api/sonos/rooms/' + encodeURIComponent(roomId) + '/' + what
 
 export const api = {
   getAssistant: () => MOCK ? import('./mock-assistant.ts').then(m => m.mockAssistantStatus()) : get<AssistantStatus>('api/assistant'),
@@ -871,6 +877,14 @@ export const api = {
     method: 'POST', body: zip, useAdmin: true, headers: { 'Content-Type': 'application/zip' },
   }),
   // Google Photos (Night screen sheet): connecting and disconnecting are for parent devices.
+  // Sonos (routes/sonos.ts). Room ids carry a colon, so they're encoded.
+  getSonos: (useAdmin?: boolean) => get<SonosStatus>('api/sonos', useAdmin),
+  connectSonos: () => post<{ url: string }>('api/sonos/connect', undefined, true),
+  disconnectSonos: () => del<{ ok: true }>('api/sonos', true),
+  sonosAction: (roomId: string, action: SonosAction) => req<{ ok: true }>(sonosRoom(roomId, action), { method: 'POST', quiet: true }),
+  sonosVolume: (roomId: string, change: { volume?: number; delta?: number; muted?: boolean }) => req<{ ok: true }>(sonosRoom(roomId, 'volume'), { method: 'PUT', body: JSON.stringify(change), quiet: true }),
+  getSonosFavorites: () => get<{ favorites: SonosFavorite[] }>('api/sonos/favorites'),
+  playSonosFavorite: (roomId: string, favoriteId: string) => req<{ ok: true }>(sonosRoom(roomId, 'favorite'), { method: 'POST', body: JSON.stringify({ favoriteId }), quiet: true }),
   getGooglePhotos: (useAdmin?: boolean) => MOCK ? mock.getGooglePhotos() : get<GooglePhotos>('api/google-photos', useAdmin),
   connectGooglePhotos: () => MOCK ? mock.connectGooglePhotos() : post<GooglePhotos>('api/google-photos/connect', undefined, true),
   disconnectGooglePhotos: () => MOCK ? mock.disconnectGooglePhotos() : del<GooglePhotos>('api/google-photos', true),
