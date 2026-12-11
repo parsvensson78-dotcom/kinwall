@@ -8,6 +8,8 @@ const TIMEOUT_MS = 8000;
 /** A wall polls every 30 s; SL is asked at most this often per stop (per server instance). */
 export const CACHE_MS = 30_000;
 const SITES_CACHE_MS = 24 * 60 * 60 * 1000;
+/** SL's whole stop list is a few megabytes: the first search after a while can take a moment. */
+const SITES_TIMEOUT_MS = 25_000;
 /** Departures kept per stop: enough for "the next one and the one after" in each direction picked. */
 const PER_STOP = 6;
 /** How far ahead SL is asked, in minutes. */
@@ -105,8 +107,8 @@ let sitesCache: { at: number; sites: SlSite[] } | null = null;
 /** Forget what SL said (tests). */
 export function clearDepartureCache() { departuresCache.clear(); sitesCache = null; }
 
-async function slJson<T>(path: string): Promise<T> {
-  const res = await fetch(`${SL_API}${path}`, { signal: AbortSignal.timeout(TIMEOUT_MS), headers: { accept: 'application/json' } });
+async function slJson<T>(path: string, timeout = TIMEOUT_MS): Promise<T> {
+  const res = await fetch(`${SL_API}${path}`, { signal: AbortSignal.timeout(timeout), headers: { accept: 'application/json' } });
   if (!res.ok) throw new Error(`SL answered ${res.status}`);
   return (await res.json()) as T;
 }
@@ -160,7 +162,7 @@ const fold = (s: string) => s.toLocaleLowerCase('sv').normalize('NFD').replace(/
 
 /** SL's stops whose name (or another name for it, e.g. "Märsta station") matches what was typed. */
 export async function searchStops(q: string, now = Date.now()): Promise<{ siteId: number; name: string; also: string | null }[]> {
-  if (!sitesCache || now - sitesCache.at > SITES_CACHE_MS) sitesCache = { at: now, sites: await slJson<SlSite[]>('/sites?expand=false') };
+  if (!sitesCache || now - sitesCache.at > SITES_CACHE_MS) sitesCache = { at: now, sites: await slJson<SlSite[]>('/sites?expand=false', SITES_TIMEOUT_MS) };
   const want = fold(q);
   if (!want) return [];
   const scored = sitesCache.sites

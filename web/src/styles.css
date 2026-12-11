@@ -4728,6 +4728,8 @@ html:root[data-cast] {
 .dep-late { font-size: 0.875rem; font-weight: 800; color: var(--danger); }
 .dep-cancelled { font-size: 1rem !important; font-weight: 700 !important; color: var(--text-dim); }
 .dep-none, .dep-note { margin: 4px 0 0; color: var(--text-dim); font-size: 0.9375rem; line-height: 1.3; }
+/* SL's notices can run long ("About the digital signs…"): two lines, the rest in the tooltip. */
+.dep-note { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
 .fw-departures .dep-stops { flex-direction: row; flex-wrap: wrap; gap: 8px; }
 .fw-departures .dep-stop { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; padding: 6px 14px; }
 .fw-departures .dep-stop-name { font-size: 0.9375rem; color: var(--text-dim); }

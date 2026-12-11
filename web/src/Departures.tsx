@@ -61,7 +61,7 @@ function StopRow({ s, now, count }: { s: StopDepartures; now: number; count: num
             </li>
           ))}
         </ol>}
-      {note && <p className="dep-note"><span aria-hidden="true">⚠️</span> {note}</p>}
+      {note && <p className="dep-note" title={note}><span aria-hidden="true">⚠️</span> {note}</p>}
     </li>
   )
 }
