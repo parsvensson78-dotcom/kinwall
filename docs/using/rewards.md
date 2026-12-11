@@ -36,7 +36,7 @@ A parent's device opens Rewards on **🌟 Everyone**, the whole family at a glan
 * **Sticker packs** opens the sticker shop for that person, when the sticker shop is on.
 * **Recent**: past requests, **Given** or **Not this time** with the parent's note.
 
-With no rewards yet, a parent sees four one-tap suggestions (🍿 Pick the movie, 📺 15 min screen time, 🌙 Stay up 15 minutes, 🍦 Ice cream trip) and **Add your own**. Kids see "A grown-up can add some."
+With no rewards yet, a parent sees one-tap suggestions (🍿 Pick the movie, 📺 15 min screen time, 🌙 Stay up 15 minutes, 🍦 Ice cream trip, 🎵 Pick the music in the car, 🍕 Choose dinner, 🧹 Skip a chore for a day) and **Add your own**. Kids see "A grown-up can add some."
 
 ## Setting up rewards
 
@@ -168,7 +168,7 @@ tables only: it does not enroll anyone or award milestones retroactively.
 
 ### A reward ladder
 
-Several **Points earned** milestones for the same kid make a ladder, each step a bigger reward:
+Several **Points earned** milestones for the same kid make a ladder, each step a bigger reward. **🪜 Add a reward ladder** (next to **Add milestone**, on a parent's device) adds a ready-made one for that person in one tap: four steps at 100, 250, 500 and 1000 points, each offering a few rewards to pick from, made for **Ages 6 to 9** or **Ages 10 and up** (picked from their birthday, and changeable before adding). Archive a step to change it. Or make your own:
 
 | Step | Target | Reward |
 |---|---|---|

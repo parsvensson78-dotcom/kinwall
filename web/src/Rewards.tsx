@@ -45,6 +45,9 @@ const SUGGESTIONS: Partial<Reward>[] = [
   { emoji: '📺', title: msg('15 min screen time'), cost: 10, limit: { count: 3, period: 'day' } },
   { emoji: '🌙', title: msg('Stay up 15 minutes'), cost: 20, limit: { count: 1, period: 'day' } },
   { emoji: '🍦', title: msg('Ice cream trip'), cost: 50 },
+  { emoji: '🎵', title: msg('Pick the music in the car'), cost: 20 },
+  { emoji: '🍕', title: msg('Choose dinner'), cost: 40, limit: { count: 1, period: 'week' } },
+  { emoji: '🧹', title: msg('Skip a chore for a day'), cost: 40, limit: { count: 1, period: 'week' } },
 ]
 
 /** The Rewards screen (#/rewards, #/rewards/<memberId>): whose rewards, then the panel. A device

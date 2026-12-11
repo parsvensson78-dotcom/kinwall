@@ -7,12 +7,16 @@ import { AnyEmojiField } from './AnyEmojiField.tsx'
 import { isSingleEmoji } from './emoji.ts'
 import { ChipFace } from './Face.tsx'
 import type { Milestone, MilestoneInput } from './types.ts'
-import { t, tn } from './i18n.ts'
+import { t, tm, tn } from './i18n.ts'
+import { Segmented } from './a11y.tsx'
+import { dateKey } from './date.ts'
+import { LADDERS, ageGroupFor, ageOn, type AgeGroup } from './rewardLadder.ts'
 
 export function MilestonesPanel({ memberId }: { memberId: string }) {
   const { parentDevice, refreshTick, reloadCore, toast } = useApp()
   const [milestones, setMilestones] = useState<Milestone[]>([])
   const [adding, setAdding] = useState(false)
+  const [laddering, setLaddering] = useState(false)
   const [archived, setArchived] = useState(false)
   const [busy, setBusy] = useState(false)
   const [revision, setRevision] = useState(0)
@@ -30,7 +34,10 @@ export function MilestonesPanel({ memberId }: { memberId: string }) {
   const visible = milestones.filter(m => m.active || archived || m.members.some(p => p.earnedAt && !p.givenAt))
   if (!parentDevice && !visible.length) return null
   return <section className="milestones" aria-label={t('Reward milestones')}>
-    <div className="milestones-heading"><h2>{t('Reward milestones')}</h2>{parentDevice && <button className="btn btn-secondary" onClick={() => setAdding(true)}>{t('Add milestone')}</button>}</div>
+    <div className="milestones-heading"><h2>{t('Reward milestones')}</h2>{parentDevice && <div className="milestones-actions">
+      <button className="btn btn-secondary" onClick={() => setLaddering(true)}>🪜 {t('Add a reward ladder')}</button>
+      <button className="btn btn-secondary" onClick={() => setAdding(true)}>{t('Add milestone')}</button>
+    </div>}</div>
     <p className="field-hint">{t('Earn a reward by reaching a target. Your points stay yours to spend.')}</p>
     {!visible.length && <p>{t('Add a points or chore target and a reward to work toward.')}</p>}
     <ul className="milestones-list">{visible.map(m => {
@@ -48,6 +55,7 @@ export function MilestonesPanel({ memberId }: { memberId: string }) {
       </li>
     })}</ul>
     {parentDevice && <button className="link-btn" aria-pressed={archived} onClick={() => setArchived(!archived)}>{archived ? t('Hide archived milestones') : t('Show archived milestones')}</button>}
+    {laddering && <LadderSheet memberId={memberId} onClose={() => setLaddering(false)} onSaved={() => { setLaddering(false); setRevision(n => n + 1); reloadCore() }} />}
     {adding && <MilestoneEditor memberId={memberId} onClose={() => setAdding(false)} onSaved={() => { setAdding(false); setRevision(n => n + 1); reloadCore() }} />}
   </section>
 }
@@ -82,5 +90,37 @@ function MilestoneEditor({ memberId, onClose, onSaved }: { memberId: string; onC
     <div className="field"><label htmlFor="milestone-target">{t('Target')}</label><input id="milestone-target" type="number" inputMode="numeric" min={1} max={1000000} step={1} value={target} onChange={e => setTarget(e.target.value)} /></div>
     <div className="field"><label id="milestone-for">{t('For')}</label><div className="chip-row" role="group" aria-labelledby="milestone-for">{members.map(m => <button key={m.id} className={`chip ${ids.includes(m.id) ? 'active' : ''}`} aria-pressed={ids.includes(m.id)} onClick={() => setIds(ids.includes(m.id) ? ids.filter(id => id !== m.id) : [...ids, m.id])}><ChipFace m={m} />{m.name}</button>)}</div></div>
     <p className="field-hint">{t('Each person starts at zero now and earns the reward once. Earlier points and chores do not count. The target and people cannot be changed later.')}</p>
+  </Sheet>
+}
+
+/** Adds a ready-made reward ladder (rewardLadder.ts) for one person: four steps from 100 to 1000
+ * points earned, picked for their age (from their birthday) and changeable before adding. */
+function LadderSheet({ memberId, onClose, onSaved }: { memberId: string; onClose: () => void; onSaved: () => void }) {
+  const { members, toast } = useApp()
+  const member = members.find(m => m.id === memberId)
+  const [group, setGroup] = useState<AgeGroup>(() => ageGroupFor(ageOn(member?.birthday, dateKey(new Date()))))
+  const [saving, setSaving] = useState(false)
+  const steps = LADDERS[group]
+  const save = async () => {
+    if (saving) return
+    setSaving(true)
+    try {
+      for (const s of steps) await api.createMilestone({ title: tm(s.title), emoji: s.emoji, reward: tm(s.reward), metric: 'points', target: s.target, memberIds: [memberId] })
+      toast(t('Added: reward ladder for {name}', { name: member?.name ?? '' }))
+      onSaved()
+    } catch { toast(t("Couldn't save the milestone."), true) } finally { setSaving(false) }
+  }
+  return <Sheet title={t('Reward ladder for {name}', { name: member?.name ?? '' })} onClose={onClose}
+    actions={<button className="btn btn-primary" disabled={saving} onClick={save}>{tn(steps.length, 'Add {n} step', 'Add {n} steps')}</button>}>
+    <p className="field-hint">{t('Four steps to climb by earning points. Reaching a step costs nothing: points stay theirs to spend. Each step offers a few rewards to pick from.')}</p>
+    <div className="field"><label id="ladder-age">{t('Made for')}</label>
+      <Segmented aria-labelledby="ladder-age" label={t('Made for')} value={group} onChange={setGroup}
+        options={[{ key: 'younger', label: t('Ages 6 to 9') }, { key: 'older', label: t('Ages 10 and up') }]} /></div>
+    <ul className="milestones-list">{steps.map(s => <li className="milestone-card" key={s.target}>
+      <h3>{s.emoji} {tm(s.title)}</h3>
+      <p className="snap-meta">{tn(s.target, '{n} point earned', '{n} points earned')}</p>
+      <p>{tm(s.reward)}</p>
+    </li>)}</ul>
+    <p className="field-hint">{t('Kids can tell the voice assistant their own wishes; you find them on the Reward wishes list.')}</p>
   </Sheet>
 }
