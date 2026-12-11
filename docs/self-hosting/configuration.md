@@ -20,7 +20,7 @@ Kinwall is configured with environment variables. On Docker and Node they're pro
 | `ASSISTANT_VOICE_NAME` | `Göta` | What the talking-mode assistant is called; its wake word is `Hej <name>`. |
 | `ASSISTANT_SPEECH_VOICE` | `cedar` | With `OPENAI_API_KEY`: the voice Bengt reads his answers in (OpenAI text-to-speech). |
 | `ASSISTANT_VOICE` | `marin` | Its voice, one of OpenAI's realtime voices. |
-| `ASSISTANT_VOICE_MINUTES` | `30` | Talking-mode minutes per day, in five-minute calls. |
+| `ASSISTANT_VOICE_MINUTES` | `60` | Talking-mode minutes per day, in five-minute calls. |
 | `ASSISTANT_ABOUT_FAMILY` | — | A few plain sentences the assistant should know about the family that the app doesn't, such as pets or who the grown-ups are. Up to 2,000 characters. |
 | `ASSISTANT_WAKE_WORDS` | `Hej Bengt, Hej Bengan` | Comma-separated phrases that wake it on a screen that listens for them (with `ASSISTANT_NAME` set: `Hej <name>`). |
 | `GITHUB_ISSUES_TOKEN` | — | A GitHub token (fine-grained, **Issues: Read and write** on one repository) that lets the voice assistant file the family's feature wishes as issues. Store it as a secret. |

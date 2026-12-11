@@ -105,7 +105,7 @@ A call is live: Göta hears you as you talk, answers in a natural voice within a
 
 Göta has her own warm voice and manner, Bengt's rules, knows the family's week, and can do the same things (chores, lists, the calendar, music, lights, grades and the rest), each logged with Bengt's under **What Bengt and Göta have done**. She never gives points either. Only her voice and listening come from OpenAI's realtime voice (`gpt-realtime-2.1-mini` unless the host picks another). `ASSISTANT_VOICE_NAME` renames her.
 
-She costs more per use than a question to Bengt: roughly a few cents a minute of talking, paid to OpenAI. Each call also counts as a question toward the day's cap, and `ASSISTANT_VOICE_MINUTES` (30 unless set) caps the day's talking.
+She costs more per use than a question to Bengt: roughly a few cents a minute of talking, paid to OpenAI. Each call also counts as a question toward the day's cap, and `ASSISTANT_VOICE_MINUTES` (60 unless set, so twelve calls) caps the day's talking.
 
 ## The panel
 

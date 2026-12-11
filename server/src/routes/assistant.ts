@@ -112,7 +112,7 @@ export const HEARING_THRESHOLD = { near: 0.8, normal: 0.65, room: 0.5 } as const
 const CALL_SECONDS = 300; // one talking-mode call: then the browser hangs up, and a new one can start
 const voiceMinutes = (env: Env) => {
   const n = Number(env.ASSISTANT_VOICE_MINUTES);
-  return Number.isFinite(n) && n > 0 ? Math.floor(n) : 30;
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : 60;
 };
 const dailyLimit = (env: Env) => {
   const n = Number(env.ASSISTANT_DAILY_LIMIT);
