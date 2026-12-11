@@ -1,7 +1,7 @@
 // Talking mode: what the model's events mean for the panel (src/talkMode.ts).
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readVoiceEvent, readLiveEvent } from '../src/talkMode.ts'
+import { quietAfter, readVoiceEvent, readLiveEvent } from '../src/talkMode.ts'
 
 test('readVoiceEvent: the panda follows the conversation', () => {
   assert.deepEqual(readVoiceEvent({ type: 'input_audio_buffer.speech_started' }), { kind: 'mood', mood: 'listening' })
@@ -41,4 +41,12 @@ test('readLiveEvent: GPT-Live transcripts come in pieces, and handed-off tasks a
   assert.deepEqual(readLiveEvent({ type: 'response.event', event: { type: 'response.completed', response: { output: [] } } }), { kind: 'turnDone' })
   assert.equal(readLiveEvent({ type: 'response.event', event: { type: 'response.output_item.done', item: { type: 'message' } } }), null)
   assert.deepEqual(readLiveEvent({ type: 'session.delegation.created', delegation: { id: 'd1' } }), { kind: 'mood', mood: 'thinking' })
+})
+
+test('quietAfter: music or the TV that started needs no more words; failures and other tools do', () => {
+  assert.equal(quietAfter('spotify', 'Playing playlist "This Is The Beatles" in Kök.'), true)
+  assert.equal(quietAfter('tv', 'The fireplace is on, on Vardagsrum.'), true)
+  assert.equal(quietAfter('spotify', "Error: Spotify can't reach that speaker."), false)
+  assert.equal(quietAfter('sonos', 'Favorites: Barnlåtar, Jazz.'), false)
+  assert.equal(quietAfter('complete_chore', 'Playing'), false)
 })

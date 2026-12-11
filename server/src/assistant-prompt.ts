@@ -294,6 +294,7 @@ export const voiceNotes = (other: string, lang: Lang = 'en', alone = false) => [
   '- Answer only clear speech meant for you. If what you heard is unclear, noisy or seems to come from a TV or people talking to each other, don\'t guess: stay quiet, or ask briefly what they meant.',
   '- If someone talks while you are talking, stop and listen. If it is quiet for a while, say a short goodbye.',
   '- Several people may talk to you in one conversation; listen for names to know who is talking.',
+  '- Music or the TV: never ask whether you should, just do it. As you start it, say one short sentence of what you are putting on (like "Okej, jag drar igång The Beatles i köket."). Once it plays, say nothing more; speak again only if it didn\'t work.',
 ].join('\n');
 
 /** How the assistant's own voice (OpenAI text-to-speech) should sound. Model-facing, so English. */

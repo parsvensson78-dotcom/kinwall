@@ -69,7 +69,7 @@ export function liveSession(opts: {
   return {
     model: env.ASSISTANT_LIVE_MODEL || DEFAULT_LIVE_MODEL,
     instructions: (opts.voice ? `# Voice\n${opts.voicePrompt}\n\n` : '') + opts.instructions +
-      '\n\n# Doing things\nWhen something needs doing or looking up with a tool (chores, lists, the calendar, music, lights, grades, wishes, departures, settings), delegate it, then tell them briefly how it went. Never say something is done before the result says so.',
+      '\n\n# Doing things\nWhen something needs doing or looking up with a tool (chores, lists, the calendar, music, lights, grades, wishes, departures, settings), delegate it, then tell them briefly how it went. Never say something is done before the result says so. Music or the TV: don\'t ask first; say one short sentence of what you are putting on as you delegate it ("Okej, jag drar igång The Beatles i köket."), and once it plays say nothing more.',
     audio: { output: { voice: opts.voice ? { id: opts.voice } : LIVE_FALLBACK_VOICE } },
     delegation: {
       type: 'responses',
@@ -87,3 +87,7 @@ export function liveSession(opts: {
       : { type: 'message', role: 'developer', content: [{ type: 'input_text', text: opts.greeting }] }],
   };
 }
+
+/** The assistant log's line when GPT-Live didn't start and the call used realtime. */
+export const liveFailed = (status: number, why: string) =>
+  'GPT-Live did not start (' + (status ? 'OpenAI answered ' + status + (why ? ': ' + why : '') : why) + '); the call used the realtime voice.';

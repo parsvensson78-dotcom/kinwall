@@ -51,6 +51,12 @@ export function readVoiceEvent(raw: unknown): VoiceAction | null {
 
 /** GPT-Live's events (engine 'live'): transcripts come in pieces, and the tasks it hands off come
  *  back as a Responses model's function calls, wrapped in response.event. */
+/** Music or a TV video that started: the assistant said what it's putting on as it asked, so it
+ *  stays quiet after. Anything else, or a failure, gets an answer. */
+export function quietAfter(tool: string, output: string): boolean {
+  return ['spotify', 'sonos', 'tv'].includes(tool) && /^(Playing|The fireplace is on|Stopped)\b/.test(output)
+}
+
 export function readLiveEvent(raw: unknown): VoiceAction | { kind: 'heardPiece' | 'saidPiece'; text: string } | null {
   const ev = raw as Record<string, unknown> | null
   if (!ev || typeof ev.type !== 'string') return null
@@ -119,7 +125,7 @@ export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promi
   let over = false
   let timer: ReturnType<typeof setTimeout> | undefined
   let quiet: ReturnType<typeof setTimeout> | undefined
-  const pending: Promise<void>[] = []
+  const pending: Promise<boolean>[] = []
   let engine: 'realtime' | 'live' = 'realtime'
   let connectedAt = 0
   // GPT-Live writes out speech in pieces: each side's words gather until the other side talks.
@@ -171,10 +177,11 @@ export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promi
       h.mood('thinking')
       pending.push(h.tool(a.name, a.input)
         .catch(() => 'Error: that did not work.')
-        .then(output => send({ type: 'conversation.item.create', item: { type: 'function_call_output', call_id: a.callId, output } })))
+        .then(output => { send({ type: 'conversation.item.create', item: { type: 'function_call_output', call_id: a.callId, output } }); return quietAfter(a.name, output) }))
     } else if (a.kind === 'turnDone' && pending.length) {
       const all = pending.splice(0)
-      void Promise.all(all).then(() => { if (!over) send({ type: 'response.create' }) })
+      // Music or the TV that started: it already said what it's putting on, so it doesn't talk over it.
+      void Promise.all(all).then(quiet => { if (!over && !quiet.every(Boolean)) send({ type: 'response.create' }) })
     } else if (a.kind === 'error') console.warn('talking mode:', a.message)
   }
   const onLive = (raw: unknown) => {
@@ -198,10 +205,11 @@ export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promi
       h.mood('thinking')
       pending.push(h.tool(a.name, a.input)
         .catch(() => 'Error: that did not work.')
-        .then(output => send({ type: 'response.item.create', item: { type: 'function_call_output', call_id: a.callId, output } })))
+        .then(output => { send({ type: 'response.item.create', item: { type: 'function_call_output', call_id: a.callId, output } }); return quietAfter(a.name, output) }))
     } else if (a.kind === 'turnDone' && pending.length) {
       const all = pending.splice(0)
-      void Promise.all(all).then(() => { if (!over) send({ type: 'response.create' }) })
+      // Music or the TV that started: it already said what it's putting on, so it doesn't talk over it.
+      void Promise.all(all).then(quiet => { if (!over && !quiet.every(Boolean)) send({ type: 'response.create' }) })
     } else if (a.kind === 'error') console.warn('talking mode (live):', a.message)
   }
   pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed') end('error') }

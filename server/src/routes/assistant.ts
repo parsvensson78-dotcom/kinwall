@@ -25,7 +25,7 @@ import { hueState } from '../hue.ts';
 import { LIGHTS, runLights } from '../assistant-hue.ts';
 import { SPOTIFY, runSpotify, type HomePlay } from '../assistant-spotify.ts';
 import { TV, runTv, type HomeCast } from '../assistant-tv.ts';
-import { LIVE_GREETING, liveSession, liveVoice, liveVoicePrompt } from '../assistant-live.ts';
+import { LIVE_GREETING, liveSession, liveVoice, liveVoicePrompt, liveFailed } from '../assistant-live.ts';
 import { spotifyState } from '../spotify.ts';
 import { loadAway } from '../away.ts';
 import type { Milestone } from '../milestones.ts';
@@ -536,10 +536,10 @@ export function createAssistantRoutes(call: AppCaller) {
           }
           const reason = await res.json().then((j: any) => String(j?.error?.message ?? '').slice(0, 300)).catch(() => '');
           console.error('assistant live: OpenAI answered ' + res.status + (reason ? ': ' + reason : '') + '; using realtime');
-          await writeLog(env.DB, null, [{ action: 'voice', detail: 'GPT-Live did not start (OpenAI answered ' + res.status + (reason ? ': ' + reason : '') + '); the call used the realtime voice.' }]);
+          await writeLog(env.DB, null, [{ action: 'voice', detail: liveFailed(res.status, reason) }]);
         } catch (err) {
           console.error('assistant live: ' + String(err).slice(0, 200) + '; using realtime');
-          await writeLog(env.DB, null, [{ action: 'voice', detail: 'GPT-Live did not start (' + String(err).slice(0, 200) + '); the call used the realtime voice.' }]);
+          await writeLog(env.DB, null, [{ action: 'voice', detail: liveFailed(0, String(err).slice(0, 200)) }]);
         }
       }
       // A newer model the account can't use yet: try the plain realtime mini once.
