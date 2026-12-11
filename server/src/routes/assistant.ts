@@ -16,7 +16,9 @@ import { ErrorSchema } from '../schemas.ts';
 import { readSettings } from './settings.ts';
 import { todayInTz } from './members.ts';
 import { addDays } from './snapshot.ts';
-import { DEFAULT_NAME, DEFAULT_WAKE_WORDS, familyContext, spokenText, systemPrompt, type Board } from '../assistant-prompt.ts';
+import { DEFAULT_NAME, DEFAULT_WAKE_WORDS, familyContext, nameWakeWords, spokenText, systemPrompt, type Board } from '../assistant-prompt.ts';
+import { COMPLETE_CHORE, SONOS, runSonos, tickChore, type ApiCall } from '../assistant-tools.ts';
+import { sonosState } from '../sonos.ts';
 import { loadAway } from '../away.ts';
 import { requestLang, words, type Lang } from '../i18n.ts';
 
@@ -31,21 +33,6 @@ const MAX_QUESTION = 500;
 const MAX_TURNS = 6; // earlier turns of the same conversation sent along, so "and tomorrow?" works
 const MAX_STEPS = 4; // Claude's turns per question: at most a few ticks before it has to answer
 
-const COMPLETE_CHORE: Anthropic.Beta.BetaTool = {
-  name: 'complete_chore',
-  description:
-    "Tick off one of today's chores as done, for the person who did it. Use it only when someone says they have done a chore and you know who they are (they said their name, or it is clear from the conversation). The chore_id and member_id come from today's chores in the family information. A kid's chore may wait for a grown-up's OK; the result says so.",
-  input_schema: {
-    type: 'object',
-    properties: {
-      chore_id: { type: 'string', description: "The chore's id from the family information." },
-      member_id: { type: 'string', description: 'The id of the person who did it.' },
-    },
-    required: ['chore_id', 'member_id'],
-    additionalProperties: false,
-  },
-  strict: true,
-};
 
 export const AssistantStatusSchema = z
   .object({
@@ -76,7 +63,7 @@ const assistantName = (env: Env) => env.ASSISTANT_NAME?.trim() || DEFAULT_NAME;
 const wakeWords = (env: Env) => {
   const set = (env.ASSISTANT_WAKE_WORDS ?? '').split(',').map((w) => w.trim()).filter(Boolean).slice(0, 10);
   if (set.length) return set;
-  return env.ASSISTANT_NAME?.trim() ? [`Hej ${assistantName(env)}`] : DEFAULT_WAKE_WORDS;
+  return env.ASSISTANT_NAME?.trim() ? nameWakeWords(assistantName(env)) : DEFAULT_WAKE_WORDS;
 };
 
 const dailyLimit = (env: Env) => {
@@ -162,20 +149,9 @@ export function createAssistantRoutes(call: AppCaller) {
       const model = env.ASSISTANT_MODEL || DEFAULT_MODEL;
       const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, maxRetries: 1, timeout: 30_000 });
       const ticked: { choreId: string; memberId: string; pending: boolean }[] = [];
-      const tick = async (input: unknown): Promise<string> => {
-        const { chore_id, member_id } = (input ?? {}) as { chore_id?: unknown; member_id?: unknown };
-        if (typeof chore_id !== 'string' || typeof member_id !== 'string') return 'Error: chore_id and member_id are needed.';
-        if (!members.some((m) => m.id === member_id)) return 'Error: no such person.';
-        const res = await call(env, auth, 'en', 'POST', `/api/chores/${encodeURIComponent(chore_id)}/complete`, { date: today, memberId: member_id });
-        if (res.status === 200) {
-          const pending = !!res.json?.pending;
-          ticked.push({ choreId: chore_id, memberId: member_id, pending });
-          return pending ? "Ticked. It now waits for a grown-up's OK before the points count." : 'Ticked as done.';
-        }
-        if (res.status === 409) return `Not ticked: the chore has a checklist with ${res.json?.remaining ?? 'some'} steps left; they tick those on the screen.`;
-        if (res.status === 403) return "Not ticked: this device belongs to someone else, so it can't tick off their chores.";
-        return `Not ticked: ${typeof res.json?.error === 'string' ? res.json.error : 'that chore could not be found for today'}.`;
-      };
+      const api: ApiCall = (method, path, body) => call(env, auth, 'en', method, path, body);
+      const music = (await sonosState(env).catch(() => 'off')) === 'ready';
+      const tools = music ? [COMPLETE_CHORE, SONOS] : [COMPLETE_CHORE];
       try {
         let text = '';
         for (let step = 0; step < MAX_STEPS; step++) {
@@ -185,7 +161,7 @@ export function createAssistantRoutes(call: AppCaller) {
             max_tokens: 2048,
             system: systemPrompt(settings.familyName || 'Kinwall', lang, assistantName(env)),
             output_config: { effort: 'low' },
-            tools: [COMPLETE_CHORE],
+            tools,
             tool_choice: last ? { type: 'none' } : { type: 'auto' },
             messages,
           };
@@ -201,7 +177,12 @@ export function createAssistantRoutes(call: AppCaller) {
           messages.push({ role: 'assistant', content: res.content });
           const results: Anthropic.Beta.BetaToolResultBlockParam[] = [];
           for (const u of uses) {
-            const out = u.name === 'complete_chore' ? await tick(u.input) : 'Error: unknown tool.';
+            let out = 'Error: unknown tool.';
+            if (u.name === 'complete_chore') {
+              const r = await tickChore(api, today, u.input, members.map((m) => m.id));
+              if (r.ticked) ticked.push(r.ticked);
+              out = r.text;
+            } else if (u.name === 'sonos' && music) out = await runSonos(api, u.input);
             results.push({ type: 'tool_result', tool_use_id: u.id, content: out, ...(out.startsWith('Error') ? { is_error: true } : {}) });
           }
           messages.push({ role: 'user', content: results });

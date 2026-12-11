@@ -158,3 +158,35 @@ test("a failure says what to do, and never logs the question", async (t) => {
 test('spoken text: no markdown, bullets or links', () => {
   assert.equal(spokenText('# Svar\n- **Ett**: läs [här](https://x.se)\n- Två, se https://x.se'), 'Svar Ett: läs här Två, se');
 });
+
+test('music by voice: finds the room, caps the volume, plays a favorite by name', async () => {
+  const { runSonos, VOICE_MAX_VOLUME } = await import('../src/assistant-tools.ts');
+  const rooms = [
+    { id: 'g1', name: 'Köket', playback: 'paused', volume: 20, muted: false, fixedVolume: false, speakers: ['Köket'], track: null },
+    { id: 'g2', name: 'Vardagsrummet', playback: 'playing', volume: 30, muted: false, fixedVolume: false, speakers: ['Beam'], track: { title: 'Sång', artist: 'Någon', album: null, image: null, source: null } },
+  ];
+  const calls: string[] = [];
+  const api = async (method: string, path: string, body?: unknown) => {
+    calls.push(`${method} ${path} ${body === undefined ? '' : JSON.stringify(body)}`.trim());
+    if (path === '/api/sonos') return { status: 200, json: { state: 'ready', rooms } };
+    if (path === '/api/sonos/favorites') return { status: 200, json: [{ id: 'f1', name: 'Barnlåtar', description: null, image: null }] };
+    return { status: 200, json: { ok: true } };
+  };
+  assert.match(await runSonos(api, { action: 'play', room: 'i köket', volume: null, delta: null, favorite: '' }), /Done: play in Köket/);
+  assert.ok(calls.includes('POST /api/sonos/rooms/g1/play'));
+  assert.match(await runSonos(api, { action: 'volume', room: '', volume: 100, delta: null, favorite: '' }), new RegExp(`now ${VOICE_MAX_VOLUME}`));
+  assert.ok(calls.includes(`PUT /api/sonos/rooms/g2/volume {"volume":${VOICE_MAX_VOLUME}}`), 'no room said: the one playing');
+  assert.match(await runSonos(api, { action: 'volume', room: 'köket', volume: null, delta: 10, favorite: '' }), /now 30/);
+  assert.match(await runSonos(api, { action: 'favorite', room: 'köket', volume: null, delta: null, favorite: 'barnlåtarna' }), /Playing Barnlåtar in Köket/);
+  assert.ok(calls.includes('POST /api/sonos/rooms/g1/favorite {"favoriteId":"f1"}'));
+  assert.match(await runSonos(api, { action: 'play', room: 'garaget', volume: null, delta: null, favorite: '' }), /^Error: which room/);
+  const off = async () => ({ status: 200, json: { state: 'off', rooms: [] } });
+  assert.match(await runSonos(off, { action: 'play', room: '', volume: null, delta: null, favorite: '' }), /not connected/);
+});
+
+test('without Sonos connected, Bengt gets no music tool', async (t) => {
+  t.after(() => { mock.restoreAll(); mock.timers.reset(); });
+  const { req, sent } = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake' });
+  await req('/api/assistant', 'POST', { question: 'Spela musik' });
+  assert.deepEqual(sent[0].body.tools.map((x: any) => x.name), ['complete_chore']);
+});

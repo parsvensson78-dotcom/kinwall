@@ -11,6 +11,8 @@ export type Board = z.infer<typeof BoardSchema>;
 /** What the family calls the assistant unless ASSISTANT_NAME says otherwise, and what wakes it. */
 export const DEFAULT_NAME = 'Bengt';
 export const DEFAULT_WAKE_WORDS = ['Hej Bengt', 'Hej Bengan'];
+/** The wake word for a name the host picked (ASSISTANT_NAME). */
+export const nameWakeWords = (name: string) => [`Hej ${name}`];
 
 const LANG_NAMES: Record<Lang, string> = { en: 'English', de: 'German', fr: 'French', es: 'Spanish', sv: 'Swedish' };
 
@@ -36,6 +38,10 @@ export function systemPrompt(familyName: string, lang: Lang, name = DEFAULT_NAME
     '- When someone tells you they did one of today\'s chores ("It\'s Signe, I made my bed"), tick it off with the complete_chore tool, for that person, and then cheer them on in one short sentence.',
     '- Match what they say to the closest chore on their own list today. If you are not sure which chore, or who is speaking, ask first instead of guessing. Never tick a chore that nobody said was done, and never tick for someone else just because they were mentioned.',
     '- If the tool says it waits for a grown-up\'s OK, tell them a grown-up will check it.',
+    '',
+    'Music (only when the sonos tool is available):',
+    '- Play, pause, skip and change the volume when asked ("Bengt, spela musik i köket", "lite högre"). "A bit louder" is about +10. Use status first if you need the room or favorite names.',
+    '- After a music change, answer in a few words. Never turn it up a lot at night or when someone asks for quiet.',
     '',
     'Keeping it safe for children:',
     '- Everything you say must be suitable for a young child.',

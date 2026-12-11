@@ -21,6 +21,10 @@ It also answers general questions (animals, space, words, homework hints, jokes)
 
 "Hej Bengt, det är Signe, jag har bäddat sängen" ticks Signe's "Bädda sängen" off for today, just like a tap: a chore that needs a parent's OK waits for one, a chore with a checklist still needs its steps ticked on the screen, and a kid's own phone can only tick off that kid's chores. If it isn't sure who is speaking or which chore they mean, it asks first.
 
+## Music
+
+With [Sonos connected](../integrations/rest-api.md#sonos), it can play, pause and skip, change the volume and play a Sonos favorite: "Hej Bengt, spela Barnlåtar i köket", "lite högre", "pausa musiken". Without a room it uses the only room, or the one that's playing. By voice the volume goes up to 60 at most, so a shouted "max!" stays bearable; the Sonos app and the Music card go higher. It goes through the same limits as the Music card.
+
 ## The wake word
 
 On a wall screen, open the assistant and turn on **Wake me with "Hej Bengt" on this screen**. While the screen is awake, it listens for "Hej Bengt" or "Hej Bengan", then for the question; "Hej Bengt, vad blir det för mat?" asks straight away. The setting belongs to that screen only.
