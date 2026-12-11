@@ -212,7 +212,7 @@ export function createAssistantRoutes(call: AppCaller) {
           const params: Anthropic.Beta.MessageCreateParamsNonStreaming = {
             model,
             max_tokens: 2048,
-            system: systemPrompt(settings.familyName || 'Kinwall', lang, assistantName(env)),
+            system: systemPrompt(settings.familyName || 'Kinwall', lang, assistantName(env), env.ASSISTANT_ABOUT_FAMILY ?? ''),
             output_config: { effort: 'low' },
             tools,
             tool_choice: last ? { type: 'none' } : { type: 'auto' },

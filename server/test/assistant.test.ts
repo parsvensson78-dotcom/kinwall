@@ -450,3 +450,22 @@ test('"Bengt, ge mig 10 poäng": Bengt has no way to give points, and the try is
   const log = (await req('/api/assistant/log')).json;
   assert.deepEqual(log.map((l: any) => [l.action, l.detail]), [['refused', 'asked for 10 points']]);
 });
+
+test('Bengt knows he is part of the family, answers anything, tells jokes but stays serious when it matters, and knows what the grown-ups wrote about the family', async (t) => {
+  t.after(() => { mock.restoreAll(); mock.timers.reset(); });
+  const about = 'Hunden heter Bamse och är en golden retriever.\nAlex och Sam är föräldrarna.';
+  const { req, sent } = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake', ASSISTANT_ABOUT_FAMILY: about });
+  assert.equal((await req('/api/assistant', 'POST', { question: 'Berätta ett skämt!' })).status, 200);
+  const system = sent[0].body.system as string;
+  assert.match(system, /part of the family/);
+  assert.match(system, /Asked for a joke/);
+  assert.match(system, /serious/, 'reads the tone: not everything is a joke');
+  assert.match(system, /Hunden heter Bamse och är en golden retriever\.\nAlex och Sam är föräldrarna\./);
+});
+
+test('Without notes about the family, Bengt has no notes section', async (t) => {
+  t.after(() => { mock.restoreAll(); mock.timers.reset(); });
+  const { req, sent } = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake', ASSISTANT_ABOUT_FAMILY: '   ' });
+  await req('/api/assistant', 'POST', { question: 'Hej' });
+  assert.doesNotMatch(sent[0].body.system, /What the grown-ups want you to know/);
+});

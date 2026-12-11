@@ -15,6 +15,7 @@ Kinwall is configured with environment variables. On Docker and Node they're pro
 | `ASSISTANT_MODEL` | `claude-sonnet-5-5` | The Claude model the assistant asks. `claude-haiku-5-5` is much cheaper and faster. |
 | `ASSISTANT_DAILY_LIMIT` | `100` | Questions per day for the whole family; after that it says to try again tomorrow. |
 | `ASSISTANT_NAME` | `Bengt` | What the assistant is called. |
+| `ASSISTANT_ABOUT_FAMILY` | — | A few plain sentences the assistant should know about the family that the app doesn't, such as pets or who the grown-ups are. Up to 2,000 characters. |
 | `ASSISTANT_WAKE_WORDS` | `Hej Bengt, Hej Bengan` | Comma-separated phrases that wake it on a screen that listens for them (with `ASSISTANT_NAME` set: `Hej <name>`). |
 | `GITHUB_ISSUES_TOKEN` | — | A GitHub token (fine-grained, **Issues: Read and write** on one repository) that lets the voice assistant file the family's feature wishes as issues. Store it as a secret. |
 | `ASSISTANT_IDEAS_REPO` | — | `owner/repo` that gets those issues (turn on Issues in its settings). Both must be set for the assistant to take feature wishes. |
