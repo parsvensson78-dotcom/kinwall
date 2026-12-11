@@ -571,7 +571,8 @@ test('Talking mode: Kinwall connects the call to OpenAI with Bengt, the family\'
   assert.match(session.instructions, /You and Bengt are the family's two helpers/);
   assert.match(session.instructions, /warm, wise older lady/);
   // A native Swedish accent: told so in English and in Swedish, and heard in Swedish.
-  assert.match(session.instructions, /speak only Swedish, as a native speaker/);
+  assert.match(session.instructions, /You are a Swedish grandmother from Sweden/);
+  assert.match(session.instructions, /Speak only Swedish, with that country.s standard pronunciation/);
   assert.match(session.instructions, /som en infödd svensk/);
   assert.equal(session.audio.input.transcription.language, 'sv');
   // Not too keen a listener: the room's noise filtered, and only someone near the screen by default.
