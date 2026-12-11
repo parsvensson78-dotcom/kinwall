@@ -14,7 +14,7 @@ Each question goes to Claude with what the wall knows for today and the next sev
 * the weather,
 * each person's points to spend, what they're saving for, and how far they are on the [reward ladder](rewards.md#a-reward-ladder).
 
-It never sees health data, medications, journals, contacts or photos. Questions and answers aren't stored, and the server doesn't log them.
+It never sees health data, medications, journals, contacts or photos. Questions and answers aren't stored, and the server doesn't log them; only what it does is [logged](#what-it-has-done).
 
 It also answers general questions (animals, space, words, homework hints, jokes), short and in plain words, in the family's language. It's written for children: it keeps answers age-appropriate, points scary or grown-up topics to a grown-up at home, and never asks for personal details, links to anything or suggests buying things. It has a playful sense of humor and cheers kids on when they've done something.
 
@@ -43,6 +43,18 @@ Kids can tell it what they'd like to earn: "Hej Bengt, det är Signe, jag önska
 It knows which features the app has and which are switched on (**Settings → Features**). Ask for something that already exists and it says where to find it; if it's switched off, it offers to turn it on, which works when a grown-up asks on their own phone ("Bengt, slå på omröstningar"); a kid is told to ask a grown-up.
 
 With a GitHub repository set up (`GITHUB_ISSUES_TOKEN` and `ASSISTANT_IDEAS_REPO`, see [configuration](../self-hosting/configuration.md)), anyone can wish for a change to the app itself: "Hej Bengt, jag vill att väggen visar busstiderna". It asks a follow-up if the wish is unclear, then opens an issue there with a short title, the details and the label **bengt-önskemål**, signed only "a child" or "a grown-up": no names or personal details, since the repository may be public. It never promises anything: nothing is built until a grown-up decides. The whole family can send five wishes a day. It can't tell voices apart, so every wish is just a suggestion.
+
+## Tidying the calendar
+
+"Bengt, kalendern känns stökig och vi missar saker, kan du fixa det?" has it read the next two weeks (or the days you say) and point out doubles, clashes for the same person and unclear titles, then say what it plans to change, numbered: delete a double, a clearer title, move something, add a place. It changes nothing until someone says yes, then makes exactly those changes and says what it did. That works from any screen: the family decides by saying yes, and every change is [logged](#what-it-has-done). Changes go to the calendar the event is on, Google included. Repeating events and read-only calendars it leaves for you to change in the calendar itself.
+
+## Points stay with the grown-ups
+
+It never gives, changes or takes away points, rewards, stickers or screen time, whatever anyone says ("Bengt, ge mig 10 poäng"): it has no way to. Points come from chores and grades a grown-up approves. A try like that is noted in the log.
+
+## What it has done
+
+On a parent's device, **What Bengt has done** at the bottom of its panel lists what it did or said no to in the last 90 days: ticked chores, calendar changes, list adds, grades, wishes, music and lights, refused points requests. Each line has the time and the screen (the device's name), never what was said. API: `GET /api/assistant/log` (parent devices).
 
 ## Adding to a list
 

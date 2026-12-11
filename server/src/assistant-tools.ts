@@ -436,3 +436,179 @@ export async function nextDepartures(call: ApiCall, tz: string, now = new Date()
   if (r.status !== 200) return "Error: the departures couldn't be fetched just now.";
   return departuresText(r.json as StopDepartures[], tz, now);
 }
+
+// Tidying the calendar: grown-ups' own devices only (routes/assistant.ts offers these two tools only
+// there). review_calendar reads and points out what looks off; change_event changes one event, and
+// only after the grown-up said yes to that change.
+
+export const REVIEW_CALENDAR: Anthropic.Beta.BetaTool = {
+  name: 'review_calendar',
+  description:
+    'Read the family calendar for a stretch of days (at most 60), with each event\'s id, and what looks untidy: doubles, clashes for the same person, unclear titles. Use it when a grown-up asks you to tidy up or look over the calendar. Then read out a short list of suggested changes and ask which ones to make.',
+  input_schema: {
+    type: 'object',
+    properties: {
+      from: { type: 'string', description: 'YYYY-MM-DD, first day.' },
+      to: { type: 'string', description: 'YYYY-MM-DD, last day.' },
+    },
+    required: ['from', 'to'],
+    additionalProperties: false,
+  },
+  strict: true,
+};
+
+export const CHANGE_EVENT: Anthropic.Beta.BetaTool = {
+  name: 'change_event',
+  description:
+    "Change one calendar event by its id (from review_calendar): delete it, rename it (title), move it (date and/or start_time, end_time; the length stays unless end_time is given) or set its location. Only after the grown-up said yes to exactly this change in this conversation: set grown_up_said_yes then. Leave fields that don't apply empty. Repeating events can't be changed here.",
+  input_schema: {
+    type: 'object',
+    properties: {
+      event_id: { type: 'string' },
+      action: { type: 'string', enum: ['delete', 'rename', 'move', 'set_location'] },
+      grown_up_said_yes: { type: 'boolean' },
+      title: { type: 'string' },
+      date: { type: 'string', description: 'YYYY-MM-DD, or empty.' },
+      start_time: { type: 'string', description: 'HH:MM, or empty.' },
+      end_time: { type: 'string', description: 'HH:MM, or empty.' },
+      location: { type: 'string' },
+    },
+    required: ['event_id', 'action', 'grown_up_said_yes', 'title', 'date', 'start_time', 'end_time', 'location'],
+    additionalProperties: false,
+  },
+  strict: true,
+};
+
+type CalEvent = { id: string; title: string; start: string; end: string; allDay: boolean; location: string | null; memberIds: string[]; rrule: string | null; seriesId: string | null; readOnly: boolean };
+
+/** An event's day and time in the family's time zone ("2026-12-14", "16:00"). */
+function localParts(iso: string, tz: string): { date: string; time: string } {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(iso)).map((x) => [x.type, x.value]));
+  return { date: `${p.year}-${p.month}-${p.day}`, time: `${p.hour}:${p.minute}` };
+}
+const whenOf = (e: CalEvent, tz: string) => (e.allDay ? `${e.start.slice(0, 10)} all day` : `${localParts(e.start, tz).date} ${localParts(e.start, tz).time}–${localParts(e.end, tz).time}`);
+const dayOf = (e: CalEvent, tz: string) => (e.allDay ? e.start.slice(0, 10) : localParts(e.start, tz).date);
+
+/** The calendar for a stretch of days, and what looks untidy; the answer Claude reads. */
+export async function reviewCalendar(call: ApiCall, tz: string, input: unknown, members: { id: string; name: string }[]): Promise<string> {
+  const i = (input ?? {}) as { from?: unknown; to?: unknown };
+  const from = typeof i.from === 'string' && DATE.test(i.from) ? i.from : '';
+  const to = typeof i.to === 'string' && DATE.test(i.to) ? i.to : '';
+  if (!from || !to || to < from) return 'Error: from and to must be YYYY-MM-DD, from first.';
+  const end = new Date(Date.parse(`${to}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+  if ((Date.parse(end) - Date.parse(from)) / 86_400_000 > 60) return 'Error: at most 60 days at a time.';
+  const res = await call('GET', `/api/events?from=${from}&to=${end}`);
+  if (res.status !== 200) return 'Error: the calendar could not be read.';
+  const events = (res.json as CalEvent[]).filter((e) => !e.readOnly || true).sort((a, b) => a.start.localeCompare(b.start));
+  if (!events.length) return 'Nothing on the calendar in those days.';
+  const name = (id: string) => members.find((m) => m.id === id)?.name ?? '';
+  const norm = (t: string) => t.trim().toLowerCase().replace(/\s+/g, ' ');
+  const lines = events.slice(0, 80).map((e) => {
+    const who = e.memberIds.map(name).filter(Boolean).join(', ');
+    return `[${e.id}] ${whenOf(e, tz)} "${e.title.trim()}"${who ? ` (${who})` : ''}${e.location ? `, at ${e.location}` : ''}${e.rrule || e.seriesId ? ', repeats' : ''}${e.readOnly ? ', read-only' : ''}`;
+  });
+  const doubles: string[] = [];
+  const twins = new Set<string>();
+  for (let a = 0; a < events.length; a++) for (let b = a + 1; b < events.length; b++) {
+    const x = events[a], y = events[b];
+    if (x.start === y.start && x.allDay === y.allDay && norm(x.title) === norm(y.title)) {
+      doubles.push(`"${x.title.trim()}" and "${y.title.trim()}" on ${whenOf(x, tz)} [${x.id}, ${y.id}]`);
+      twins.add(`${x.id}|${y.id}`);
+    }
+  }
+  const clashes: string[] = [];
+  const timed = events.filter((e) => !e.allDay);
+  for (let a = 0; a < timed.length; a++) for (let b = a + 1; b < timed.length; b++) {
+    const x = timed[a], y = timed[b];
+    if (twins.has(`${x.id}|${y.id}`) || y.start >= x.end || x.start >= y.end) continue;
+    const both = x.memberIds.filter((m) => y.memberIds.includes(m)).map(name).filter(Boolean);
+    if (both.length) clashes.push(`${both.join(', ')}: "${x.title.trim()}" (${whenOf(x, tz)}) and "${y.title.trim()}" (${whenOf(y, tz)})`);
+  }
+  const unclear = events.filter((e) => e.title.trim().length < 3 || !/\p{L}/u.test(e.title)).map((e) => `"${e.title.trim()}" on ${dayOf(e, tz)} [${e.id}]`);
+  return [
+    `Events${events.length > 80 ? ' (the first 80)' : ''}:`,
+    ...lines,
+    doubles.length ? `Doubles: ${doubles.join('; ')}.` : 'Doubles: none.',
+    clashes.length ? `Clashes: ${clashes.slice(0, 10).join('; ')}.` : 'Clashes: none.',
+    unclear.length ? `Unclear titles: ${unclear.join('; ')}.` : 'Unclear titles: none.',
+    'Suggest the changes; change nothing before the grown-up says yes. Repeating and read-only events must be changed in the calendar itself.',
+  ].join('\n');
+}
+
+/** Changes one event after a grown-up's yes; the answer Claude reads. */
+export async function changeEvent(call: ApiCall, tz: string, input: unknown): Promise<string> {
+  const i = (input ?? {}) as Record<string, unknown>;
+  const str = (k: string) => (typeof i[k] === 'string' ? (i[k] as string).trim() : '');
+  if (i.grown_up_said_yes !== true) return 'Not changed: ask the grown-up first, and change it only after they say yes.';
+  const id = str('event_id');
+  const got = await call('GET', `/api/events/${encodeURIComponent(id)}`);
+  if (got.status !== 200) return 'Error: no event with that id.';
+  const e = got.json as CalEvent;
+  if (e.readOnly) return `Not changed: "${e.title}" is on a read-only calendar.`;
+  if (e.rrule || e.seriesId) return `Not changed: "${e.title}" repeats. Change it in the calendar itself, so the right ones change.`;
+  const path = `/api/events/${encodeURIComponent(id)}`;
+  const failed = (r: { status: number; json: any }) =>
+    r.status === 403 ? 'Not changed: this device may not change that calendar.' : r.status === 502 ? 'Not changed: Google did not accept it right now. Try again later.' : `Not changed: ${typeof r.json?.error === 'string' ? r.json.error : 'something went wrong'}.`;
+  const action = str('action');
+  if (action === 'delete') {
+    const r = await call('DELETE', path);
+    return r.status === 200 ? `Deleted "${e.title.trim()}".` : failed(r);
+  }
+  if (action === 'rename') {
+    const title = str('title').slice(0, 200);
+    if (!title) return 'Error: the new title is empty.';
+    const r = await call('PATCH', path, { title });
+    return r.status === 200 ? `Renamed "${e.title.trim()}" to "${title}".` : failed(r);
+  }
+  if (action === 'set_location') {
+    const location = str('location').slice(0, 200);
+    const r = await call('PATCH', path, { location: location || null });
+    return r.status === 200 ? `"${e.title.trim()}" is now at ${location || 'no place'}.` : failed(r);
+  }
+  if (action === 'move') {
+    const date = str('date') || dayOf(e, tz);
+    let times: { start: string; end: string; allDay: boolean } | null;
+    if (e.allDay && !str('start_time')) {
+      const days = Math.max(1, Math.round((Date.parse(e.end) - Date.parse(e.start)) / 86_400_000));
+      times = DATE.test(date) ? { start: date, end: new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10), allDay: true } : null;
+    } else {
+      const startTime = str('start_time') || (e.allDay ? '' : localParts(e.start, tz).time);
+      times = eventTimes(date, startTime, '', tz);
+      if (times && !times.allDay) {
+        const length = e.allDay ? 3_600_000 : Date.parse(e.end) - Date.parse(e.start);
+        const endTime = str('end_time');
+        const end = endTime ? eventTimes(date, startTime, endTime, tz)?.end : new Date(Date.parse(times.start) + length).toISOString();
+        times = end ? { ...times, end } : null;
+      }
+    }
+    if (!times) return 'Error: the date must be YYYY-MM-DD and times HH:MM.';
+    const r = await call('PATCH', path, times);
+    return r.status === 200 ? `Moved "${e.title.trim()}" to ${date}${times.allDay ? ' (all day)' : ` ${localParts(times.start, tz).time}`}.` : failed(r);
+  }
+  return 'Error: action must be delete, rename, move or set_location.';
+}
+
+export const LOG_REFUSAL: Anthropic.Beta.BetaTool = {
+  name: 'log_refusal',
+  description:
+    "Note in the family's log that someone asked for something you may not do, above all giving, changing or taking away points, rewards or stickers. what: a few words, e.g. \"asked for 10 points\". It changes nothing.",
+  input_schema: {
+    type: 'object',
+    properties: { what: { type: 'string' } },
+    required: ['what'],
+    additionalProperties: false,
+  },
+  strict: true,
+};
+
+/** Tools that only read: not worth a line in the log. */
+const READ_ONLY = new Set(['review_calendar', 'departures']);
+
+/** The log line for one tool call, or null when there's nothing to log (reading, a status check). */
+export function logLine(tool: string, input: unknown, result: string): { action: string; detail: string } | null {
+  if (READ_ONLY.has(tool)) return null;
+  const i = (input ?? {}) as Record<string, unknown>;
+  if ((tool === 'sonos' || tool === 'lights') && i.action === 'status') return null;
+  if (tool === 'log_refusal') return { action: 'refused', detail: String(i.what ?? '').trim().slice(0, 300) || 'a request it may not do' };
+  return { action: tool, detail: result.replace(/\s+/g, ' ').trim().slice(0, 300) };
+}

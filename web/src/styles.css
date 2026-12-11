@@ -4702,6 +4702,7 @@ html:root[data-cast] {
 .assistant-type .field { flex: 1; min-width: 0; min-height: 44px; }
 .assistant-type .btn { flex: none; }
 .assistant-voice { display: flex; flex-direction: column; gap: 8px; }
+.assistant-log li { display: flex; flex-direction: column; gap: 2px; padding: 10px 0; border-bottom: 1px solid var(--border); }
 .assistant-foot { margin: 0; color: var(--text-dim); font-size: 0.8125rem; text-align: center; }
 /* ---------- Sonos (Sonos.tsx) ----------
    A "now playing" card in the wall's day column and the Board's clock, and a sheet with every room.

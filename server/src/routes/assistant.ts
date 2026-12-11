@@ -6,7 +6,8 @@
 // What Claude sees: the household's first names, who is home today and the week ahead, the week's
 // events (title, time, who, place; never notes), chores, meals, birthdays, open to-dos
 // due soon and the weather - the same things the Board shows on the wall. Never health data,
-// medications, journals, contacts or anything else. Questions and answers are not stored or logged.
+// medications, journals, contacts or anything else. Questions and answers are not stored or logged;
+// what it does (a tick, a calendar change, a refused points request) goes in assistant_log with the time and device.
 import Anthropic from '@anthropic-ai/sdk';
 import { createRoute, z } from '@hono/zod-openapi';
 import { createRouter } from '../router.ts';
@@ -17,7 +18,7 @@ import { readSettings } from './settings.ts';
 import { todayInTz } from './members.ts';
 import { addDays } from './snapshot.ts';
 import { DEFAULT_NAME, DEFAULT_WAKE_WORDS, familyContext, nameWakeWords, WEEK_AHEAD, spokenText, systemPrompt, type Board } from '../assistant-prompt.ts';
-import { ADD_EVENT, ADD_TO_LIST, COMPLETE_CHORE, DEPARTURES, SET_FEATURE, setFeature, IDEAS_PER_DAY, SUGGEST_FEATURE, suggestFeature, REPORT_GRADE, SONOS, WISH_REWARD, addEvent, addToList, nextDepartures, reportGrade, runSonos, tickChore, wishList, wishReward, type ApiCall } from '../assistant-tools.ts';
+import { ADD_EVENT, ADD_TO_LIST, CHANGE_EVENT, LOG_REFUSAL, logLine, COMPLETE_CHORE, REVIEW_CALENDAR, changeEvent, reviewCalendar, DEPARTURES, SET_FEATURE, setFeature, IDEAS_PER_DAY, SUGGEST_FEATURE, suggestFeature, REPORT_GRADE, SONOS, WISH_REWARD, addEvent, addToList, nextDepartures, reportGrade, runSonos, tickChore, wishList, wishReward, type ApiCall } from '../assistant-tools.ts';
 import { readDepartureStops } from '../departures.ts';
 import { sonosState } from '../sonos.ts';
 import { hueState } from '../hue.ts';
@@ -82,8 +83,37 @@ async function usedToday(env: Env, today: string): Promise<number> {
   return row?.count ?? 0;
 }
 
+/** Days the assistant's log is kept. */
+const LOG_DAYS = 90;
+
+/** Records what the assistant just did, and drops lines older than LOG_DAYS. */
+async function writeLog(db: Env['DB'], device: string | null, lines: { action: string; detail: string }[]) {
+  const at = new Date().toISOString();
+  await db.batch([
+    ...lines.map((l) => db.prepare('INSERT INTO assistant_log (id, at, device, action, detail) VALUES (?, ?, ?, ?, ?)').bind(crypto.randomUUID(), at, device, l.action, l.detail)),
+    db.prepare('DELETE FROM assistant_log WHERE at < ?').bind(new Date(Date.now() - LOG_DAYS * 86_400_000).toISOString()),
+  ]);
+}
+
+const LogEntrySchema = z.object({ at: z.string(), device: z.string().nullable(), action: z.string(), detail: z.string() }).openapi('AssistantLogEntry');
+
 export function createAssistantRoutes(call: AppCaller) {
   const routes = createRouter();
+
+  routes.openapi(
+    createRoute({
+      method: 'get',
+      path: '/api/assistant/log',
+      tags: ['Assistant'],
+      summary: "What the voice assistant did or refused in the last 90 days, newest first (at most 200): when, from which device, what. Parent devices only.",
+      security: [{ Bearer: [] }],
+      responses: { 200: { description: 'ok', content: { 'application/json': { schema: z.array(LogEntrySchema) } } } },
+    }),
+    async (c) => {
+      const { results } = await c.env.DB.prepare('SELECT at, device, action, detail FROM assistant_log ORDER BY at DESC, rowid DESC LIMIT 200').all<z.infer<typeof LogEntrySchema>>();
+      return c.json(results, 200);
+    },
+  );
 
   routes.openapi(
     createRoute({
@@ -169,9 +199,11 @@ export function createAssistantRoutes(call: AppCaller) {
       const ideas = env.GITHUB_ISSUES_TOKEN && /^[\w.-]+\/[\w.-]+$/.test(env.ASSISTANT_IDEAS_REPO ?? '') ? { token: env.GITHUB_ISSUES_TOKEN, repo: env.ASSISTANT_IDEAS_REPO! } : null;
       // Departures only once a grown-up has picked the family's stops (Settings, General).
       const transit = (await readDepartureStops(db).catch(() => [])).length > 0;
-      const tools = [COMPLETE_CHORE, ADD_EVENT, ADD_TO_LIST, REPORT_GRADE, WISH_REWARD, SET_FEATURE, ...(music ? [SONOS] : []), ...(lights ? [LIGHTS] : []), ...(ideas ? [SUGGEST_FEATURE] : []), ...(transit ? [DEPARTURES] : [])];
+      const tools = [COMPLETE_CHORE, ADD_EVENT, ADD_TO_LIST, REPORT_GRADE, WISH_REWARD, SET_FEATURE, REVIEW_CALENDAR, CHANGE_EVENT, LOG_REFUSAL, ...(music ? [SONOS] : []), ...(lights ? [LIGHTS] : []), ...(ideas ? [SUGGEST_FEATURE] : []), ...(transit ? [DEPARTURES] : [])];
       // Grades become a chore for a grown-up to confirm; wall screens can't add chores, so the server adds it.
       const admin: ApiCall | null = env.ADMIN_API_KEY ? (method, path, body) => call(env, 'Bearer ' + env.ADMIN_API_KEY, lang, method, path, body) : null;
+      const logged: { action: string; detail: string }[] = [];
+      const device = await call(env, auth, lang, 'GET', '/api/me').then((r) => (r.status === 200 && typeof r.json?.keyName === 'string' ? (r.json.keyName as string) : null)).catch(() => null);
       const gradeTitle = (subject: string, grade: string) => t('Grade in {subject}: {grade}', { subject, grade });
       try {
         let text = '';
@@ -213,6 +245,13 @@ export function createAssistantRoutes(call: AppCaller) {
               out = (await checkRate(db, `assistant-ideas:${today}`, IDEAS_PER_DAY, 24 * 60 * 60 * 1000))
                 ? await suggestFeature(ideas.token, ideas.repo, u.input)
                 : "Not sent: that's enough wishes for today. Ask them to tell it again tomorrow, or to tell a grown-up.";
+            } else if (u.name === 'review_calendar') {
+              out = await reviewCalendar(admin ?? api, tz, u.input, members);
+            } else if (u.name === 'change_event') {
+              // The family decided a spoken yes is enough, from any screen; every change is logged.
+              out = await changeEvent(admin ?? api, tz, u.input);
+            } else if (u.name === 'log_refusal') {
+              out = 'Noted.';
             } else if (u.name === 'set_feature') {
               out = await setFeature(api, u.input);
             } else if (u.name === 'add_to_list') {
@@ -221,9 +260,12 @@ export function createAssistantRoutes(call: AppCaller) {
             else if (u.name === 'sonos' && music) out = await runSonos(api, u.input);
             else if (u.name === 'departures' && transit) out = await nextDepartures(api, tz);
             else if (u.name === 'lights' && lights) out = await runLights(api, u.input);
+            const line = logLine(u.name, u.input, out);
+            if (line) logged.push(line);
             results.push({ type: 'tool_result', tool_use_id: u.id, content: out, ...(out.startsWith('Error') ? { is_error: true } : {}) });
           }
           messages.push({ role: 'user', content: results });
+          if (logged.length) await writeLog(db, device, logged.splice(0));
         }
         const answer = spokenText(text);
         return c.json({ answer: answer || t("Sorry, I didn't get that. Can you say it again?"), ticked }, 200);

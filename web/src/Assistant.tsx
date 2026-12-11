@@ -3,9 +3,11 @@
 // loud, and the answer is shown and read aloud. "It's Signe, I made my bed" ticks the chore off.
 // Logic in assistant.ts; the server side is server/src/routes/assistant.ts.
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
-import { api, type AssistantStatus } from './api.ts'
+import { api, type AssistantLogEntry, type AssistantStatus } from './api.ts'
+import { useApp } from './AppContext.tsx'
+import Sheet from './Sheet.tsx'
 import { ApiError } from './apiError.ts'
-import { lang, t, tn } from './i18n.ts'
+import { formatDate, lang, msg, t, tm, tn } from './i18n.ts'
 import { MicIcon, XIcon } from './icons.tsx'
 import { Segmented, Switch } from './a11y.tsx'
 import { Choose } from './PickField.tsx'
@@ -62,6 +64,8 @@ export default function Assistant() {
   const [heard, setHeard] = useState('') // what the microphone is hearing right now
   const [turns, setTurns] = useState<Turn[]>([])
   const [note, setNote] = useState('') // a problem, said plainly
+  const { parentDevice } = useApp()
+  const [showLog, setShowLog] = useState(false)
   const [typed, setTyped] = useState('')
   const [wakeOn, setWakeOn] = useState(() => localStorage.getItem(WAKE_KEY) === '1')
   const [lastUse, setLastUse] = useState(0)
@@ -305,9 +309,45 @@ export default function Assistant() {
             <Segmented label={t('Voice pitch')} value={voicePick.pitch} onChange={pitch => changeVoice({ pitch })}
               options={[{ key: 'light', label: t('Light') }, { key: 'normal', label: t('Normal') }, { key: 'deep', label: t('Deep') }]} />
           </div>
+          {parentDevice && <button type="button" className="link-btn" onClick={() => setShowLog(true)}>{t('What {name} has done', { name })}</button>}
           <p className="assistant-foot">{tn(status.left, '{n} question left today', '{n} questions left today')}</p>
         </div>
       </div>
     )}
+    {showLog && <AssistantLog name={name} onClose={() => setShowLog(false)} />}
   </>
+}
+
+/** How each kind of log line reads (the action is the tool's name). */
+const LOG_ACTIONS: Record<string, string> = {
+  change_event: msg('Changed the calendar'),
+  add_event: msg('Added to the calendar'),
+  complete_chore: msg('Ticked a chore'),
+  report_grade: msg('Saved a grade'),
+  wish_reward: msg('Saved a reward wish'),
+  suggest_feature: msg('Sent a wish for the app'),
+  add_to_list: msg('Added to a list'),
+  set_feature: msg('Switched a feature'),
+  sonos: msg('Music'),
+  lights: msg('Lights'),
+  refused: msg('Said no'),
+}
+
+/** What the assistant did or refused lately (GET /api/assistant/log), for parent devices. */
+function AssistantLog({ name, onClose }: { name: string; onClose: () => void }) {
+  const [entries, setEntries] = useState<AssistantLogEntry[] | null>(null)
+  const [failed, setFailed] = useState(false)
+  useEffect(() => { api.getAssistantLog().then(setEntries).catch(() => setFailed(true)) }, [])
+  return <Sheet title={t('What {name} has done', { name })} onClose={onClose}>
+    <p className="field-hint">{t('Changes and refusals from the last 90 days, with the time and the screen. Never what was said.')}</p>
+    {failed ? <p>{t("Couldn't load the log.")}</p> : !entries ? <p>{t('Loading…')}</p> : !entries.length ? <p>{t('Nothing yet.')}</p> : (
+      <ul className="snap-list assistant-log">{entries.map((e, i) => (
+        <li key={i}>
+          <strong>{LOG_ACTIONS[e.action] ? tm(LOG_ACTIONS[e.action]) : e.action}</strong>
+          <span className="snap-meta">{formatDate(new Date(e.at), { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}{e.device ? ` · ${e.device}` : ''}</span>
+          <span>{e.detail}</span>
+        </li>
+      ))}</ul>
+    )}
+  </Sheet>
 }

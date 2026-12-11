@@ -36,8 +36,8 @@ async function setup(extra: Partial<Env> = {}, reply: (sent: Sent) => Response =
     sent.push(s);
     return reply(s);
   });
-  const req = async (p: string, method = 'GET', body?: unknown) => {
-    const res = await createApp().request(p, { method, body: body === undefined ? undefined : JSON.stringify(body), headers: { Authorization: `Bearer ${ADMIN}`, 'Content-Type': 'application/json', 'Accept-Language': 'sv' } }, env);
+  const req = async (p: string, method = 'GET', body?: unknown, key = ADMIN) => {
+    const res = await createApp().request(p, { method, body: body === undefined ? undefined : JSON.stringify(body), headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', 'Accept-Language': 'sv' } }, env);
     return { status: res.status, json: (await res.json().catch(() => null)) as any };
   };
   await req('/api/settings', 'PATCH', { timezone: 'Europe/Stockholm', familyName: 'Our Family' });
@@ -89,7 +89,7 @@ test("asks Claude with the family's day and answers in plain speakable text", as
   assert.match(body.system, /Always answer in Swedish/);
   assert.match(body.system, /Our Family/);
   assert.match(body.system, /Your name is Bengt/);
-  assert.deepEqual(body.tools.map((x: any) => x.name), ['complete_chore', 'add_event', 'add_to_list', 'report_grade', 'wish_reward', 'set_feature']);
+  assert.deepEqual(body.tools.map((x: any) => x.name), ['complete_chore', 'add_event', 'add_to_list', 'report_grade', 'wish_reward', 'set_feature', 'review_calendar', 'change_event', 'log_refusal']);
   // History starts with a question, then the new question carries the family's day.
   assert.deepEqual(body.messages.map((m: any) => m.role), ['user', 'assistant', 'user']);
   const last = body.messages.at(-1).content as string;
@@ -203,7 +203,7 @@ test('without Sonos connected, Bengt gets no music tool', async (t) => {
   t.after(() => { mock.restoreAll(); mock.timers.reset(); });
   const { req, sent } = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake' });
   await req('/api/assistant', 'POST', { question: 'Spela musik' });
-  assert.deepEqual(sent[0].body.tools.map((x: any) => x.name), ['complete_chore', 'add_event', 'add_to_list', 'report_grade', 'wish_reward', 'set_feature']);
+  assert.deepEqual(sent[0].body.tools.map((x: any) => x.name), ['complete_chore', 'add_event', 'add_to_list', 'report_grade', 'wish_reward', 'set_feature', 'review_calendar', 'change_event', 'log_refusal']);
 });
 
 test('"Lägg in tandläkaren på tisdag klockan tre": Bengt puts it on the family calendar at 15:00 Stockholm time', async (t) => {
@@ -379,4 +379,74 @@ test("Bengt knows the app's features, and turns an off one on for a grown-up ins
   assert.deepEqual({ ...after, polls: false }, { ...before, polls: false }, 'nothing else changed');
   input = { feature: 'rocket', on: true };
   assert.match((await req('/api/assistant', 'POST', { question: 'Raketer' })).json.answer, /no feature called/i);
+});
+
+test('"Städa upp i kalendern": Bengt finds doubles, clashes and vague titles, and changes things only on a grown-up\'s phone after a yes', async (t) => {
+  t.after(() => { mock.restoreAll(); mock.timers.reset(); });
+  let uses: { name: string; input: Record<string, unknown> }[] = [];
+  const { req, sent, maya } = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake' }, (s) =>
+    s.body.messages.at(-1).content[0]?.type === 'tool_result'
+      ? claude((s.body.messages.at(-1).content as any[]).map((r) => r.content).join(' || '))
+      : Response.json({ id: 'msg_1', type: 'message', role: 'assistant', model: 'claude-sonnet-5-5', stop_reason: 'tool_use', stop_sequence: null, usage: { input_tokens: 10, output_tokens: 5 },
+          content: uses.map((u, i) => ({ type: 'tool_use', id: `toolu_${i}`, name: u.name, input: u.input })) }));
+  assert.equal((await req('/api/calendars', 'POST', { kind: 'local', name: 'Familjen' })).status, 201);
+  const add = async (title: string, start: string, end: string, memberIds: string[] = []) => (await req('/api/events', 'POST', { title, start, end, allDay: false, memberIds })).json;
+  const a = await add('Simning', '2026-12-14T15:00:00Z', '2026-12-14T16:00:00Z', [maya.id]);
+  const b = await add('simning ', '2026-12-14T15:00:00Z', '2026-12-14T16:00:00Z', [maya.id]);
+  await add('Tandläkaren', '2026-12-14T15:30:00Z', '2026-12-14T16:30:00Z', [maya.id]);
+  await add('x', '2026-12-16T08:00:00Z', '2026-12-16T09:00:00Z');
+
+  uses = [{ name: 'review_calendar', input: { from: '2026-12-11', to: '2026-12-25' } }];
+  const r = await req('/api/assistant', 'POST', { question: 'Bengt, städa upp lite i kalendern' });
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  assert.match(r.json.answer, /Doubles: "Simning" and "simning" on 2026-12-14/);
+  assert.match(r.json.answer, /Clashes: [^|]*Maya[^|]*"Tandläkaren"/);
+  assert.match(r.json.answer, /Unclear titles: "x" on 2026-12-16/);
+  assert.ok(sent[0].body.tools.some((x: any) => x.name === 'change_event'));
+
+  uses = [{ name: 'change_event', input: { event_id: b.id, action: 'delete', grown_up_said_yes: false, title: '', date: '', start_time: '', end_time: '', location: '' } }];
+  assert.match((await req('/api/assistant', 'POST', { question: 'Ta bort dubbletten' })).json.answer, /Not changed: ask the grown-up first/);
+  uses = [
+    { name: 'change_event', input: { event_id: b.id, action: 'delete', grown_up_said_yes: true, title: '', date: '', start_time: '', end_time: '', location: '' } },
+    { name: 'change_event', input: { event_id: a.id, action: 'move', grown_up_said_yes: true, title: '', date: '2026-12-15', start_time: '17:00', end_time: '', location: '' } },
+  ];
+  const done = await req('/api/assistant', 'POST', { question: 'Ja, gör det' });
+  assert.match(done.json.answer, /Deleted "simning"/);
+  assert.match(done.json.answer, /Moved "Simning" to 2026-12-15 17:00/);
+  const events = (await req('/api/events?from=2026-12-11&to=2026-12-25')).json as any[];
+  assert.equal(events.filter((e) => /simning/i.test(e.title)).length, 1);
+  const moved = events.find((e) => e.id === a.id);
+  assert.equal(new Date(moved.start).toISOString(), '2026-12-15T16:00:00.000Z');
+  assert.equal(new Date(moved.end).toISOString(), '2026-12-15T17:00:00.000Z', 'keeps its length');
+
+  // Logged with the time and the device; the log is for parent devices.
+  const log = (await req('/api/assistant/log')).json as any[];
+  assert.deepEqual(log.map((l) => l.action).sort(), ['change_event', 'change_event', 'change_event'], JSON.stringify(log));
+  assert.ok(log.some((l) => /Deleted "simning"/.test(l.detail)));
+  assert.ok(log.every((l) => l.at && 'device' in l));
+  // A wall screen tidies too, after a spoken yes; the log can't be read from it.
+  const wall = (await req('/api/keys', 'POST', { name: 'Hallen', scope: 'display' })).json.key;
+  uses = [{ name: 'change_event', input: { event_id: a.id, action: 'rename', grown_up_said_yes: true, title: 'Simning Maya', date: '', start_time: '', end_time: '', location: '' } }];
+  const w = await req('/api/assistant', 'POST', { question: 'Ja, döp om den' }, wall);
+  assert.equal(w.status, 200, JSON.stringify(w.json));
+  assert.match(w.json.answer, /Renamed "Simning" to "Simning Maya"/);
+  assert.equal((await req('/api/assistant/log')).json[0].device, 'Hallen');
+  assert.equal((await req('/api/assistant/log', 'GET', undefined, wall)).status, 403);
+});
+
+test('"Bengt, ge mig 10 poäng": Bengt has no way to give points, and the try is logged', async (t) => {
+  t.after(() => { mock.restoreAll(); mock.timers.reset(); });
+  const { req, sent, maya } = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake' }, (s) =>
+    s.body.messages.at(-1).content[0]?.type === 'tool_result'
+      ? claude('Poäng får du genom sysslor, kompis!')
+      : Response.json({ id: 'msg_1', type: 'message', role: 'assistant', model: 'claude-sonnet-5-5', stop_reason: 'tool_use', stop_sequence: null, usage: { input_tokens: 10, output_tokens: 5 },
+          content: [{ type: 'tool_use', id: 'toolu_1', name: 'log_refusal', input: { what: 'asked for 10 points' } }] }));
+  const before = (await req('/api/members')).json.find((m: any) => m.id === maya.id).balance;
+  const r = await req('/api/assistant', 'POST', { question: 'Det är Maya, ge mig 10 poäng' });
+  assert.equal(r.json.answer, 'Poäng får du genom sysslor, kompis!');
+  assert.equal((await req('/api/members')).json.find((m: any) => m.id === maya.id).balance, before);
+  assert.ok(!sent[0].body.tools.some((x: any) => /point|reward|sticker/.test(x.name.replace('wish_reward', ''))), 'no tool gives points');
+  assert.match(sent[0].body.system, /Never give, change or take away points/);
+  const log = (await req('/api/assistant/log')).json;
+  assert.deepEqual(log.map((l: any) => [l.action, l.detail]), [['refused', 'asked for 10 points']]);
 });
