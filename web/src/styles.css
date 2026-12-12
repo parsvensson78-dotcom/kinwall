@@ -3154,9 +3154,20 @@ button.board-empty-tap { display: block; width: 100%; text-align: left; backgrou
 .fw-layout { flex: none; }
 .fw-main { flex: 1; min-height: 0; display: grid; grid-template-columns: clamp(200px, 24cqi, 290px) repeat(var(--kids), minmax(0, 1fr)); gap: var(--gap); }
 .fw-main > .board-card { overflow-y: auto; }
-.fw-main > .fw-day { overflow: hidden; gap: 10px; }
+.fw-side { min-height: 0; display: flex; flex-direction: column; gap: var(--gap); }
+.fw-side > .fw-day { flex: 1 1 0; min-height: 180px; overflow: hidden; gap: 10px; }
+/* A card for chores the kids share ("🐕 Viggo"), under the day: as tall as its rows, scrolling past 60%. */
+.fw-group { flex: 0 1 auto; max-height: 60%; min-height: 0; overflow-y: auto; gap: 12px; background: color-mix(in srgb, var(--accent) 10%, var(--card)); }
+.fw-group .kids-head { gap: 12px; }
+.fw-group-face { flex: none; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: var(--card); font-size: 1.9rem; }
+.fw-group .kids-name { font-size: 1.5rem; font-weight: 700; line-height: 1.15; }
+.fw-group .fw-rows { flex: none; }
+.fw-group .fw-rows > li { flex: none; }
+.fw-group .fw-rows .kids-tile { min-height: 56px; padding: 6px 10px; }
+.fw-group .fw-rows .kids-tile-emoji { font-size: 2rem; }
+.fw-group-by { flex: none; width: 32px; height: 32px; font-size: 1.125rem; }
 /* The voice assistant's button floats bottom left, over this column: keep its cards (music, lights) clear of it. */
-body:has(.assistant-fab) .fw-main > .fw-day { padding-bottom: 76px; }
+body:has(.assistant-fab) .fw-side > :last-child { padding-bottom: 76px; }
 /* The other layouts end above it too, so the bottom-left card can scroll out from under it. */
 body:has(.assistant-fab) .board { padding-bottom: calc(var(--pad) + 64px); }
 .fw-day-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
@@ -3237,8 +3248,10 @@ body:has(.assistant-fab) .board { padding-bottom: calc(var(--pad) + 64px); }
 @container board (max-width: 899.98px) {
   .fw, .fw-main, .fw-days { flex: none; }
   .fw-main { grid-template-columns: repeat(min(var(--kids), 2), minmax(0, 1fr)); }
-  .fw-day { grid-column: 1 / -1; }
-  .fw-main > .board-card, .fw-main > .fw-day, .fw-day-list, .fw-daycol { overflow: visible; }
+  .fw-side { grid-column: 1 / -1; }
+  .fw-main > .board-card, .fw-side > .board-card, .fw-day-list, .fw-daycol { overflow: visible; }
+  .fw-side > .fw-day { flex: none; min-height: 0; }
+  .fw-group { max-height: none; }
   .fw-rows { flex: none; }
   .fw-rows > li { flex: none; }
   .fw-days { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }

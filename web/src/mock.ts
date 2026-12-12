@@ -551,6 +551,11 @@ chores.push(
 // A chore for two people: each has their own linked copy to tick off.
 chores.push({ id: 'ch-wash', title: 'Put a wash on', emoji: '🧺', memberId: null, points: 5, ongoing: true, category: 'Household', rrule: null, dueDate: dateKey(new Date()), dueTime: null, active: true, sort: 14, listId: null, pluginId: null, pluginMinutes: null })
 for (const c of chores) if (c.title === 'Set the table' || c.title === 'Empty dishwasher') c.category = 'Kitchen'
+// "Just one of them" chores with a category: the Family screen lists them once, on a "🐕 Dog" card.
+chores.push(
+  { id: 'ch-dog-water', title: "Fill the dog's water bowl", emoji: '💧', memberId: null, eligibleMemberIds: ['m3', 'm4'], category: '🐕 Dog', points: 2, rrule: 'FREQ=DAILY', dueDate: null, dueTime: null, active: true, sort: 20, listId: null, pluginId: null, pluginMinutes: null },
+  { id: 'ch-dog-walk', title: 'Walk the dog', emoji: '🐕', memberId: null, eligibleMemberIds: ['m3', 'm4'], category: '🐕 Dog', points: 5, rrule: 'FREQ=DAILY', dueDate: null, dueTime: null, timeOfDay: 'evening', active: true, sort: 21, listId: null, pluginId: null, pluginMinutes: null },
+)
 for (const [id, memberId] of [['ch-table-maya', 'm3'], ['ch-table-leo', 'm4']]) chores.push({ id, title: 'Set the table', emoji: '🍽️', memberId, points: 5, rrule: 'FREQ=DAILY', dueDate: null, dueTime: null, active: true, sort: 12, listId: null, pluginId: null, pluginMinutes: null, groupId: 'g-table', category: 'Kitchen' })
 const completions = new Map<string, { completedAt: string; memberId: string | null; pending?: boolean; points?: number }>() // key `${choreId}:${date}`; points: what it earned
 completions.set(`ch-once-done:${dateOnly(-1)}`, { completedAt: at(-1, 16), memberId: 'm3', points: 5 })

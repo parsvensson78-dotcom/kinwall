@@ -5,7 +5,7 @@ import { choreOrder } from './choreDay.ts'
 import type { AwayPeriod } from './trip-types.ts'
 import type { TimeOfDay } from './types.ts'
 
-type KidChore = { id: string; memberId: string | null; dueTime: string | null; completed: boolean; pending?: boolean; completedBy?: string | null; sort?: number; ongoing?: boolean; checklist: { total: number; done: number } | null; eligibleMemberIds?: string[] | null; timeOfDay?: TimeOfDay | null }
+type KidChore = { id: string; memberId: string | null; dueTime: string | null; completed: boolean; pending?: boolean; completedBy?: string | null; sort?: number; ongoing?: boolean; checklist: { total: number; done: number } | null; eligibleMemberIds?: string[] | null; timeOfDay?: TimeOfDay | null; category?: string | null }
 
 /** Kids (not grown-ups) in family order, each with their own chores for `date`, how many are
  * ticked (waiting for a parent's OK counts) and, when away, their last away day and the away
@@ -27,6 +27,26 @@ export function kidColumns<M extends { id: string; sort?: number; grownUp?: bool
     const own = [...mine.filter(c => !ticked(c)), ...theirs.filter(c => !ticked(c)), ...mine.filter(ticked), ...theirs.filter(ticked)]
     return { member, chores: own, done: own.filter(ticked).length, total: own.length, awayUntil: awayUntil(away, member.id, date), awayLabel: away.find(p => awayOn([p], member.id, date))?.label || null }
   })
+}
+
+/** A "just one of them" chore with a category (feed the dog, in "🐕 Viggo"): the Family screen lists
+ * it once, on a card for its category, instead of on every kid's card. */
+export const inGroupCard = (c: KidChore) => !c.memberId && !!c.eligibleMemberIds?.length && !!c.category?.trim()
+
+const isTicked = (c: KidChore) => c.completed || !!c.pending
+
+/** The Family screen's cards for categories of "just one of them" chores, in the order their first
+ * chore comes: each with its chores for now (`part`; open first, then ticked), `who` of the kids at
+ * home can do each, and how many are ticked. A chore nobody at home can do waits, unless it's done. */
+export function groupCards<C extends KidChore>(chores: C[], kids: { member: { id: string }; awayUntil: string | null }[], part?: TimeOfDay) {
+  const home = new Set(kids.filter(k => !k.awayUntil).map(k => k.member.id))
+  const now = chores.filter(c => inGroupCard(c) && (!part || !c.timeOfDay || c.timeOfDay === part))
+  const names = [...new Set(now.map(c => c.category!.trim()))]
+  return names.map(name => {
+    const list = choreOrder(now.filter(c => c.category!.trim() === name).map(c => ({ ...c, who: c.eligibleMemberIds!.filter(id => home.has(id)) })).filter(c => c.who.length > 0 || isTicked(c)))
+    const done = list.filter(isTicked)
+    return { name, chores: [...list.filter(c => !isTicked(c)), ...done], done: done.length, total: list.length }
+  }).filter(g => g.total > 0)
 }
 
 /** What a tap on a tile does: tick it, take the tick back, or open the Chores page for what needs

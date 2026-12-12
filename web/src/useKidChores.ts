@@ -9,7 +9,7 @@ import { announce } from './a11y.tsx'
 import { useDialog } from './dialog.tsx'
 import { minutesSinceMidnight, todayKeyInTz } from './date.ts'
 import { waitsForOk } from './choreDay.ts'
-import { kidColumns, tapAction } from './kidsBoard.ts'
+import { groupCards, inGroupCard, kidColumns, tapAction } from './kidsBoard.ts'
 import { partOfDay } from './timeOfDay.ts'
 import { rotationAway } from './rotation.ts'
 import { addDays } from './upkeep-rules.ts'
@@ -41,6 +41,9 @@ export function useKidChores() {
   // Every-other-week kids are away on their weeks at the other home without a saved away period.
   const away = [...saved, ...rotationAway(settings.rotations ?? [], today, tomorrow, t('At their other home'))]
   const kids = kidColumns(members, chores, away, today, part)
+  // The Family screen lists "just one of them" chores with a category on a card of their own instead.
+  const wallKids = kidColumns(members, chores.filter(c => !inGroupCard(c)), away, today, part)
+  const groups = groupCards(chores, kids, part)
 
   const tap = async (c: ChoreDay & { shared?: string[] | null }) => {
     const action = tapAction(c)
@@ -74,7 +77,7 @@ export function useKidChores() {
     }
   }
 
-  return { today, kids, away, tap, points: rewardsOn(settings) }
+  return { today, kids, wallKids, groups, away, tap, points: rewardsOn(settings) }
 }
 
 export type KidColumnData = ReturnType<typeof useKidChores>['kids'][number]

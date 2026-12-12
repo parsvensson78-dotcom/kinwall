@@ -1,9 +1,11 @@
 // The family wall: Home on a screen set to the Family screen layout (familyWall.ts FAMILY_WALL).
 // A big clock and today's date on top, a narrow day column on the left (today's events, what's
-// coming tomorrow and who comes home or leaves, tonight's dinner), and a card per kid beside it with
+// coming tomorrow and who comes home or leaves, tonight's dinner) with a card under it for each
+// category of chores the kids share (GroupCard.tsx, "🐕 Viggo"), and a card per kid beside them with
 // their chores to tick (KidsChores.tsx KidColumn). With no kid home, the grown-ups' week instead.
 import type { ReactNode } from 'react'
 import { KidColumn, KidsBack } from './KidsChores.tsx'
+import { GroupCard } from './GroupCard.tsx'
 import { noKidHome } from './kidsBoard.ts'
 import { barColors, comingAndGoing, greetingFor, isoWeek, weekDays } from './familyWall.ts'
 import { useKidChores } from './useKidChores.ts'
@@ -31,7 +33,7 @@ export default function FamilyWall({ data, events, now, tz, clockTz, members, on
   todayRows: ReactNode // today's birthdays and events, as on the Board's Today card
   eventRows: (list: SnapshotEvent[]) => ReactNode // tomorrow's events, the same way
 }) {
-  const { today, kids, away, tap, points } = useKidChores()
+  const { today, kids, wallKids, groups, away, tap, points } = useKidChores()
   const p = zonedParts(now.toISOString(), tz)
   const w = data.weather, wToday = w?.days.find(d => d.date === data.today)
   const tomorrow = addDays(data.today, 1)
@@ -96,6 +98,8 @@ export default function FamilyWall({ data, events, now, tz, clockTz, members, on
     <div className="fw">
       {head}
       <div className="fw-main" style={{ ['--kids' as string]: String(Math.max(1, kids.length)) }}>
+        {/* The day on top, and under it a card for each category of chores the kids share ("🐕 Viggo"). */}
+        <div className="fw-side">
         <section className="board-card fw-day" aria-label={t('Today')}>
           <h3 className="fw-h">{t('Today')}</h3>
           <div className="fw-day-list">
@@ -117,9 +121,11 @@ export default function FamilyWall({ data, events, now, tz, clockTz, members, on
           <SonosChip className="fw-sonos" />
           <HueChip className="fw-sonos" />
         </section>
+        {groups.map(g => <GroupCard key={g.name} group={g} tap={tap} points={points} />)}
+        </div>
         {kids.length === 0
           ? <section className="board-card fw-kid"><p className="snap-empty">{t('Add the kids in Settings → Family to see their chores here.')}</p></section>
-          : kids.map(col => <KidColumn key={col.member.id} col={col} points={points} today={today} tap={tap} wall />)}
+          : wallKids.map(col => <KidColumn key={col.member.id} col={col} points={points} today={today} tap={tap} wall />)}
       </div>
     </div>
   )

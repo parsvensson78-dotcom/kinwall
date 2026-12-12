@@ -109,3 +109,32 @@ test('kid columns: with a part of the day, only its chores and the any-time ones
   // Without a part (the Chores page's view of the day), everything shows.
   assert.equal(kidColumns([m('Maya')], chores, [], '2026-12-12')[0].total, 6)
 })
+
+test('group cards: "just one of them" chores with a category get a card of their own, for now and for who is home', async () => {
+  const { groupCards, inGroupCard } = await import('../src/kidsBoard.ts')
+  const kids = ['Maya', 'Leo']
+  const chores = [
+    c('bed', 'Maya', { category: 'Dog' }), // someone's own chore stays on their card
+    c('table', null, { eligibleMemberIds: kids }), // no category: on each kid's card as before
+    c('breakfast', null, { category: 'Dog', eligibleMemberIds: kids, timeOfDay: 'morning', completed: true, completedBy: 'Leo', sort: 1 }),
+    c('water', null, { category: ' Dog ', eligibleMemberIds: kids, timeOfDay: 'morning', sort: 2 }),
+    c('walk', null, { category: 'Dog', eligibleMemberIds: kids, timeOfDay: 'evening', sort: 3 }),
+    c('brush', null, { category: 'Dog', eligibleMemberIds: ['Maya'], sort: 4 }),
+    c('bins', null, { category: 'Kitchen' }), // anyone at all: not on the Family screen
+  ]
+  assert.deepEqual(chores.filter(inGroupCard).map(x => x.id), ['breakfast', 'water', 'walk', 'brush'])
+  const cols = [{ member: { id: 'Maya' }, awayUntil: null }, { member: { id: 'Leo' }, awayUntil: null }]
+  const [dog, ...rest] = groupCards(chores, cols, 'morning')
+  assert.equal(rest.length, 0)
+  assert.equal(dog.name, 'Dog')
+  assert.deepEqual(dog.chores.map(x => x.id), ['water', 'brush', 'breakfast']) // open first, then ticked
+  assert.deepEqual(dog.chores.map(x => x.who), [kids, ['Maya'], kids])
+  assert.equal(dog.done, 1)
+  assert.equal(dog.total, 3)
+  // Maya away: Leo is the only one for water, and brushing (Maya's only) waits.
+  const mayaAway = [{ member: { id: 'Maya' }, awayUntil: '2026-12-18' }, { member: { id: 'Leo' }, awayUntil: null }]
+  const [dog2] = groupCards(chores, mayaAway, 'morning')
+  assert.deepEqual(dog2.chores.map(x => [x.id, x.who]), [['water', ['Leo']], ['breakfast', ['Leo']]])
+  // Nothing for the afternoon: no card.
+  assert.deepEqual(groupCards(chores, cols, 'afternoon').map(g => [g.name, g.chores.map(x => x.id)]), [['Dog', ['brush']]])
+})
