@@ -386,7 +386,7 @@ const recipeTagsPath = 'api/recipe-tags'
 
 export type AssistantStatus = { enabled: boolean; left: number; name: string; wakeWords: string[]; voice?: boolean; voiceName?: string; voiceWakeWords?: string[]; speech?: boolean; fireplace?: string }
 export type AssistantLogEntry = { at: string; device: string | null; action: string; detail: string }
-export type AssistantAnswer = { answer: string; ticked: { choreId: string; memberId: string; pending: boolean }[]; open?: import('./gameLink.ts').GameLink }
+export type AssistantAnswer = { answer: string; ticked: { choreId: string; memberId: string; pending: boolean }[]; open?: import('./gameLink.ts').GameLink; timer?: import('./timerVoice.ts').TimerCommand }
 const sonosRoom = (roomId: string, what: string) => 'api/sonos/rooms/' + encodeURIComponent(roomId) + '/' + what
 
 export const api = {
@@ -417,10 +417,10 @@ export const api = {
     let done: AssistantAnswer | null = null
     const line = (l: string) => {
       if (!l.trim()) return
-      const msg = JSON.parse(l) as { text?: string; answer?: string; ticked?: AssistantAnswer['ticked']; open?: AssistantAnswer['open']; error?: string }
+      const msg = JSON.parse(l) as { text?: string; answer?: string; ticked?: AssistantAnswer['ticked']; open?: AssistantAnswer['open']; timer?: AssistantAnswer['timer']; error?: string }
       if (typeof msg.text === 'string') onText(msg.text)
       else if (msg.error) throw new ApiError(502, msg.error)
-      else if (typeof msg.answer === 'string') done = { answer: msg.answer, ticked: msg.ticked ?? [], ...(msg.open ? { open: msg.open } : {}) }
+      else if (typeof msg.answer === 'string') done = { answer: msg.answer, ticked: msg.ticked ?? [], ...(msg.open ? { open: msg.open } : {}), ...(msg.timer ? { timer: msg.timer } : {}) }
     }
     try {
       for (;;) {
@@ -451,9 +451,9 @@ export const api = {
   /** Talking mode: hands the browser's WebRTC offer to the server, which connects it to OpenAI. */
   startVoiceCall: (sdp: string, hearing: 'near' | 'normal' | 'room' = 'near', as: 'call' | 'main' = 'call', voice?: string, engine: 'realtime' | 'live' = 'realtime', first?: string, speaker?: string) => req<{ sdp: string; maxSeconds: number; engine: 'realtime' | 'live' }>('api/assistant/voice', { method: 'POST', body: JSON.stringify({ sdp, hearing, as, engine, ...(voice ? { voice } : {}), ...(first?.trim() ? { first: first.trim().slice(0, 500) } : {}), ...(speaker ? { speaker: speaker.slice(0, 60) } : {}) }), quiet: true }),
   voiceEnd: (seconds: number) => req<{ ok: boolean }>('api/assistant/voice/end', { method: 'POST', body: JSON.stringify({ seconds }), quiet: true }),
-  voiceTask: (request: string) => req<{ output: string; done: string[]; ticked: AssistantAnswer['ticked']; home?: import('./homeSonos.ts').HomeMusic; cast?: import('./homeSonos.ts').HomeCast; open?: AssistantAnswer['open'] }>('api/assistant/voice/task', { method: 'POST', body: JSON.stringify({ request: request.slice(0, 500) }), quiet: true }),
+  voiceTask: (request: string) => req<{ output: string; done: string[]; ticked: AssistantAnswer['ticked']; home?: import('./homeSonos.ts').HomeMusic; cast?: import('./homeSonos.ts').HomeCast; open?: AssistantAnswer['open']; timer?: AssistantAnswer['timer'] }>('api/assistant/voice/task', { method: 'POST', body: JSON.stringify({ request: request.slice(0, 500) }), quiet: true }),
   voiceHome: (detail: string) => req<{ ok: boolean }>('api/assistant/voice/home', { method: 'POST', body: JSON.stringify({ detail: detail.slice(0, 300) }), quiet: true }),
-  voiceTool: (name: string, input: unknown) => req<{ output: string; ticked: AssistantAnswer['ticked']; home?: import('./homeSonos.ts').HomeMusic; cast?: import('./homeSonos.ts').HomeCast; open?: AssistantAnswer['open'] }>('api/assistant/voice/tool', { method: 'POST', body: JSON.stringify({ name, input }), quiet: true }),
+  voiceTool: (name: string, input: unknown) => req<{ output: string; ticked: AssistantAnswer['ticked']; home?: import('./homeSonos.ts').HomeMusic; cast?: import('./homeSonos.ts').HomeCast; open?: AssistantAnswer['open']; timer?: AssistantAnswer['timer'] }>('api/assistant/voice/tool', { method: 'POST', body: JSON.stringify({ name, input }), quiet: true }),
   getWeeklyPlanning: (weekStart?: string) => get<WeeklyPlanning>('api/weekly-plan' + qs({ weekStart })),
   saveWeeklyDraft: (weekStart: string, revision: number, draft: PlanningDraft) => put<WeeklyPlanning>('api/weekly-plan/' + encodeURIComponent(weekStart), { revision, draft }),
   applyWeeklyPlan: (weekStart: string, input: { revision: number; sourceVersion: number; requestId: string; draft: PlanningDraft }) => post<WeeklyPlanning>('api/weekly-plan/' + encodeURIComponent(weekStart) + '/apply', input),

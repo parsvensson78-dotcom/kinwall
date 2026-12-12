@@ -9,7 +9,7 @@ import Sheet from './Sheet.tsx'
 import { t } from './i18n.ts'
 import {
   connectNativeTimers, timersReady, nativeTimerControls, cancelTimer, chimeDue, choreOfTimer, clock, durationLabel, forgetCancel, lastCancelled, undoCancel, getTimers, isRunning, pauseTimer, phase, resetTimer, resumeTimer, ringDue,
-  startTimer, stopTimer, subscribeTimers, timerWords, untilNext, type NewTimer, type Timer,
+  soonestFirst, startTimer, stopTimer, subscribeTimers, timerWords, untilNext, type NewTimer, type Timer,
 } from './timers.ts'
 
 export const useTimers = () => useSyncExternalStore(subscribeTimers, getTimers)
@@ -144,6 +144,30 @@ export function TimerHost() {
     </div>,
     document.body,
   )}</>
+}
+
+/** Wall screens: the timers that are counting, big, at the top over everything (the picture frame
+ * and the night clock too), so one started by voice ("sätt en timer på tio minuter för pastan") can
+ * be read across the kitchen. A recipe's timers stay in cooking mode. Up to three; the Timers sheet
+ * has the rest. */
+export function TimerFloat() {
+  const timers = useTimers()
+  const now = useNow(timers.some(isRunning))
+  const waiting = soonestFirst(timers.filter(x => !x.done && !x.title), now).slice(0, 3)
+  if (!waiting.length) return null
+  return createPortal(
+    <ul className="timer-float" aria-label={t('Running timers')}>
+      {waiting.map(x => {
+        const paused = x.left !== undefined, [words] = timerWords(x, now)
+        return <li key={x.id}>
+          <span className="timer-float-name">{words}</span>
+          <strong className={`timer-float-clock ${paused ? 'timer-clock-paused' : ''}`}>{clock(untilNext(x, now))}{paused && <span className="sr-only">{t(', paused')}</span>}</strong>
+          <button type="button" className="icon-btn timer-cancel" aria-label={t('Cancel {name} timer', { name: x.label })} onClick={() => cancelTimer(x.id)}><XIcon width={20} height={20} /></button>
+        </li>
+      })}
+    </ul>,
+    document.body,
+  )
 }
 
 /** The timers that haven't rung, each with Pause/Resume, Reset and Cancel. `recipe`: cooking mode's,

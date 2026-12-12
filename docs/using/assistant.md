@@ -78,6 +78,10 @@ With [Spotify connected](../integrations/spotify.md), it can play anything on Sp
 
 "Hej Konrad, jag vill spela schack" (or dam, or vändtia) opens that game on the screen for whoever asked, ready to play against Konrad, the same as picking them and the game under [Activities → Games](activities.md#games). If Konrad can't tell who's asking, the games page opens and they tap their own face. Works in a call and when asked in words.
 
+## Timers
+
+"Hej Konrad, sätt en timer på tio minuter för pastan" starts a [timer](timers.md) on the screen you asked, named after what it's for ("Pastan · 10 min"). Several can run at once. Ask "hur länge är det kvar på äggen?" for the time left, and "stäng av timern" (or "stäng av pastan", or "stäng av alla timers") to stop one; with two running and no name, Konrad asks which. When one is up the screen rings as usual and Konrad says which one ("Timern för pastan är klar!"), unless you're in a call with him. A timer stopped by voice before it rang can be brought back with **Undo**. Works in a call and when asked in words.
+
 ## A fireplace on the TV
 
 In a call on the wall screen, "Hej Konrad, tänd brasan på tv:n" puts a crackling fireplace on the TV's Chromecast, and "släck brasan" stops it. The wall screen's computer needs the small [cast helper](../integrations/sonos.md#a-fireplace-on-the-tv); other screens say they can't reach the TV. That wall screen also gets a [fireplace button](../integrations/sonos.md#the-fireplace-button) for lighting it without asking.

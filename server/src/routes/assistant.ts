@@ -26,6 +26,7 @@ import { LIGHTS, runLights } from '../assistant-hue.ts';
 import { SPOTIFY, runSpotify, type HomePlay } from '../assistant-spotify.ts';
 import { DEFAULT_FIREPLACE, TV, runTv, type HomeCast } from '../assistant-tv.ts';
 import { OPEN_GAME, openGame, GAMES, type OpenGame } from '../assistant-games.ts';
+import { TIMER, runTimer, type TimerCommand } from '../assistant-timer.ts';
 import { LIVE_GREETING, liveBackend, liveSession, liveVoice, liveVoicePrompt, liveFailed, liveNoVoice, missedTaskLog, missedTaskOutput, runMissedTask, speakerNote } from '../assistant-live.ts';
 import { spotifyState } from '../spotify.ts';
 import { loadAway } from '../away.ts';
@@ -100,6 +101,13 @@ export const VoiceToolSchema = z
 const OpenGameSchema = z
   .object({ game: z.enum(GAMES), memberId: z.string().nullable().openapi({ description: 'Who plays; null: the screen asks them to tap their name.' }) })
   .openapi({ description: 'A game for the screen that asked to open (Activities, Games): chess, checkers or cards (vändtia).' });
+const TimerSchema = z
+  .object({
+    action: z.enum(['start', 'stop', 'list']),
+    seconds: z.number().int().positive().optional().openapi({ description: 'start: how long.' }),
+    label: z.string().optional().openapi({ description: 'start: what it is for ("pasta"); stop: which one (empty: the ringing or only one; "all": every one).' }),
+  })
+  .openapi({ description: "A timer on the screen that asked (timers live on each screen): it starts, stops or reads them itself, and its answer replaces output." });
 export const VoiceToolResultSchema = z
   .object({
     output: z.string().openapi({ description: 'How it went, in words for the model.' }),
@@ -113,6 +121,7 @@ export const VoiceToolResultSchema = z
       .optional()
       .openapi({ description: "What to put on a TV's Chromecast (url empty: stop): a screen with the cast helper on its computer (localhost:5006) does it, and output then no longer applies." }),
     open: OpenGameSchema.optional(),
+    timer: TimerSchema.optional(),
   })
   .openapi('AssistantVoiceToolResult');
 export const VoiceTaskSchema = z
@@ -128,6 +137,7 @@ export const AssistantAnswerSchema = z
       .array(z.object({ choreId: z.string(), memberId: z.string(), pending: z.boolean().openapi({ description: "Waiting for a grown-up's OK." }) }))
       .openapi({ description: 'Chores the assistant ticked off while answering ("It\'s Maya, I made my bed").' }),
     open: OpenGameSchema.optional(),
+    timer: TimerSchema.optional(),
   })
   .openapi('AssistantAnswer');
 
@@ -222,9 +232,10 @@ export async function prepareTurn(call: AppCaller, env: Env, auth: string, lang:
   let home: HomePlay | null = null; // music for the screen to start on a Sonos speaker itself
   let cast: HomeCast | null = null; // what the screen should put on a TV's Chromecast
   let open: OpenGame | null = null; // a game for the screen to open
+  let timer: TimerCommand | null = null; // a timer for the screen to start, stop or read
   const api: ApiCall = (method, path, body) => call(env, auth, 'en', method, path, body);
   const ideas = env.GITHUB_ISSUES_TOKEN && /^[\w.-]+\/[\w.-]+$/.test(env.ASSISTANT_IDEAS_REPO ?? '') ? { token: env.GITHUB_ISSUES_TOKEN, repo: env.ASSISTANT_IDEAS_REPO! } : null;
-  const tools = [COMPLETE_CHORE, ADD_EVENT, ADD_TO_LIST, REPORT_GRADE, WISH_REWARD, SET_FEATURE, REVIEW_CALENDAR, CHANGE_EVENT, LOG_REFUSAL, OPEN_GAME, ...(env.OPENAI_API_KEY ? [TV] : []), ...(music ? [SONOS] : []), ...(spotify ? [SPOTIFY] : []), ...(lights ? [LIGHTS] : []), ...(ideas ? [SUGGEST_FEATURE] : []), ...(transit ? [DEPARTURES] : [])];
+  const tools = [COMPLETE_CHORE, ADD_EVENT, ADD_TO_LIST, REPORT_GRADE, WISH_REWARD, SET_FEATURE, REVIEW_CALENDAR, CHANGE_EVENT, LOG_REFUSAL, OPEN_GAME, TIMER, ...(env.OPENAI_API_KEY ? [TV] : []), ...(music ? [SONOS] : []), ...(spotify ? [SPOTIFY] : []), ...(lights ? [LIGHTS] : []), ...(ideas ? [SUGGEST_FEATURE] : []), ...(transit ? [DEPARTURES] : [])];
   // Grades become a chore for a grown-up to confirm; wall screens can't add chores, so the server adds it.
   const admin: ApiCall | null = env.ADMIN_API_KEY ? (method, path, body) => call(env, 'Bearer ' + env.ADMIN_API_KEY, lang, method, path, body) : null;
   const logged: { action: string; detail: string }[] = [];
@@ -277,12 +288,13 @@ export async function prepareTurn(call: AppCaller, env: Env, auth: string, lang:
     else if (name === 'spotify' && spotify) out = await runSpotify(env, input, undefined, undefined, (p) => { home = p; });
     else if (name === 'tv' && env.OPENAI_API_KEY) { const r = runTv(env, input); out = r.out; cast = r.cast; }
     else if (name === 'open_game') { const r = openGame(input, members); out = r.out; open = r.open ?? open; }
+    else if (name === 'timer') { const r = runTimer(input); out = r.out; timer = r.timer ?? timer; }
     const line = logLine(name, input, out);
     if (line) logged.push(line);
     return out;
   }
   const flushLog = async () => { if (logged.length) await writeLog(db, device, logged.splice(0)); };
-  return { context, tools, ticked, run, flushLog, today, tz, home: () => home, cast: () => cast, open: () => open };
+  return { context, tools, ticked, run, flushLog, today, tz, home: () => home, cast: () => cast, open: () => open, timer: () => timer };
 }
 
 type Asked = z.infer<typeof AssistantAskSchema>;
@@ -307,7 +319,7 @@ async function beginQuestion(env: Env, lang: Lang, auth: string, body: Asked, ca
 async function answerQuestion(r: Ready, onText?: (text: string) => void): Promise<z.infer<typeof AssistantAnswerSchema> | { error: string; status: 429 | 502 }> {
   const { env, t, settings, turn, question, history } = r;
   const { tools, ticked, context } = turn;
-  const opened = () => { const open = turn.open(); return open ? { open } : {}; };
+  const opened = () => { const open = turn.open(), timer = turn.timer(); return { ...(open ? { open } : {}), ...(timer ? { timer } : {}) }; };
   const turns = history.slice(-MAX_TURNS);
   while (turns.length && turns[0].role !== 'user') turns.shift(); // the conversation starts with a question
   const messages: Anthropic.Beta.BetaMessageParam[] = [
@@ -451,7 +463,7 @@ export function createAssistantRoutes(call: AppCaller) {
       method: 'post',
       path: '/api/assistant/stream',
       tags: ['Assistant'],
-      summary: "Ask the voice assistant a question and get the answer as it is written, so the screen can start reading the first sentence aloud straight away. Newline-delimited JSON: {\"text\": \"…\"} pieces of the answer, then one {\"answer\", \"ticked\", \"open\"} line (as POST /api/assistant) or one {\"error\"} line. Same rules and caps as POST /api/assistant.",
+      summary: "Ask the voice assistant a question and get the answer as it is written, so the screen can start reading the first sentence aloud straight away. Newline-delimited JSON: {\"text\": \"…\"} pieces of the answer, then one {\"answer\", \"ticked\", \"open\", \"timer\"} line (as POST /api/assistant) or one {\"error\"} line. Same rules and caps as POST /api/assistant.",
       security: [{ Bearer: [] }],
       request: { body: { content: { 'application/json': { schema: AssistantAskSchema } }, required: true } },
       responses: {
@@ -622,7 +634,8 @@ export function createAssistantRoutes(call: AppCaller) {
       const home = turn.home();
       const cast = turn.cast();
       const open = turn.open();
-      return c.json({ output, ticked: turn.ticked, ...(home ? { home } : {}), ...(cast ? { cast } : {}), ...(open ? { open } : {}) }, 200);
+      const timer = turn.timer();
+      return c.json({ output, ticked: turn.ticked, ...(home ? { home } : {}), ...(cast ? { cast } : {}), ...(open ? { open } : {}), ...(timer ? { timer } : {}) }, 200);
     },
   );
   routes.openapi(
@@ -665,7 +678,8 @@ export function createAssistantRoutes(call: AppCaller) {
       const home = turn.home();
       const cast = turn.cast();
       const open = turn.open();
-      return c.json({ output: missedTaskOutput(r), done: r.done.map((d) => d.name), ticked: turn.ticked, ...(home ? { home } : {}), ...(cast ? { cast } : {}), ...(open ? { open } : {}) }, 200);
+      const timer = turn.timer();
+      return c.json({ output: missedTaskOutput(r), done: r.done.map((d) => d.name), ticked: turn.ticked, ...(home ? { home } : {}), ...(cast ? { cast } : {}), ...(open ? { open } : {}), ...(timer ? { timer } : {}) }, 200);
     },
   );
   routes.openapi(

@@ -2651,6 +2651,18 @@ a.activity-card:active { transform: scale(0.98); }
 .timer-custom-row input { flex: 1; min-width: 0; }
 .timer-custom-row .btn { flex: none; }
 /* Over everything, the night screen and cooking mode included: it's ringing. */
+/* Wall screens: counting timers, big, at the top over everything (Timers.tsx TimerFloat); under a ringing banner. */
+.timer-float {
+  position: fixed; z-index: 1001; top: calc(var(--alarm-h, env(safe-area-inset-top, 0px)) + 10px); left: 50%; transform: translateX(-50%);
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 0; padding: 0; list-style: none; pointer-events: none; width: max-content; max-width: calc(100vw - 24px);
+}
+.timer-float li {
+  pointer-events: auto; display: flex; align-items: center; gap: 14px; min-width: 0; padding: 4px 6px 4px 20px;
+  border-radius: 999px; background: var(--card); color: var(--text); border: 3px solid var(--accent); box-shadow: var(--shadow);
+}
+.timer-float-name { min-width: 0; font-size: 1.125rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.timer-float-clock { font-size: 2.25rem; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.timer-float .icon-btn { flex: none; width: 48px; height: 48px; box-shadow: none; }
 .timer-alarm {
   position: fixed; top: 0; left: 0; right: 0; z-index: 1001;
   display: flex; align-items: center; gap: 16px; padding: calc(env(safe-area-inset-top, 0px) + 12px) 16px 12px; /* the notch, not --safe-t: the banner covers the demo strip too */

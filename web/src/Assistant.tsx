@@ -5,6 +5,10 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { api, type AssistantLogEntry, type AssistantStatus } from './api.ts'
 import { gameLink } from './gameLink.ts'
+import { VOICE_TIMER_KEY, ownName, planTimer, type TimerCommand } from './timerVoice.ts'
+import { say as sayLine } from './gameTalk.ts'
+import { start as startTimerSound } from './Timers.tsx'
+import { cancelTimer, getTimers, stopTimer, subscribeTimers } from './timers.ts'
 import { useApp } from './AppContext.tsx'
 import Sheet from './Sheet.tsx'
 import { ApiError } from './apiError.ts'
@@ -100,6 +104,16 @@ const CLOSE_AFTER_MS = 45_000 // an open conversation nobody uses closes, and th
 
 type Phase = 'ready' | 'listening' | 'thinking' | 'speaking'
 
+/** "Sätt en timer på tio minuter för pastan": starts, stops or reads this screen's timers for the
+ *  assistant (timerVoice.ts). Its answer, in words for the model, replaces the server's. A running
+ *  timer stopped by voice can still be brought back with the toast's Undo. */
+function runVoiceTimer(cmd: TimerCommand): string {
+  const plan = planTimer(cmd, getTimers(), Date.now())
+  if (plan.start) startTimerSound(plan.start)
+  for (const id of plan.stop) { if (getTimers().find(x => x.id === id)?.done) stopTimer(id); else cancelTimer(id) }
+  return plan.output
+}
+
 export default function Assistant() {
   const [status, setStatus] = useState<AssistantStatus | null>(null)
   const [open, setOpen] = useState(false)
@@ -167,6 +181,21 @@ export default function Assistant() {
   useEffect(() => { openRef.current = open }, [open])
 
   useEffect(() => { naturalRef.current = natural && !!status?.speech }, [natural, status])
+  // A timer the assistant started says its name when it rings, once ("Timern för pastan är klar!"),
+  // so the kitchen hears which one; the beeps keep going until someone says stop or taps OK. Not
+  // in the middle of a call, which would talk over it.
+  useEffect(() => {
+    const told = new Set(getTimers().filter(x => x.done).map(x => x.id))
+    return subscribeTimers(() => {
+      for (const x of getTimers()) {
+        if (!x.done || told.has(x.id) || x.key !== VOICE_TIMER_KEY) continue
+        told.add(x.id)
+        if (callRef.current) continue
+        const name = ownName(x)
+        void sayLine(name ? t('The {name} timer is done!', { name }) : t('The timer is done!'), speechLang(), naturalRef.current).catch(() => {})
+      }
+    })
+  }, [])
   /** Stops whatever is being read aloud, in either voice. */
   const hush = useCallback(() => {
     stopSpeaking()
@@ -261,6 +290,7 @@ export default function Assistant() {
       if (!openRef.current || run !== talkRun.current) { voice.end(); return }
       setTurns(nextHistory(prior, q, res.answer, 12))
       if (res.open) location.hash = gameLink(res.open)
+      if (res.timer) runVoiceTimer(res.timer)
       // Pieces the stream didn't carry (a refusal, or "Sorry, I didn't get that") are said whole.
       const left = written.trim() ? split.end() : [res.answer]
       for (const sentence of left) voice.push(sentence)
@@ -377,6 +407,7 @@ export default function Assistant() {
         tool: async (name, input) => {
           const r = await api.voiceTool(name, input)
           if (r.open) location.hash = gameLink(r.open) // "jag vill spela schack": the game opens on this screen
+          if (r.timer) return runVoiceTimer(r.timer) // the timers are on this screen: it answers
           if (!r.home && !r.cast) return r.output
           const done = r.home ? await playAtHome(r.home) : await castAtHome(r.cast!)
           // Into the log, so a grown-up can see why music or the TV didn't start. Model-facing English.
@@ -387,7 +418,7 @@ export default function Assistant() {
         task: async request => {
           const r = await api.voiceTask(request)
           if (r.open) location.hash = gameLink(r.open)
-          let output = r.output
+          let output = r.timer ? runVoiceTimer(r.timer) : r.output
           if (r.home || r.cast) {
             const done = r.home ? await playAtHome(r.home) : await castAtHome(r.cast!)
             void api.voiceHome(done ?? NO_HELPER).catch(() => {})

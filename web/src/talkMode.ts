@@ -55,10 +55,11 @@ export function readVoiceEvent(raw: unknown): VoiceAction | null {
 
 /** GPT-Live's events (engine 'live'): transcripts come in pieces, and the tasks it hands off come
  *  back as a Responses model's function calls, wrapped in response.event. */
-/** Music or a TV video that started, or a game it opened: the assistant said what it's doing as it
+/** Music or a TV video that started, a game it opened or a timer: the assistant said what it's doing as it
  *  asked, so it stays quiet after. Anything else, or a failure, gets an answer. */
 export function quietAfter(tool: string, output: string): boolean {
   if (tool === 'open_game') return /^Opened \S+ for /.test(output) // the game is on the screen; who plays was known
+  if (tool === 'timer') return /^(Started a timer|Stopped |Turned off the alarm)/.test(output) // the timer shows on the screen
   return ['spotify', 'sonos', 'tv'].includes(tool) && /^(Playing|The fireplace is on|Stopped)\b/.test(output)
 }
 

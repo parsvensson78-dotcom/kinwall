@@ -44,7 +44,7 @@ import { appPlatform, inNativeApp, tellAppHere, tellAppLeaveDemo, tellAppNight, 
 import { HelpButton } from './Help.tsx'
 import Slideshow, { SAVER_PREVIEW_EVENT, SAVER_START_EVENT } from './Screensaver.tsx'
 import PhotoFrame, { FRAME_PREVIEW_EVENT, FRAME_WAKE_EVENT } from './PhotoFrame.tsx'
-import { TimerButton, TimerHost } from './Timers.tsx'
+import { TimerButton, TimerFloat, TimerHost } from './Timers.tsx'
 import { CLOCK_SPOTS, nextSpot, spotStyle, type Spot } from './nightClock.ts'
 import SnapshotSheet from './Snapshot.tsx'
 import Sheet from './Sheet.tsx'
@@ -1552,6 +1552,7 @@ function AppRoutes({ urlKey }: { urlKey: string | null }) {
         {settings.features.lists && <PinnedChecklist />}
         <PhotoFrame settings={settings} wall={wall} />
         <QuietOverlay settings={settings} wall={wall} remote={nightScreen} />
+        {wall && <TimerFloat />}
         {inNativeApp() && <LeaveByLiveActivity />}
         {inNativeApp() && <MedicationLiveActivity />}
       </div>

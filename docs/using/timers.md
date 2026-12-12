@@ -8,7 +8,13 @@ Quick timers for homework, a chore, brushing teeth or anything else. Tap the **t
 * For another time, type the minutes under **Other time** and tap **Start** (it's ready once there's a number).
 * You can run several at once.
 
+On a wall screen you can also ask the [voice assistant](assistant.md#timers): "Hej Konrad, sätt en timer på tio minuter för pastan".
+
 While a timer runs, the header's timer button shows the time left on the soonest one. Tap it to see them all. Each has **Pause** (then **Resume**), **Reset** back to its full time (a paused timer stays paused) and **×** to cancel it. Cancelling shows "Timer cancelled" with **Undo** for a few seconds, which puts the timer back as if it had never stopped.
+
+## On a wall screen
+
+A wall screen also shows its running timers big at the top, each with its name, the time left and **×**, over everything: the board, the [picture frame](../settings/this-display.md#picture-frame) and the Night screen too, so you can read them across the room. Up to three show; the timer button has the rest. A recipe's timers stay in cooking mode.
 
 ## When it's up
 

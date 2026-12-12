@@ -152,7 +152,7 @@ test("asks Claude with the family's day and answers in plain speakable text", as
   assert.match(body.system, /Always answer in Swedish/);
   assert.match(body.system, /Our Family/);
   assert.match(body.system, /Your name is Konrad/);
-  assert.deepEqual(body.tools.map((x: any) => x.name), ['complete_chore', 'add_event', 'add_to_list', 'report_grade', 'wish_reward', 'set_feature', 'review_calendar', 'change_event', 'log_refusal', 'open_game']);
+  assert.deepEqual(body.tools.map((x: any) => x.name), ['complete_chore', 'add_event', 'add_to_list', 'report_grade', 'wish_reward', 'set_feature', 'review_calendar', 'change_event', 'log_refusal', 'open_game', 'timer']);
   // History starts with a question, then the new question carries the family's day.
   assert.deepEqual(body.messages.map((m: any) => m.role), ['user', 'assistant', 'user']);
   const last = body.messages.at(-1).content as string;
@@ -296,7 +296,7 @@ test('without Sonos connected, Konrad gets no music tool', async (t) => {
   t.after(() => { mock.restoreAll(); mock.timers.reset(); });
   const { req, sent } = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake' });
   await req('/api/assistant', 'POST', { question: 'Spela musik' });
-  assert.deepEqual(sent[0].body.tools.map((x: any) => x.name), ['complete_chore', 'add_event', 'add_to_list', 'report_grade', 'wish_reward', 'set_feature', 'review_calendar', 'change_event', 'log_refusal', 'open_game']);
+  assert.deepEqual(sent[0].body.tools.map((x: any) => x.name), ['complete_chore', 'add_event', 'add_to_list', 'report_grade', 'wish_reward', 'set_feature', 'review_calendar', 'change_event', 'log_refusal', 'open_game', 'timer']);
 });
 
 test('"Lägg in tandläkaren på tisdag klockan tre": Konrad puts it on the family calendar at 15:00 Stockholm time', async (t) => {
@@ -649,6 +649,40 @@ test('Talking mode: "Konrad, jag vill spela schack" opens the game on the screen
   assert.equal(odd.json.open, undefined);
   assert.match(odd.json.output, /^Error/);
   assert.ok((await req('/api/assistant/log')).json.some((l: any) => l.action === 'open_game' && /chess/.test(l.detail)));
+});
+
+test('Talking mode: "sätt en timer på tio minuter för pastan" tells the screen to start a timer', async (t) => {
+  t.after(() => { mock.restoreAll(); mock.timers.reset(); openai.length = 0; });
+  const { req } = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake', OPENAI_API_KEY: 'sk-openai-test-fake' });
+  const pasta = await req('/api/assistant/voice/tool', 'POST', { name: 'timer', input: { action: 'start', minutes: 10, label: ' pasta ' } });
+  assert.equal(pasta.status, 200, JSON.stringify(pasta.json));
+  assert.deepEqual(pasta.json.timer, { action: 'start', seconds: 600, label: 'pasta' });
+  assert.match(pasta.json.output, /^Started a timer/);
+  // Minutes and seconds add up; a stop with no name stops the ringing one; a list asks the screen.
+  assert.equal((await req('/api/assistant/voice/tool', 'POST', { name: 'timer', input: { action: 'start', minutes: 1, seconds: 30 } })).json.timer.seconds, 90);
+  assert.deepEqual((await req('/api/assistant/voice/tool', 'POST', { name: 'timer', input: { action: 'stop' } })).json.timer, { action: 'stop', label: '' });
+  assert.deepEqual((await req('/api/assistant/voice/tool', 'POST', { name: 'timer', input: { action: 'list' } })).json.timer, { action: 'list' });
+  // No time, or more than a day, is an error and starts nothing.
+  for (const input of [{ action: 'start' }, { action: 'start', minutes: 0 }, { action: 'start', minutes: 1441 }, { action: 'snooze' }]) {
+    const odd = await req('/api/assistant/voice/tool', 'POST', { name: 'timer', input });
+    assert.equal(odd.json.timer, undefined, JSON.stringify(input));
+    assert.match(odd.json.output, /^Error/);
+  }
+  const log = (await req('/api/assistant/log')).json;
+  assert.ok(log.some((l: any) => l.action === 'timer' && /pasta/.test(l.detail)), JSON.stringify(log));
+  assert.ok(!log.some((l: any) => l.action === 'timer' && /^Asked the screen/.test(l.detail)), 'a list is not logged');
+});
+
+test('asked in words, a timer comes back with the answer so the screen starts it', async (t) => {
+  t.after(() => { mock.restoreAll(); mock.timers.reset(); });
+  const { req } = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake' }, (s) =>
+    s.body.messages.at(-1).content[0]?.type === 'tool_result'
+      ? claude('Tio minuter, kör!')
+      : Response.json({ id: 'msg_1', type: 'message', role: 'assistant', model: 'claude-sonnet-5-5', stop_reason: 'tool_use', stop_sequence: null, usage: { input_tokens: 10, output_tokens: 5 },
+          content: [{ type: 'tool_use', id: 'toolu_1', name: 'timer', input: { action: 'start', minutes: 10, label: 'Pasta' } }] }));
+  const r = await req('/api/assistant', 'POST', { question: 'Sätt en timer på tio minuter för pastan' });
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  assert.deepEqual(r.json.timer, { action: 'start', seconds: 600, label: 'Pasta' });
 });
 
 test('asked in words, opening a game comes back with the answer so the screen opens it', async (t) => {
