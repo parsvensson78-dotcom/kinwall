@@ -20,6 +20,7 @@ import { NO_HELPER, castAtHome, homeRooms, playAtHome } from './homeSonos.ts'
 import VoiceLearn from './VoiceLearn.tsx'
 import { speakerNote } from './talkPrompts.ts'
 import { VoiceEar, loadVoiceModel, voiceprints, whoIsTalking, type Voiceprint } from './voiceId.ts'
+import { closeSpan, listenedShare, openSpan, restartDelay, type Span } from './wakeHealth.ts'
 import { PITCHES, nextHistory, pickVoice, speechChunks, voicesFor, wakeHow, wakeish, interruptedBy, sentenceSplitter, speakable, type Pitch, type Turn, type VoiceInfo } from './assistant.ts'
 
 // The browser's speech recognition (Chrome and Edge, on Windows and Android). Not in TypeScript's DOM types.
@@ -29,6 +30,7 @@ type Recognition = {
   onresult: ((e: { resultIndex: number; results: ArrayLike<ArrayLike<{ transcript: string; confidence?: number }> & { isFinal: boolean }> }) => void) | null
   onerror: ((e: { error: string }) => void) | null
   onend: (() => void) | null
+  onaudiostart?: (() => void) | null
 }
 type RecognitionCtor = new () => Recognition
 const Recognizer = (): RecognitionCtor | undefined => {
@@ -68,6 +70,9 @@ type HeardNote = { at: number; text: string; sure: number; result: 'woke' | 'unc
 const HEARD_KEEP_MS = 15 * 60_000
 const heardNotes: HeardNote[] = []
 let listenTrouble: { at: number; error: string } | null = null
+// When it meant to listen for its name, and when it really was (wakeHealth.ts): shown with heardNotes.
+const listenWanted: Span[] = []
+const listenHeard: Span[] = []
 const noteHeard = (n: Omit<HeardNote, 'at'>) => { heardNotes.unshift({ ...n, at: Date.now() }); heardNotes.splice(8) }
 const WAKE_LOCK = 'kinwall.wakeWord' // held by the one page of this browser that listens for the wake word
 const VOICE_KEY = 'kinwall.assistantVoice' // this device's voice for it: { name, pitch }
@@ -99,6 +104,12 @@ type Phase = 'ready' | 'listening' | 'thinking' | 'speaking'
 export default function Assistant() {
   const [status, setStatus] = useState<AssistantStatus | null>(null)
   const [open, setOpen] = useState(false)
+  // A family member is teaching it their voice (VoiceLearn): no call, no listening for its name, so
+  // it doesn't answer the sentences they repeat.
+  const [learning, setLearning] = useState(false)
+  const learningRef = useRef(false)
+  // This page is the one in this browser that listens and talks (see the lock below).
+  const [holder, setHolder] = useState(() => typeof navigator === 'undefined' || !navigator.locks)
   const [phase, setPhase] = useState<Phase>('ready')
   const [heard, setHeard] = useState('') // what the microphone is hearing right now
   const [turns, setTurns] = useState<Turn[]>([])
@@ -274,7 +285,7 @@ export default function Assistant() {
     stopListening()
     talkRun.current++
     hush()
-    if (!Ctor) { setPhase('ready'); return }
+    if (!Ctor || learningRef.current) { setPhase('ready'); return }
     const r = new Ctor()
     r.lang = speechLang()
     r.continuous = false
@@ -319,6 +330,7 @@ export default function Assistant() {
   const closeRef = useRef<() => void>(() => {}) // close(), for the call's end (close is defined below)
   const speakerRef = useRef<Promise<Voiceprint | null> | null>(null) // whose voice woke it (voiceId.ts), being worked out
   const talk = useCallback(async (first?: string) => {
+    if (learningRef.current) return
     hangUp()
     stopListening()
     talkRun.current++
@@ -409,7 +421,7 @@ export default function Assistant() {
         if (who) { told = true; setNote(t('Sounds like {name}.', { name: who.name })) }
         return api.startVoiceCall(sdp, hearingRef.current, onlyCall ? 'main' : 'call', callVoiceRef.current || (onlyCall ? 'ash' : undefined), onlyCall && liveRef.current ? 'live' : 'realtime', first, who?.name)
       }, first)
-      if (!openRef.current) { call.hangUp(); return }
+      if (!openRef.current || learningRef.current) { call.hangUp(); return }
       callRef.current = call
       void speaker?.then(who => tellWho(who, call))
     } catch (e) {
@@ -455,10 +467,10 @@ export default function Assistant() {
   useEffect(() => { closeRef.current = close }, [close])
   // A conversation left alone closes by itself.
   useEffect(() => {
-    if (!open || phase !== 'ready') return
+    if (!open || phase !== 'ready' || learning) return
     const id = setTimeout(close, Math.max(1000, lastUse + CLOSE_AFTER_MS - Date.now()))
     return () => clearTimeout(id)
-  }, [open, phase, lastUse, close])
+  }, [open, phase, lastUse, close, learning])
 
   useEffect(() => {
     if (!open) return
@@ -508,10 +520,52 @@ export default function Assistant() {
     }
   }, [open, phase, bargeOn, inCall, status, hush])
 
+  // One page of this browser listens for its name and talks: a forgotten tab or a second window would
+  // otherwise both hear "Hej Konrad" and both answer, or keep cutting each other's listening short.
+  // The page in view takes over and keeps it through a whole conversation; a page that's taken over
+  // from waits its turn, which comes when the other one is hidden or closed.
+  useEffect(() => {
+    const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined
+    if (!locks || !status?.enabled || !wakeOn) return
+    let stopped = false
+    let turn = 0 // which request is current, so an older one granted late changes nothing
+    let letGo: (() => void) | undefined
+    const take = (steal: boolean) => {
+      if (stopped || document.hidden) return
+      const mine = ++turn
+      void locks.request(WAKE_LOCK, { steal }, () => {
+        if (mine !== turn || stopped || document.hidden) return // not wanted any more: let go at once
+        setHolder(true)
+        return new Promise<void>(r => { letGo = r })
+      }).catch(() => {
+        if (mine !== turn) return
+        setHolder(false)
+        take(false) // taken over: wait for the other page to let go
+      })
+    }
+    const release = () => { turn++; letGo?.(); letGo = undefined; setHolder(false) }
+    const onVisible = () => { if (stopped) return; if (document.hidden) release(); else take(true) }
+    document.addEventListener('visibilitychange', onVisible)
+    take(true)
+    return () => { stopped = true; document.removeEventListener('visibilitychange', onVisible); release() }
+  }, [status?.enabled, wakeOn])
+
+  // Teaching it a voice: the call hangs up and nothing listens until it's done.
+  const learnVoice = useCallback((busy: boolean) => {
+    learningRef.current = busy
+    setLearning(busy)
+    if (!busy) return
+    hangUp()
+    stopListening()
+    talkRun.current++
+    hush()
+    setPhase('ready')
+  }, [hangUp, stopListening, hush])
+
   // The wake word: while this screen listens for it and nothing else is using the microphone.
   useEffect(() => {
     const Ctor = Recognizer()
-    if (!status?.enabled || !wakeOn || open || !Ctor) return
+    if (!status?.enabled || !wakeOn || open || !holder || learning || !Ctor) return
     let stopped = false
     let failures = 0
     let restart: ReturnType<typeof setTimeout> | undefined
@@ -524,29 +578,14 @@ export default function Assistant() {
     if (knowsVoices) void loadVoiceModel().catch(() => {})
     let ear: VoiceEar | null = null
     const stopEar = () => { ear?.stop(); ear = null }
-    // One page listens at a time. Two pages of Kinwall in one browser (a forgotten tab, a second window)
-    // keep cutting each other's listening short, and then neither hears the wake word. The page in
-    // view takes over; a page that's taken over from stops until it's in view again.
-    const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined
-    let ours = !locks
-    let turn = 0 // which take-over is current, so losing an older one to this same page changes nothing
-    let letGo: (() => void) | undefined
-    const takeOver = () => {
-      if (!locks || document.hidden || stopped) return
-      const mine = ++turn
-      void locks.request(WAKE_LOCK, { steal: true }, () => {
-        if (mine !== turn || stopped) return
-        ours = true
-        if (!wakeRec.current) begin()
-        return new Promise<void>(r => { letGo = r })
-      }).catch(() => {
-        if (mine !== turn) return
-        ours = false
-        clearTimeout(restart)
-        const r = wakeRec.current
-        wakeRec.current = null
-        if (r) { r.onend = null; try { r.abort() } catch { /* already stopped */ } }
-      })
+    const quiet = () => {
+      clearTimeout(restart)
+      restart = undefined
+      closeSpan(listenWanted)
+      closeSpan(listenHeard)
+      const r = wakeRec.current
+      wakeRec.current = null
+      if (r) { r.onend = null; try { r.abort() } catch { /* already stopped */ } }
     }
     let wakeAt = -1
     let parts: string[] = []
@@ -557,17 +596,21 @@ export default function Assistant() {
     const go = () => {
       stopped = true
       clearTimeout(giveUp)
-      const r = wakeRec.current
-      wakeRec.current = null
-      if (r) { r.onend = null; try { r.abort() } catch { /* already stopped */ } }
+      quiet()
       if (ear) { const clip = ear.last(4000); stopEar(); speakerRef.current = whoIsTalking(clip).catch(() => null) }
       const said = heardSince()
       openPanel(greeted || said.split(' ').length >= 2 ? said : undefined, asCall ? 'voice' : 'ask')
       setWoke(false)
     }
+    let lastEvent = Date.now() // anything from the listening session: one that goes silent for good is stuck
+    let startedAt = 0
     const begin = () => {
-      if (stopped || document.hidden || !ours) return
+      restart = undefined
+      if (stopped || document.hidden) return
+      openSpan(listenWanted)
       const r = new Ctor()
+      lastEvent = Date.now()
+      startedAt = 0
       wakeAt = -1 // result numbers start again with each listening session
       parts = []
       greeted = false
@@ -576,8 +619,10 @@ export default function Assistant() {
       r.continuous = true
       r.interimResults = true
       r.maxAlternatives = 5
+      r.onaudiostart = () => { lastEvent = startedAt = Date.now(); openSpan(listenHeard) }
       r.onresult = (e) => {
         failures = 0
+        lastEvent = Date.now()
         listenTrouble = null
         for (let i = e.resultIndex; i < e.results.length; i++) {
           const res = e.results[i]
@@ -629,40 +674,47 @@ export default function Assistant() {
         giveUp = setTimeout(() => { if (!stopped) go() }, WAKE_PAUSE_MS)
       }
       r.onerror = (e) => {
+        lastEvent = Date.now()
         if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { stopped = true; setNote(t('The microphone is blocked. Allow it in the browser to talk to me.')) }
         else if (e.error !== 'no-speech' && e.error !== 'aborted') { failures++; listenTrouble = { at: Date.now(), error: e.error } }
       }
       r.onend = () => {
+        closeSpan(listenHeard)
         if (stopped) return
         if (wakeAt >= 0) { go(); return } // the browser stopped listening mid-question: ask what it has
         if (wakeRec.current === r) wakeRec.current = null
-        // Chrome ends a listening session after a while or a network hiccup: start again, slower after failures.
-        restart = setTimeout(begin, Math.min(30_000, 300 * 2 ** failures))
+        // Chrome ends a listening session after a few seconds of quiet, a minute of talk or a network
+        // hiccup: start again at once. Only failures in a row (short sessions) wait a little longer.
+        if (startedAt && Date.now() - startedAt >= 5000) failures = 0
+        restart = setTimeout(begin, restartDelay(failures))
       }
       wakeRec.current = r
-      try { r.start() } catch { restart = setTimeout(begin, 2000) }
+      try { r.start() } catch { restart = setTimeout(begin, 1000) }
     }
     const onVisible = () => {
-      if (document.hidden || stopped) return
-      if (locks) takeOver()
+      if (stopped) return
+      if (document.hidden) quiet()
       else if (!wakeRec.current) begin()
     }
     document.addEventListener('visibilitychange', onVisible)
-    if (locks) takeOver()
-    else begin()
+    // A watchdog: a screen in view that should be listening and isn't (a session that went quiet for
+    // good, a restart that never came) starts listening again.
+    const watch = setInterval(() => {
+      if (stopped || document.hidden) return
+      const r = wakeRec.current
+      if (r && Date.now() - lastEvent > 75_000) { r.abort(); return } // its onend starts a new one
+      if (!r && restart === undefined) begin()
+    }, 10_000)
+    begin()
     return () => {
       stopped = true
-      turn++
-      letGo?.()
-      clearTimeout(restart)
+      clearInterval(watch)
       clearTimeout(giveUp)
       stopEar()
       document.removeEventListener('visibilitychange', onVisible)
-      const r = wakeRec.current
-      wakeRec.current = null
-      if (r) { r.onend = null; try { r.abort() } catch { /* already stopped */ } }
+      quiet()
     }
-  }, [status, wakeOn, open, openPanel, onlyCall])
+  }, [status, wakeOn, open, holder, learning, openPanel, onlyCall])
 
   useEffect(() => () => { stopListening(); hush(); callRef.current?.hangUp() }, [stopListening, hush])
 
@@ -776,8 +828,8 @@ export default function Assistant() {
                   </button>
                   {homeSpeakers && <p className="settings-row-sub" role="status">{homeSpeakers}</p>}
                 </>}
-                {wakeOn && <HeardJustNow />}
-                {onlyCall && canTalk() && <VoiceLearn assistant={mainName} />}
+                {wakeOn && <HeardJustNow listening={holder} />}
+                {onlyCall && canTalk() && <VoiceLearn assistant={mainName} onBusy={learnVoice} />}
                 {parentDevice && <button type="button" className="link-btn" onClick={() => setShowLog(true)}>{callable && !onlyCall ? t('What {name} and {other} have done', { name: mainName, other: callName }) : t('What {name} has done', { name: mainName })}</button>}
                 {!onlyCall && <p className="assistant-foot">{tn(status.left, '{n} question left today', '{n} questions left today')}</p>}
                 <button type="button" className="btn assistant-switch" onClick={() => setShowSettings(false)}>{t('Done')}</button>
@@ -811,14 +863,17 @@ export default function Assistant() {
 
 /** How each kind of log line reads (the action is the tool's name). */
 /** What the wake-word listener heard lately, and whether listening failed (see heardNotes). */
-function HeardJustNow() {
+function HeardJustNow({ listening }: { listening: boolean }) {
   const [now] = useState(() => Date.now())
   const notes = heardNotes.filter(n => now - n.at < HEARD_KEEP_MS)
   const trouble = listenTrouble && now - listenTrouble.at < HEARD_KEEP_MS ? listenTrouble : null
+  const share = listenedShare(listenHeard, listenWanted, now, HEARD_KEEP_MS)
   return (
     <div className="assistant-heard">
       <div className="settings-row-label">{t('What I heard just now')}</div>
       <p className="settings-row-sub">{t('Kept on this screen for 15 minutes, so you can see why someone wasn’t heard.')}</p>
+      {!listening && <p className="settings-row-sub" role="status">{t('Another window of this app on this computer is listening for my name, so this one isn’t.')}</p>}
+      {share !== null && <p className="settings-row-sub">{t('I listened for my name {n} % of the time in the last 15 minutes.', { n: Math.round(share * 100) })}</p>}
       {trouble && <p className="settings-row-sub" role="status">{t('Listening for my name stopped working: {reason}', { reason: trouble.error })}</p>}
       {notes.length === 0 && !trouble && <p className="settings-row-sub">{t('Nothing yet. Say hello to me, then look here.')}</p>}
       {notes.length > 0 && <ul className="assistant-heard-list">

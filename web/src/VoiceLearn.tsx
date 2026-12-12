@@ -1,7 +1,7 @@
 // "Learn voices" in the assistant's settings: a family member repeats a few sentences after the
 // assistant (it says each one first, for children who can't read), and this screen keeps their
 // voiceprint so the assistant knows who is talking. See voiceId.ts. A test, on this screen only.
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { api } from './api.ts'
 import { useApp } from './AppContext.tsx'
 import Sheet from './Sheet.tsx'
@@ -25,10 +25,18 @@ async function say(text: string): Promise<void> {
   }
 }
 
-export default function VoiceLearn({ assistant }: { assistant: string }) {
+/** `onBusy`: true while someone is learning, so the assistant stops talking and listening meanwhile
+ *  (it would answer the sentences they repeat). */
+export default function VoiceLearn({ assistant, onBusy }: { assistant: string; onBusy?: (busy: boolean) => void }) {
   const { members } = useApp()
   const [known, setKnown] = useState(() => voiceprints().map(p => p.memberId))
   const [who, setWho] = useState<Member | null>(null)
+  const learning = who !== null
+  useEffect(() => {
+    if (!learning) return
+    onBusy?.(true)
+    return () => onBusy?.(false)
+  }, [learning, onBusy])
   return (
     <div className="voice-learn">
       <div className="settings-row-label">{t('Know who is talking (test)')}</div>
