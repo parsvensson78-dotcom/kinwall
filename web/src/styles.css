@@ -3303,7 +3303,8 @@ body:has(.assistant-fab) .board { padding-bottom: calc(var(--pad) + 64px); }
   .fw-rows .kids-tile-emoji { font-size: 1.65rem; }
   .fw-rows .kids-tile-title { font-size: 0.9375rem; line-height: 1.2; }
   .fw-rows .kids-tile-meta { font-size: 0.8125rem; }
-  .fw-rows .kids-tile-tick { width: 24px; height: 24px; font-size: 0.875rem; }
+  /* The tick sits on the picture's corner instead of taking a column, so a done chore's name keeps its room. */
+  .fw-rows .kids-tile-tick { position: absolute; top: auto; right: auto; left: 26px; bottom: 4px; width: 18px; height: 18px; font-size: 0.6875rem; box-shadow: 0 0 0 2px var(--card); }
 }
 /* Narrower still (four kids on a 10" tablet): the picture above the name, the tick in the corner. */
 @container fw-kid (max-width: 170px) {
@@ -3316,7 +3317,7 @@ body:has(.assistant-fab) .board { padding-bottom: calc(var(--pad) + 64px); }
   .fw-rows .kids-tile { flex-direction: column; justify-content: center; gap: 2px; padding: 6px 4px; text-align: center; }
   .fw-rows .fw-row-text { align-items: center; }
   .fw-rows .kids-tile-title { font-size: 0.9375rem; }
-  .fw-rows .kids-tile-tick { position: absolute; top: 4px; right: 4px; width: 24px; height: 24px; font-size: 0.875rem; }
+  .fw-rows .kids-tile-tick { position: absolute; top: 4px; right: 4px; left: auto; bottom: auto; width: 24px; height: 24px; font-size: 0.875rem; }
   .kids-missed { padding: 6px; font-size: 0.875rem; }
 }
 /* No kid home: who's back when, then the week, a column a day, today outlined. */
