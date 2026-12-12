@@ -18,6 +18,7 @@ import FamilyWall from './FamilyWall.tsx'
 import { SonosChip } from './Sonos.tsx'
 import { DeparturesCard } from './Departures.tsx'
 import { HueChip } from './Hue.tsx'
+import WeatherSheet from './WeatherSheet.tsx'
 import { FAMILY_WALL } from './familyWall.ts'
 import { dedupeEvents } from './dayLayout.ts'
 import { formatTime } from './timeFormat.ts'
@@ -448,6 +449,7 @@ export default function Board({ show, onTap, chipHost, onLayout }: { show: (e: E
     return tidbitFor(new Date(p.year, p.month - 1, p.day), slot, c, q === null ? null : online[own ? q : ''] ?? null, i)
   })
   const tidbitAreas = ['tidbit', 'tidbit2', 'tidbit3']
+  const [forecast, setForecast] = useState(false) // the weather sheet (WeatherSheet.tsx)
 
   if (!data) return error ? <LoadError what="the board" onRetry={() => setTick(n => n + 1)} /> : null
   const byId = new Map(members.map(m => [m.id, m]))
@@ -729,13 +731,13 @@ export default function Board({ show, onTap, chipHost, onLayout }: { show: (e: E
               <div className="board-date">{new Intl.DateTimeFormat(intlLocale(), { weekday: 'long', month: 'long', day: 'numeric', timeZone: clockTimeZone(tz, device) }).format(now)}</div>
             </div>
             {w && (
-              <div className="board-weather" role="group" aria-label={t('Weather in {place}', { place: w.location })}>
-                <div className="board-wx-where snap-dim">{w.location}</div>
-                <div className="board-weather-now">
+              <button type="button" className="board-weather" onClick={() => setForecast(true)} aria-haspopup="dialog" aria-label={w.now ? t('Weather in {place}: {temp}°, {text}. Show the week ahead', { place: w.location, temp: w.now.temp, text: w.now.text }) : t('Weather in {place}', { place: w.location })}>
+                <span className="board-wx-where snap-dim">{w.location}</span>
+                <span className="board-weather-now">
                   {w.now && <><span className="board-wx-now"><span className="board-wx-emoji board-wx-big" aria-hidden="true">{w.now.emoji}</span><strong className="board-wx-temp">{w.now.temp}°</strong></span> <span className="board-wx-text">{w.now.text}</span></>}
                   {wToday && <span className="snap-dim board-wx-range"><span className="board-wx-sep" aria-hidden="true"> · </span><span className="board-wx-unit"><span className="sr-only">{t('high')} </span>{wToday.high}° / <span className="sr-only">{t('low')} </span>{wToday.low}°</span>{wToday.rainChance ? <><span className="board-wx-sep" aria-hidden="true"> ·</span> <span className="board-wx-unit">💧{wToday.rainChance}%</span></> : ''}</span>}
-                </div>
-              </div>
+                </span>
+              </button>
             )}
           </div>
           {w && (
@@ -750,6 +752,7 @@ export default function Board({ show, onTap, chipHost, onLayout }: { show: (e: E
               ))}
             </ul>
           )}
+          {forecast && w && <WeatherSheet weather={w} today={today} onClose={() => setForecast(false)} />}
           {/* Sonos and Hue, once a grown-up connected them: always in the tree, so the clock's measuring sees them appear. */}
           <div className="board-clock-music"><SonosChip /><HueChip /></div>
           {/* The next bus and train, once a grown-up picked the stops (Settings → General). */}
