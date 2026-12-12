@@ -133,7 +133,12 @@ export const DEFAULT_SPEECH_VOICE = 'cedar';
 /** How loud speech must be to count, per screen setting (OpenAI's server VAD, 0–1; its default is 0.5). */
 // Children speak softer and higher than grown-ups: these let a child at the screen through, not the TV.
 export const HEARING_THRESHOLD = { near: 0.6, normal: 0.5, room: 0.4 } as const;
-const CALL_SECONDS = 300; // one talking-mode call: then the browser hangs up, and a new one can start
+/** One talking-mode call (ASSISTANT_CALL_MINUTES, 5 unless set, at most an hour): then the browser
+ *  hangs up, and a new one can start. */
+export const callSeconds = (env: Env) => {
+  const n = Number(env.ASSISTANT_CALL_MINUTES);
+  return Number.isFinite(n) && n > 0 ? Math.min(60, Math.floor(n)) * 60 : 300;
+};
 const voiceMinutes = (env: Env) => {
   const n = Number(env.ASSISTANT_VOICE_MINUTES);
   return Number.isFinite(n) && n > 0 ? Math.floor(n) : 60;
@@ -467,7 +472,7 @@ export function createAssistantRoutes(call: AppCaller) {
       method: 'post',
       path: '/api/assistant/voice',
       tags: ['Assistant'],
-      summary: "Start a talking-mode call: a live voice conversation through OpenAI's realtime voice, as the same assistant (personality, the family's week, the same tools and rules). Kinwall passes the browser's WebRTC offer to OpenAI with the instructions, so the key stays on the server. Each call counts as a question and lasts at most five minutes; ASSISTANT_VOICE_MINUTES caps the day.",
+      summary: "Start a talking-mode call: a live voice conversation through OpenAI's realtime voice, as the same assistant (personality, the family's week, the same tools and rules). Kinwall passes the browser's WebRTC offer to OpenAI with the instructions, so the key stays on the server. Each call counts as a question and lasts at most ASSISTANT_CALL_MINUTES (five unless set); ASSISTANT_VOICE_MINUTES caps the day.",
       security: [{ Bearer: [] }],
       request: { body: { content: { 'application/json': { schema: VoiceCallSchema } }, required: true } },
       responses: {
@@ -535,7 +540,7 @@ export function createAssistantRoutes(call: AppCaller) {
           });
           if (res.ok) {
             const answer = (await res.json()) as { transport?: { sdp?: string } };
-            if (answer.transport?.sdp) return c.json({ sdp: answer.transport.sdp, maxSeconds: CALL_SECONDS, engine: 'live' as const }, 200);
+            if (answer.transport?.sdp) return c.json({ sdp: answer.transport.sdp, maxSeconds: callSeconds(c.env), engine: 'live' as const }, 200);
           }
           const reason = await res.json().then((j: any) => String(j?.error?.message ?? '').slice(0, 300)).catch(() => '');
           console.error('assistant live: OpenAI answered ' + res.status + (reason ? ': ' + reason : '') + '; using realtime');
@@ -554,7 +559,7 @@ export function createAssistantRoutes(call: AppCaller) {
           form.set('sdp', sdp); // plain fields: as a Blob it arrives as a file, and OpenAI says "sdp" is missing
           form.set('session', JSON.stringify({ ...session, model }));
           res = await fetch('https://api.openai.com/v1/realtime/calls', { method: 'POST', headers: { Authorization: 'Bearer ' + env.OPENAI_API_KEY, Accept: 'application/sdp' }, body: form, signal: AbortSignal.timeout(20_000) });
-          if (res.ok) return c.json({ sdp: await res.text(), maxSeconds: CALL_SECONDS, engine: 'realtime' as const }, 200);
+          if (res.ok) return c.json({ sdp: await res.text(), maxSeconds: callSeconds(c.env), engine: 'realtime' as const }, 200);
           if (![400, 403, 404].includes(res.status)) break;
         }
         // The call never started: it doesn't count against today's talking or questions.
@@ -617,8 +622,9 @@ export function createAssistantRoutes(call: AppCaller) {
       const { seconds } = c.req.valid('json');
       const settings = await readSettings(c.env.DB);
       const today = todayInTz(settings.timezone ?? hostTimezone(), new Date());
-      // The first minute was counted at the start; a call lasts five minutes at most.
-      const more = Math.min(Math.ceil(Math.min(seconds, CALL_SECONDS) / 60), CALL_SECONDS / 60) - 1;
+      // The first minute was counted at the start; a call lasts ASSISTANT_CALL_MINUTES at most.
+      const longest = callSeconds(c.env);
+      const more = Math.min(Math.ceil(Math.min(seconds, longest) / 60), longest / 60) - 1;
       await addRate(c.env.DB, `assistant-voice:${today}`, more);
       return c.json({ ok: true }, 200);
     },

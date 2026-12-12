@@ -665,6 +665,20 @@ test('Talking mode: off without an OpenAI key, and calls stop at the day\'s minu
   assert.equal(openai.length, 2);
 });
 
+test('talking mode: ASSISTANT_CALL_MINUTES lets one call last longer, and counts its minutes', async (t) => {
+  t.after(() => { mock.restoreAll(); openai.length = 0; });
+  mock.restoreAll();
+  const { req } = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake', OPENAI_API_KEY: 'sk-openai-test-fake', ASSISTANT_VOICE_MINUTES: '20', ASSISTANT_CALL_MINUTES: '15' });
+  openaiCall = () => new Response('v=0\r\no=- answer', { status: 201, headers: { 'Content-Type': 'application/sdp' } });
+  const r = await req('/api/assistant/voice', 'POST', { sdp: 'v=0' });
+  assert.equal(r.status, 200);
+  assert.equal(r.json.maxSeconds, 15 * 60);
+  assert.equal((await req('/api/assistant/voice/end', 'POST', { seconds: 12 * 60 })).status, 200); // 12 of the day's 20 minutes
+  assert.equal((await req('/api/assistant/voice', 'POST', { sdp: 'v=0' })).status, 200); // the 13th
+  assert.equal((await req('/api/assistant/voice/end', 'POST', { seconds: 8 * 60 })).status, 200); // 20 in all
+  assert.equal((await req('/api/assistant/voice', 'POST', { sdp: 'v=0' })).status, 429);
+});
+
 test('Göta: a model the account cannot use falls back to the plain realtime mini, and a refusal says why', async (t) => {
   const reset = () => { openai.length = 0; openaiCall = () => new Response('v=0\r\no=- answer', { status: 201, headers: { 'Content-Type': 'application/sdp' } }); };
   t.after(() => { mock.restoreAll(); mock.timers.reset(); reset(); });

@@ -26,6 +26,7 @@ export type Env = NativePushEnv & FcmEnv & {
   ASSISTANT_SPEECH_VOICE?: string; // the usual assistant's own voice when OpenAI reads its answers (default cedar)
   ASSISTANT_VOICE_NAME?: string; // what the family calls the talking-mode assistant (default Göta; wake word "Hej <name>")
   ASSISTANT_VOICE_MINUTES?: string; // talking-mode minutes per household day (default 60)
+  ASSISTANT_CALL_MINUTES?: string; // longest single talking-mode call, in minutes (default 5, at most 60)
   ASSISTANT_ABOUT_FAMILY?: string; // free text the assistant should know about the family (pets, who is who)
   GITHUB_ISSUES_TOKEN?: string; // a GitHub token that may open issues on ASSISTANT_IDEAS_REPO: the assistant files feature wishes there
   ASSISTANT_IDEAS_REPO?: string; // owner/repo for those wishes, e.g. "family/kinwall"
