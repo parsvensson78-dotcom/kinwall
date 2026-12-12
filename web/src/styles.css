@@ -5076,7 +5076,7 @@ body:has(.assistant-backdrop) .sheet-backdrop { z-index: 160; }
 .games-buttons .games-leave { grid-column: 1 / -1; }
 /* Vändtia: the assistant's cards at the top, the deck and pile in the middle, yours below. Cards
    size to the table, which is as wide as the screen allows beside the panel. */
-.vt-table { --vt-w: min(100cqw - 340px - var(--gap), 820px); --card-w: min(calc(var(--vt-w) / 8.5), calc((100cqh - 120px) / 7.6)); width: var(--vt-w); display: flex; flex-direction: column; gap: 10px; align-self: stretch; justify-content: center; }
+.vt-table { --vt-w: min(100cqw - 340px - var(--gap), 820px); --card-w: min(calc(var(--vt-w) / 8.5), calc((100cqh - 120px) / 7.6)); --opp-w: calc(var(--card-w) * 0.62); width: var(--vt-w); display: flex; flex-direction: column; gap: 10px; align-self: stretch; justify-content: center; }
 .vt-row { display: flex; align-items: center; justify-content: center; gap: 18px; flex-wrap: wrap; }
 .vt-middle { gap: 28px; }
 .vt-card { position: relative; flex: none; display: grid; place-items: center; width: var(--card-w, 64px); height: calc(var(--card-w, 64px) * 1.4); box-sizing: border-box; border-radius: calc(var(--card-w, 64px) * 0.1); background: #fff; color: #1d1d22; border: 1px solid #c9ccd4; box-shadow: 0 2px 4px rgb(0 0 0 / 0.25); font-weight: 800; user-select: none; }
@@ -5093,7 +5093,7 @@ body:has(.assistant-backdrop) .sheet-backdrop { z-index: 160; }
 .vt-stack > * { position: absolute; left: 0; top: 0; }
 .vt-stack > :nth-child(2) { top: calc(var(--card-w) * 0.25); }
 .vt-pile { position: relative; display: flex; align-items: center; }
-.vt-pile > .vt-card:nth-child(1):not(:last-of-type) { position: absolute; transform: rotate(-8deg) translate(-12%, 2%); }
+.vt-under { position: absolute; transform: rotate(-8deg) translate(-12%, 2%); }
 .vt-pile-n { margin-left: 10px; font-weight: 800; color: var(--text-dim); font-size: 1.25rem; }
 .vt-burned .vt-empty { border-color: var(--accent); }
 .vt-turn { min-width: 6em; font-weight: 800; font-size: 1.25rem; }
@@ -5110,6 +5110,21 @@ body:has(.assistant-backdrop) .sheet-backdrop { z-index: 160; }
 .vt-hint { font-weight: 700; color: var(--text-dim); }
 @media (prefers-reduced-motion: reduce) { .vt-take { animation: none; } .vt-slot { transition: none; } }
 @container (max-aspect-ratio: 1/1) { .vt-table { --vt-w: 100cqw; --card-w: calc(100cqw / 8.5); } }
+.games-player { position: relative; }
+.games-player-n { position: absolute; top: -6px; left: -6px; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: #fff; font-size: 0.875rem; font-weight: 800; }
+.games-player-panda { display: grid; place-items: center; width: 44px; height: 44px; }
+.games-hint { margin: 0; }
+.games-pick-who { font-weight: 700; color: var(--text-dim); text-align: center; }
+.games-row .games-taken, .games-row .games-score { flex: 1; }
+.games-plate { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px 2px 2px; border-radius: 999px; font-weight: 800; border: 2px solid transparent; }
+.games-plate .member-avatar-sm { width: 28px; height: 28px; }
+.games-plate-on { border-color: var(--accent); background: var(--accent-soft); }
+.vt-opps { align-items: flex-start; gap: 22px; }
+.vt-opp { --card-w: var(--opp-w); display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.vt-opp .vt-count { font-size: 0.875rem; }
+.vt-handover { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; min-height: calc(var(--card-w) * 3.2); padding: 16px; border-radius: var(--radius); border: 3px dashed var(--border); }
+.vt-handover .btn { flex: none; min-height: 56px; padding: 0 24px; font-size: 1.125rem; }
+.vt-handover-who { margin: 0; font-size: 1.25rem; }
 .games-side { flex: none; width: 320px; max-height: 100%; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
 .games-bot { display: flex; align-items: flex-start; gap: 10px; }
 .games-bot .panda { flex: none; }

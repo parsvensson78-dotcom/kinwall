@@ -8,21 +8,26 @@ An admin can turn off **Paint** or **Photos** in **Settings → General** (tap *
 
 ## Games
 
-Play chess, checkers or vändtia against the [voice assistant](assistant.md) on the wall. Tap **Activities → Games**, tap who is playing (their face), then **Chess**, **Checkers** or **Vändtia**. Or just ask the assistant: "Hej Konrad, jag vill spela schack" (or dam, or vändtia) opens the game for whoever asked, the same as tapping their face and the game. When it doesn't know who's asking, it opens the games page so they can tap their own face.
+Play chess, checkers or vändtia on the wall, against the [voice assistant](assistant.md) or each other. Tap **Activities → Games**, tap everyone who is playing (their faces, and the panda for the assistant), then **Chess**, **Checkers** or **Vändtia**. Each game's card says who plays whom.
+
+* **Chess and checkers** are for two: two people picked play each other (the first one tapped starts, with white or red); one person plays the assistant.
+* **Vändtia** takes two to four: the people picked, and the assistant when its panda is picked or only one person plays.
+* **Taking turns at one screen** (vändtia with more than one person): between turns the cards are hidden. The screen says whose turn it is, and that person taps **I'm Name: show my cards** when nobody else is looking.
+ Or just ask the assistant: "Hej Konrad, jag vill spela schack" (or dam, or vändtia) opens the game for whoever asked, the same as tapping their face and the game. When it doesn't know who's asking, it opens the games page so they can tap their own face.
 
 * **Tap a piece, then a dot** to move it. A ring around a piece means it can be taken there. The last move is shown in yellow.
-* **Chess**: you're white and start. A pawn that reaches the far side becomes a queen.
-* **Checkers**: you're red and start. A piece steps one square diagonally forward and takes the assistant's piece by jumping over it, and keeps jumping while it can. Taking is a must: when you can, the pieces that can take pulse in yellow. A piece that reaches the far side becomes a king (👑) and goes both ways. Whoever can't move has lost.
+* **Chess**: white starts. A pawn that reaches the far side becomes a queen.
+* **Checkers**: red starts. A piece steps one square diagonally forward and takes the other side's piece by jumping over it, and keeps jumping while it can. Taking is a must: when you can, the pieces that can take pulse in yellow. A piece that reaches the far side becomes a king (👑) and goes both ways. Whoever can't move has lost.
 * **Vändtia** (a Swedish card game): each of you has three cards face down, three face up on them and three in hand. Tap a card that fits (outlined), or all cards of a rank, then **Play**, or tap it again; you draw back up to three while the deck lasts. Same or higher goes on the pile (ace is high); a **2** goes on anything and starts the pile over; a **10** goes on anything and turns the pile away, and so do four of the same rank, and then you go again. Nothing fits: **Take the pile**. With your hand and the deck empty, you play your face-up cards, then the face-down ones without looking: one that doesn't fit is taken with the pile. First with no cards left wins.
 * **How strong** (chess): the assistant plays at a rough chess rating (Elo), from about 400 (just learned the moves) to about 1800, in steps of 200; 1000 to start. It's an estimate to find an opponent near your level, not a measured rating.
 * **How hard** (checkers and vändtia): **Easy**, **Medium** or **Hard**. Easy checkers is for small children (it often makes silly moves); in vändtia, easy plays any card that fits and medium starts.
 * **Speed game** (chess and checkers): **No clock**, or **3**, **5** or **10 minutes each**. Each side's time runs on its own move, starting with your first move, and whoever runs out loses. A new choice starts at once before anyone has moved, otherwise from the next new game. **Take back** is off in a speed game.
-* **Take back** undoes your last move (and the assistant's answer). **New game** starts over.
-* **Pause and leave** goes back to choosing. Each person's game is kept on this screen (the clock stops too), and the game's card shows **▶ Carry on with your game** next time that person is picked. Leaving another way, such as tapping Home, keeps it as well.
+* **Take back** undoes the last move (and the assistant's answer). **New game** starts over.
+* **Pause and leave** goes back to choosing. Each line-up's game is kept on this screen (the clock stops too), and the game's card shows **▶ Carry on with your game** next time the same people are picked. Leaving another way, such as tapping Home, keeps it as well.
 
-Each person's choices are remembered for each game on this screen.
+Each line-up's choices are remembered for each game on this screen.
 
-The assistant cheers, jokes and grumbles a little when you take its pieces, in short spoken lines with the player's name, shown in its speech bubble too. **Sound off** keeps it quiet on this screen.
+The assistant cheers, jokes and grumbles a little when you take its pieces, in short spoken lines with the player's name, shown in its speech bubble too. When people play each other, it cheers on both and says whose turn it is. **Sound off** keeps it quiet on this screen.
 
 Everything runs on the screen itself, so a game doesn't count toward the assistant's daily questions or talking minutes. With an OpenAI key (`OPENAI_API_KEY`), the lines are read in the assistant's own voice, a fraction of a cent each; otherwise in the browser's voice. Games in progress carry on after a reload too.
 

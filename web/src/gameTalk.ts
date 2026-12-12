@@ -6,7 +6,7 @@ import { msg, tm } from './i18n.ts'
 import { api } from './api.ts'
 import { speak, stopSpeaking } from './pluginSpeech.ts'
 
-export type TalkEvent = 'startChess' | 'startCheckers' | 'yourTurnHelp' | 'niceTake' | 'bigTake' | 'check' | 'iTake' | 'iCheck' | 'crowned' | 'iCrowned' | 'thinking' | 'cheer' | 'undo' | 'youWin' | 'iWin' | 'draw' | 'timeYou' | 'timeMe' | 'startCards' | 'youBurn' | 'iBurn' | 'youPickUp' | 'iPickUp' | 'blindMiss' | 'two'
+export type TalkEvent = 'startChess' | 'startCheckers' | 'yourTurnHelp' | 'niceTake' | 'bigTake' | 'check' | 'iTake' | 'iCheck' | 'crowned' | 'iCrowned' | 'thinking' | 'cheer' | 'undo' | 'youWin' | 'iWin' | 'draw' | 'timeYou' | 'timeMe' | 'startCards' | 'youBurn' | 'iBurn' | 'youPickUp' | 'iPickUp' | 'blindMiss' | 'two' | 'duelChess' | 'duelCheckers' | 'duelCards' | 'duelTake' | 'duelCheck' | 'duelWin' | 'duelTime' | 'handOver'
 
 const LINES: Record<TalkEvent, string[]> = {
   startChess: [msg('Ready, {name}? I’ve been practicing. You’re white, so you start!'), msg("Chess, {name}! You're white, so you start."), msg("Let's play chess, {name}. White goes first, and that's you.")],
@@ -33,13 +33,22 @@ const LINES: Record<TalkEvent, string[]> = {
   iPickUp: [msg('Oh no, I have to take the whole pile!'), msg('Ugh, all those cards are mine now.')],
   blindMiss: [msg('Unlucky, {name}! That card didn’t fit, so you take the pile.'), msg('Oh, it didn’t fit. The pile is yours, {name}.')],
   two: [msg('A two! Now anything goes.'), msg('Clever, a two starts it over.')],
+  // Two or more people playing each other: the assistant cheers on both. {name} is whose move it was, {other} the opponent.
+  duelChess: [msg('{name} against {other}! White starts, and that’s {name}. I’ll cheer for you both.'), msg('Chess: {name} with white, {other} with black. Good luck!')],
+  duelCheckers: [msg('{name} against {other}! Red starts, and that’s {name}.'), msg('Checkers: {name} is red, {other} is black. Good luck to you both!')],
+  duelCards: [msg('Vändtia for {name} and friends! Same or higher, a two starts over, a ten turns the pile. {name} starts.')],
+  duelTake: [msg('Nice one, {name}!'), msg('Ooh, {name} took one.'), msg('Watch out, {other}!')],
+  duelCheck: [msg('Check from {name}! Your move, {other}.'), msg('Check! Look after your king, {other}.')],
+  duelWin: [msg('{name} wins! Well played, both of you.'), msg('Hooray for {name}! Good game, {other}.')],
+  duelTime: [msg('Time’s up for {other}! {name} wins.')],
+  handOver: [msg('{name}’s turn. Hand the screen over.'), msg('Over to you, {name}!')],
   draw: [msg('A draw! We’re just as good, {name}.'), msg('Nobody won. Shall we play again?')],
 }
 
-/** The line for `event`, in the family's language, with the player's name. */
-export function line(event: TalkEvent, name: string, rand: () => number = Math.random): string {
+/** The line for `event`, in the family's language, with the player's name (and their opponent's). */
+export function line(event: TalkEvent, name: string, other = '', rand: () => number = Math.random): string {
   const pick = LINES[event]
-  return tm(pick[Math.floor(rand() * pick.length)], { name })
+  return tm(pick[Math.floor(rand() * pick.length)], { name, other })
 }
 
 const clips = new Map<string, Promise<Blob | null>>()

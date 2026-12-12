@@ -5,18 +5,19 @@
 // the pile over; a 10 goes on anything and turns the pile away ("vänder"), and so do four of the
 // same rank in a row; whoever turned it plays again. Can't play: take the whole pile. With an empty
 // hand and deck, play from the face-up cards, then the face-down ones blind (a blind card that
-// doesn't fit is taken with the pile). First with no cards left wins.
+// doesn't fit is taken with the pile). First with no cards left wins. Two to four players, any of
+// them the bot; seats are numbered from 0 and take turns in that order.
 
 export type Card = { r: number; s: number } // r 2..14 (11 jack, 12 queen, 13 king, 14 ace), s 0..3 (♠ ♥ ♦ ♣)
-export type Who = 'you' | 'bot'
+export type Who = number // a seat
 export type Seat = { hand: Card[]; up: Card[]; down: Card[] }
 export type Source = 'hand' | 'up' | 'down'
 /** What just happened, for the screen and the assistant's lines. */
 export type Happened = { who: Who; kind: 'play' | 'burn' | 'two' | 'pickup' | 'blindMiss'; cards: Card[] }
-export type State = { deck: Card[]; pile: Card[]; burned: number; you: Seat; bot: Seat; turn: Who; winner: Who | null; last: Happened | null }
+export type State = { deck: Card[]; pile: Card[]; burned: number; seats: Seat[]; turn: Who; winner: Who | null; last: Happened | null }
 export type Level = 'easy' | 'medium' | 'hard'
 
-export const other = (w: Who): Who => (w === 'you' ? 'bot' : 'you')
+const next = (s: State, w: Who): Who => (w + 1) % s.seats.length
 const HAND = 3
 
 function shuffle<T>(xs: T[], rand: () => number): T[] {
@@ -28,23 +29,27 @@ function shuffle<T>(xs: T[], rand: () => number): T[] {
 /** Worth for the bot when choosing what to keep: 2s and 10s count as the best cards. */
 const keepWorth = (c: Card) => (c.r === 10 ? 16 : c.r === 2 ? 15 : c.r)
 
-/** A new game: dealt, the bot's best cards put face up (above easy), and the player starts. */
-export function deal(level: Level = 'medium', rand: () => number = Math.random): State {
+/** A new game for `players` (2–4) seats: dealt, the bot seats' best cards put face up (above
+ * easy), and seat 0 starts. */
+export function deal(players: number, bots: Who[] = [], level: Level = 'medium', rand: () => number = Math.random): State {
   const deck = shuffle(Array.from({ length: 52 }, (_, i) => ({ r: (i % 13) + 2, s: Math.floor(i / 13) })), rand)
   const take = (n: number) => deck.splice(0, n)
-  const you: Seat = { down: take(3), up: take(3), hand: take(3) }
-  const bot: Seat = { down: take(3), up: take(3), hand: take(3) }
+  const seats: Seat[] = Array.from({ length: Math.min(4, Math.max(2, players)) }, () => ({ down: take(3), up: take(3), hand: take(3) }))
   if (level !== 'easy') {
-    const all = [...bot.hand, ...bot.up].sort((a, b) => keepWorth(b) - keepWorth(a))
-    bot.up = all.slice(0, 3)
-    bot.hand = all.slice(3)
+    for (const b of bots) {
+      const seat = seats[b]
+      if (!seat) continue
+      const all = [...seat.hand, ...seat.up].sort((x, y) => keepWorth(y) - keepWorth(x))
+      seat.up = all.slice(0, 3)
+      seat.hand = all.slice(3)
+    }
   }
-  return { deck, pile: [], burned: 0, you, bot, turn: 'you', winner: null, last: null }
+  return { deck, pile: [], burned: 0, seats, turn: 0, winner: null, last: null }
 }
 
 /** Where `who` plays from now: the hand, then the face-up cards, then the face-down ones. */
 export function source(s: State, who: Who): Source | null {
-  const seat = s[who]
+  const seat = s.seats[who]
   return seat.hand.length ? 'hand' : seat.up.length ? 'up' : seat.down.length ? 'down' : null
 }
 
@@ -58,14 +63,14 @@ export function fits(r: number, pile: Card[]): boolean {
 export function playable(s: State, who: Who): number[] {
   const src = source(s, who)
   if (src !== 'hand' && src !== 'up') return []
-  return [...new Set(s[who][src].filter(c => fits(c.r, s.pile)).map(c => c.r))].sort((a, b) => a - b)
+  return [...new Set(s.seats[who][src].filter(c => fits(c.r, s.pile)).map(c => c.r))].sort((a, b) => a - b)
 }
 
 const same = (a: Card, b: Card) => a.r === b.r && a.s === b.s
 const clone = (s: State): State => JSON.parse(JSON.stringify(s)) as State
 
 function afterPlay(s: State, who: Who, cards: Card[]): State {
-  const seat = s[who]
+  const seat = s.seats[who]
   while (seat.hand.length < HAND && s.deck.length) seat.hand.push(s.deck.shift()!)
   const p = s.pile
   const four = p.length >= 4 && p.slice(-4).every(c => c.r === p[p.length - 1].r)
@@ -77,7 +82,7 @@ function afterPlay(s: State, who: Who, cards: Card[]): State {
     s.last = { who, kind: cards[0].r === 2 ? 'two' : 'play', cards }
   }
   if (!seat.hand.length && !seat.up.length && !seat.down.length) { s.winner = who; return s }
-  if (s.last.kind !== 'burn') s.turn = other(who)
+  if (s.last.kind !== 'burn') s.turn = next(s, who)
   return s
 }
 
@@ -87,7 +92,7 @@ export function play(state: State, who: Who, cards: Card[]): State | null {
   if (state.winner || state.turn !== who || !cards.length || (src !== 'hand' && src !== 'up')) return null
   if (!cards.every(c => c.r === cards[0].r) || !fits(cards[0].r, state.pile)) return null
   const s = clone(state)
-  const from = s[who][src]
+  const from = s.seats[who][src]
   for (const c of cards) {
     const i = from.findIndex(x => same(x, c))
     if (i < 0) return null
@@ -101,13 +106,13 @@ export function play(state: State, who: Who, cards: Card[]): State | null {
 export function playBlind(state: State, who: Who, index: number): State | null {
   if (state.winner || state.turn !== who || source(state, who) !== 'down') return null
   const s = clone(state)
-  const [card] = s[who].down.splice(index, 1)
+  const [card] = s.seats[who].down.splice(index, 1)
   if (!card) return null
   if (fits(card.r, s.pile)) { s.pile.push(card); return afterPlay(s, who, [card]) }
-  s[who].hand.push(...s.pile, card)
+  s.seats[who].hand.push(...s.pile, card)
   s.pile = []
   s.last = { who, kind: 'blindMiss', cards: [card] }
-  s.turn = other(who)
+  s.turn = next(s, who)
   return s
 }
 
@@ -115,22 +120,23 @@ export function playBlind(state: State, who: Who, index: number): State | null {
 export function pickUp(state: State, who: Who): State | null {
   if (state.winner || state.turn !== who || playable(state, who).length || source(state, who) === 'down') return null
   const s = clone(state)
-  s[who].hand.push(...s.pile)
+  s.seats[who].hand.push(...s.pile)
   const taken = s.pile
   s.pile = []
   s.last = { who, kind: 'pickup', cards: taken }
-  s.turn = other(who)
+  s.turn = next(s, who)
   return s
 }
 
-/** The bot's turn, whatever it has to do. Above easy: its lowest cards first (all of a rank), 2s and
+/** The turn of the seat to move, played by the bot's rules, whatever it has to do. Above easy: its lowest cards first (all of a rank), 2s and
  * 10s kept for when nothing else fits, and on hard a 10 to turn away a big pile. */
 export function botTurn(state: State, level: Level, rand: () => number = Math.random): State {
-  const src = source(state, 'bot')
-  if (src === 'down') return playBlind(state, 'bot', Math.floor(rand() * state.bot.down.length))!
-  const ranks = playable(state, 'bot')
-  if (!ranks.length) return pickUp(state, 'bot')!
-  const cards = state.bot[src!]
+  const me = state.turn
+  const src = source(state, me)
+  if (src === 'down') return playBlind(state, me, Math.floor(rand() * state.seats[me].down.length))!
+  const ranks = playable(state, me)
+  if (!ranks.length) return pickUp(state, me)!
+  const cards = state.seats[state.turn][src!]
   let rank: number
   if (level === 'easy') rank = ranks[Math.floor(rand() * ranks.length)]
   else {
@@ -139,8 +145,8 @@ export function botTurn(state: State, level: Level, rand: () => number = Math.ra
     rank = burn ? 10 : plain.length ? plain[0] : ranks.includes(2) ? 2 : 10
   }
   const all = cards.filter(c => c.r === rank)
-  return play(state, 'bot', all)!
+  return play(state, me, all)!
 }
 
 /** How many cards `who` has left in all. */
-export const cardsLeft = (s: State, who: Who) => s[who].hand.length + s[who].up.length + s[who].down.length
+export const cardsLeft = (s: State, who: Who) => s.seats[who].hand.length + s.seats[who].up.length + s.seats[who].down.length
