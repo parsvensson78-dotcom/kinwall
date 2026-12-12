@@ -7,9 +7,10 @@ import { useApp } from './AppContext.tsx'
 import { api, ApiError } from './api.ts'
 import { announce } from './a11y.tsx'
 import { useDialog } from './dialog.tsx'
-import { todayKeyInTz } from './date.ts'
+import { minutesSinceMidnight, todayKeyInTz } from './date.ts'
 import { waitsForOk } from './choreDay.ts'
 import { kidColumns, tapAction } from './kidsBoard.ts'
+import { partOfDay } from './timeOfDay.ts'
 import { rotationAway } from './rotation.ts'
 import { addDays } from './upkeep-rules.ts'
 import { t, tn } from './i18n.ts'
@@ -19,7 +20,15 @@ import type { AwayPeriod } from './trip-types.ts'
 export function useKidChores() {
   const { members, settings, refreshTick, parentDevice, meMemberId, toast, reloadCore } = useApp()
   const dialog = useDialog()
-  const today = todayKeyInTz(settings.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone)
+  const tz = settings.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone
+  // A render a minute, so the morning's chores give way to the afternoon's on time (and today turns over at midnight).
+  const [clock, setClock] = useState(() => Date.now())
+  useEffect(() => {
+    const tick = setInterval(() => setClock(Date.now()), 60_000)
+    return () => clearInterval(tick)
+  }, [])
+  const today = todayKeyInTz(tz)
+  const part = partOfDay(minutesSinceMidnight(new Date(clock).toISOString(), tz))
   const tomorrow = addDays(today, 1)
   const [chores, setChores] = useState<ChoreDay[]>([])
   const [saved, setSaved] = useState<AwayPeriod[]>([])
@@ -31,7 +40,7 @@ export function useKidChores() {
 
   // Every-other-week kids are away on their weeks at the other home without a saved away period.
   const away = [...saved, ...rotationAway(settings.rotations ?? [], today, tomorrow, t('At their other home'))]
-  const kids = kidColumns(members, chores, away, today)
+  const kids = kidColumns(members, chores, away, today, part)
 
   const tap = async (c: ChoreDay & { shared?: string[] | null }) => {
     const action = tapAction(c)

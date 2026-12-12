@@ -83,3 +83,29 @@ test('kid columns: own chores come before the ones any of them can do, in the sa
   assert.deepEqual(maya2.chores.map(x => x.id), ['maya-teeth', 'table', 'maya-bed', 'dog'])
   assert.deepEqual(leo2.chores.map(x => x.id), ['leo-sleep', 'leo-bed', 'leo-teeth', 'table'])
 })
+
+test('part of the day: morning until 11:00, afternoon until 17:00, then evening', async () => {
+  const { partOfDay } = await import('../src/timeOfDay.ts')
+  const at = (h: number, m = 0) => partOfDay(h * 60 + m)
+  assert.deepEqual([at(0), at(6, 30), at(10, 59), at(11), at(16, 59), at(17), at(23, 59)], ['morning', 'morning', 'morning', 'afternoon', 'afternoon', 'evening', 'evening'])
+})
+
+test('kid columns: with a part of the day, only its chores and the any-time ones show and count', () => {
+  const both = ['Maya', 'Leo']
+  const chores = [
+    c('bed', 'Maya', { timeOfDay: 'morning', completed: true }), c('teeth-am', 'Maya', { timeOfDay: 'morning' }),
+    c('homework', 'Maya'), c('teeth-pm', 'Maya', { timeOfDay: 'evening' }),
+    c('breakfast-dog', null, { timeOfDay: 'morning', eligibleMemberIds: both }), c('walk', null, { timeOfDay: 'evening', eligibleMemberIds: both }),
+  ]
+  const [morning] = kidColumns([m('Maya')], chores, [], '2026-12-12', 'morning')
+  assert.deepEqual(morning.chores.map(x => x.id), ['teeth-am', 'homework', 'breakfast-dog', 'bed'])
+  assert.equal(morning.done, 1)
+  assert.equal(morning.total, 4)
+  const [evening] = kidColumns([m('Maya')], chores, [], '2026-12-12', 'evening')
+  assert.deepEqual(evening.chores.map(x => x.id), ['homework', 'teeth-pm', 'walk'])
+  assert.equal(evening.done, 0)
+  const [afternoon] = kidColumns([m('Maya')], chores, [], '2026-12-12', 'afternoon')
+  assert.deepEqual(afternoon.chores.map(x => x.id), ['homework'])
+  // Without a part (the Chores page's view of the day), everything shows.
+  assert.equal(kidColumns([m('Maya')], chores, [], '2026-12-12')[0].total, 6)
+})

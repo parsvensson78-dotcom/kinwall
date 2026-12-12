@@ -22,7 +22,7 @@ import { z } from 'zod';
 import { hostTimezone } from './env.ts';
 import { zonedTimeToUtc } from './recurrence.ts';
 import { effectivePublicUrl } from './providers/config.ts';
-import { ChoreGoalSchema, BoardSchema, ChoreDateCountSchema, BookResultSchema, CalendarSchema, LibraryBookSchema, CategorySchema, ContactCategoryInputSchema, ContactCategorySchema, ContactInputSchema, ContactPatchSchema, ContactSchema, ChoreDaySchema, ChoreSchema, EventInstanceSchema, LeaderboardEntrySchema, ListDetailSchema, ListItemSchema, ListSchema, PantryExpiringSchema, PantrySuggestionsSchema, MemberSchema, BirthdayMessageSchema, LanguageSchema, NoteSchema, RememberedItemSchema, StoreAislesSchema, TrackerEntrySchema, TRACKER_KINDS, NotificationSchema, PointsSchema, SettingsSchema, SnapshotSchema, CustomSchemeSchema, MAX_CUSTOM_SCHEMES, TransitionRemindersSchema, MilestoneSchema, MilestoneInputSchema, RewardSchema, RewardInputSchema, RedemptionSchema, RewardLimitSchema, MemberStatsSchema, StatsPeriodSchema, PointAwardSchema, BONUS_MAX, BONUS_NOTE_MAX } from './schemas.ts';
+import { ChoreGoalSchema, TimeOfDaySchema, BoardSchema, ChoreDateCountSchema, BookResultSchema, CalendarSchema, LibraryBookSchema, CategorySchema, ContactCategoryInputSchema, ContactCategorySchema, ContactInputSchema, ContactPatchSchema, ContactSchema, ChoreDaySchema, ChoreSchema, EventInstanceSchema, LeaderboardEntrySchema, ListDetailSchema, ListItemSchema, ListSchema, PantryExpiringSchema, PantrySuggestionsSchema, MemberSchema, BirthdayMessageSchema, LanguageSchema, NoteSchema, RememberedItemSchema, StoreAislesSchema, TrackerEntrySchema, TRACKER_KINDS, NotificationSchema, PointsSchema, SettingsSchema, SnapshotSchema, CustomSchemeSchema, MAX_CUSTOM_SCHEMES, TransitionRemindersSchema, MilestoneSchema, MilestoneInputSchema, RewardSchema, RewardInputSchema, RedemptionSchema, RewardLimitSchema, MemberStatsSchema, StatsPeriodSchema, PointAwardSchema, BONUS_MAX, BONUS_NOTE_MAX } from './schemas.ts';
 import type { Env } from './env.ts';
 import { ReadyInputSchema, MealKitDetailSchema, MealKitDoneSchema, RecipeSchema, RecipeTagSchema, RecipeTagIdsSchema, RecipeInputSchema, RecipeKindSchema, RecipeImportSchema, RecipeImportResultSchema, RecipePreviewResultSchema, RecipeUrlImportSchema, MealSchema, MealInputSchema, MealPatchSchema, ProjectionSchema, ProjectionApplySchema, ProjectionQuerySchema, MealRangeSchema, RestaurantSchema, RestaurantInputSchema, MealOrderInputSchema } from './meal-schemas.ts';
 import { NewscastSchema } from './routes/newscast.ts';
@@ -964,6 +964,7 @@ function registerTools(server: McpServer, app: App, env: Env, auth: string) {
         rrule: z.string().optional().describe('Recurrence, e.g. FREQ=DAILY or FREQ=WEEKLY;BYDAY=MO,WE,FR. Omit for a one-off chore.'),
         dueDate: z.string().optional().describe('YYYY-MM-DD. Required if rrule is omitted (one-off); anchors the recurrence otherwise.'),
         dueTime: z.string().optional().describe('Start time, HH:MM 24-hour household time, e.g. 16:00 for "practice at 4 PM". It shows on the chore and as its own row on the Board\'s Today card.'),
+        timeOfDay: TimeOfDaySchema.optional().describe('Part of the day: morning (until 11:00), afternoon (11:00-17:00) or evening (from 17:00). The Family screen and the Kids\' chores card show it only then. Omit for any time.'),
         timerMinutes: z.number().int().min(1).max(240).optional().describe('Timer length in minutes, e.g. 20 for "Practice piano - 20 min": the chore gets a Start button that runs a timer, which offers to mark it done when it rings.'),
         list: z.string().optional().describe('Checklist: a list (name or id) that must be fully ticked before the chore can be completed. A reusable list resets on completion.'),
         activity: z.string().optional().describe('Activity: an installed activity plugin (name or id). Playing it in Kinwall for `minutes` in a day completes the chore, e.g. "5 min of Sight words".'),
@@ -1020,6 +1021,7 @@ function registerTools(server: McpServer, app: App, env: Env, auth: string) {
         rrule: z.string().nullable().optional().describe('Recurrence, e.g. FREQ=DAILY or FREQ=WEEKLY;BYDAY=MO,WE,FR, optionally with ;UNTIL=YYYYMMDD. null to clear (one-off).'),
         dueDate: z.string().nullable().optional().describe('YYYY-MM-DD.'),
         dueTime: z.string().nullable().optional().describe('Start time, HH:MM 24-hour household time; null to clear.'),
+        timeOfDay: TimeOfDaySchema.nullable().optional().describe('Part of the day: morning, afternoon or evening; null for any time.'),
         timerMinutes: z.number().int().min(1).max(240).nullable().optional().describe('Timer length in minutes; null to remove the timer.'),
         active: z.boolean().optional(),
         list: z.string().nullable().optional().describe('Checklist list (name or id); null to unlink.'),

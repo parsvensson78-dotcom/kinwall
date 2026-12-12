@@ -464,6 +464,9 @@ export const CATEGORY_PRESETS: { name: string; emoji: string; keywords: string[]
   { name: msg('Travel'), emoji: '✈️', keywords: ['flight', 'trip', 'hotel', 'vacation'] },
 ]
 
+/** A chore's part of the day (timeOfDay.ts has the hours). */
+export type TimeOfDay = 'morning' | 'afternoon' | 'evening'
+
 export interface Chore {
   category?: string | null
   ongoing?: boolean
@@ -477,6 +480,7 @@ export interface Chore {
   rrule: string | null
   dueDate: string | null
   dueTime: string | null // start time, "HH:MM"
+  timeOfDay?: TimeOfDay | null // shows on the Family screen only then (timeOfDay.ts); null = any time
   active: boolean
   sort: number
   listId: string | null // checklist: a list that must be fully ticked before the chore can be completed

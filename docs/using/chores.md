@@ -139,6 +139,17 @@ A chore can say when it starts and how long it takes, such as **🎹 Practice pi
 
 **API and MCP:** `dueTime` (start time, `"HH:MM"`, 24-hour, household time) and `timerMinutes` (1–240) on `POST/PATCH /api/chores`; `null` clears either. `GET /api/board` lists today's chores with either in `timedChores`. In MCP, `create_chore` and `update_chore` take `dueTime` and `timerMinutes`.
 
+## Part of the day
+
+**Time of day** in the chore's sheet says when in the day it belongs: **🌅 Morning**, **☀️ Afternoon**, **🌙 Evening**, or **Any time** (the default). The [Family screen](calendar.md#family-screen) and the Board's **Kids' chores** card show a chore only in its part of the day, so a kid sees what to do now instead of the whole day at once: making the bed in the morning, the dog's evening walk in the evening. Chores for any time show all day.
+
+* Morning lasts until 11:00 AM, afternoon until 5:00 PM, and evening after that, in the family's time zone.
+* A morning chore that wasn't done leaves those screens at 11:00 AM. It's still on the Chores page, where a grown-up can tick it off, and it counts as [late](#late-chores) like any chore that wasn't done.
+* Each card's count ("3 of 8 done") counts what it shows, so a kid who did everything for the morning sees **All done! Great job!** until the afternoon's chores come.
+* The Chores page always shows the whole day; the part of the day shows on the card ("1 pt · Daily · 🌅 Morning").
+
+**API and MCP:** `timeOfDay` (`"morning"`, `"afternoon"`, `"evening"`, or `null` for any time) on `POST/PATCH /api/chores`, and in `create_chore` and `update_chore`. A chore for several people shares it across every copy.
+
 ## Activity chores
 
 A chore can be "*N* minutes of an activity", such as **🔤 5 min of Sight words**. Pick the activity and the minutes under **Do an activity (optional)**. Assignment, repeat and points work as for any chore.

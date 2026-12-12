@@ -3,6 +3,7 @@ import m0172 from '../migrations/0172_sonos.sql';
 import m0173 from '../migrations/0173_hue.sql';
 import m0174 from '../migrations/0174_assistant_log.sql';
 import m0175 from '../migrations/0175_spotify.sql';
+import m0176 from '../migrations/0176_chore_time_of_day.sql';
 import m0170 from '../migrations/0170_reward_drops.sql';
 import m0169 from '../migrations/0169_reward_stock.sql';
 import m0168 from '../migrations/0168_countdown_gates.sql';
@@ -353,4 +354,5 @@ export const MIGRATIONS: Migration[] = [
   { name: '0173_hue.sql', sql: m0173 },
   { name: '0174_assistant_log.sql', sql: m0174 },
   { name: '0175_spotify.sql', sql: m0175 },
+  { name: '0176_chore_time_of_day.sql', sql: m0176 },
 ];

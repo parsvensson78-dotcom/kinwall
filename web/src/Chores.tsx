@@ -13,11 +13,12 @@ import { SHORT_LANDSCAPE, useIsPhone, useMediaQuery } from './useIsPhone.ts'
 import { useApp } from './AppContext.tsx'
 import { actingMember } from './actingAs.ts'
 import { api, ApiError } from './api.ts'
-import type { Chore, ChoreDay, ChoreDateCount, ChoreSuggestion, LeaderboardEntry, LeaderboardPeriod, List, PendingApproval, Plugin, Redemption } from './types.ts'
+import type { Chore, ChoreDay, ChoreDateCount, ChoreSuggestion, LeaderboardEntry, LeaderboardPeriod, List, PendingApproval, Plugin, Redemption, TimeOfDay } from './types.ts'
 import { MEMBER_EMOJI, rewardsOn } from './types.ts'
 import { dateKey, todayKeyInTz } from './date.ts'
 import Sheet from './Sheet.tsx'
 import PickField, { Choose } from './PickField.tsx'
+import { AFTERNOON_END_TIME, MORNING_END_TIME, TIME_OF_DAY_EMOJI, TIME_OF_DAY_LABEL, TIMES_OF_DAY } from './timeOfDay.ts'
 import { AnyEmojiField } from './AnyEmojiField.tsx'
 import { isSingleEmoji } from './emoji.ts'
 import { CheckIcon, ChevronRight, EditIcon, PlusIcon } from './icons.tsx'
@@ -163,6 +164,7 @@ const canDo = (c: Pick<ChoreDay, 'eligibleMemberIds'>, memberId: string) => !c.e
 function ChoreCard({ chore, editing, late, onToggle, onEdit, onNotDone }: { chore: ChoreDay; editing: boolean; late?: boolean; onToggle: () => void; onEdit: () => void; onNotDone?: () => void }) {
   const { members, selectedMemberId, parentDevice } = useApp()
   const schedule = chore.ongoing ? t('Available anytime') : chore.repeatGoal ? goalLabel(chore.repeatGoal) : scheduleText(chore.rrule)
+  const part = chore.timeOfDay ? `${TIME_OF_DAY_EMOJI[chore.timeOfDay]} ${tm(TIME_OF_DAY_LABEL[chore.timeOfDay])}` : ''
   // An Anyone chore says who got the points once it's done.
   const by = !chore.memberId && chore.completed ? (members.find(m => m.id === chore.completedBy)?.name ?? t('nobody in particular')) : null
   // Waiting for a parent's OK: ticked (tapping unticks it) but not done.
@@ -208,7 +210,7 @@ function ChoreCard({ chore, editing, late, onToggle, onEdit, onNotDone }: { chor
       <div className="chore-info">
         <SchoolworkBadge kind={chore.schoolKind} />
         <div className={`chore-title ${chore.completed ? 'done' : ''}`}>{chore.title}</div>
-        <div className="chore-pts">{[startsAt, handoff, by && t('Done by {name}', { name: by }), oneOf, t('{n} pts', { n: chore.points }), schedule, checklist].filter(Boolean).join(' · ')}{notDoneLink && <> · {notDoneLink}</>}</div>
+        <div className="chore-pts">{[startsAt, handoff, by && t('Done by {name}', { name: by }), oneOf, t('{n} pts', { n: chore.points }), schedule, part, checklist].filter(Boolean).join(' · ')}{notDoneLink && <> · {notDoneLink}</>}</div>
         {goalText && <div className="chore-pts">{goalText}</div>}
         {goalBlocked && <div className="chore-waiting">{goalProgress!.done >= goalProgress!.target ? t('Goal reached') : t('Waiting for OK')}</div>}
         {goalProgress && goalProgress.pending > 0 && <div className="chore-waiting">{t('{n} waiting for OK this interval', { n: goalProgress.pending })}</div>}
@@ -908,6 +910,7 @@ function ChoreEditSheet({ chore, draft, resetTime, onClose, onSaved }: { chore: 
   const [approveTimedPlay, setApproveTimedPlay] = useState(!!chore?.approveTimedPlay)
   const [timerMinutes, setTimerMinutes] = useState<number | null>(chore?.timerMinutes ?? null)
   const [startTime, setStartTime] = useState(chore?.dueTime && /^\d{2}:\d{2}$/.test(chore.dueTime) ? chore.dueTime : '') // an older free-text one isn't kept
+  const [timeOfDay, setTimeOfDay] = useState<TimeOfDay | null>(chore?.timeOfDay ?? null)
   const [plugins, setPlugins] = useState<Plugin[]>([])
   useEffect(() => { api.getPlugins().then(setPlugins).catch(() => { /* no activities to offer */ }) }, [])
   // The family's activities that are on, plus the linked one even if it's off (so saving keeps it).
@@ -927,7 +930,7 @@ function ChoreEditSheet({ chore, draft, resetTime, onClose, onSaved }: { chore: 
   const submit = async () => {
     if (!title.trim() || !isSingleEmoji(emoji) || !scheduleValid || !groupLoaded) return
     const schedule = scheduleBody({ rrule: storedRrule, dueDate: chore?.dueDate ?? draft?.date ?? today }, sched, schedTouched || (!chore && !draft), dueDate)
-    const body = { title: title.trim(), emoji, points, memberIds: ongoing ? [] : memberIds, oneOf: !ongoing && oneOf && memberIds.length > 1, ...schedule, ...(ongoing ? { rrule: null, dueDate: dueDate || today } : {}), ongoing, category: category.trim() || null, repeatGoal: ongoing ? null : repeatGoal, listId, pluginId: ongoing ? null : pluginId, ...(!ongoing && pluginId ? { pluginMinutes: Math.min(60, Math.max(1, minutes)) } : {}), needsApproval, approveTimedPlay: !!pluginId && approveTimedPlay, timerMinutes: pluginId ? null : timerMinutes, dueTime: startTime || null, ...(from ? { libraryId: from.id } : {}) }
+    const body = { title: title.trim(), emoji, points, memberIds: ongoing ? [] : memberIds, oneOf: !ongoing && oneOf && memberIds.length > 1, ...schedule, ...(ongoing ? { rrule: null, dueDate: dueDate || today } : {}), ongoing, category: category.trim() || null, repeatGoal: ongoing ? null : repeatGoal, listId, pluginId: ongoing ? null : pluginId, ...(!ongoing && pluginId ? { pluginMinutes: Math.min(60, Math.max(1, minutes)) } : {}), needsApproval, approveTimedPlay: !!pluginId && approveTimedPlay, timerMinutes: pluginId ? null : timerMinutes, dueTime: startTime || null, timeOfDay: ongoing ? null : timeOfDay, ...(from ? { libraryId: from.id } : {}) }
     try {
       if (chore) await api.updateChore(chore.id, body)
       else await api.createChore(body)
@@ -1007,6 +1010,12 @@ function ChoreEditSheet({ chore, draft, resetTime, onClose, onSaved }: { chore: 
       </div>}
       {ongoing && <div className="field"><label htmlFor="chore-available-from">{t('Starts')}</label><input id="chore-available-from" type="date" value={dueDate} onChange={e => setDueDate(e.target.value)} /></div>}
       {!ongoing && <ChoreScheduleFields value={sched} goal={repeatGoal} onGoal={setRepeatGoal} start={dueDate} today={today} onChange={editSched} onStart={setDueDate} />}
+      {!ongoing && <div className="field">
+        <label htmlFor="chore-time-of-day">{t('Time of day')}</label>
+        <Choose hideLabel label={t('Time of day')} id="chore-time-of-day" value={timeOfDay ?? ''} onChange={next => setTimeOfDay(next || null)} aria-describedby="chore-time-of-day-hint"
+          options={[{ value: '', label: t('Any time') }, ...TIMES_OF_DAY.map(p => ({ value: p, label: tm(TIME_OF_DAY_LABEL[p]), emoji: TIME_OF_DAY_EMOJI[p] }))]} />
+        <p className="field-hint" id="chore-time-of-day-hint">{t('The Family screen shows it only then. Mornings last until {morning} and afternoons until {afternoon}.', { morning: formatTime(MORNING_END_TIME), afternoon: formatTime(AFTERNOON_END_TIME) })}</p>
+      </div>}
       <details className="settings-disclosure" open={!!chore && !!(listId || pluginId || startTime || timerMinutes || needsApproval !== null) || undefined}>
         <summary>{t('More options')}</summary>
         {settings.features.lists && <div className="field">

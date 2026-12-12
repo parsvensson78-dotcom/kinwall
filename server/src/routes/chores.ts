@@ -15,7 +15,8 @@ import { expand, isValidRrule, rruleOccurs } from '../recurrence.ts';
 import { goalPeriod, maxGoalTimes, readChoreGoal } from '../chore-goal.ts';
 import { goalProgressFor } from '../chore-goals.ts';
 import type { ChoreGoal } from '../chore-goal.ts';
-import { ChoreDateCountSchema, ChoreDaySchema, ChoreInputSchema, ChoreSchema, ErrorSchema } from '../schemas.ts';
+import { ChoreDateCountSchema, ChoreDaySchema, ChoreInputSchema, ChoreSchema, ErrorSchema, type TIMES_OF_DAY } from '../schemas.ts';
+type TimeOfDay = (typeof TIMES_OF_DAY)[number];
 import { resetListItems } from './lists.ts';
 import { actorOf, changedBy, deviceOwner, ownDevice, ownerBlock, requestKey, viewOwner } from '../auth.ts';
 import { notifyChoreApproval, notifyChoreCreated } from '../notify.ts';
@@ -39,6 +40,7 @@ export type ChoreRow = {
   eligible_member_ids?: string | null; // "just one of them": JSON member ids on an Anyone chore (migration 0155)
   due_date: string | null;
   due_time: string | null;
+  time_of_day?: string | null; // 'morning' | 'afternoon' | 'evening'; null = any time (migration 0176)
   active: number;
   sort: number;
   created_at: string;
@@ -69,6 +71,7 @@ export function toApi(row: ChoreRow) {
     eligibleMemberIds: eligibleOf(row),
     dueDate: row.due_date,
     dueTime: row.due_time,
+    timeOfDay: (row.time_of_day ?? null) as TimeOfDay | null,
     active: !!row.active,
     sort: row.sort,
     listId: row.list_id ?? null,
@@ -133,9 +136,9 @@ async function checkLibrary(c: { env: Env }, libraryId: string | null | undefine
 function choreInsert(db: Env['DB'], row: ChoreRow) {
   return db
     .prepare(
-      'INSERT INTO chores (id, title, emoji, member_id, points, rrule, due_date, due_time, active, sort, created_at, list_id, plugin_id, plugin_minutes, needs_approval, approve_timed_play, library_id, timer_minutes, repeat_goal, group_id, category, ongoing, source_id, school_subject_id, school_kind, school_minutes, school_days_off, eligible_member_ids) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+      'INSERT INTO chores (id, title, emoji, member_id, points, rrule, due_date, due_time, active, sort, created_at, list_id, plugin_id, plugin_minutes, needs_approval, approve_timed_play, library_id, timer_minutes, repeat_goal, group_id, category, ongoing, source_id, school_subject_id, school_kind, school_minutes, school_days_off, eligible_member_ids, time_of_day) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
     )
-    .bind(row.id, row.title, row.emoji, row.member_id, row.points, row.rrule, row.due_date, row.due_time, row.active, row.sort, row.created_at, row.list_id ?? null, row.plugin_id ?? null, row.plugin_minutes ?? null, row.needs_approval ?? null, row.approve_timed_play ?? 0, row.library_id ?? null, row.timer_minutes ?? null, row.repeat_goal ?? null, row.group_id ?? null, row.category ?? null, row.ongoing ?? 0, row.source_id ?? null, row.school_subject_id ?? null, row.school_kind ?? null, row.school_minutes ?? null, row.school_days_off ?? 0, row.member_id ? null : row.eligible_member_ids ?? null);
+    .bind(row.id, row.title, row.emoji, row.member_id, row.points, row.rrule, row.due_date, row.due_time, row.active, row.sort, row.created_at, row.list_id ?? null, row.plugin_id ?? null, row.plugin_minutes ?? null, row.needs_approval ?? null, row.approve_timed_play ?? 0, row.library_id ?? null, row.timer_minutes ?? null, row.repeat_goal ?? null, row.group_id ?? null, row.category ?? null, row.ongoing ?? 0, row.source_id ?? null, row.school_subject_id ?? null, row.school_kind ?? null, row.school_minutes ?? null, row.school_days_off ?? 0, row.member_id ? null : row.eligible_member_ids ?? null, row.time_of_day ?? null);
 }
 
 async function checkSubject(c: { env: Env }, subjectId: string | null | undefined): Promise<string | null> {
@@ -258,6 +261,7 @@ choresRoutes.openapi(
       repeat_goal: body.repeatGoal ? JSON.stringify(body.repeatGoal) : null,
       due_date: body.dueDate ?? null,
       due_time: body.dueTime ?? null,
+      time_of_day: body.timeOfDay ?? null,
       active: body.active === false ? 0 : 1,
       sort: body.sort ?? 0,
       created_at: new Date().toISOString(),
@@ -352,6 +356,7 @@ choresRoutes.openapi(
       rrule: body.rrule !== undefined ? body.rrule : existing.rrule,
       due_date: body.dueDate !== undefined ? body.dueDate : existing.due_date,
       due_time: body.dueTime !== undefined ? body.dueTime : existing.due_time,
+      time_of_day: body.timeOfDay !== undefined ? body.timeOfDay : existing.time_of_day ?? null,
       active: body.active !== undefined ? (body.active ? 1 : 0) : existing.active,
       sort: body.sort ?? existing.sort,
       list_id: body.listId !== undefined ? body.listId : existing.list_id ?? null,
@@ -395,6 +400,9 @@ choresRoutes.openapi(
         .bind(updated.title, updated.emoji, updated.points, updated.rrule, updated.due_date, updated.due_time, updated.active, updated.list_id, updated.plugin_id, updated.plugin_minutes, updated.needs_approval, updated.approve_timed_play, updated.timer_minutes, updated.repeat_goal ?? null, updated.category ?? null, existing.group_id, id)
         .run();
     }
+    // Part of the day, for this chore and its copies.
+    await c.env.DB.prepare('UPDATE chores SET time_of_day = ? WHERE id = ? OR (group_id = ? AND archived = 0)')
+      .bind(updated.time_of_day ?? null, id, existing.group_id ?? null).run();
     // Schoolwork fields, for this chore and its copies (a statement of its own keeps the two above as they were).
     await c.env.DB.prepare('UPDATE chores SET school_subject_id = ?, school_kind = ?, school_minutes = ?, school_days_off = ? WHERE id = ? OR (group_id = ? AND archived = 0)')
       .bind(updated.school_subject_id ?? null, updated.school_kind ?? null, updated.school_minutes ?? null, updated.school_days_off ?? 0, id, existing.group_id ?? null).run();

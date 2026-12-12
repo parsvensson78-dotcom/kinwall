@@ -625,6 +625,10 @@ export const ChoreGoalSchema = z.object({
 }).openapi('ChoreGoal', { description: 'Complete on any times distinct days per every calendar days/weeks/months. At most once per day. Weeks use weekStart; months begin on the first. dueDate anchors the first interval.' });
 export const ChoreGoalProgressSchema = z.object({ done: z.number(), pending: z.number(), target: z.number(), from: z.string(), to: z.string(), full: z.boolean() });
 
+/** A chore's part of the day (web/src/timeOfDay.ts partOfDay has the hours). */
+export const TIMES_OF_DAY = ['morning', 'afternoon', 'evening'] as const;
+export const TimeOfDaySchema = z.enum(TIMES_OF_DAY);
+
 export const ChoreSchema = z
   .object({
     id: z.string(),
@@ -645,6 +649,7 @@ export const ChoreSchema = z
     approveTimedPlay: z.boolean().openapi({ description: "Activity chores: completion by timed play also waits for a parent's OK (it auto-approves otherwise)." }),
     libraryId: z.string().nullable().openapi({ description: 'The chore library item it was made from (see /api/chore-library), if any. Its completions count as that item\'s "last done".' }),
     timerMinutes: z.number().nullable().openapi({ description: 'Timer length in minutes ("Practice piano - 20 min"): Start on the chore runs the app\'s timer this long, and when it rings it offers to mark the chore done. null = no timer.' }),
+    timeOfDay: TimeOfDaySchema.nullable().default(null).openapi({ description: 'Part of the day: "morning" (until 11:00), "afternoon" (11:00 to 17:00) or "evening" (from 17:00), household time. The Family screen and the Board\'s Kids\' chores card show it only then. null = any time of day.' }),
     category: z.string().nullable().default(null),
     ongoing: z.boolean().default(false).openapi({ description: 'An optional shared responsibility that stays available after each completion. Each tick creates a separate history chore (sourceId), with its own points and approval.' }),
     sourceId: z.string().nullable().default(null).openapi({ description: 'Ongoing responsibility this completion record belongs to. Read only.' }),
@@ -671,6 +676,7 @@ export const ChoreInputSchema = z
     rrule: z.string().nullable().optional(),
     dueDate: z.string().nullable().optional(),
     dueTime: z.string().regex(HHMM_RE, 'Use a time like 16:00.').nullable().optional().openapi({ description: 'Start time, "HH:MM" (24-hour, household time); null for none.' }),
+    timeOfDay: TimeOfDaySchema.nullable().optional().openapi({ description: 'Part of the day: "morning", "afternoon" or "evening"; null for any time.' }),
     active: z.boolean().optional(),
     sort: z.number().optional(),
     listId: z.string().nullable().optional().openapi({ description: 'Checklist list id; null to unlink. A reusable list resets when the chore is completed.' }),
