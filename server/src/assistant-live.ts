@@ -19,10 +19,10 @@ const LANG_VOICE: Partial<Record<Lang, string>> = {
 };
 const SAMPLE: Partial<Record<Lang, string>> = {
   sv: [
-    'Hej på dig! Vad kan jag hjälpa till med? Idag blir det tacos till middag, och Maya har bäddat sängen. Bra jobbat!',
-    'Ska jag sätta på lite musik i köket? Okej, jag drar igång The Beatles. Bussen går om sju minuter, så det är dags att ta på sig jackan.',
-    'I morgon är det lördag och ingen skola. Leo, glöm inte att borsta tänderna innan du går och lägger dig. Sov gott allihop, vi hörs i morgon bitti!',
-    'Vet du vad, det där var en riktigt klurig fråga. Låt mig tänka lite. Jo, en elefant kan faktiskt inte hoppa, men den kan simma väldigt bra.',
+    'Hej på dig! Vad kan jag hjälpa till med? Idag blir det tacos till middag. Ska jag sätta på lite musik i köket?',
+    'Okej, jag drar igång lite skön musik. Bussen går om sju minuter, så det är dags att ta på sig jackan och skorna.',
+    'I morgon är det lördag, och då blir det pannkakor till frukost. Vet du vad, det där var en riktigt klurig fråga.',
+    'Låt mig tänka lite. Jo, en elefant kan faktiskt inte hoppa, men den kan simma väldigt bra. Ha en fin dag nu!',
   ].join(' '),
 };
 
@@ -31,25 +31,38 @@ export const liveVoicePrompt = (lang: Lang, name: string) =>
   (LANG_VOICE[lang] ?? `A warm, friendly grandfather in his late sixties, a native speaker of the language he speaks, with a natural accent and an everyday conversational pace.`) + ` His name is ${name}.`;
 
 /** The family's Live voice: made once from the description, then reused. null: it couldn't be made. */
+/** After OpenAI refuses the voice, how long before it's asked again. */
+const VOICE_RETRY_MS = 6 * 3_600_000;
+
 /** Why the voice couldn't be made last time, for the assistant's log. */
 export let lastVoiceError = '';
 
 export async function liveVoice(env: Env, lang: Lang, name: string): Promise<string | null> {
-  const prompt = liveVoicePrompt(lang, name);
+  // Without the name: a named voice description reads like copying a real person's voice.
+  const prompt = liveVoicePrompt(lang, name).replace(/ His name is .*$/, '');
   const row = await env.DB.prepare('SELECT value FROM settings WHERE key = ?').bind(VOICE_KEY).first<{ value: string }>();
   try {
     const saved = row ? (JSON.parse(row.value) as { id?: string; prompt?: string }) : null;
     if (saved?.id && saved.prompt === prompt) return saved.id;
   } catch { /* made again below */ }
+  // OpenAI said no to this description lately: don't ask again on every call (it slows each start).
+  const failed = (() => { try { return row ? (JSON.parse(row.value) as { failed?: number; prompt?: string; why?: string }) : null } catch { return null } })();
+  if (failed?.failed && failed.prompt === prompt && Date.now() - failed.failed < VOICE_RETRY_MS) {
+    lastVoiceError = failed.why ?? 'refused earlier';
+    return null;
+  }
   const res = await fetch('https://api.openai.com/v1/audio/voices', {
     method: 'POST',
     headers: { Authorization: 'Bearer ' + env.OPENAI_API_KEY, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ type: 'prompt', name: name + ' (Kinwall)', prompt, model: 'auto', ...(SAMPLE[lang] ? { script_hint: SAMPLE[lang] } : {}) }),
+    body: JSON.stringify({ type: 'prompt', name: 'Kinwall assistant', prompt, model: 'auto', ...(SAMPLE[lang] ? { script_hint: SAMPLE[lang] } : {}) }),
     signal: AbortSignal.timeout(20_000),
   }).catch(() => null);
   if (!res?.ok) {
     lastVoiceError = res ? res.status + ': ' + (await res.text().catch(() => '')).slice(0, 200) : 'no answer';
     console.error('assistant live: making the voice failed with ' + lastVoiceError);
+    await env.DB.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value')
+      .bind(VOICE_KEY, JSON.stringify({ failed: Date.now(), prompt, why: lastVoiceError.slice(0, 120) }))
+      .run();
     return null;
   }
   const id = ((await res.json().catch(() => null)) as { id?: string } | null)?.id;
