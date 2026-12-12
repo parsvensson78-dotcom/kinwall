@@ -17,7 +17,7 @@ import { ErrorSchema } from '../schemas.ts';
 import { readSettings } from './settings.ts';
 import { todayInTz } from './members.ts';
 import { addDays } from './snapshot.ts';
-import { DEFAULT_NAME, DEFAULT_WAKE_WORDS, familyContext, nameWakeWords, WEEK_AHEAD, spokenText, speechStyle, systemPrompt, voiceNotes, dayNote, type Board } from '../assistant-prompt.ts';
+import { DEFAULT_NAME, DEFAULT_WAKE_WORDS, familyContext, nameWakeWords, WEEK_AHEAD, spokenText, speechStyle, systemPrompt, livePrompt, voiceNotes, dayNote, type Board } from '../assistant-prompt.ts';
 import { ADD_EVENT, ADD_TO_LIST, CHANGE_EVENT, LOG_REFUSAL, logLine, COMPLETE_CHORE, REVIEW_CALENDAR, changeEvent, reviewCalendar, DEPARTURES, SET_FEATURE, setFeature, IDEAS_PER_DAY, SUGGEST_FEATURE, suggestFeature, REPORT_GRADE, SONOS, WISH_REWARD, addEvent, addToList, nextDepartures, reportGrade, runSonos, tickChore, wishList, wishReward, type ApiCall } from '../assistant-tools.ts';
 import { readDepartureStops } from '../departures.ts';
 import { sonosState } from '../sonos.ts';
@@ -586,9 +586,11 @@ export function createAssistantRoutes(call: AppCaller) {
         // GPT-Live in the family's own voice; when it can't start, the realtime call below takes over.
         try {
           if (!voiceId) await writeLog(env.DB, null, [{ action: 'voice', detail: liveNoVoice() }]);
+          // Its own, shorter instructions: who it is and the family's week, without the rules for tools
+          // it doesn't have (those go to the helper model that has them).
           const live = liveSession({
             env,
-            instructions: session.instructions,
+            instructions: `${dayNote(now, settings.timezone ?? hostTimezone())}\n\n${voiceNotes(assistantName(env), lang, alone, true).trim()}\n\n${livePrompt(settings.familyName || 'Kinwall', lang, callName, env.ASSISTANT_ABOUT_FAMILY ?? '')}\n\n<family_information>\n${turn.context}\n</family_information>${remembered ? '\n\n' + remembered : ''}${speaker ? '\n\n' + speakerNote(speaker) : ''}`,
             backend: liveBackend(systemPrompt(settings.familyName || 'Kinwall', lang, callName, env.ASSISTANT_ABOUT_FAMILY ?? ''), turn.context),
             tools: turn.tools,
             voice: voiceId,

@@ -99,10 +99,12 @@ export const LIVE_GREETING = 'The call just started. Say only a short hello and 
 export const LIVE_DELEGATION = [
   '# Delegation policy (most important)',
   'You cannot do anything yourself: nothing happens in the home unless you delegate it to the backend.',
-  'Backend tools: chores and points, lists, the calendar, music (Spotify, Sonos), lights (Hue), the TV (the fireplace video "brasan", YouTube), departures, school grades, wishes, settings, timers on the screen (start, stop, how long is left), games on the screen (chess, checkers, vändtia, tic-tac-toe).',
-  'Delegate to the backend when: someone asks you to start, stop, play, pause, open, turn on or off, light or put out, change, add, remove, tick off or book something, or asks for something your notes do not have.',
+  'Backend tools: chores and points, school grades, reward wishes, lists, the calendar, music (Spotify, Sonos), lights (Hue), the TV (the fireplace video "brasan", YouTube), departures, wishes for the app, settings, timers on the screen (start, stop, how long is left), games on the screen (chess, checkers, vändtia, tic-tac-toe).',
+  'Delegate to the backend when: someone asks you to start, stop, play, pause, open, turn on or off, light or put out, change, add, remove, tick off or book something, tells you they did a chore or got a grade, or asks for something your notes do not have.',
   'Do not delegate when: it is chat, a joke, a hello, or a question your notes already answer.',
-  'Delegate in the same turn as you say what you will do. Never say you are doing it, or that it is done, without delegating it.',
+  'Delegate in the same turn as you say what you will do. Never say you are doing it, or that it is done, without delegating it, and never say it is done before the result says so; then tell them briefly how it went.',
+  'Music or the TV: never ask whether you should; delegate it at once, with one short sentence of what you are putting on ("Okej, jag drar igång The Beatles i köket."). Once it plays, say nothing more.',
+  '"Brasan" (tänd/släck brasan) is the fireplace video on the TV, never a real fire: delegate it, with no safety warnings.',
 ].join('\n');
 
 /** The helper model's instructions: the assistant's own, and that it does what the voice hands it. */
@@ -123,8 +125,7 @@ export function liveSession(opts: {
   const { env } = opts;
   return {
     model: env.ASSISTANT_LIVE_MODEL || DEFAULT_LIVE_MODEL,
-    instructions: (opts.voice ? `# Voice\n${opts.voicePrompt}\n\n` : '') + LIVE_DELEGATION + '\n\n' + opts.instructions +
-      '\n\n# Doing things\nWhen something needs doing or looking up with a tool (chores, lists, the calendar, music, lights, grades, wishes, departures, settings, timers, opening a game), delegate it, then tell them briefly how it went. Never say something is done before the result says so. Music or the TV: don\'t ask first, and ALWAYS delegate it (saying it does nothing by itself); say one short sentence of what you are putting on as you delegate it ("Okej, jag drar igång The Beatles i köket."), and once it plays say nothing more. "Brasan" (tänd/släck brasan) is the fireplace video on the TV, never a real fire: delegate it, with no safety warnings.',
+    instructions: (opts.voice ? `# Voice\n${opts.voicePrompt}\n\n` : '') + LIVE_DELEGATION + '\n\n' + opts.instructions,
     audio: { output: { voice: opts.voice ? { id: opts.voice } : LIVE_FALLBACK_VOICE } },
     delegation: {
       type: 'responses',

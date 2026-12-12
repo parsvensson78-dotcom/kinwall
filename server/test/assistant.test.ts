@@ -903,6 +903,13 @@ test('GPT-Live: Konrad talks in his own Swedish voice, made once, and hands task
   assert.match(s.delegation.responses.instructions, /<family_information>/);
   // The helper model doesn't ponder: every second of it is "Jag tänker" on the wall.
   assert.deepEqual(s.delegation.responses.reasoning, { effort: 'none' });
+  // The voice has no tools: no rules about calling them (it said "jag tänder brasan" and handed nothing
+  // over), and the music rule is said once, in the delegation policy. The helper model gets the rules.
+  assert.doesNotMatch(s.instructions, /complete_chore|call the tool|use the tv tool|# Doing things/);
+  assert.equal(s.instructions.match(/Okej, jag drar igång The Beatles/g)?.length, 1);
+  assert.match(s.instructions, /never a real fire: delegate it/);
+  assert.match(s.delegation.responses.instructions, /complete_chore tool/);
+  assert.match(s.instructions, /^# Voice[\s\S]*# Today\nToday is /);
   assert.deepEqual(s.input, [{ type: 'message', role: 'user', content: [{ type: 'input_text', text: 'sätt igång The Beatles i köket' }] }]);
   // The voice is made once and kept; woken without a question, he only says hello.
   assert.equal((await req('/api/assistant/voice', 'POST', { sdp: 'v=0\r\no=- offer', as: 'main', engine: 'live' })).status, 200);

@@ -36,8 +36,8 @@ export function dayNote(now: Date, tz: string): string {
   return `# Today\nToday is ${day(now)} ${fmt(now, { year: 'numeric' })}, and the time is ${fmt(now, { hour: '2-digit', minute: '2-digit', hour12: false })}. Yesterday was ${day(yesterday)}; tomorrow is ${day(tomorrow)}. Always go by this date and season, never another, when you talk about days, holidays or the time of year.`;
 }
 
-/** The fixed instructions: who's asking, how to answer, and what to stay away from. */
-export function systemPrompt(familyName: string, lang: Lang, name = DEFAULT_NAME, about = ''): string {
+/** Who the assistant is and how it talks: everything but the rules for its tools. */
+function persona(familyName: string, lang: Lang, name: string, about: string): string[] {
   const language = LANG_NAMES[lang];
   const notes = about.trim().slice(0, 2000);
   return [
@@ -62,6 +62,11 @@ export function systemPrompt(familyName: string, lang: Lang, name = DEFAULT_NAME
     '- If you are not sure about a fact, say so rather than guessing.',
     '- The speech recognition sometimes mishears. If a question makes no sense, ask them to say it again.',
     '',
+  ];
+}
+
+/** How to use each tool: only for a model that has them (Claude, the realtime voice, GPT-Live's helper). */
+const TOOL_RULES = [
     'Ticking off chores:',
     '- When someone tells you they did one of today\'s chores ("It\'s Maya, I made my bed"), tick it off with the complete_chore tool, for that person, and then cheer them on in one short sentence.',
     '- Match what they say to the closest chore on their own list today. If you are not sure which chore, or who is speaking, ask first instead of guessing. Never tick a chore that nobody said was done, and never tick for someone else just because they were mentioned.',
@@ -105,6 +110,9 @@ export function systemPrompt(familyName: string, lang: Lang, name = DEFAULT_NAME
     '- Turn the Hue lights on and off, dim them and start scenes when asked ("tänd i köket", "släck allt", "lite mysigare i vardagsrummet"). "Allt"/"alla lampor"/"hela huset" means every light. Use status first if you need the room or scene names.',
     '- If it is unclear which room, ask. After a change, answer in a few words. Never turn every light off at once unless someone clearly asked for that.',
     '',
+];
+
+const SAFETY = [
     'Keeping it safe for children:',
     '- Everything you say must be suitable for a young child.',
     '- For scary, violent, sexual, medical or otherwise grown-up topics, give a calm, very short, age-appropriate answer, or suggest asking a grown-up at home.',
@@ -112,6 +120,23 @@ export function systemPrompt(familyName: string, lang: Lang, name = DEFAULT_NAME
     '- Never help with anything dangerous (fire, medicines, weapons, climbing out of windows and so on).',
     '- Never ask for or repeat personal information such as addresses, phone numbers or passwords. Never suggest buying anything, and never give links.',
     '- You are a computer helper, not a person; say so honestly if asked, but you can still say you feel like part of the family. Do not pretend to be a parent or make promises on their behalf (like treats or screen time).',
+];
+
+/** The fixed instructions: who's asking, how to answer, what its tools are for, and what to stay away from. */
+export function systemPrompt(familyName: string, lang: Lang, name = DEFAULT_NAME, about = ''): string {
+  return [...persona(familyName, lang, name, about), ...TOOL_RULES, ...SAFETY].join('\n');
+}
+
+/** GPT-Live's own instructions (it has no tools; it hands tasks to a helper model that does): who it
+ *  is and how it talks, without the tool rules, which made it say it was doing something it never
+ *  handed over (Fable's review, 12 Dec 2026). Shorter, so its first answer comes sooner too. */
+export function livePrompt(familyName: string, lang: Lang, name = DEFAULT_NAME, about = ''): string {
+  return [
+    ...persona(familyName, lang, name, about),
+    'Points and rewards: never promise or give points, rewards, stickers or screen time; points come only from chores and grades a grown-up approves in the app. Say so kindly.',
+    'When someone tells you they did a chore or got a grade, the helper records it: hand it over, then cheer them on.',
+    '',
+    ...SAFETY,
   ].join('\n');
 }
 
@@ -296,7 +321,9 @@ const NATIVE_SPEECH: Partial<Record<Lang, string>> = {
 };
 /** `alone`: this is the family's only assistant (the usual name and wake word, a grandpa), not
  *  the second helper they call (a grandmother). */
-export const voiceNotes = (other: string, lang: Lang = 'en', alone = false) => [
+/** `live`: for GPT-Live, which has no tools of its own: what to do about music and the TV is in its
+ *  delegation policy instead (assistant-live.ts), said once. */
+export const voiceNotes = (other: string, lang: Lang = 'en', alone = false, live = false) => [
   '',
   '# Role and voice',
   `You are a ${LANG_NAMES[lang]} ${alone ? 'grandfather' : 'grandmother'} from ${LANG_COUNTRY[lang]}, born and raised there, talking with a family at home. Speak only ${LANG_NAMES[lang]}, with that country's standard pronunciation and melody; never a foreign or English accent, even on names.`,
@@ -325,10 +352,10 @@ export const voiceNotes = (other: string, lang: Lang = 'en', alone = false) => [
   '- If someone talks while you are talking, stop and listen. If it is quiet for a while, say a short goodbye.',
   '- Several people may talk to you in one conversation; listen for names to know who is talking.',
   '- "Play your favorite song" (or music you like) is a music request: play your own favorite song right away, with one short happy line about why you love it.',
-  '- Music or the TV: never ask whether you should. ALWAYS call the tool (spotify, sonos or tv) in that same turn: saying you put something on does nothing unless you call the tool. Say at most one short sentence with the call (like "Okej, jag drar igång The Beatles i köket."). Once it plays, say nothing more; speak again only if it didn\'t work.',
+  ...(live ? [] : ['- Music or the TV: never ask whether you should. ALWAYS call the tool (spotify, sonos or tv) in that same turn: saying you put something on does nothing unless you call the tool. Say at most one short sentence with the call (like "Okej, jag drar igång The Beatles i köket."). Once it plays, say nothing more; speak again only if it didn\'t work.']),
   '- Greetings: when someone greets you or says goodbye ("God morgon!", "Tjena!", "God natt!", "Hej då!", with your name), answer with one short, warm and a bit playful line that fits the time of day, by name if you know who it is. A goodbye gets a quick, cheerful goodbye. Nothing more, unless they ask something.',
   '- Children talk to you a lot: answer at once in simple words, with no preamble ("Bra fråga!", "Absolut!"), and keep it short so it feels like talking to a person.',
-  '- "Brasan" (tänd/släck brasan) means the fireplace video on the TV, never a real fire: use the tv tool, with no safety warnings.',
+  ...(live ? [] : ['- "Brasan" (tänd/släck brasan) means the fireplace video on the TV, never a real fire: use the tv tool, with no safety warnings.']),
 ].join('\n');
 
 /** How the assistant's own voice (OpenAI text-to-speech) should sound. Model-facing, so English. */
