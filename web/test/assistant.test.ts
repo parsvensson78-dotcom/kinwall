@@ -38,6 +38,13 @@ test('wakeHeard: hellos and goodbyes wake it and are answered in kind; the name 
   assert.equal(wakeHeard('god morgon mamma', WAKE), null)
 })
 
+test('wakeHeard: Konrad is heard however the browser spells him', () => {
+  const k = ['Hej Konrad', 'Hej Bengt']
+  for (const heard of ['hej Konrad', 'hej Conrad', 'hej konrads', 'god morgon conrad', 'tjena Konrad']) assert.notEqual(wakeHeard(heard, k), null, heard)
+  assert.equal(wakeHeard('hej Bengt', k)?.rest, '') // the old name still works for a while
+  assert.equal(wakeHeard('hej Konstantin', k), null)
+})
+
 test('speechChunks: whole sentences, none too long', () => {
   assert.deepEqual(speechChunks('Hej! Idag är det fredag. Maya har simning klockan fyra.', 30), ['Hej! Idag är det fredag.', 'Maya har simning klockan fyra.'])
   const long = 'a'.repeat(500)

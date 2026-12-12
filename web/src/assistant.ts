@@ -53,8 +53,8 @@ export function wakeMatch(heard: string, wakeWords: string[]): string | null {
  *  same first letters, close enough. */
 function sameName(heard: string, name: string): boolean {
   if (heard === name) return true
-  // A soft g sounds like j in Swedish ("Göta" is often heard as "Jöta" or "Yota"), so they count as one sound.
-  const fold = (s: string) => s.replace(/^(gj|dj|hj|j|y)/, 'g').replace(/ä/g, 'e').replace(/[åá]/g, 'a').replace(/[öó]/g, 'o')
+  // A soft g sounds like j in Swedish, and a hard c like k ("Konrad" written "Conrad") ("Göta" is often heard as "Jöta" or "Yota"), so they count as one sound.
+  const fold = (s: string) => s.replace(/^(gj|dj|hj|j|y)/, 'g').replace(/^(ch|c|q)/, 'k').replace(/ä/g, 'e').replace(/[åá]/g, 'a').replace(/[öó]/g, 'o')
   const h = fold(heard), n = fold(name)
   if (h.startsWith(n) || n.startsWith(h) && h.length >= 4) return true
   return h.length >= 4 && h.slice(0, 3) === n.slice(0, 3) && editDistance(h, n) <= 2
