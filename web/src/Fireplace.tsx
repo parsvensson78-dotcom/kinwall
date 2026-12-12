@@ -79,6 +79,10 @@ export function FireplaceChip({ className = '' }: { className?: string }) {
             </button>
           ))}
         </div>
+        {/* Always there: the fireplace may burn without this screen knowing (lit by phone, or before a reload). */}
+        {picking === 'pick' && tv && <button type="button" className="btn fire-out" disabled={busy} onClick={() => { setPicking(null); void run(tv, false) }}>
+          <span aria-hidden="true">⏹</span> {t('Put out the fireplace on {tv}', { tv })}
+        </button>}
       </Sheet>}
     </>
   )

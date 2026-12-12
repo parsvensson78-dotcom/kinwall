@@ -78,7 +78,9 @@ Board's clock and on the Family screen). Tap the 🔥 to light the fireplace on 
 it out. With more than one TV, the first tap asks which one; tap the card's name to pick another
 later. Each screen remembers its own TV, and "Hej Konrad, sätt på brasan" without a room uses it
 too. The card only shows on a wall screen whose helper answers, so phones never try to reach the
-home network. After eight hours the card offers to light it again.
+home network. After eight hours the card offers to light it again. If the fireplace burns without
+the screen knowing (lit from a phone, or before the card came), tap the card's name: under the TVs,
+**Put out the fireplace on …** always stops it.
 
 ## For developers
 

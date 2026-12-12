@@ -841,6 +841,8 @@ button.month-cell .month-daynum { flex: none; }
 
 /* Links and choices in sheets: full-width rows like the sheet's other controls, not web links. */
 .sheet-links { display: flex; flex-direction: column; gap: 8px; margin: 16px 0; }
+/* The fireplace sheet's "Put out" button, under the list of TVs (Fireplace.tsx). */
+.fire-out { width: 100%; }
 .sheet-link { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 10px 14px; border: 2px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-alt); color: var(--text); font: inherit; font-weight: 800; text-align: left; text-decoration: none; cursor: pointer; }
 .sheet-link svg { width: 20px; height: 20px; flex-shrink: 0; }
 .sheet-link > span { flex: 1; min-width: 0; display: flex; flex-direction: column; }
