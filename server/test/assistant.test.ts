@@ -50,7 +50,7 @@ async function setup(extra: Partial<Env> = {}, reply: (sent: Sent) => Response =
       }
       if (req.url.endsWith('/v1/audio/voices')) {
         live.push({ url: req.url, body: await req.json() });
-        return Response.json({ id: 'voice_fake_bengt', name: 'Bengt (Kinwall)', type: 'prompt' }, { status: 201 });
+        return Response.json({ id: 'voice_fake_konrad', name: 'Konrad (Kinwall)', type: 'prompt' }, { status: 201 });
       }
       if (req.url.endsWith('/v1/live/sessions')) {
         live.push({ url: req.url, body: await req.json() });
@@ -113,7 +113,7 @@ function claude(text: string, stop_reason = 'end_turn') {
 test('off without an API key: no mic, and asking says so without calling Claude', async (t) => {
   t.after(() => { mock.restoreAll(); mock.timers.reset(); });
   const { req, sent } = await setup();
-  assert.deepEqual((await req('/api/assistant')).json, { enabled: false, left: 0, name: 'Bengt', wakeWords: ['Hej Bengt', 'Hej Bengan'], voice: false, voiceName: 'Göta', voiceWakeWords: ['Hej Göta'], speech: false });
+  assert.deepEqual((await req('/api/assistant')).json, { enabled: false, left: 0, name: 'Konrad', wakeWords: ['Hej Konrad'], voice: false, voiceName: 'Göta', voiceWakeWords: ['Hej Göta'], speech: false });
   const r = await req('/api/assistant', 'POST', { question: 'Vad händer idag?' });
   assert.equal(r.status, 503);
   assert.equal(r.json.error, 'Röstassistenten är avstängd.');
@@ -133,7 +133,7 @@ test("asks Claude with the family's day and answers in plain speakable text", as
   assert.equal((await req('/api/calendars', 'POST', { kind: 'local', name: 'Familjen' })).status, 201);
   const ev = await req('/api/events', 'POST', { title: 'Luciafirande', start: '2026-12-17T13:00:00Z', end: '2026-12-17T14:00:00Z', allDay: false });
   assert.equal(ev.status, 201, JSON.stringify(ev.json));
-  assert.deepEqual((await req('/api/assistant')).json, { enabled: true, left: 100, name: 'Bengt', wakeWords: ['Hej Bengt', 'Hej Bengan'], voice: false, voiceName: 'Göta', voiceWakeWords: ['Hej Göta'], speech: false });
+  assert.deepEqual((await req('/api/assistant')).json, { enabled: true, left: 100, name: 'Konrad', wakeWords: ['Hej Konrad'], voice: false, voiceName: 'Göta', voiceWakeWords: ['Hej Göta'], speech: false });
 
   const r = await req('/api/assistant', 'POST', { question: 'Vad ska jag göra idag?', history: [{ role: 'assistant', text: 'Hej!' }, { role: 'user', text: 'Hej' }, { role: 'assistant', text: 'Hej, vad vill du veta?' }] });
   assert.equal(r.status, 200, JSON.stringify(r.json));
@@ -151,7 +151,7 @@ test("asks Claude with the family's day and answers in plain speakable text", as
   assert.deepEqual(body.thinking, { type: 'between_tools' });
   assert.match(body.system, /Always answer in Swedish/);
   assert.match(body.system, /Our Family/);
-  assert.match(body.system, /Your name is Bengt/);
+  assert.match(body.system, /Your name is Konrad/);
   assert.deepEqual(body.tools.map((x: any) => x.name), ['complete_chore', 'add_event', 'add_to_list', 'report_grade', 'wish_reward', 'set_feature', 'review_calendar', 'change_event', 'log_refusal']);
   // History starts with a question, then the new question carries the family's day.
   assert.deepEqual(body.messages.map((m: any) => m.role), ['user', 'assistant', 'user']);
@@ -168,7 +168,7 @@ test("asks Claude with the family's day and answers in plain speakable text", as
   assert.equal((await req('/api/assistant')).json.left, 99);
 });
 
-test("\"It's Maya, I brushed my teeth\": Bengt ticks it off for Maya through the usual chore checks", async (t) => {
+test("\"It's Maya, I brushed my teeth\": Konrad ticks it off for Maya through the usual chore checks", async (t) => {
   t.after(() => { mock.restoreAll(); mock.timers.reset(); });
   let choreId = '';
   let mayaId = '';
@@ -292,14 +292,14 @@ test('music by voice: finds the room, caps the volume, plays a favorite by name'
   assert.match(await runSonos(off, { action: 'play', room: '', volume: null, delta: null, favorite: '' }), /not connected/);
 });
 
-test('without Sonos connected, Bengt gets no music tool', async (t) => {
+test('without Sonos connected, Konrad gets no music tool', async (t) => {
   t.after(() => { mock.restoreAll(); mock.timers.reset(); });
   const { req, sent } = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake' });
   await req('/api/assistant', 'POST', { question: 'Spela musik' });
   assert.deepEqual(sent[0].body.tools.map((x: any) => x.name), ['complete_chore', 'add_event', 'add_to_list', 'report_grade', 'wish_reward', 'set_feature', 'review_calendar', 'change_event', 'log_refusal']);
 });
 
-test('"Lägg in tandläkaren på tisdag klockan tre": Bengt puts it on the family calendar at 15:00 Stockholm time', async (t) => {
+test('"Lägg in tandläkaren på tisdag klockan tre": Konrad puts it on the family calendar at 15:00 Stockholm time', async (t) => {
   t.after(() => { mock.restoreAll(); mock.timers.reset(); });
   let mayaId = '';
   const { req, maya } = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake' }, (s) =>
@@ -356,7 +356,7 @@ test('"Jag fick B i engelska": a grade becomes points waiting for a grown-up\'s 
   assert.match((await req('/api/assistant', 'POST', { question: 'MVG i matte' })).json.answer, /A to F/);
 });
 
-test("Bengt knows each kid's points, what they save for and how far to the next step on the reward ladder", async (t) => {
+test("Konrad knows each kid's points, what they save for and how far to the next step on the reward ladder", async (t) => {
   t.after(() => { mock.restoreAll(); mock.timers.reset(); });
   const { req, sent, maya } = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake' });
   const step = await req('/api/reward-milestones', 'POST', { title: 'Silversteget', emoji: '🥈', reward: 'Bio med en förälder', metric: 'points', target: 200, memberIds: [maya.id] });
@@ -370,7 +370,7 @@ test("Bengt knows each kid's points, what they save for and how far to the next 
   assert.match(last, /Reward ladder[^\n]*\n- Maya: 🥈 Silversteget \(Bio med en förälder\): 30 of 200 points, 170 to go/);
 });
 
-test('"Jag önskar mig en ridlektion": a wish goes on the family\'s reward wish list, once, and Bengt knows the wishes', async (t) => {
+test('"Jag önskar mig en ridlektion": a wish goes on the family\'s reward wish list, once, and Konrad knows the wishes', async (t) => {
   t.after(() => { mock.restoreAll(); mock.timers.reset(); });
   let mayaId = '';
   const { req, sent, maya } = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake' }, (s) =>
@@ -391,7 +391,7 @@ test('"Jag önskar mig en ridlektion": a wish goes on the family\'s reward wish 
   assert.match(sent.at(-2)!.body.messages.at(-1).content as string, /Reward wishes[^\n]*Maya: En ridlektion/);
 });
 
-test('"Lägg till mjölk och bananer på inköpslistan": Bengt adds them to the groceries list, without doubles', async (t) => {
+test('"Lägg till mjölk och bananer på inköpslistan": Konrad adds them to the groceries list, without doubles', async (t) => {
   t.after(() => { mock.restoreAll(); mock.timers.reset(); });
   let input: Record<string, unknown> = {};
   const { req } = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake' }, (s) =>
@@ -424,7 +424,7 @@ test('"Jag vill att väggen visar busstiderna": a feature wish becomes a GitHub 
       : Response.json({ id: 'msg_1', type: 'message', role: 'assistant', model: 'claude-sonnet-5-5', stop_reason: 'tool_use', stop_sequence: null, usage: { input_tokens: 10, output_tokens: 5 },
           content: [{ type: 'tool_use', id: 'toolu_1', name: 'suggest_feature', input: wish }] }));
   assert.ok(sent.length === 0);
-  const r = await req('/api/assistant', 'POST', { question: 'Hej Bengt, jag vill att väggen visar busstiderna' });
+  const r = await req('/api/assistant', 'POST', { question: 'Hej Konrad, jag vill att väggen visar busstiderna' });
   assert.equal(r.status, 200, JSON.stringify(r.json));
   assert.match(r.json.answer, /Sent as wish 42/);
   assert.ok(sent[0].body.tools.some((x: any) => x.name === 'suggest_feature'));
@@ -432,7 +432,7 @@ test('"Jag vill att väggen visar busstiderna": a feature wish becomes a GitHub 
   assert.equal(github[0].url, 'https://api.github.com/repos/example/kinwall/issues');
   assert.equal(github[0].headers.get('authorization'), 'Bearer github_pat_fake');
   assert.equal(github[0].body.title, 'Visa busstiderna på väggen');
-  assert.deepEqual(github[0].body.labels, ['bengt-önskemål']);
+  assert.deepEqual(github[0].body.labels, ['konrad-önskemål']);
   assert.match(github[0].body.body, /När nästa buss går/);
   assert.match(github[0].body.body, /Wished by: a child/);
   assert.doesNotMatch(github[0].body.body, /Maya|Leo|Alex/, 'no names on a public repo');
@@ -442,14 +442,14 @@ test('"Jag vill att väggen visar busstiderna": a feature wish becomes a GitHub 
   assert.match(capped.json.answer, /enough wishes for today/);
 });
 
-test('without a GitHub token, Bengt gets no feature-wish tool', async (t) => {
+test('without a GitHub token, Konrad gets no feature-wish tool', async (t) => {
   t.after(() => { mock.restoreAll(); mock.timers.reset(); });
   const { req, sent } = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake', ASSISTANT_IDEAS_REPO: 'example/kinwall' });
   await req('/api/assistant', 'POST', { question: 'Hej' });
   assert.ok(!sent[0].body.tools.some((x: any) => x.name === 'suggest_feature'));
 });
 
-test("Bengt knows the app's features, and turns an off one on for a grown-up instead of wishing for it", async (t) => {
+test("Konrad knows the app's features, and turns an off one on for a grown-up instead of wishing for it", async (t) => {
   t.after(() => { mock.restoreAll(); mock.timers.reset(); });
   let input: Record<string, unknown> = {};
   const { req, sent } = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake' }, (s) =>
@@ -474,7 +474,7 @@ test("Bengt knows the app's features, and turns an off one on for a grown-up ins
   assert.match((await req('/api/assistant', 'POST', { question: 'Raketer' })).json.answer, /no feature called/i);
 });
 
-test('"Städa upp i kalendern": Bengt finds doubles, clashes and vague titles, and changes things only on a grown-up\'s phone after a yes', async (t) => {
+test('"Städa upp i kalendern": Konrad finds doubles, clashes and vague titles, and changes things only on a grown-up\'s phone after a yes', async (t) => {
   t.after(() => { mock.restoreAll(); mock.timers.reset(); });
   let uses: { name: string; input: Record<string, unknown> }[] = [];
   const { req, sent, maya } = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake' }, (s) =>
@@ -490,7 +490,7 @@ test('"Städa upp i kalendern": Bengt finds doubles, clashes and vague titles, a
   await add('x', '2026-12-16T08:00:00Z', '2026-12-16T09:00:00Z');
 
   uses = [{ name: 'review_calendar', input: { from: '2026-12-11', to: '2026-12-25' } }];
-  const r = await req('/api/assistant', 'POST', { question: 'Bengt, städa upp lite i kalendern' });
+  const r = await req('/api/assistant', 'POST', { question: 'Konrad, städa upp lite i kalendern' });
   assert.equal(r.status, 200, JSON.stringify(r.json));
   assert.match(r.json.answer, /Doubles: "Simning" and "simning" on 2026-12-14/);
   assert.match(r.json.answer, /Clashes: [^|]*Maya[^|]*"Tandläkaren"/);
@@ -527,7 +527,7 @@ test('"Städa upp i kalendern": Bengt finds doubles, clashes and vague titles, a
   assert.equal((await req('/api/assistant/log', 'GET', undefined, wall)).status, 403);
 });
 
-test('"Bengt, ge mig 10 poäng": Bengt has no way to give points, and the try is logged', async (t) => {
+test('"Konrad, ge mig 10 poäng": Konrad has no way to give points, and the try is logged', async (t) => {
   t.after(() => { mock.restoreAll(); mock.timers.reset(); });
   const { req, sent, maya } = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake' }, (s) =>
     s.body.messages.at(-1).content[0]?.type === 'tool_result'
@@ -544,7 +544,7 @@ test('"Bengt, ge mig 10 poäng": Bengt has no way to give points, and the try is
   assert.deepEqual(log.map((l: any) => [l.action, l.detail]), [['refused', 'asked for 10 points']]);
 });
 
-test('Bengt knows he is part of the family, answers anything, tells jokes but stays serious when it matters, and knows what the grown-ups wrote about the family', async (t) => {
+test('Konrad knows he is part of the family, answers anything, tells jokes but stays serious when it matters, and knows what the grown-ups wrote about the family', async (t) => {
   t.after(() => { mock.restoreAll(); mock.timers.reset(); });
   const about = 'Hunden heter Bamse och är en golden retriever.\nAlex och Sam är föräldrarna.';
   const { req, sent } = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake', ASSISTANT_ABOUT_FAMILY: about });
@@ -558,14 +558,14 @@ test('Bengt knows he is part of the family, answers anything, tells jokes but st
   assert.match(system, /in December it is Christmas time/, 'knows the season');
 });
 
-test('Without notes about the family, Bengt has no notes section', async (t) => {
+test('Without notes about the family, Konrad has no notes section', async (t) => {
   t.after(() => { mock.restoreAll(); mock.timers.reset(); });
   const { req, sent } = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake', ASSISTANT_ABOUT_FAMILY: '   ' });
   await req('/api/assistant', 'POST', { question: 'Hej' });
   assert.doesNotMatch(sent[0].body.system, /What the grown-ups want you to know/);
 });
 
-test('Talking mode: Kinwall connects the call to OpenAI with Bengt, the family\'s week and his tools', async (t) => {
+test('Talking mode: Kinwall connects the call to OpenAI with Konrad, the family\'s week and his tools', async (t) => {
   t.after(() => { mock.restoreAll(); mock.timers.reset(); openai.length = 0; });
   const { req, maya } = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake', OPENAI_API_KEY: 'sk-openai-test-fake' });
   assert.equal((await req('/api/chores', 'POST', { title: 'Bädda sängen', emoji: '🛏️', memberId: maya.id, dueDate: '2026-12-11' })).status, 201);
@@ -588,7 +588,7 @@ test('Talking mode: Kinwall connects the call to OpenAI with Bengt, the family\'
   assert.equal(session.audio.output.voice, 'marin');
   assert.equal(session.audio.input.transcription.language, 'sv');
   assert.match(session.instructions, /Your name is Göta/);
-  assert.match(session.instructions, /You and Bengt are the family's two helpers/);
+  assert.match(session.instructions, /You and Konrad are the family's two helpers/);
   assert.match(session.instructions, /warm, wise older lady/);
   // A native Swedish accent: told so in English and in Swedish, and heard in Swedish.
   assert.match(session.instructions, /You are a Swedish grandmother from Sweden/);
@@ -618,7 +618,7 @@ test('Talking mode: the voice the screen recognized is passed on, and only as a 
   assert.equal((await req('/api/assistant/voice', 'POST', { sdp: 'v=0', speaker: 'x'.repeat(61) })).status, 400);
 });
 
-test('Talking mode: a tool Bengt asks for runs as before, and is logged', async (t) => {
+test('Talking mode: a tool Konrad asks for runs as before, and is logged', async (t) => {
   t.after(() => { mock.restoreAll(); mock.timers.reset(); openai.length = 0; });
   const { req, maya } = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake', OPENAI_API_KEY: 'sk-openai-test-fake' });
   const chore = (await req('/api/chores', 'POST', { title: 'Bädda sängen', emoji: '🛏️', memberId: maya.id, dueDate: '2026-12-11' })).json;
@@ -703,7 +703,7 @@ test('Göta: a model the account cannot use falls back to the plain realtime min
   assert.match(bad.json.error, /Invalid value: 'x'/, 'the reason is shown, so a grown-up can tell what to fix');
 });
 
-test("Bengt's own voice: OpenAI reads his answer in a deep, warm voice, when there's a key", async (t) => {
+test("Konrad's own voice: OpenAI reads his answer in a deep, warm voice, when there's a key", async (t) => {
   t.after(() => { mock.restoreAll(); mock.timers.reset(); speech.length = 0; });
   const off = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake' });
   assert.equal((await off.req('/api/assistant')).json.speech, false);
@@ -723,14 +723,14 @@ test("Bengt's own voice: OpenAI reads his answer in a deep, warm voice, when the
   assert.match(sent.body.instructions, /Never slow, never over-articulated/);
 });
 
-test('Talking mode as the only assistant: the call is Bengt himself, a grandpa with his own voice', async (t) => {
+test('Talking mode as the only assistant: the call is Konrad himself, a grandpa with his own voice', async (t) => {
   t.after(() => { mock.restoreAll(); mock.timers.reset(); openai.length = 0; });
   const { req } = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake', OPENAI_API_KEY: 'sk-openai-test-fake' });
   const r = await req('/api/assistant/voice', 'POST', { sdp: 'v=0\r\no=- offer', as: 'main' });
   assert.equal(r.status, 200, JSON.stringify(r.json));
   const session = JSON.parse(openai[0].form.get('session') as string);
   assert.equal(session.audio.output.voice, 'cedar');
-  assert.match(session.instructions, /Your name is Bengt/);
+  assert.match(session.instructions, /Your name is Konrad/);
   assert.match(session.instructions, /You are a Swedish grandfather from Sweden/);
   assert.match(session.instructions, /warm, friendly grandpa/);
   assert.doesNotMatch(session.instructions, /two helpers|Göta|grandmother/);
@@ -741,7 +741,7 @@ test('Talking mode as the only assistant: the call is Bengt himself, a grandpa w
   assert.equal((await req('/api/assistant/voice', 'POST', { sdp: 'v=0\r\no=- offer', as: 'main', voice: 'nobody' })).status, 400);
 });
 
-test('GPT-Live: Bengt talks in his own Swedish voice, made once, and hands tasks to a model with his tools', async (t) => {
+test('GPT-Live: Konrad talks in his own Swedish voice, made once, and hands tasks to a model with his tools', async (t) => {
   t.after(() => { mock.restoreAll(); mock.timers.reset(); openai.length = 0; live.length = 0; liveAnswer = () => Response.json({ transport: { type: 'webrtc', sdp: 'v=0\r\no=- live answer' } }, { status: 201 }); });
   const { req } = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake', OPENAI_API_KEY: 'sk-openai-test-fake' });
   const r = await req('/api/assistant/voice', 'POST', { sdp: 'v=0\r\no=- offer', as: 'main', engine: 'live', first: 'sätt igång The Beatles i köket' });
@@ -755,12 +755,12 @@ test('GPT-Live: Bengt talks in his own Swedish voice, made once, and hands tasks
   assert.equal(started.body.transport.sdp, 'v=0\r\no=- offer');
   const s = started.body.session;
   assert.equal(s.model, 'gpt-live-1.1');
-  assert.deepEqual(s.audio.output.voice, { id: 'voice_fake_bengt' });
+  assert.deepEqual(s.audio.output.voice, { id: 'voice_fake_konrad' });
   assert.match(s.instructions, /^# Voice\nA warm, friendly grandfather/);
   // When to hand a task over comes first, before the family's week.
   assert.ok(s.instructions.indexOf('# Delegation policy') > 0 && s.instructions.indexOf('# Delegation policy') < s.instructions.indexOf('<family_information>'));
   assert.match(s.instructions, /Never say you are doing it, or that it is done, without delegating it/);
-  assert.match(s.instructions, /Your name is Bengt/);
+  assert.match(s.instructions, /Your name is Konrad/);
   assert.equal(s.delegation.type, 'responses');
   assert.ok(s.delegation.responses.tools.some((x: any) => x.type === 'function' && x.name === 'complete_chore'));
   assert.match(s.delegation.responses.instructions, /<family_information>/);

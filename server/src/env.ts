@@ -16,7 +16,7 @@ export type Env = NativePushEnv & FcmEnv & {
   ANTHROPIC_API_KEY?: string; // turns on the voice assistant (routes/assistant.ts); the family pays Anthropic per question
   ASSISTANT_MODEL?: string; // the Claude model it asks (default claude-sonnet-5-5)
   ASSISTANT_DAILY_LIMIT?: string; // questions per household day (default 100)
-  ASSISTANT_NAME?: string; // what the family calls it (default Bengt)
+  ASSISTANT_NAME?: string; // what the family calls it (default Konrad)
   OPENAI_API_KEY?: string; // optional: talking mode, a live voice conversation through OpenAI's realtime voice
   ASSISTANT_FIREPLACE_URL?: string; // what "tänd brasan på tv:n" casts (default a long YouTube fireplace)
   ASSISTANT_LIVE_MODEL?: string; // the GPT-Live model when a screen picks it (default gpt-live-1.1)
@@ -30,7 +30,7 @@ export type Env = NativePushEnv & FcmEnv & {
   ASSISTANT_ABOUT_FAMILY?: string; // free text the assistant should know about the family (pets, who is who)
   GITHUB_ISSUES_TOKEN?: string; // a GitHub token that may open issues on ASSISTANT_IDEAS_REPO: the assistant files feature wishes there
   ASSISTANT_IDEAS_REPO?: string; // owner/repo for those wishes, e.g. "family/kinwall"
-  ASSISTANT_WAKE_WORDS?: string; // comma-separated phrases that wake it (default "Hej Bengt, Hej Bengan")
+  ASSISTANT_WAKE_WORDS?: string; // comma-separated phrases that wake it (default "Hej Konrad")
   SYNC_INTERVAL_MINUTES?: string;
   CORS_ORIGINS?: string;
   GOOGLE_CLIENT_ID?: string;

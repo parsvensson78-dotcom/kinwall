@@ -11,8 +11,8 @@ import { ALWAYS_THERE, FEATURES } from './assistant-tools.ts';
 export type Board = z.infer<typeof BoardSchema>;
 
 /** What the family calls the assistant unless ASSISTANT_NAME says otherwise, and what wakes it. */
-export const DEFAULT_NAME = 'Bengt';
-export const DEFAULT_WAKE_WORDS = ['Hej Bengt', 'Hej Bengan'];
+export const DEFAULT_NAME = 'Konrad';
+export const DEFAULT_WAKE_WORDS = ['Hej Konrad'];
 /** The wake word for a name the host picked (ASSISTANT_NAME). */
 export const nameWakeWords = (name: string) => [`Hej ${name}`];
 

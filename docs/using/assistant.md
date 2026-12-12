@@ -2,7 +2,7 @@
 
 Kinwall can have a voice assistant on every screen: a round button with a panda's face, bottom left. Tap it (or say the wake word on a screen that listens for it), ask a question out loud, and the answer is shown and read aloud.
 
-The panda is the assistant's face. Tap it to talk. It blinks while it waits, perks up its ears while it listens, looks up with little thinking dots while it thinks, and moves its mouth while it talks. On a device set to reduce motion it holds still. It's called **Bengt** unless the host names it something else.
+The panda is the assistant's face. Tap it to talk. It blinks while it waits, perks up its ears while it listens, looks up with little thinking dots while it thinks, and moves its mouth while it talks. On a device set to reduce motion it holds still. It's called **Konrad** unless the host names it something else.
 
 It runs on [Claude](https://www.anthropic.com/claude) from Anthropic, and it's **off until the host adds an Anthropic API key** (see [Turning it on](#turning-it-on)). The family pays Anthropic for each question; there's a daily cap so it can't run away.
 
@@ -24,11 +24,11 @@ It thinks of itself as part of the family: a helper who knows everyone by name a
 
 ## Ticking off chores by voice
 
-"Hej Bengt, det är Maya, jag har bäddat sängen" ticks Maya's "Bädda sängen" off for today, just like a tap: a chore that needs a parent's OK waits for one, a chore with a checklist still needs its steps ticked on the screen, and a kid's own phone can only tick off that kid's chores. If it isn't sure who is speaking or which chore they mean, it asks first.
+"Hej Konrad, det är Maya, jag har bäddat sängen" ticks Maya's "Bädda sängen" off for today, just like a tap: a chore that needs a parent's OK waits for one, a chore with a checklist still needs its steps ticked on the screen, and a kid's own phone can only tick off that kid's chores. If it isn't sure who is speaking or which chore they mean, it asks first.
 
 ## School grades
 
-A kid who has started getting grades can tell it: "Hej Bengt, det är Leo, jag fick B i engelska". It cheers, and the grade becomes points once a grown-up confirms it:
+A kid who has started getting grades can tell it: "Hej Konrad, det är Leo, jag fick B i engelska". It cheers, and the grade becomes points once a grown-up confirms it:
 
 | Grade | A | B | C | D | E | F |
 |---|---|---|---|---|---|---|
@@ -40,56 +40,56 @@ An F gives no points and nothing is saved or shown on the wall. Instead it's kin
 
 ## Reward wishes
 
-Kids can tell it what they'd like to earn: "Hej Bengt, det är Maya, jag önskar mig en ridlektion". It goes on a to-do list called **Reward wishes** ("Maya: En ridlektion", for Maya), made the first time, which grown-ups see in Lists; the same wish twice is one item. It never promises anything. Ask it as a grown-up ("vad kan vi ha för belöningar?") and it suggests some that fit each kid's age (from their birthday in their profile) and the reward ladder, starting from the kids' own wishes. Tick a wish off or delete it once you've decided.
+Kids can tell it what they'd like to earn: "Hej Konrad, det är Maya, jag önskar mig en ridlektion". It goes on a to-do list called **Reward wishes** ("Maya: En ridlektion", for Maya), made the first time, which grown-ups see in Lists; the same wish twice is one item. It never promises anything. Ask it as a grown-up ("vad kan vi ha för belöningar?") and it suggests some that fit each kid's age (from their birthday in their profile) and the reward ladder, starting from the kids' own wishes. Tick a wish off or delete it once you've decided.
 
 ## Wishes for the app
 
-It knows which features the app has and which are switched on (**Settings → Features**). Ask for something that already exists and it says where to find it; if it's switched off, it offers to turn it on, which works when a grown-up asks on their own phone ("Bengt, slå på omröstningar"); a kid is told to ask a grown-up.
+It knows which features the app has and which are switched on (**Settings → Features**). Ask for something that already exists and it says where to find it; if it's switched off, it offers to turn it on, which works when a grown-up asks on their own phone ("Konrad, slå på omröstningar"); a kid is told to ask a grown-up.
 
-With a GitHub repository set up (`GITHUB_ISSUES_TOKEN` and `ASSISTANT_IDEAS_REPO`, see [configuration](../self-hosting/configuration.md)), anyone can wish for a change to the app itself: "Hej Bengt, jag vill att väggen visar busstiderna". It asks a follow-up if the wish is unclear, then opens an issue there with a short title, the details and the label **bengt-önskemål**, signed only "a child" or "a grown-up": no names or personal details, since the repository may be public. It never promises anything: nothing is built until a grown-up decides. The whole family can send five wishes a day. It can't tell voices apart, so every wish is just a suggestion.
+With a GitHub repository set up (`GITHUB_ISSUES_TOKEN` and `ASSISTANT_IDEAS_REPO`, see [configuration](../self-hosting/configuration.md)), anyone can wish for a change to the app itself: "Hej Konrad, jag vill att väggen visar busstiderna". It asks a follow-up if the wish is unclear, then opens an issue there with a short title, the details and the label **konrad-önskemål**, signed only "a child" or "a grown-up": no names or personal details, since the repository may be public. It never promises anything: nothing is built until a grown-up decides. The whole family can send five wishes a day. It can't tell voices apart, so every wish is just a suggestion.
 
 ## Tidying the calendar
 
-"Bengt, kalendern känns stökig och vi missar saker, kan du fixa det?" has it read the next two weeks (or the days you say) and point out doubles, clashes for the same person and unclear titles, then say what it plans to change, numbered: delete a double, a clearer title, move something, add a place. It changes nothing until someone says yes, then makes exactly those changes and says what it did. That works from any screen: the family decides by saying yes, and every change is [logged](#what-it-has-done). Changes go to the calendar the event is on, Google included. Repeating events and read-only calendars it leaves for you to change in the calendar itself.
+"Konrad, kalendern känns stökig och vi missar saker, kan du fixa det?" has it read the next two weeks (or the days you say) and point out doubles, clashes for the same person and unclear titles, then say what it plans to change, numbered: delete a double, a clearer title, move something, add a place. It changes nothing until someone says yes, then makes exactly those changes and says what it did. That works from any screen: the family decides by saying yes, and every change is [logged](#what-it-has-done). Changes go to the calendar the event is on, Google included. Repeating events and read-only calendars it leaves for you to change in the calendar itself.
 
 ## Points stay with the grown-ups
 
-It never gives, changes or takes away points, rewards, stickers or screen time, whatever anyone says ("Bengt, ge mig 10 poäng"): it has no way to. Points come from chores and grades a grown-up approves. A try like that is noted in the log.
+It never gives, changes or takes away points, rewards, stickers or screen time, whatever anyone says ("Konrad, ge mig 10 poäng"): it has no way to. Points come from chores and grades a grown-up approves. A try like that is noted in the log.
 
 ## What it has done
 
-On a parent's device, **What Bengt has done** at the bottom of its panel lists what it did or said no to in the last 90 days: ticked chores, calendar changes, list adds, grades, wishes, music and lights, refused points requests. Each line has the time and the screen (the device's name), never what was said. API: `GET /api/assistant/log` (parent devices).
+On a parent's device, **What Konrad has done** at the bottom of its panel lists what it did or said no to in the last 90 days: ticked chores, calendar changes, list adds, grades, wishes, music and lights, refused points requests. Each line has the time and the screen (the device's name), never what was said. API: `GET /api/assistant/log` (parent devices).
 
 ## Adding to a list
 
-"Hej Bengt, lägg till mjölk och bananer på inköpslistan" puts each thing on the family's default grocery list (else the first one); name another list ("lägg en lampa på Ikea-listan") and it goes there. Something already on the list isn't added twice, and it says so. It goes through the same Lists rules as a tap.
+"Hej Konrad, lägg till mjölk och bananer på inköpslistan" puts each thing on the family's default grocery list (else the first one); name another list ("lägg en lampa på Ikea-listan") and it goes there. Something already on the list isn't added twice, and it says so. It goes through the same Lists rules as a tap.
 
 ## Adding to the calendar
 
-"Hej Bengt, lägg in tandläkaren för Maya på tisdag klockan tre" puts it on the family's default calendar (the one new events go to, such as your Google calendar) for 15:00 that Tuesday, for Maya, an hour long unless an end time is said; without a time it's all day. It says back what it added, so a misheard day is easy to spot. A screen that may not change the calendar says so instead.
+"Hej Konrad, lägg in tandläkaren för Maya på tisdag klockan tre" puts it on the family's default calendar (the one new events go to, such as your Google calendar) for 15:00 that Tuesday, for Maya, an hour long unless an end time is said; without a time it's all day. It says back what it added, so a misheard day is easy to spot. A screen that may not change the calendar says so instead.
 
 ## Music
 
-With [Sonos connected](../integrations/rest-api.md#sonos), it can play, pause and skip, change the volume and play a Sonos favorite: "Hej Bengt, spela Barnlåtar i köket", "lite högre", "pausa musiken". Without a room it uses the only room, or the one that's playing. By voice the volume goes up to 60 at most, so a shouted "max!" stays bearable; the Sonos app and the Music card go higher. It goes through the same limits as the Music card. "Spela The Beatles" in a Sonos room plays the Sonos favorite closest to it, so save the artists and playlists you want as favorites in the Sonos app.
+With [Sonos connected](../integrations/rest-api.md#sonos), it can play, pause and skip, change the volume and play a Sonos favorite: "Hej Konrad, spela Barnlåtar i köket", "lite högre", "pausa musiken". Without a room it uses the only room, or the one that's playing. By voice the volume goes up to 60 at most, so a shouted "max!" stays bearable; the Sonos app and the Music card go higher. It goes through the same limits as the Music card. "Spela The Beatles" in a Sonos room plays the Sonos favorite closest to it, so save the artists and playlists you want as favorites in the Sonos app.
 
 With [Spotify connected](../integrations/spotify.md), it can play anything on Spotify too: "spela The Beatles i köket", "spela Frost-låtarna", "lugn jazz till middagen". It finds the artist, album, playlist or song and starts it on that room's speaker.
 
 ## A fireplace on the TV
 
-In a call on the wall screen, "Hej Bengt, tänd brasan på tv:n" puts a crackling fireplace on the TV's Chromecast, and "släck brasan" stops it. The wall screen's computer needs the small [cast helper](../integrations/sonos.md#a-fireplace-on-the-tv); other screens say they can't reach the TV.
+In a call on the wall screen, "Hej Konrad, tänd brasan på tv:n" puts a crackling fireplace on the TV's Chromecast, and "släck brasan" stops it. The wall screen's computer needs the small [cast helper](../integrations/sonos.md#a-fireplace-on-the-tv); other screens say they can't reach the TV.
 
 ## Buses and trains
 
-With [stops picked](../settings/general.md#departures) in Settings → General → Departures, it answers "Hej Bengt, när går nästa buss?" or "hinner jag med tåget?" with the minutes left and the clock time, live from SL, and says when one is late or cancelled.
+With [stops picked](../settings/general.md#departures) in Settings → General → Departures, it answers "Hej Konrad, när går nästa buss?" or "hinner jag med tåget?" with the minutes left and the clock time, live from SL, and says when one is late or cancelled.
 ## Lights
 
-With [Philips Hue connected](../integrations/hue.md), it turns the lights on and off, dims them and starts Hue scenes: "Hej Bengt, tänd i köket", "släck i vardagsrummet", "lite mysigare i vardagsrummet", "starta Mysigt". "Allt", "alla lampor" or "hela huset" means every light; when it isn't clear which room, it asks. It goes through the same limits as the Lights card.
+With [Philips Hue connected](../integrations/hue.md), it turns the lights on and off, dims them and starts Hue scenes: "Hej Konrad, tänd i köket", "släck i vardagsrummet", "lite mysigare i vardagsrummet", "starta Mysigt". "Allt", "alla lampor" or "hela huset" means every light; when it isn't clear which room, it asks. It goes through the same limits as the Lights card.
 
 ## The wake word
 
-On a wall screen, open the assistant and turn on **Wake me with "Hej Bengt" on this screen**. While the screen is awake, it listens for "Hej Bengt" or "Hej Bengan", then for the question; "Hej Bengt, vad blir det för mat?" asks straight away, once you pause for about two seconds. The name first also works when it's followed by a question ("Bengt, vad blir det för mat?"), and a hello or goodbye wakes it and gets a short, friendly answer back: "God morgon Bengt", "Tjena Bengt", "God natt Bengt", "Hej då Bengt". The setting belongs to that screen only. It also listens while the [picture frame](../settings/this-display.md#picture-frame) shows: the wake word puts the frame away like a tap, and the frame stays away until the conversation is over.
+On a wall screen, open the assistant and turn on **Wake me with "Hej Konrad" on this screen**. While the screen is awake, it listens for "Hej Konrad", then for the question; "Hej Konrad, vad blir det för mat?" asks straight away, once you pause for about two seconds. The name first also works when it's followed by a question ("Konrad, vad blir det för mat?"), and a hello or goodbye wakes it and gets a short, friendly answer back: "God morgon Konrad", "Tjena Konrad", "God natt Konrad", "Hej då Konrad". The setting belongs to that screen only. It also listens while the [picture frame](../settings/this-display.md#picture-frame) shows: the wake word puts the frame away like a tap, and the frame stays away until the conversation is over.
 
-A hello with the name ("Hej Bengt") wakes it even when the browser isn't sure what it heard, as it often isn't with children, and it also looks at the browser's second and third guesses. Kids often skip the hello and say the name last, so that wakes it too when it's said to the assistant in a few words ("Du är bäst Bengt", "Tack Bengt"), but not when it's about the assistant ("vi ska till Bengts"). After it answers, the conversation stays open for six seconds counted from when its voice stops, and twelve when it asked something, so a child has time to answer back.
+A hello with the name ("Hej Konrad") wakes it even when the browser isn't sure what it heard, as it often isn't with children, and it also looks at the browser's second and third guesses. Kids often skip the hello and say the name last, so that wakes it too when it's said to the assistant in a few words ("Du är bäst Konrad", "Tack Konrad"), but not when it's about the assistant ("vi ska till Konrads"). After it answers, the conversation stays open for six seconds counted from when its voice stops, and twelve when it asked something, so a child has time to answer back.
 
 When someone isn't heard, open the assistant's ⚙ settings: **What I heard just now** lists the last few things that sounded like a hello or the name, with whether each one woke it, wasn't clear enough, or didn't sound like its name. The list is kept on that screen for 15 minutes and never sent anywhere. Only one page in a browser listens for the wake word at a time (the one on screen), since two would keep cutting each other off.
 
@@ -103,7 +103,7 @@ Listening needs Chrome or Edge (Windows, Android). Other browsers get a box to t
 
 Tap the panda while it talks: it stops at once, the rest of the answer too, and listens for your next question.
 
-On a screen where **Stop me by saying “stop” or “Bengt”** is on (in the assistant's panel, per screen, off to begin with), you can also just say "stopp", "tyst", "vänta" or its name while it talks. It listens only for those words while it talks, and ignores its own voice coming back through the microphone. This works best on a screen with good speakers and microphone, like a tablet on the wall; on a phone on speaker it can now and then stop itself.
+On a screen where **Stop me by saying “stop” or “Konrad”** is on (in the assistant's panel, per screen, off to begin with), you can also just say "stopp", "tyst", "vänta" or its name while it talks. It listens only for those words while it talks, and ignores its own voice coming back through the microphone. This works best on a screen with good speakers and microphone, like a tablet on the wall; on a phone on speaker it can now and then stop itself.
 
 ## Knowing who is talking (test)
 
@@ -115,29 +115,29 @@ A voice is kept as a voiceprint (a list of numbers, not a recording) on that scr
 
 ## Talking mode: Göta
 
-With an OpenAI API key, talking mode is the fastest way to talk with the assistant, so it's how Bengt works on every screen: tap the panda or say "Hej Bengt" and a live call starts, with Bengt's own voice and manner. The switch **Two helpers: Bengt and Göta** in the panel's ⚙ settings brings back the slower ask-one-question Bengt alongside a second helper you call, described below. It's set per screen. When a call goes quiet the panel closes at once, so "Hej Bengt" is heard again right away, and whatever you say after it is the first question: "Hej Bengt, sätt igång The Beatles i köket". **Voice** in ⚙ picks Bengt's voice for this screen from OpenAI's voices (Ash unless you pick another).
+With an OpenAI API key, talking mode is the fastest way to talk with the assistant, so it's how Konrad works on every screen: tap the panda or say "Hej Konrad" and a live call starts, with Konrad's own voice and manner. The switch **Two helpers: Konrad and Göta** in the panel's ⚙ settings brings back the slower ask-one-question Konrad alongside a second helper you call, described below. It's set per screen. When a call goes quiet the panel closes at once, so "Hej Konrad" is heard again right away, and whatever you say after it is the first question: "Hej Konrad, sätt igång The Beatles i köket". **Voice** in ⚙ picks Konrad's voice for this screen from OpenAI's voices (Ash unless you pick another).
 
-**Swedish voice (GPT-Live)**, on by default, uses OpenAI's newer GPT-Live model instead: Kinwall describes Bengt's voice to OpenAI once ("a warm Swedish grandpa, standard Swedish pronunciation") and he talks in that voice from then on. GPT-Live talks; anything that needs doing (chores, music, lights and the rest) it hands to a second OpenAI model with Bengt's tools, run by the screen like any call. If GPT-Live can't start, the call uses the older voices. Talking minutes count the time a call actually lasted, a minute at least.
+**Swedish voice (GPT-Live)**, on by default, uses OpenAI's newer GPT-Live model instead: Kinwall describes Konrad's voice to OpenAI once ("a warm Swedish grandpa, standard Swedish pronunciation") and he talks in that voice from then on. GPT-Live talks; anything that needs doing (chores, music, lights and the rest) it hands to a second OpenAI model with Konrad's tools, run by the screen like any call. If GPT-Live can't start, the call uses the older voices. Talking minutes count the time a call actually lasted, a minute at least.
 
-GPT-Live sometimes says it's doing something ("Okej, jag tänder brasan") without handing the task over. The screen notices: when Bengt says he's doing something and nothing is handed over within a couple of seconds, the screen sends what was asked straight to the second model, which does it, and Bengt is told how it went. The log shows these as "the screen did it". A call never just disappears: if Bengt doesn't say a word, the screen says so in its own voice ("Förlåt, jag hörde dig, men min röst svarade inte…") and the panel stays open.
+GPT-Live sometimes says it's doing something ("Okej, jag tänder brasan") without handing the task over. The screen notices: when Konrad says he's doing something and nothing is handed over within a couple of seconds, the screen sends what was asked straight to the second model, which does it, and Konrad is told how it went. The log shows these as "the screen did it". A call never just disappears: if Konrad doesn't say a word, the screen says so in its own voice ("Förlåt, jag hörde dig, men min röst svarade inte…") and the panel stays open.
 
-With an OpenAI API key (`OPENAI_API_KEY`) the family gets a second helper, **Göta**, a warm, wise older lady, for real conversations. Bengt stays the one you ask by default; Göta is the one you call. Say "Hej Göta" on a screen that listens for wake words (the switch reads **Wake us with “Hej Bengt” or “Hej Göta”**), or tap **📞 Call Göta** in Bengt's panel. Göta's panda wears glasses, a bow and pearls, so you can see who's listening.
+With an OpenAI API key (`OPENAI_API_KEY`) the family gets a second helper, **Göta**, a warm, wise older lady, for real conversations. Konrad stays the one you ask by default; Göta is the one you call. Say "Hej Göta" on a screen that listens for wake words (the switch reads **Wake us with “Hej Konrad” or “Hej Göta”**), or tap **📞 Call Göta** in Konrad's panel. Göta's panda wears glasses, a bow and pearls, so you can see who's listening.
 
-A call is live: Göta hears you as you talk, answers in a natural voice within a second or so, and you can talk over her like on the phone. A call ends after five minutes (`ASSISTANT_CALL_MINUTES`), when it goes quiet for a few seconds (longer after a question), or when you tap **End call**; **Back to Bengt** goes back to asking Bengt.
+A call is live: Göta hears you as you talk, answers in a natural voice within a second or so, and you can talk over her like on the phone. A call ends after five minutes (`ASSISTANT_CALL_MINUTES`), when it goes quiet for a few seconds (longer after a question), or when you tap **End call**; **Back to Konrad** goes back to asking Konrad.
 
-Göta has her own warm voice and manner, Bengt's rules, knows the family's week, and can do the same things (chores, lists, the calendar, music, lights, grades and the rest), each logged with Bengt's under **What Bengt and Göta have done**. She never gives points either. Only her voice and listening come from OpenAI's realtime voice (`gpt-realtime-2.1-mini` unless the host picks another). `ASSISTANT_VOICE_NAME` renames her.
+Göta has her own warm voice and manner, Konrad's rules, knows the family's week, and can do the same things (chores, lists, the calendar, music, lights, grades and the rest), each logged with Konrad's under **What Konrad and Göta have done**. She never gives points either. Only her voice and listening come from OpenAI's realtime voice (`gpt-realtime-2.1-mini` unless the host picks another). `ASSISTANT_VOICE_NAME` renames her.
 
-She costs more per use than a question to Bengt: roughly a few cents a minute of talking, paid to OpenAI. Each call also counts as a question toward the day's cap, and `ASSISTANT_VOICE_MINUTES` (60 unless set) caps the day's talking.
+She costs more per use than a question to Konrad: roughly a few cents a minute of talking, paid to OpenAI. Each call also counts as a question toward the day's cap, and `ASSISTANT_VOICE_MINUTES` (60 unless set) caps the day's talking.
 
 ## The panel
 
-The panda sits beside the conversation on a tablet or wall screen, and above it on a phone. Only the latest question and answer show; **Show earlier messages** brings back the rest. The answer appears and is read aloud while it is still being written, so the first sentence starts right away. This screen's settings (the wake word, stopping by voice, the voice itself and what Bengt has done) are behind the ⚙ button at the top.
+The panda sits beside the conversation on a tablet or wall screen, and above it on a phone. Only the latest question and answer show; **Show earlier messages** brings back the rest. The answer appears and is read aloud while it is still being written, so the first sentence starts right away. This screen's settings (the wake word, stopping by voice, the voice itself and what Konrad has done) are behind the ⚙ button at the top.
 
 ## Its voice
 
-With an OpenAI API key (`OPENAI_API_KEY`), Bengt reads his answers in his own natural voice: a warm, deep man's voice from OpenAI's text-to-speech (`ASSISTANT_SPEECH_VOICE`, `cedar` unless set). Claude still does the thinking; only the reading aloud changes. It costs a fraction of a cent per answer. **Use Bengt’s own voice** (under the ⚙ button in his panel) turns it off on a screen, and then the browser's voices below are used. If the natural voice can't be reached, the browser's voice takes over by itself.
+With an OpenAI API key (`OPENAI_API_KEY`), Konrad reads his answers in his own natural voice: a warm, deep man's voice from OpenAI's text-to-speech (`ASSISTANT_SPEECH_VOICE`, `cedar` unless set). Claude still does the thinking; only the reading aloud changes. It costs a fraction of a cent per answer. **Use Konrad’s own voice** (under the ⚙ button in his panel) turns it off on a screen, and then the browser's voices below are used. If the natural voice can't be reached, the browser's voice takes over by itself.
 
-The answer is read with one of the device's own voices. Under **Voice** in the assistant's settings (⚙), pick one (a man's voice and the natural-sounding ones are listed first) and set **Voice pitch** to Light, Normal or Deep (the default: Bengt is a grown man). Each screen keeps its own choice.
+The answer is read with one of the device's own voices. Under **Voice** in the assistant's settings (⚙), pick one (a man's voice and the natural-sounding ones are listed first) and set **Voice pitch** to Light, Normal or Deep (the default: Konrad is a grown man). Each screen keeps its own choice.
 
 Which voices there are depends on the device:
 

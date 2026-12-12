@@ -51,7 +51,7 @@ Sonos app, where your account lists the services and apps it is connected to.
 
 ## Any Spotify music on Sonos, from the wall screen
 
-Sonos' cloud only lets apps play your Sonos favorites, and Spotify doesn't let apps start music on Sonos speakers. On the home network, though, a Sonos speaker plays any Spotify album, playlist or song. So a wall screen can run a small helper, [node-sonos-http-api](https://github.com/jishi/node-sonos-http-api) (free, open source), on its own computer, and the assistant uses it: "Hej Bengt, spela The Beatles i köket" finds the music on Spotify and the screen starts it on the kitchen speaker. An artist plays as Spotify's "This Is" playlist for them. Other screens, and phones away from home, still play the closest Sonos favorite.
+Sonos' cloud only lets apps play your Sonos favorites, and Spotify doesn't let apps start music on Sonos speakers. On the home network, though, a Sonos speaker plays any Spotify album, playlist or song. So a wall screen can run a small helper, [node-sonos-http-api](https://github.com/jishi/node-sonos-http-api) (free, open source), on its own computer, and the assistant uses it: "Hej Konrad, spela The Beatles i köket" finds the music on Spotify and the screen starts it on the kitchen speaker. An artist plays as Spotify's "This Is" playlist for them. Other screens, and phones away from home, still play the closest Sonos favorite.
 
 What it needs:
 
@@ -63,7 +63,7 @@ How it went on the speaker, or that no helper answered, shows in the assistant's
 
 ## A fireplace on the TV
 
-The same wall screen can put a video on a TV's Chromecast: "Hej Bengt, tänd brasan på tv:n" plays a fireplace there (`ASSISTANT_FIREPLACE_URL` picks another video), and "släck brasan" stops it. Chromecasts are only reachable on the home network too, so it goes through a second small helper on the screen's computer, `scripts/windows/kinwall-cast.py`. It uses [catt](https://github.com/skorokithakis/catt) (free, open source) and answers only that computer, on `http://localhost:5006`.
+The same wall screen can put a video on a TV's Chromecast: "Hej Konrad, tänd brasan på tv:n" plays a fireplace there (`ASSISTANT_FIREPLACE_URL` picks another video), and "släck brasan" stops it. Chromecasts are only reachable on the home network too, so it goes through a second small helper on the screen's computer, `scripts/windows/kinwall-cast.py`. It uses [catt](https://github.com/skorokithakis/catt) (free, open source) and answers only that computer, on `http://localhost:5006`.
 
 What it needs:
 

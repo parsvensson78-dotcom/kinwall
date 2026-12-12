@@ -27,7 +27,7 @@ test('a wall screen with a new build waiting reloads only once nobody has used i
   assert.equal(reloadsItself({ wall: true, idleFor: 60_000, busy: false }), false)
 })
 
-test('never mid-call with Bengt, in an open sheet or in cooking or shopping mode', () => {
+test('never mid-call with Konrad, in an open sheet or in cooking or shopping mode', () => {
   assert.equal(reloadsItself({ wall: true, idleFor: 60 * 60_000, busy: true }), false)
 })
 

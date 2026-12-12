@@ -2489,7 +2489,7 @@ export default function Lists() {
     else setLists(ls => ls.map(l => (l.id === list.id ? list : l)))
   }
 
-  // #/lists/groceries (the phone's app shortcut, Bengt): opens the family's grocery list, whatever its id.
+  // #/lists/groceries (the phone's app shortcut, Konrad): opens the family's grocery list, whatever its id.
   const groceriesLink = selectedId === GROCERIES_LINK && !lists.some(l => l.id === GROCERIES_LINK)
   useEffect(() => {
     if (loading || !groceriesLink) return

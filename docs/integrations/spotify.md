@@ -1,6 +1,6 @@
 # Spotify
 
-With Spotify connected, the voice assistant can play any artist, album, playlist or song on the family's speakers: "Hej Bengt, spela The Beatles i köket", "spela lugn musik till middagen", "nästa låt". It searches Spotify and starts the music on the room's speaker through Spotify Connect, so it works with speakers, TVs and computers that Spotify can play on. Sonos speakers are the exception: Spotify doesn't let apps start music on them, so in a Sonos room the assistant plays the Sonos favorite closest to what you asked.
+With Spotify connected, the voice assistant can play any artist, album, playlist or song on the family's speakers: "Hej Konrad, spela The Beatles i köket", "spela lugn musik till middagen", "nästa låt". It searches Spotify and starts the music on the room's speaker through Spotify Connect, so it works with speakers, TVs and computers that Spotify can play on. Sonos speakers are the exception: Spotify doesn't let apps start music on them, so in a Sonos room the assistant plays the Sonos favorite closest to what you asked.
 
 It needs **Spotify Premium**: Spotify only lets apps start music for Premium accounts. Kinwall asks only to see your speakers and control what plays; it can't change your playlists or your account.
 

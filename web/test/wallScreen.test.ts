@@ -138,5 +138,5 @@ test('photoFrameDue: a wall screen untouched for its minutes shows pictures, but
   assert.equal(photoFrameDue({ ...base, lastActive: at(13, 54).getTime(), wall: false }), false, 'not a wall screen')
   assert.equal(photoFrameDue({ ...base, now: at(23), lastActive: at(22, 30).getTime() }), false, 'the Night screen has the night')
   assert.equal(photoFrameDue({ ...base, now: at(23), lastActive: at(22, 30).getTime(), nightRest: false }), true, 'walls that stay on overnight keep the pictures')
-  assert.equal(photoFrameDue({ ...base, lastActive: at(13, 54).getTime(), talking: true }), false, 'not while someone talks to Bengt')
+  assert.equal(photoFrameDue({ ...base, lastActive: at(13, 54).getTime(), talking: true }), false, 'not while someone talks to Konrad')
 })

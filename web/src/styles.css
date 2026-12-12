@@ -4844,7 +4844,7 @@ body:has(.assistant-backdrop) .sheet-backdrop { z-index: 160; }
 }
 .assistant-bubble { margin: 0; padding: 10px 14px; border-radius: 18px; max-width: 88%; font-size: 1.125rem; line-height: 1.4; }
 .assistant-bubble.from-you { align-self: flex-end; background: var(--accent-soft); color: var(--text); border-bottom-right-radius: 6px; }
-.assistant-bubble.from-bengt { align-self: flex-start; background: var(--bg-alt); border-bottom-left-radius: 6px; }
+.assistant-bubble.from-assistant { align-self: flex-start; background: var(--bg-alt); border-bottom-left-radius: 6px; }
 .assistant-bubble.hearing { opacity: 0.7; font-style: italic; }
 .assistant-phase { margin: 0; color: var(--text-dim); text-align: center; }
 .assistant-note { margin: 0; color: var(--danger); text-align: center; font-weight: 600; }

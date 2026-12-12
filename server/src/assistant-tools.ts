@@ -175,7 +175,7 @@ export async function runSonos(call: ApiCall, input: unknown): Promise<string> {
   return `Done: ${i.action} in ${room.name}.`;
 }
 
-/** Points for a Swedish school grade (A-F). F earns none: Bengt cheers and helps instead. */
+/** Points for a Swedish school grade (A-F). F earns none: Konrad cheers and helps instead. */
 export const GRADE_POINTS: Record<string, number> = { A: 50, B: 40, C: 30, D: 20, E: 10, F: 0 };
 
 export const REPORT_GRADE: Anthropic.Beta.BetaTool = {
@@ -316,7 +316,7 @@ export async function addToList(call: ApiCall, input: unknown): Promise<string> 
 
 /** Feature wishes a day, for the whole family: a kid can't fill the issue list in one evening. */
 export const IDEAS_PER_DAY = 5;
-export const IDEA_LABEL = 'bengt-önskemål';
+export const IDEA_LABEL = 'konrad-önskemål';
 
 export const SUGGEST_FEATURE: Anthropic.Beta.BetaTool = {
   name: 'suggest_feature',

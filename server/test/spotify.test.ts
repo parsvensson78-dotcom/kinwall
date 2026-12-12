@@ -165,7 +165,7 @@ test('speakers are found the way people say them', () => {
   assert.equal(pickDevice(devices)?.name, 'Sovrum', 'no room: the one playing');
 });
 
-test('"Spela The Beatles i köket": Bengt finds the artist and starts it on the kitchen speaker', async () => {
+test('"Spela The Beatles i köket": Konrad finds the artist and starts it on the kitchen speaker', async () => {
   const t = makeApp();
   const fake = fakeSpotify();
   await withSpotify(fake, async () => {

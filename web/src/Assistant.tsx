@@ -40,7 +40,7 @@ const speechLang = () => SPEECH_LANG[lang()] ?? 'en-US'
 const WAKE_KEY = 'kinwall.assistantWake' // this device listens for the wake word: '1'
 const NATURAL_KEY = 'kinwall.assistantNaturalVoice' // '0': this device reads answers in the browser's voice, not the assistant's own
 const BARGE_KEY = 'kinwall.assistantBargeIn' // on this device, saying "stopp" or the name stops an answer: '1'
-const BENGT_KEY = 'kinwall.assistantBengt' // '1': this device also shows the question-at-a-time assistant; otherwise the one you call is the only one
+const TWO_HELPERS_KEY = 'kinwall.assistantTwoHelpers' // '1': this device also shows the question-at-a-time assistant; otherwise the one you call is the only one
 const ENGINE_KEY = 'kinwall.assistantEngine' // 'realtime': this screen's live call uses the older voice model; else GPT-Live
 const CALL_VOICE_KEY = 'kinwall.assistantCallVoice' // this screen's OpenAI voice for live calls ('' = the server's)
 // OpenAI's realtime voices, as a family hears them. Ash is the default man's voice for the live call.
@@ -120,9 +120,9 @@ export default function Assistant() {
   const callVoiceRef = useRef(callVoice)
   useEffect(() => { callVoiceRef.current = callVoice }, [callVoice])
   useEffect(() => { hearingRef.current = hearing }, [hearing])
-  const [who, setWho] = useState<'bengt' | 'voice'>('bengt') // who the panel is talking to: the usual assistant, or the one you call (talking mode)
+  const [who, setWho] = useState<'ask' | 'voice'>('ask') // who the panel is talking to: the usual assistant, or the one you call (talking mode)
   const [inCall, setInCall] = useState(false)
-  const [bengtOn, setBengtOn] = useState(() => localStorage.getItem(BENGT_KEY) === '1')
+  const [twoHelpers, setTwoHelpers] = useState(() => localStorage.getItem(TWO_HELPERS_KEY) === '1')
   const [natural, setNatural] = useState(() => localStorage.getItem(NATURAL_KEY) !== '0')
   const naturalRef = useRef(false) // read aloud in the assistant's own voice (OpenAI), when the server can
   const playing = useRef<HTMLAudioElement | null>(null)
@@ -148,7 +148,7 @@ export default function Assistant() {
   const saying = useRef('') // the answer being read aloud, so its echo in the microphone isn't taken as someone talking
   const canHear = typeof window !== 'undefined' && !!Recognizer()
   const callable = !!status?.voice && canTalk()
-  const onlyCall = callable && !bengtOn // the one you call is the family's only assistant on this screen
+  const onlyCall = callable && !twoHelpers // the one you call is the family's only assistant on this screen
   const talkMode = (who === 'voice' || onlyCall) && callable
 
   useEffect(() => { api.getAssistant().then(setStatus).catch(() => setStatus(null)) }, [])
@@ -380,7 +380,7 @@ export default function Assistant() {
         ended: (why, detail) => {
           callEar?.stop()
           callEar = null
-          // The only assistant: a call that went quiet closes the panel at once, so "Hej Bengt" is heard again.
+          // The only assistant: a call that went quiet closes the panel at once, so "Hej Konrad" is heard again.
           if (why === 'quiet' && onlyCall) { closeRef.current(); return }
           callRef.current = null
           setInCall(false)
@@ -416,7 +416,7 @@ export default function Assistant() {
   }, [hangUp, stopListening, hush, onlyCall])
 
   /** Opens the panel: `as` 'voice' calls the talking-mode assistant (its own name and wake word). */
-  const openPanel = useCallback((question?: string, as: 'bengt' | 'voice' = 'bengt') => {
+  const openPanel = useCallback((question?: string, as: 'ask' | 'voice' = 'ask') => {
     window.dispatchEvent(new Event(FRAME_WAKE_EVENT)) // the picture frame steps aside, like a tap
     setOpen(true)
     openRef.current = true
@@ -554,7 +554,7 @@ export default function Assistant() {
       if (r) { r.onend = null; try { r.abort() } catch { /* already stopped */ } }
       if (ear) { const clip = ear.last(4000); stopEar(); speakerRef.current = whoIsTalking(clip).catch(() => null) }
       const said = heardSince()
-      openPanel(greeted || said.split(' ').length >= 2 ? said : undefined, asCall ? 'voice' : 'bengt')
+      openPanel(greeted || said.split(' ').length >= 2 ? said : undefined, asCall ? 'voice' : 'ask')
       setWoke(false)
     }
     const begin = () => {
@@ -605,7 +605,7 @@ export default function Assistant() {
               setWoke(true)
             }
             asCall = forCall !== null
-            // "God morgon Bengt!" goes to him as said, so he answers in kind.
+            // "God morgon Konrad!" goes to him as said, so he answers in kind.
             const name = (asCall ? status.voiceName : status.name) || status.name
             greeted = !!woken.greeting
             parts[0] = woken.greeting ? woken.greeting[0].toUpperCase() + woken.greeting.slice(1) + ' ' + name + (woken.rest ? ', ' + woken.rest : '!') : woken.rest
@@ -616,7 +616,7 @@ export default function Assistant() {
         if (wakeAt < 0) return
         setHeard(heardSince())
         if (finished) { finished = false; go(); return }
-        // It starts after a pause of about two seconds, so "Hej Bengt, … vad blir det för mat?" is one question.
+        // It starts after a pause of about two seconds, so "Hej Konrad, … vad blir det för mat?" is one question.
         clearTimeout(giveUp)
         giveUp = setTimeout(() => { if (!stopped) go() }, WAKE_PAUSE_MS)
       }
@@ -705,7 +705,7 @@ export default function Assistant() {
                 </button>
               )}
               {talkMode && !onlyCall && (
-                <button type="button" className="btn assistant-switch" onClick={() => { hangUp(); setWho('bengt'); setPhase('ready'); setNote('') }}>
+                <button type="button" className="btn assistant-switch" onClick={() => { hangUp(); setWho('ask'); setPhase('ready'); setNote('') }}>
                   {t('Back to {name}', { name: mainName })}
                 </button>
               )}
@@ -748,7 +748,7 @@ export default function Assistant() {
                     options={[{ key: 'light', label: t('Light') }, { key: 'normal', label: t('Normal') }, { key: 'deep', label: t('Deep') }]} />
                 </div>}
                 {callable && (
-                  <Switch checked={bengtOn} onChange={on => { hangUp(); setBengtOn(on); localStorage.setItem(BENGT_KEY, on ? '1' : '0'); if (!on) setWho('voice') }}
+                  <Switch checked={twoHelpers} onChange={on => { hangUp(); setTwoHelpers(on); localStorage.setItem(TWO_HELPERS_KEY, on ? '1' : '0'); if (!on) setWho('voice') }}
                     label={t('Two helpers: {name} and {other}', { name: mainName, other: otherName })}
                     hint={t('{name} answers one question at a time, and you call {other} for a conversation. Off: {name} talks with you live, which is the fastest.', { name: mainName, other: otherName })} />
                 )}
@@ -782,7 +782,7 @@ export default function Assistant() {
                       {showEarlier ? t('Hide earlier') : tn(earlier.length, 'Show {n} earlier message', 'Show {n} earlier messages')}
                     </button>
                   )}
-                  {(showEarlier ? turns : latest).map((turn, i) => <p key={i} className={`assistant-bubble ${turn.role === 'user' ? 'from-you' : 'from-bengt'}`}>{turn.text}</p>)}
+                  {(showEarlier ? turns : latest).map((turn, i) => <p key={i} className={`assistant-bubble ${turn.role === 'user' ? 'from-you' : 'from-assistant'}`}>{turn.text}</p>)}
                   {heard && <p className="assistant-bubble from-you hearing">{heard}</p>}
                   {phaseText && <p className="assistant-phase">{phaseText}</p>}
                   {note && <p className="assistant-note" role="alert">{note}</p>}

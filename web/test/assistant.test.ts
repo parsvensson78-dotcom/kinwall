@@ -3,59 +3,58 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { wakeish, wakeHow, nextHistory, speechChunks, wakeHeard, wakeMatch, wakeNames, interruptedBy, sentenceSplitter, speakable } from '../src/assistant.ts'
 
-const WAKE = ['Hej Bengt', 'Hej Bengan']
+const WAKE = ['Hej Konrad']
 
 test('wakeNames: the name after the greeting', () => {
-  assert.deepEqual(wakeNames(WAKE), ['bengt', 'bengan'])
-  assert.deepEqual(wakeNames(['Hey Bengt']), ['bengt'])
+  assert.deepEqual(wakeNames(WAKE), ['konrad'])
+  assert.deepEqual(wakeNames(['Hey Konrad', 'Hej Göta']), ['konrad', 'göta'])
 })
 
 test('wakeMatch: the greeting and the name wake it, and what follows is the question', () => {
-  assert.equal(wakeMatch('Hej Bengt', WAKE), '')
-  assert.equal(wakeMatch('hej Bengan, vad blir det för mat idag?', WAKE), 'vad blir det för mat idag')
-  assert.equal(wakeMatch('Hej Bengt det är Maya jag har bäddat sängen', WAKE), 'det är maya jag har bäddat sängen')
+  assert.equal(wakeMatch('Hej Konrad', WAKE), '')
+  assert.equal(wakeMatch('hej Konrad, vad blir det för mat idag?', WAKE), 'vad blir det för mat idag')
+  assert.equal(wakeMatch('Hej Konrad det är Maya jag har bäddat sängen', WAKE), 'det är maya jag har bäddat sängen')
   assert.equal(wakeMatch('Hej Jöta', ['Hej Göta']), '')
   assert.equal(wakeMatch('hej göte vad är klockan', ['Hej Göta']), 'vad är klockan')
   assert.equal(wakeMatch('hej yota', ['Hej Göta']), '')
-  assert.equal(wakeMatch('mamma sa hej bengt', WAKE), '', 'anywhere in what was heard')
+  assert.equal(wakeMatch('mamma sa hej konrad', WAKE), '', 'anywhere in what was heard')
 })
 
 test('wakeMatch: how speech recognition mishears it still counts', () => {
-  for (const heard of ['Hey Bengt', 'Hallå Bengt', 'hej bengts', 'hej bänkt', 'Hej Bengtan', 'hej bengen']) assert.notEqual(wakeMatch(heard, WAKE), null, heard)
+  for (const heard of ['Hey Konrad', 'Hallå Konrad', 'hej konrads', 'Hej Conrad', 'hej kunrad', 'hej kondrad']) assert.notEqual(wakeMatch(heard, WAKE), null, heard)
 })
 
 test('wakeMatch: ordinary talk in the hallway does not wake it', () => {
-  for (const heard of ['hej mamma', 'bengt', 'hej', 'hej bert', 'vi ska till Bengts', 'hejsan hoppsan', 'hej ben']) assert.equal(wakeMatch(heard, WAKE), null, heard)
+  for (const heard of ['hej mamma', 'konrad', 'hej', 'hej konny', 'vi ska till Konrads', 'hejsan hoppsan', 'hej kon']) assert.equal(wakeMatch(heard, WAKE), null, heard)
 })
 
 test('wakeHeard: hellos and goodbyes wake it and are answered in kind; the name alone wakes it with a question', () => {
-  assert.deepEqual(wakeHeard('God morgon Bengt!', WAKE), { rest: '', greeting: 'god morgon' })
-  assert.deepEqual(wakeHeard('tjena bengt läget', WAKE), { rest: 'läget', greeting: 'tjena' })
-  assert.deepEqual(wakeHeard('hej då Bengt', WAKE), { rest: '', greeting: 'hej då' })
-  assert.deepEqual(wakeHeard('Hej Bengt', WAKE), { rest: '', greeting: '' })
-  assert.deepEqual(wakeHeard('Bengt, vad blir det för mat?', WAKE), { rest: 'vad blir det för mat', greeting: '' })
-  assert.equal(wakeHeard('bengt kom', WAKE), null)
+  assert.deepEqual(wakeHeard('God morgon Konrad!', WAKE), { rest: '', greeting: 'god morgon' })
+  assert.deepEqual(wakeHeard('tjena konrad läget', WAKE), { rest: 'läget', greeting: 'tjena' })
+  assert.deepEqual(wakeHeard('hej då Konrad', WAKE), { rest: '', greeting: 'hej då' })
+  assert.deepEqual(wakeHeard('Hej Konrad', WAKE), { rest: '', greeting: '' })
+  assert.deepEqual(wakeHeard('Konrad, vad blir det för mat?', WAKE), { rest: 'vad blir det för mat', greeting: '' })
+  assert.equal(wakeHeard('konrad kom', WAKE), null)
   assert.equal(wakeHeard('god morgon mamma', WAKE), null)
 })
 
 test('wakeHeard: Konrad is heard however the browser spells him', () => {
-  const k = ['Hej Konrad', 'Hej Bengt']
+  const k = WAKE
   for (const heard of ['hej Konrad', 'hej Conrad', 'hej konrads', 'god morgon conrad', 'tjena Konrad']) assert.notEqual(wakeHeard(heard, k), null, heard)
-  assert.equal(wakeHeard('hej Bengt', k)?.rest, '') // the old name still works for a while
   assert.equal(wakeHeard('hej Konstantin', k), null)
   for (const heard of ['hej kunrad', 'hej kondrad', 'hej konrat']) assert.notEqual(wakeHeard(heard, k), null, heard) // a child's "Konrad"
   for (const heard of ['hej konst', 'hej kanada', 'hej mamma']) assert.equal(wakeHeard(heard, k), null, heard)
 })
 
 test('wakeHeard: the name said to him at the end of something short wakes it, talk about him does not', () => {
-  const k = ['Hej Konrad', 'Hej Bengt']
+  const k = WAKE
   assert.deepEqual(wakeHeard('Du är bäst Konrad!', k), { rest: 'du är bäst', greeting: '' })
   assert.deepEqual(wakeHeard('tack Konrad', k), { rest: 'tack', greeting: '' })
   for (const heard of ['vi ska till Konrads', 'jag pratade med Konrad', 'det här är Konrads', 'han heter Konrad', 'vet du vad jag tycker om dig när du är som bäst Konrad']) assert.equal(wakeHeard(heard, k), null, heard)
 })
 
 test('wakeHow: a hello needs no confidence, and "Hej Konrad" said as one word still wakes it', () => {
-  const k = ['Hej Konrad', 'Hej Bengt']
+  const k = WAKE
   assert.equal(wakeHow('Hej Konrad', k)?.hello, true)
   assert.equal(wakeHow('god morgon Konrad', k)?.hello, true)
   assert.equal(wakeHow('Konrad vad blir det för mat', k)?.hello, false)
@@ -66,7 +65,7 @@ test('wakeHow: a hello needs no confidence, and "Hej Konrad" said as one word st
 })
 
 test('wakeish: greetings and name-like words are kept for the settings, everyday talk is not', () => {
-  const k = ['Hej Konrad', 'Hej Bengt']
+  const k = WAKE
   for (const heard of ['hej kom rad', 'god morgon', 'konstigt', 'tjena']) assert.equal(wakeish(heard, k), true, heard)
   for (const heard of ['vad blir det för mat', 'ok vi går nu', 'mamma kan du']) assert.equal(wakeish(heard, k), false, heard)
 })
@@ -104,29 +103,29 @@ test('voices: a Swedish man first, natural voices before robotic ones, a saved p
 const SAID = 'Idag ska Maya till simningen klockan fyra, och sedan blir det tacos till middag.'
 
 test('interruptedBy: hears a stop word, or its name, said over it', () => {
-  assert.equal(interruptedBy('stopp', SAID, ['Hej Bengt']), true)
-  assert.equal(interruptedBy('Bengt vänta', SAID, ['Hej Bengt']), true)
-  assert.equal(interruptedBy('tyst', SAID, ['Hej Bengt']), true)
-  assert.equal(interruptedBy('stop', 'Today Maya has swimming.', ['Hey Bengt']), true)
+  assert.equal(interruptedBy('stopp', SAID, ['Hej Konrad']), true)
+  assert.equal(interruptedBy('Konrad vänta', SAID, ['Hej Konrad']), true)
+  assert.equal(interruptedBy('tyst', SAID, ['Hej Konrad']), true)
+  assert.equal(interruptedBy('stop', 'Today Maya has swimming.', ['Hey Konrad']), true)
 })
 
 test('interruptedBy: ignores its own voice coming back through the microphone', () => {
-  assert.equal(interruptedBy('simningen klockan fyra', SAID, ['Hej Bengt']), false)
-  assert.equal(interruptedBy('och sedan blir det tacos', SAID, ['Hej Bengt']), false)
-  assert.equal(interruptedBy('', SAID, ['Hej Bengt']), false)
+  assert.equal(interruptedBy('simningen klockan fyra', SAID, ['Hej Konrad']), false)
+  assert.equal(interruptedBy('och sedan blir det tacos', SAID, ['Hej Konrad']), false)
+  assert.equal(interruptedBy('', SAID, ['Hej Konrad']), false)
 })
 
 test('interruptedBy: ignores a stop word it is saying itself', () => {
   const own = 'Det är dags att sluta spela nu och vänta på maten.'
-  assert.equal(interruptedBy('sluta spela nu och vänta', own, ['Hej Bengt']), false)
-  assert.equal(interruptedBy('Bengt sluta', 'Bengt tycker att du är bäst.', ['Hej Bengt']), true, 'a short shout still counts')
+  assert.equal(interruptedBy('sluta spela nu och vänta', own, ['Hej Konrad']), false)
+  assert.equal(interruptedBy('Konrad sluta', 'Konrad tycker att du är bäst.', ['Hej Konrad']), true, 'a short shout still counts')
 })
 
-test('wakeMatch: "Hej Göta" wakes the one you call, not Bengt', () => {
+test('wakeMatch: "Hej Göta" wakes the one you call, not Konrad', () => {
   assert.equal(wakeMatch('hej göta vad gör du', ['Hej Göta']), 'vad gör du')
   assert.equal(wakeMatch('Hej Göta!', ['Hej Göta']), '')
   assert.equal(wakeMatch('hej göta', WAKE), null)
-  assert.equal(wakeMatch('hej bengt', ['Hej Göta']), null)
+  assert.equal(wakeMatch('hej konrad', ['Hej Göta']), null)
 })
 
 test('voicePieces: the first sentence alone, so the voice starts sooner, then bigger pieces', async () => {

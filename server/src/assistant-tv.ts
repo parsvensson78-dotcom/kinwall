@@ -1,4 +1,4 @@
-// The assistant's TV tool: "Hej Bengt, tänd brasan på tv:n" puts a crackling fireplace on a TV's
+// The assistant's TV tool: "Hej Konrad, tänd brasan på tv:n" puts a crackling fireplace on a TV's
 // Chromecast. Chromecasts are only reachable on the home network, so the wall screen does it
 // through a small helper on its own computer (scripts/windows/kinwall-cast.py, localhost:5006); the
 // server only says what to cast. Model-facing text is English.

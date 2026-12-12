@@ -49,8 +49,8 @@ export const AssistantStatusSchema = z
   .object({
     enabled: z.boolean().openapi({ description: 'Whether the host set an Anthropic API key. The mic button only shows when true.' }),
     left: z.number().int().openapi({ description: 'Questions left today before the daily cap.' }),
-    name: z.string().openapi({ description: 'What the family calls it (ASSISTANT_NAME, default Bengt).' }),
-    wakeWords: z.array(z.string()).openapi({ description: 'Phrases that wake it on a device that listens for them (ASSISTANT_WAKE_WORDS, comma-separated; default "Hej Bengt, Hej Bengan").' }),
+    name: z.string().openapi({ description: 'What the family calls it (ASSISTANT_NAME, default Konrad).' }),
+    wakeWords: z.array(z.string()).openapi({ description: 'Phrases that wake it on a device that listens for them (ASSISTANT_WAKE_WORDS, comma-separated; default "Hej Konrad").' }),
     voiceName: z.string().openapi({ description: 'What the family calls the talking-mode assistant (ASSISTANT_VOICE_NAME, default Göta).' }),
     voiceWakeWords: z.array(z.string()).openapi({ description: 'Phrases that start a talking-mode call on a device that listens for wake words.' }),
     speech: z.boolean().openapi({ description: "Whether answers can be read aloud in OpenAI's natural voice (POST /api/assistant/speech) instead of the browser's (the host set an OpenAI API key)." }),
@@ -189,7 +189,7 @@ export async function prepareTurn(call: AppCaller, env: Env, auth: string, lang:
     call(env, auth, lang, 'GET', '/api/reward-milestones').then((r) => (r.status === 200 ? (r.json as Milestone[]) : [])).catch(() => []),
   ]);
   const members = membersRes.results.map((m) => ({ id: m.id, name: m.name, grownUp: !!m.grown_up }));
-  // The children's own reward ideas, told to Bengt earlier (a list the grown-ups also see in Lists).
+  // The children's own reward ideas, told to Konrad earlier (a list the grown-ups also see in Lists).
   const wishListName = t('Reward wishes');
   const wishesP = (async () => {
     const id = await wishList((method, path, body) => call(env, auth, lang, method, path, body), wishListName, false);

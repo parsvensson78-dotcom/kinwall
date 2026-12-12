@@ -1,7 +1,7 @@
 # Philips Hue
 
 Turn your Philips Hue lights on and off, dim them and start your Hue scenes from the family's
-screens, or ask the [voice assistant](../using/assistant.md#lights): "Hej Bengt, tänd i köket",
+screens, or ask the [voice assistant](../using/assistant.md#lights): "Hej Konrad, tänd i köket",
 "släck allt". Once Hue is connected, a small **Lights** card says which rooms have the lights on: on
 the [Family screen](../using/calendar.md#family-screen) under tonight's dinner, and on the Board in
 the clock card. Tap it for every room: a big on/off button, dimmer and brighter, the room's scenes,

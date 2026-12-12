@@ -7,11 +7,11 @@ export function normalizeSpeech(text: string): string {
   return text.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim()
 }
 
-// Speech recognition hears "hej" as "hey", "hallå" or "hi", and a name like "Bengt" as "bengts",
-// "bengtan" or "bent". So the greeting is any of these, and the name matches on its first sound.
+// Speech recognition hears "hej" as "hey", "hallå" or "hi", and a name like "Konrad" as "konrads",
+// "conrad" or "kunrad". So the greeting is any of these, and the name matches on its first sound.
 const GREETINGS = ['hej', 'hey', 'hejsan', 'hallå', 'hallo', 'hi', 'hello', 'he', 'ok', 'okej']
 
-/** The wake phrases ("Hej Bengt", "Hej Bengan") as name stems to listen for after a greeting. */
+/** The wake phrases ("Hej Konrad") as name stems to listen for after a greeting. */
 export function wakeNames(wakeWords: string[]): string[] {
   const names = new Set<string>()
   for (const w of wakeWords) {
@@ -22,7 +22,7 @@ export function wakeNames(wakeWords: string[]): string[] {
   return [...names]
 }
 
-// Greetings that are a hello or goodbye of their own: Bengt answers them in kind ("God morgon Bengt!").
+// Greetings that are a hello or goodbye of their own: Konrad answers them in kind ("God morgon Konrad!").
 // One or two words each, as speech recognition writes them.
 const SOCIAL = ['god morgon', 'godmorgon', 'morgon', 'god kväll', 'godkväll', 'god natt', 'godnatt', 'natti natti', 'hej då', 'hejdå', 'adjö', 'vi ses', 'tjena', 'tjenare', 'tja', 'tjabba', 'tjenixen', 'morsning', 'halloj', 'hallå där', 'good morning', 'good night', 'bye']
 
@@ -30,8 +30,8 @@ const SOCIAL = ['god morgon', 'godmorgon', 'morgon', 'god kväll', 'godkväll', 
 const ABOUT = ['till', 'med', 'hos', 'åt', 'om', 'på', 'för', 'av', 'från', 'och', 'att', 'heter', 'to', 'with', 'about', 'and']
 
 /** What woke it: the question that followed, and a greeting said in its own right (or ''). Also
- *  wakes on the name alone at the start ("Bengt, vad blir det för mat?") or at the end of something
- *  short ("du är bäst Bengt"), since kids often skip the hello. Null when it wasn't woken. */
+ *  wakes on the name alone at the start ("Konrad, vad blir det för mat?") or at the end of something
+ *  short ("du är bäst Konrad"), since kids often skip the hello. Null when it wasn't woken. */
 export function wakeHeard(heard: string, wakeWords: string[]): { rest: string; greeting: string } | null {
   const w = wakeHow(heard, wakeWords)
   return w && { rest: w.rest, greeting: w.greeting }
@@ -56,7 +56,7 @@ export function wakeHow(heard: string, wakeWords: string[]): { rest: string; gre
   // The name alone only with a question of at least two words after it, so a name in passing doesn't wake it.
   if (isName(words[0]) && words.length >= 3) return { rest: words.slice(1).join(' '), greeting: '', hello: false }
   // Or said to him at the end of something short, the way kids talk ("du är bäst Konrad", "tack Konrad").
-  // Not when it's about him: "till Bengts", "med Bengt".
+  // Not when it's about him: "till Konrads", "med Konrad".
   const last = words.at(-1) ?? ''
   const aboutHim = ABOUT.includes(words.at(-2) ?? '') || names.some(n => last === n + 's' || last.endsWith('s') && !n.endsWith('s') && sameName(last.slice(0, -1), n))
   if (words.length >= 2 && words.length <= 6 && isName(last) && !aboutHim) return { rest: words.slice(0, -1).join(' '), greeting: '', hello: false }
@@ -68,8 +68,8 @@ export function wakeMatch(heard: string, wakeWords: string[]): string | null {
   return wakeHeard(heard, wakeWords)?.rest ?? null
 }
 
-/** "bengt" heard as "bengt", "bengts", "bengtan", "bengan", "bänkt", "bent", "göta" as "jöta" or "göte",
- *  "konrad" as "conrad", "kunrad" or "kondrad": same first sound, close enough. */
+/** "konrad" heard as "konrads", "conrad", "kunrad" or "kondrad", "göta" as "jöta" or "göte": same
+ *  first sound, close enough. */
 function sameName(heard: string, name: string): boolean {
   if (heard === name) return true
   const h = foldName(heard), n = foldName(name)
@@ -129,7 +129,7 @@ export function nextHistory(history: Turn[], question: string, answer: string, k
 export type VoiceInfo = { name: string; lang: string; localService?: boolean }
 
 // Voices that sound like a grown man, by the names Windows, Edge, Android and macOS give them.
-const MALE = /\b(mattias|bengt|male|man|herr|erik|olle|anders|oskar|stefan|daniel|thomas|alex|fred)\b/i
+const MALE = /\b(mattias|konrad|male|man|herr|erik|olle|anders|oskar|stefan|daniel|thomas|alex|fred)\b/i
 
 /** The voices for `lang` ("sv-SE"), best first: a man's voice, then natural/online ones (they sound far less robotic). */
 export function voicesFor(voices: VoiceInfo[], lang: string): VoiceInfo[] {
@@ -144,7 +144,7 @@ export function pickVoice(voices: VoiceInfo[], lang: string, saved?: string | nu
   return (saved && mine.find(v => v.name === saved)?.name) || mine[0]?.name || null
 }
 
-/** How deep the voice is: Bengt is a grown-up man, so "deep" is the default. */
+/** How deep the voice is: Konrad is a grown-up man, so "deep" is the default. */
 export const PITCHES = { light: 1.2, normal: 1, deep: 0.75 } as const
 export type Pitch = keyof typeof PITCHES
 
