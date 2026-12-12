@@ -157,10 +157,10 @@ test('the sign-in finishes only in the browser that started it, and wall screens
 
 test('speakers are found the way people say them', () => {
   const d = (name: string, active = false): SpotifyDevice => ({ id: name, name, type: 'Speaker', active, volume: 10 });
-  const devices = [d('Kök + 1'), d('Sovrum', true), d('Våning 3')];
+  const devices = [d('Kök + 1'), d('Sovrum', true), d('Våning 2')];
   assert.equal(pickDevice(devices, 'köket')?.name, 'Kök + 1');
   assert.equal(pickDevice(devices, 'i sovrummet')?.name, 'Sovrum');
-  assert.equal(pickDevice(devices, 'våning tre')?.name, 'Våning 3');
+  assert.equal(pickDevice(devices, 'våning två')?.name, 'Våning 2');
   assert.equal(pickDevice(devices, 'garaget'), null);
   assert.equal(pickDevice(devices)?.name, 'Sovrum', 'no room: the one playing');
 });

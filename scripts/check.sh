@@ -11,6 +11,15 @@ tests() { local out; out=$(npm test 2>&1) || { echo "$out" | tail -40; return 1;
   echo "$out" | grep -E '^ℹ (tests|pass|fail) ' || { echo "$out" | tail -40; echo "no test summary: the tests didn't run"; return 1; }
   grep -qE '^ℹ fail 0$' <<< "$out" || { echo "$out" | grep -B2 -A12 'not ok' | head -60; return 1; }; }
 
+# A public repo: the family's real first names (one per line in .private-names, never committed) mustn't
+# reach the code, tests or docs; the demo family (Alex, Sam, Maya, Leo) stands in for them.
+if [ -s .private-names ]; then
+  step "no real names"
+  if git grep -n -w -F -f <(grep -v '^\s*$' .private-names) -- ':!*.lock' ':!package-lock.json' ':!CHANGELOG.md' ':!web/src/locales' ':!server/src/locales'; then
+    echo "real names above: use the demo family instead"; exit 1
+  fi
+fi
+
 step "discord forum bridge: tests"; node --test tools/discord-sync/test/*.test.mjs
 
 step "server: typecheck"; (cd server && npm run typecheck >/dev/null)

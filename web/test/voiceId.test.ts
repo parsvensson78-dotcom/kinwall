@@ -34,10 +34,10 @@ test('voiced: the silence around what was said is left out, so it is the voice t
 })
 
 test('whoseVoice: each learned take counts too, and the closest takes the score', () => {
-  const pär = { memberId: 'p', name: 'Pär', vec: [0.7, 0.7, 0], takes: [[1, 0, 0], [0, 1, 0]] }
-  assert.equal(whoseVoice([1, 0.05, 0], [pär])?.name, 'Pär', 'like one take, even if not like the average')
-  const r = scoreVoices([1, 0.05, 0], [pär, leo])
-  assert.equal(r[0].name, 'Pär')
+  const alex = { memberId: 'p', name: 'Alex', vec: [0.7, 0.7, 0], takes: [[1, 0, 0], [0, 1, 0]] }
+  assert.equal(whoseVoice([1, 0.05, 0], [alex])?.name, 'Alex', 'like one take, even if not like the average')
+  const r = scoreVoices([1, 0.05, 0], [alex, leo])
+  assert.equal(r[0].name, 'Alex')
   assert.ok(r[0].score > 0.99)
 })
 

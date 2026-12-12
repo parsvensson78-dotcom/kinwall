@@ -10,3 +10,4 @@ web/dist-demo/
 graphify-out/
 .env
 .env.*
+.private-names

@@ -131,7 +131,7 @@ changes, `docs/self-hosting/` for config. New routes are documented by their zod
 ## Content
 
 - Examples, fixtures, screenshots and the demo use the demo family only: "Our Family" with Alex,
-  Sam, Maya and Leo. Never real names, addresses or photos.
+  Sam, Maya and Leo. Never real names, addresses or photos. Put your own family's names in `.private-names` (one per line, gitignored) and `scripts/check.sh` fails if one shows up in the code.
 - Kinwall-authored public copy (docs, website, release notes) must not name competing family-calendar
   products. Services Kinwall imports from or syncs with (Google, HelloFresh, stores) are fine to name.
   Community discussions and imported user posts preserve participants' wording, including product

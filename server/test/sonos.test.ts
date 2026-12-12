@@ -309,11 +309,11 @@ test('rooms are found by name the way people say them (for voice)', async () => 
   assert.equal(pickRoom(rooms, 'garaget'), null);
   assert.equal(pickRoom(rooms, ''), null);
   // Grouped rooms are named after the group ("Kök + 1"): "köket" still finds it.
-  const grouped = [room('Kök + 1', ['Kök', 'Kök 2']), room('Sovrum'), room('Våning 3')];
+  const grouped = [room('Kök + 1', ['Kök', 'Kök 2']), room('Sovrum'), room('Våning 2')];
   assert.equal(pickRoom(grouped, 'köket')?.name, 'Kök + 1');
   assert.equal(pickRoom(grouped, 'i köket')?.name, 'Kök + 1');
   assert.equal(pickRoom(grouped, 'Kök + 1')?.name, 'Kök + 1');
-  assert.equal(pickRoom(grouped, 'våning tre')?.name, 'Våning 3');
+  assert.equal(pickRoom(grouped, 'våning två')?.name, 'Våning 2');
   assert.equal(pickRoom(grouped, 'garaget'), null);
 
   // The same functions serve server-side callers such as a voice assistant.

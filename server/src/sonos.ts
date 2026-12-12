@@ -253,7 +253,7 @@ export function pickRoom(rooms: SonosRoom[], name: string): SonosRoom | null {
   const want = roomKey(name);
   if (!want) return null;
   const names = (r: SonosRoom) => [r.name, ...r.speakers].map(roomKey).filter(Boolean);
-  // Last, letters only: a grouped room is named "Kök + 1", and people say "köket" or "våning tre".
+  // Last, letters only: a grouped room is named "Kök + 1", and people say "köket" or "våning två".
   const letters = (s: string) => s.replace(/\p{N}+/gu, '');
   const wantLetters = letters(want);
   return rooms.find((r) => names(r).includes(want))

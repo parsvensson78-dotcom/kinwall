@@ -33,7 +33,7 @@ export function readFireplace(): FireplaceState {
 }
 
 /** Remembers that `tv` now burns (or not), and tells the button. Stopping another TV ("stäng av tv:n
- *  i Jacks rum") leaves the button's TV as it was. */
+ *  i Leos rum") leaves the button's TV as it was. */
 export function noteFireplace(tv: string, on: boolean): void {
   const now = readFireplace()
   if (!on && now.tv && now.tv !== tv) return

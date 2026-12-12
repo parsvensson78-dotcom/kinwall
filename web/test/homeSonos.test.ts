@@ -3,10 +3,10 @@ import assert from 'node:assert/strict'
 import { homeUri, pickHomeRoom, pickTv } from '../src/homeSonos.ts'
 
 test('pickHomeRoom: the room as a family says it, else the playing or only one', () => {
-  const rooms = [{ name: 'Kök', playing: false }, { name: 'Sovrum', playing: true }, { name: 'Våning 3', playing: false }]
+  const rooms = [{ name: 'Kök', playing: false }, { name: 'Sovrum', playing: true }, { name: 'Våning 2', playing: false }]
   assert.equal(pickHomeRoom(rooms, 'köket'), 'Kök')
   assert.equal(pickHomeRoom(rooms, 'Kök + 1'), 'Kök')
-  assert.equal(pickHomeRoom(rooms, 'våning 3'), 'Våning 3')
+  assert.equal(pickHomeRoom(rooms, 'våning 2'), 'Våning 2')
   assert.equal(pickHomeRoom(rooms, ''), 'Sovrum')
   assert.equal(pickHomeRoom(rooms, 'garaget'), null)
   assert.equal(pickHomeRoom([{ name: 'Kök', playing: false }], ''), 'Kök')

@@ -60,7 +60,7 @@ const MAX_PEOPLE = 4
 type Talk = (event: TalkEvent, chance?: number, name?: string, other?: string) => void
 type Shared = { saveKey: string; players: Player[]; level: Level; elo: number; clockMinutes: number; talk: Talk; setThinking: (v: boolean) => void; setOver: (v: Over) => void; over: Over; side: (actions: ReactNode, clock: Clock | null, fresh: boolean) => ReactNode }
 
-/** Names in a list, in the family's language ("Jack, Franke and Konrad"). */
+/** Names in a list, in the family's language ("Maya, Leo and Konrad"). */
 const listOf = (names: string[]) => new Intl.ListFormat(intlLocale(), { type: 'conjunction' }).format(names)
 
 export default function Games() {
