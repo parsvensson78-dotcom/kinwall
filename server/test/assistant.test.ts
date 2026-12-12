@@ -548,6 +548,7 @@ test('Bengt knows he is part of the family, answers anything, tells jokes but st
   assert.match(system, /serious/, 'reads the tone: not everything is a joke');
   assert.match(system, /Hunden heter Bamse och är en golden retriever\.\nAlex och Sam är föräldrarna\./);
   assert.match(system, /favorites of your own: a favorite song/, 'has favorites like anyone in the family');
+  assert.match(system, /in December it is Christmas time/, 'knows the season');
 });
 
 test('Without notes about the family, Bengt has no notes section', async (t) => {
