@@ -13,10 +13,15 @@ const LIBRARY = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2/di
 const MODEL = 'Xenova/wavlm-base-plus-sv'
 const KEY = 'kinwall.voiceprints'
 const RATE = 16_000 // the model hears 16 kHz sound
-/** How alike two voiceprints must be to count as the same person (the model's own suggestion). */
-export const SAME_VOICE = 0.86
+/** How alike two voiceprints must be to count as the same person. The model suggests 0.86 for clean
+ *  recordings; a kitchen microphone a few steps away, other words than were learned and a child's
+ *  voice score lower for the same person (a voice learned and then asked about went unrecognized). */
+export const SAME_VOICE = 0.78
+/** Less than this much talking in a clip says too little about the voice: no guess. */
+const MIN_VOICED_S = 0.6
 
-export type Voiceprint = { memberId: string; name: string; vec: number[] }
+/** `takes`: each learned sentence's own voiceprint (voices learned before 12 Dec 2026 have only the average). */
+export type Voiceprint = { memberId: string; name: string; vec: number[]; takes?: number[][] }
 
 export function voiceprints(): Voiceprint[] {
   try {
@@ -45,14 +50,44 @@ export function average(vecs: number[][]): number[] {
   return vecs[0].map((_, i) => vecs.reduce((s, v) => s + (v[i] ?? 0), 0) / vecs.length)
 }
 
+/** How alike the voice is to each learned one, closest first: the average or the closest single take. */
+export function scoreVoices(vec: number[], prints: Voiceprint[]): { p: Voiceprint; name: string; score: number }[] {
+  return prints
+    .map(p => ({ p, name: p.name, score: Math.max(cosine(vec, p.vec), ...(p.takes ?? []).map(t => cosine(vec, t))) }))
+    .sort((a, b) => b.score - a.score)
+}
+
 /** Whose voice this is: the closest voiceprint, when it's close enough and clearly closer than the
  *  next one (siblings can sound alike, and a wrong name is worse than none). */
 export function whoseVoice(vec: number[], prints: Voiceprint[], same = SAME_VOICE): Voiceprint | null {
-  const scored = prints.map(p => ({ p, s: cosine(vec, p.vec) })).sort((a, b) => b.s - a.s)
-  if (!scored.length || scored[0].s < same) return null
-  if (scored[1] && scored[0].s - scored[1].s < 0.02) return null
+  const scored = scoreVoices(vec, prints)
+  if (!scored.length || scored[0].score < same) return null
+  if (scored[1] && scored[0].score - scored[1].score < 0.02) return null
   return scored[0].p
 }
+
+/** Only the talking in a clip (16 kHz): quiet stretches around and between the words are left out,
+ *  so the voice is what gets compared, not the room. Empty when nobody talked. */
+export function voiced(clip: Float32Array, rate = RATE): Float32Array {
+  const frame = Math.round(rate * 0.03)
+  const n = Math.floor(clip.length / frame)
+  const rms: number[] = []
+  for (let f = 0; f < n; f++) {
+    let sum = 0
+    for (let i = f * frame; i < (f + 1) * frame; i++) sum += clip[i] * clip[i]
+    rms.push(Math.sqrt(sum / frame))
+  }
+  const loud = [...rms].sort((a, b) => a - b)[Math.floor(n * 0.9)] ?? 0
+  const bar = Math.max(0.004, loud * 0.2)
+  const keep = rms.map((r, f) => r > bar || (rms[f - 1] ?? 0) > bar || (rms[f + 1] ?? 0) > bar)
+  const out = new Float32Array(keep.filter(Boolean).length * frame)
+  let at = 0
+  keep.forEach((k, f) => { if (k) { out.set(clip.subarray(f * frame, (f + 1) * frame), at); at += frame } })
+  return out
+}
+
+/** What a voice-learning take is compared by: its talking, or all of it when the talking is too short to tell. */
+export const learnedPart = (take: Float32Array) => { const v = voiced(take); return v.length >= RATE * MIN_VOICED_S ? v : take }
 
 /** Linear resampling to the model's 16 kHz. */
 export function resample(input: Float32Array, from: number, to = RATE): Float32Array {
@@ -157,9 +192,23 @@ export class VoiceEar {
   }
 }
 
-/** Who said what was just heard, or null when unsure or nobody's voice is known here. */
+/** The last time a voice was checked on this screen, for ⚙ → "What I heard just now" and the test. */
+export type VoiceCheck = { at: number; talkedMs: number; scores: { name: string; score: number }[]; who: string | null }
+let lastCheck: VoiceCheck | null = null
+export const lastVoiceCheck = () => lastCheck
+
+/** Who said what was just heard, or null when unsure, when it was too short to tell, or when nobody's
+ *  voice is known here. */
 export async function whoIsTalking(clip: Float32Array): Promise<Voiceprint | null> {
   const prints = voiceprints()
-  if (!prints.length || clip.length < RATE) return null
-  return whoseVoice(await voiceVector(clip), prints)
+  if (!prints.length) return null
+  const talk = voiced(clip)
+  if (talk.length < RATE * MIN_VOICED_S) {
+    lastCheck = { at: Date.now(), talkedMs: Math.round(talk.length / RATE * 1000), scores: [], who: null }
+    return null
+  }
+  const vec = await voiceVector(talk)
+  const who = whoseVoice(vec, prints)
+  lastCheck = { at: Date.now(), talkedMs: Math.round(talk.length / RATE * 1000), scores: scoreVoices(vec, prints).map(({ name, score }) => ({ name, score })), who: who?.name ?? null }
+  return who
 }

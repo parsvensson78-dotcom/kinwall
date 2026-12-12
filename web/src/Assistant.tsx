@@ -22,8 +22,9 @@ import { FRAME_WAKE_EVENT } from './PhotoFrame.tsx'
 import { canTalk, quietAfter, warmMic, startTalk, warmTalk, type TalkCall } from './talkMode.ts'
 import { NO_HELPER, castAtHome, homeRooms, playAtHome } from './homeSonos.ts'
 import VoiceLearn from './VoiceLearn.tsx'
+import { voiceCheckWords } from './voiceCheck.ts'
 import { speakerNote } from './talkPrompts.ts'
-import { VoiceEar, loadVoiceModel, voiceprints, whoIsTalking, type Voiceprint } from './voiceId.ts'
+import { VoiceEar, lastVoiceCheck, loadVoiceModel, voiceprints, whoIsTalking, type Voiceprint } from './voiceId.ts'
 import { closeSpan, listenedShare, openSpan, restartDelay, type Span } from './wakeHealth.ts'
 import { PITCHES, waitAfterWake, nextHistory, pickVoice, speechChunks, voicesFor, wakeHow, wakeish, interruptedBy, sentenceSplitter, speakable, type Pitch, type Turn, type VoiceInfo } from './assistant.ts'
 
@@ -421,8 +422,10 @@ export default function Assistant() {
     const speaker = speakerRef.current
     speakerRef.current = null
     let told = false
-    // Not known from the wake word (it was said alone): the first thing said in the call tells.
+    // Not known from the wake word (said alone, or too short to tell): what's said in the call tells,
+    // the first two things said, until one of them is sure.
     let callEar: VoiceEar | null = null
+    let tries = 0
     const tellWho = (who: Voiceprint | null, call: TalkCall | null) => {
       if (!who || told || !call || callRef.current !== call) return
       told = true
@@ -447,12 +450,16 @@ export default function Assistant() {
           add('user', text)
           if (!callEar) return
           const clip = callEar.last(4000)
-          callEar.stop()
-          callEar = null
-          void whoIsTalking(clip).catch(() => null).then(who => tellWho(who, callRef.current))
+          if (told || ++tries >= 2) { callEar.stop(); callEar = null }
+          if (told) return
+          void whoIsTalking(clip).catch(() => null).then(who => {
+            tellWho(who, callRef.current)
+            if (told && callEar) { callEar.stop(); callEar = null }
+          })
         },
         mic: stream => {
-          if (speaker || !voiceprints().length) return
+          // Even when the wake word's clip is being checked: if it can't tell, this one can.
+          if (!voiceprints().length) return
           callEar = new VoiceEar(6000)
           void callEar.start(stream).catch(() => {})
         },
@@ -957,6 +964,8 @@ function HeardJustNow({ listening }: { listening: boolean }) {
   const notes = heardNotes.filter(n => now - n.at < HEARD_KEEP_MS)
   const trouble = listenTrouble && now - listenTrouble.at < HEARD_KEEP_MS ? listenTrouble : null
   const share = listenedShare(listenHeard, listenWanted, now, HEARD_KEEP_MS)
+  const voice = lastVoiceCheck()
+  const recentVoice = voice && now - voice.at < HEARD_KEEP_MS ? voice : null
   return (
     <div className="assistant-heard">
       <div className="settings-row-label">{t('What I heard just now')}</div>
@@ -964,6 +973,7 @@ function HeardJustNow({ listening }: { listening: boolean }) {
       {!listening && <p className="settings-row-sub" role="status">{t('Another window of this app on this computer is listening for my name, so this one isn’t.')}</p>}
       {share !== null && <p className="settings-row-sub">{t('I listened for my name {n} % of the time in the last 15 minutes.', { n: Math.round(share * 100) })}</p>}
       {trouble && <p className="settings-row-sub" role="status">{t('Listening for my name stopped working: {reason}', { reason: trouble.error })}</p>}
+      {recentVoice && <p className="settings-row-sub">{t('Whose voice, last time: {result}', { result: voiceCheckWords(recentVoice) })}</p>}
       {notes.length === 0 && !trouble && <p className="settings-row-sub">{t('Nothing yet. Say hello to me, then look here.')}</p>}
       {notes.length > 0 && <ul className="assistant-heard-list">
         {notes.map((n, i) => (

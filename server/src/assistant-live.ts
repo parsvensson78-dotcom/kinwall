@@ -145,7 +145,7 @@ export const liveNoVoice = () => "GPT-Live couldn't make the assistant's own voi
 
 /** Who is probably talking, recognized by voice on the screen (web/src/voiceId.ts). */
 export const speakerNote = (name: string) =>
-  'The person talking is probably ' + name + ' (recognized by their voice on this screen). Use it when it matters, such as ticking off their chores, without remarking on it. If they say they are someone else, believe them.';
+  'The person talking is probably ' + name + ' (recognized by their voice on this screen). Use it when it matters, such as ticking off their chores, without remarking on it. If they ask whether you know who they are, say who you think it is. If they say they are someone else, believe them.';
 
 /** A task the Live model said it would do but never handed over (it happens: the voice agrees and
  *  nothing follows). The screen notices and asks the same helper model directly, which calls the tools

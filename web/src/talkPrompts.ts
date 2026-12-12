@@ -5,7 +5,7 @@ export const GREETING_NOTE = 'The call just started. Say only a short hello and 
 
 /** Who is probably talking, from their voice on this screen (voiceId.ts). Quiet context, not news. */
 export const speakerNote = (name: string) =>
-  `The person talking is probably ${name} (recognized by their voice on this screen). Use it when it matters, such as ticking off their chores, without remarking on it. If they say they are someone else, believe them.`
+  `The person talking is probably ${name} (recognized by their voice on this screen). Use it when it matters, such as ticking off their chores, without remarking on it. If they ask whether you know who they are, say who you think it is. If they say they are someone else, believe them.`
 
 /** The screen did a task the voice said it would do but never handed over: music or the TV started. */
 export const TASK_DONE_QUIET = (output: string) => `Done (the screen did it for you): ${output} Say nothing more about it.`

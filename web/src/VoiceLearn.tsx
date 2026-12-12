@@ -7,10 +7,11 @@ import { useApp } from './AppContext.tsx'
 import Sheet from './Sheet.tsx'
 import { lang, t } from './i18n.ts'
 import { speak } from './pluginSpeech.ts'
-import { average, forgetVoiceprint, recordVoice, saveVoiceprint, voiceVector, voiceprints } from './voiceId.ts'
+import { average, forgetVoiceprint, lastVoiceCheck, learnedPart, recordVoice, saveVoiceprint, voiceVector, voiceprints, whoIsTalking, type VoiceCheck } from './voiceId.ts'
+import { voiceCheckWords } from './voiceCheck.ts'
 import type { Member } from './types.ts'
 
-const TAKE_MS = 4000
+const TAKE_MS = 5000 // a child may start a moment late; the quiet is left out (voiced)
 
 /** Says a line in the assistant's own voice (the one from its calls), or the browser's when that isn't there. */
 async function say(text: string): Promise<void> {
@@ -30,8 +31,12 @@ async function say(text: string): Promise<void> {
 export default function VoiceLearn({ assistant, onBusy }: { assistant: string; onBusy?: (busy: boolean) => void }) {
   const { members } = useApp()
   const [known, setKnown] = useState(() => voiceprints().map(p => p.memberId))
+  // Voices learned before each take was kept (and the quiet left out) are recognized less well.
+  const [old, setOld] = useState(() => voiceprints().filter(p => !p.takes?.length).map(p => p.memberId))
+  const refresh = () => { setKnown(voiceprints().map(p => p.memberId)); setOld(voiceprints().filter(p => !p.takes?.length).map(p => p.memberId)) }
   const [who, setWho] = useState<Member | null>(null)
-  const learning = who !== null
+  const [testing, setTesting] = useState(false)
+  const learning = who !== null || testing
   useEffect(() => {
     if (!learning) return
     onBusy?.(true)
@@ -47,14 +52,47 @@ export default function VoiceLearn({ assistant, onBusy }: { assistant: string; o
             <span className="voice-learn-name">{m.avatar} {m.name}</span>
             {known.includes(m.id) ? <>
               <span className="chip-static">✓ {t('Knows the voice')}</span>
-              <button type="button" className="link-btn" onClick={() => { forgetVoiceprint(m.id); setKnown(voiceprints().map(p => p.memberId)) }}>{t('Forget')}</button>
+              {old.includes(m.id) && <button type="button" className="link-btn" onClick={() => setWho(m)}>{t('Learn again (recognizes better)')}</button>}
+              <button type="button" className="link-btn" onClick={() => { forgetVoiceprint(m.id); refresh() }}>{t('Forget')}</button>
             </> : (
               <button type="button" className="btn voice-learn-btn" onClick={() => setWho(m)}>{t('Learn the voice')}</button>
             )}
           </div>
         ))}
       </div>
-      {who && <LearnSheet member={who} assistant={assistant} onClose={() => { setWho(null); setKnown(voiceprints().map(p => p.memberId)) }} />}
+      {known.length > 0 && <VoiceTest assistant={assistant} onBusy={setTesting} />}
+      {who && <LearnSheet member={who} assistant={assistant} onClose={() => { setWho(null); refresh() }} />}
+    </div>
+  )
+}
+
+/** "Try it": someone says anything, and the screen shows whose voice it sounds like and how sure
+ *  it is, the same check as after "Hej Konrad". */
+function VoiceTest({ assistant, onBusy }: { assistant: string; onBusy: (busy: boolean) => void }) {
+  const [state, setState] = useState<'idle' | 'talk' | 'check'>('idle')
+  const [check, setCheck] = useState<VoiceCheck | null>(null)
+  const [error, setError] = useState('')
+  const run = async () => {
+    setError('')
+    setCheck(null)
+    onBusy(true) // no call or listening for the name meanwhile, like while learning
+    try {
+      setState('talk')
+      const clip = await recordVoice(4000)
+      setState('check')
+      await whoIsTalking(clip)
+      setCheck(lastVoiceCheck())
+    } catch (e) { setError(e instanceof Error ? e.message : String(e)) }
+    setState('idle')
+    onBusy(false)
+  }
+  return (
+    <div className="voice-test" aria-live="polite">
+      <button type="button" className="btn voice-learn-btn" disabled={state !== 'idle'} onClick={() => void run()}>
+        {state === 'talk' ? '🎤 ' + t('Talking… say anything for a few seconds') : state === 'check' ? t('Listening it through…') : '🎤 ' + t('Try it: does {name} know who I am?', { name: assistant })}
+      </button>
+      {check && <p className="settings-row-sub">{voiceCheckWords(check)}</p>}
+      {error && <p className="field-error">{t('That didn’t work: {reason}', { reason: error })}</p>}
     </div>
   )
 }
@@ -90,9 +128,9 @@ function LearnSheet({ member, assistant, onClose }: { member: Member; assistant:
       setStep(lines.length)
       setPhase('learn')
       const vecs = []
-      for (const take of takes) vecs.push(await voiceVector(take))
+      for (const take of takes) vecs.push(await voiceVector(learnedPart(take)))
       if (stop.current) return
-      saveVoiceprint({ memberId: member.id, name: member.name, vec: average(vecs) })
+      saveVoiceprint({ memberId: member.id, name: member.name, vec: average(vecs), takes: vecs })
       setPhase('done')
       void say(t('Thanks, {name}! Now I know your voice.', { name: member.name }))
     } catch (e) {

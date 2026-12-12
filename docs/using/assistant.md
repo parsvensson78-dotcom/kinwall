@@ -117,7 +117,9 @@ On a screen where **Stop me by saying “stop” or “Konrad”** is on (in the
 
 On a wall screen, open the assistant's ⚙ settings and, under **Know who is talking (test)**, tap **Learn the voice** beside a family member. The assistant says a sentence and the person says it after, three times, so it also works for children who can't read yet. The first time, the screen downloads a speaker-recognition model (about 100 MB) and keeps it.
 
-After that, when someone wakes the assistant on that screen, it compares the voice heard right after the wake word (or, when the wake word was said alone, the first thing said in the conversation) with the ones it has learned and is told who is probably talking (the panel shows "Sounds like Maya."). It uses that for things like ticking off their chores, and if they say they're someone else, it believes them. When two voices sound alike, it makes no guess.
+After that, when someone wakes the assistant on that screen, it compares the voice heard right after the wake word (and, when that was too short to tell, the first things said in the conversation) with the ones it has learned and is told who is probably talking (the panel shows "Sounds like Maya."). It uses that for things like ticking off their chores, asked "do you know who I am?" it says who it thinks it is, and if they say they're someone else, it believes them. When two voices sound alike, it makes no guess. Only the talking counts: the quiet before and after is left out.
+
+**Try it: does Konrad know who I am?** (under the learned voices) listens for four seconds and shows who it sounded like and how alike, such as "Sounds like Maya (84 % alike)", or "No sure guess" with the closest one and the bar it needs. **What I heard just now** shows the same for the last time someone woke it. A voice learned before December 12, 2026 shows **Learn again (recognizes better)**: learning it again keeps each take, which recognizes it more often.
 
 A voice is kept as a voiceprint (a list of numbers, not a recording) on that screen only. It never leaves the screen, and **Forget** deletes it.
 
