@@ -28,7 +28,7 @@ It thinks of itself as part of the family: a helper who knows everyone by name a
 
 ## School grades
 
-A kid who has started getting grades can tell it: "Hej Bengt, det är Jack, jag fick B i engelska". It cheers, and the grade becomes points once a grown-up confirms it:
+A kid who has started getting grades can tell it: "Hej Bengt, det är Leo, jag fick B i engelska". It cheers, and the grade becomes points once a grown-up confirms it:
 
 | Grade | A | B | C | D | E | F |
 |---|---|---|---|---|---|---|

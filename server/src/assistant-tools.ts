@@ -54,7 +54,7 @@ export const ADD_EVENT: Anthropic.Beta.BetaTool = {
   input_schema: {
     type: 'object',
     properties: {
-      title: { type: 'string', description: 'Short, like the family would write it: "Tandläkaren", "Jack fotboll".' },
+      title: { type: 'string', description: 'Short, like the family would write it: "Tandläkaren", "Leo fotboll".' },
       date: { type: 'string', description: 'YYYY-MM-DD' },
       start_time: { type: 'string', description: 'HH:MM, or empty for all day.' },
       end_time: { type: 'string', description: 'HH:MM, or empty.' },
