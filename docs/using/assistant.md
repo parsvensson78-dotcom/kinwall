@@ -93,6 +93,8 @@ A hello with the name ("Hej Bengt") wakes it even when the browser isn't sure wh
 
 When someone isn't heard, open the assistant's ⚙ settings: **What I heard just now** lists the last few things that sounded like a hello or the name, with whether each one woke it, wasn't clear enough, or didn't sound like its name. The list is kept on that screen for 15 minutes and never sent anywhere. Only one page in a browser listens for the wake word at a time (the one on screen), since two would keep cutting each other off.
 
+If it hears grown-ups but not children, check the computer's own microphone level. On Windows that's Settings → System → Sound → your microphone → Input volume; set it high (100 on a tablet on the wall). Kinwall no longer lets the browser turn that level down on its own.
+
 While the wake word is on, the microphone stays on and the browser's speech service (Google's, in Chrome and Edge) hears what's said near the screen. Leave it off where that isn't OK; the button always works.
 
 Listening needs Chrome or Edge (Windows, Android). Other browsers get a box to type the question instead.

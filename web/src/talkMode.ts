@@ -114,9 +114,11 @@ const VOICE_LEVEL = 0.01 // the assistant's voice is playing above this level (0
 export const canTalk = () =>
   typeof window !== 'undefined' && typeof RTCPeerConnection !== 'undefined' && !!navigator.mediaDevices?.getUserMedia
 
-// Echo cancelled (it mustn't hear itself) and evened out, but no noise suppression: the browser's
-// filter also takes the edge off a child's soft, high voice, and the voice model copes with a kitchen.
-export const MIC = { audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: true } }
+// Echo cancelled (it mustn't hear itself), but no noise suppression or gain control: the browser's
+// noise filter takes the edge off a child's soft, high voice, and its gain control turns the computer's
+// own microphone level down after loud talk or music (on Windows it moves the system slider), which
+// then stays too low for the wake word and for children. The voice model copes with a kitchen.
+export const MIC = { audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: false } }
 let warm: { mic: Promise<MediaStream>; drop: ReturnType<typeof setTimeout> } | null = null
 
 /** Gets the microphone ready for a call that's about to start (the wake word was heard), so the call
