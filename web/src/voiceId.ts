@@ -1,9 +1,10 @@
 // Telling family members apart by their voice, on this screen only (a test). A grown-up has each
 // person repeat a few sentences after the assistant; the screen keeps a voiceprint (a list of
-// numbers, not a recording) in this browser's storage. When the wake word is heard, the last few
-// seconds of sound are compared with the voiceprints, and the assistant is told who is probably
-// talking. Nothing about voices leaves this screen: the speaker-recognition model (WavLM, from
-// Hugging Face) is downloaded once and runs in the browser.
+// numbers, not a recording) in this browser's storage. What is said right after the wake word is
+// compared with the voiceprints, and the assistant is told who is probably talking. It only listens
+// once the wake word was heard, on the call's own microphone, so it never competes with the browser
+// listening for the wake word. Nothing about voices leaves this screen: the speaker-recognition model
+// (WavLM, from Hugging Face) is downloaded once and runs in the browser.
 
 /** The model library, pinned, loaded only when this is used (it's large). */
 const LIBRARY = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2/dist/transformers.min.js'
@@ -101,22 +102,27 @@ export async function recordVoice(ms: number): Promise<Float32Array> {
   return clip
 }
 
-/** Keeps the last few seconds of sound from the microphone, so the voice that just said the wake
- *  word can be recognized. */
+/** Keeps the last few seconds of sound from a microphone, so the voice that just spoke can be
+ *  recognized. */
 export class VoiceEar {
   private ctx: AudioContext | null = null
   private stream: MediaStream | null = null
   private chunks: Float32Array[] = []
   private kept = 0
+  private owned = true
   private keepMs: number
   constructor(keepMs = 5000) { this.keepMs = keepMs }
 
-  async start(): Promise<void> {
+  /** Listens to `stream` (a microphone someone else opened, left open on stop), or opens its own. */
+  async start(stream?: MediaStream): Promise<void> {
     if (this.ctx) return
-    this.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } })
+    // Processed the same way as a call's microphone, so a voice learned here sounds the same in a call.
+    this.owned = !stream
+    const mic = stream ?? await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } })
+    this.stream = mic
     const ctx = new AudioContext()
     this.ctx = ctx
-    const source = ctx.createMediaStreamSource(this.stream)
+    const source = ctx.createMediaStreamSource(mic)
     // ScriptProcessor is old but simple, and needs no separate worklet file.
     const node = ctx.createScriptProcessor(4096, 1, 1)
     const max = Math.ceil(ctx.sampleRate * this.keepMs / 1000)
@@ -140,7 +146,7 @@ export class VoiceEar {
   }
 
   stop(): void {
-    for (const t of this.stream?.getTracks() ?? []) t.stop()
+    if (this.owned) for (const t of this.stream?.getTracks() ?? []) t.stop()
     void this.ctx?.close().catch(() => {})
     this.ctx = null
     this.stream = null

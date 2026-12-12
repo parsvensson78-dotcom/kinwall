@@ -1,7 +1,7 @@
 // The voice assistant's wake word and speech pieces (src/assistant.ts).
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { nextHistory, speechChunks, wakeHeard, wakeMatch, wakeNames, interruptedBy, sentenceSplitter, speakable } from '../src/assistant.ts'
+import { wakeish, nextHistory, speechChunks, wakeHeard, wakeMatch, wakeNames, interruptedBy, sentenceSplitter, speakable } from '../src/assistant.ts'
 
 const WAKE = ['Hej Bengt', 'Hej Bengan']
 
@@ -43,6 +43,21 @@ test('wakeHeard: Konrad is heard however the browser spells him', () => {
   for (const heard of ['hej Konrad', 'hej Conrad', 'hej konrads', 'god morgon conrad', 'tjena Konrad']) assert.notEqual(wakeHeard(heard, k), null, heard)
   assert.equal(wakeHeard('hej Bengt', k)?.rest, '') // the old name still works for a while
   assert.equal(wakeHeard('hej Konstantin', k), null)
+  for (const heard of ['hej kunrad', 'hej kondrad', 'hej konrat']) assert.notEqual(wakeHeard(heard, k), null, heard) // a child's "Konrad"
+  for (const heard of ['hej konst', 'hej kanada', 'hej mamma']) assert.equal(wakeHeard(heard, k), null, heard)
+})
+
+test('wakeHeard: the name said to him at the end of something short wakes it, talk about him does not', () => {
+  const k = ['Hej Konrad', 'Hej Bengt']
+  assert.deepEqual(wakeHeard('Du är bäst Konrad!', k), { rest: 'du är bäst', greeting: '' })
+  assert.deepEqual(wakeHeard('tack Konrad', k), { rest: 'tack', greeting: '' })
+  for (const heard of ['vi ska till Konrads', 'jag pratade med Konrad', 'det här är Konrads', 'han heter Konrad', 'vet du vad jag tycker om dig när du är som bäst Konrad']) assert.equal(wakeHeard(heard, k), null, heard)
+})
+
+test('wakeish: greetings and name-like words are kept for the settings, everyday talk is not', () => {
+  const k = ['Hej Konrad', 'Hej Bengt']
+  for (const heard of ['hej kom rad', 'god morgon', 'konstigt', 'tjena']) assert.equal(wakeish(heard, k), true, heard)
+  for (const heard of ['vad blir det för mat', 'ok vi går nu', 'mamma kan du']) assert.equal(wakeish(heard, k), false, heard)
 })
 
 test('speechChunks: whole sentences, none too long', () => {

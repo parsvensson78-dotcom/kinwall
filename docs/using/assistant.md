@@ -89,6 +89,10 @@ With [Philips Hue connected](../integrations/hue.md), it turns the lights on and
 
 On a wall screen, open the assistant and turn on **Wake me with "Hej Bengt" on this screen**. While the screen is awake, it listens for "Hej Bengt" or "Hej Bengan", then for the question; "Hej Bengt, vad blir det för mat?" asks straight away, once you pause for about two seconds. The name first also works when it's followed by a question ("Bengt, vad blir det för mat?"), and a hello or goodbye wakes it and gets a short, friendly answer back: "God morgon Bengt", "Tjena Bengt", "God natt Bengt", "Hej då Bengt". The setting belongs to that screen only. It also listens while the [picture frame](../settings/this-display.md#picture-frame) shows: the wake word puts the frame away like a tap, and the frame stays away until the conversation is over.
 
+Kids often skip the hello and say the name last, so that wakes it too when it's said to the assistant in a few words ("Du är bäst Bengt", "Tack Bengt"), but not when it's about the assistant ("vi ska till Bengts"). After it answers, the conversation stays open for five seconds counted from when its voice stops, so there's time to answer back.
+
+When someone isn't heard, open the assistant's ⚙ settings: **What I heard just now** lists the last few things that sounded like a hello or the name, with whether each one woke it, wasn't clear enough, or didn't sound like its name. The list is kept on that screen for 15 minutes and never sent anywhere. Only one page in a browser listens for the wake word at a time (the one on screen), since two would keep cutting each other off.
+
 While the wake word is on, the microphone stays on and the browser's speech service (Google's, in Chrome and Edge) hears what's said near the screen. Leave it off where that isn't OK; the button always works.
 
 Listening needs Chrome or Edge (Windows, Android). Other browsers get a box to type the question instead.
@@ -103,7 +107,7 @@ On a screen where **Stop me by saying “stop” or “Bengt”** is on (in the 
 
 On a wall screen, open the assistant's ⚙ settings and, under **Know who is talking (test)**, tap **Learn the voice** beside a family member. The assistant says a sentence and the person says it after, three times, so it also works for children who can't read yet. The first time, the screen downloads a speaker-recognition model (about 100 MB) and keeps it.
 
-After that, when someone wakes the assistant on that screen, it compares the voice with the ones it has learned and is told who is probably talking (the panel shows "Sounds like Maya."). It uses that for things like ticking off their chores, and if they say they're someone else, it believes them. When two voices sound alike, it makes no guess.
+After that, when someone wakes the assistant on that screen, it compares the voice heard right after the wake word (or, when the wake word was said alone, the first thing said in the conversation) with the ones it has learned and is told who is probably talking (the panel shows "Sounds like Maya."). It uses that for things like ticking off their chores, and if they say they're someone else, it believes them. When two voices sound alike, it makes no guess.
 
 A voice is kept as a voiceprint (a list of numbers, not a recording) on that screen only. It never leaves the screen, and **Forget** deletes it.
 

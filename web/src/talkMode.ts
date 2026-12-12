@@ -95,12 +95,15 @@ export type TalkHandlers = {
   ended: (why: 'quiet' | 'time' | 'error') => void
   /** However it ended: how many seconds the call was connected, for the day's talking minutes. */
   lasted?: (seconds: number) => void
+  /** The call's microphone, once it's open (to tell whose voice it is). */
+  mic?: (stream: MediaStream) => void
 }
 
 /** `tell`: quiet context for the assistant mid-call (who is talking), not something to answer. */
 export type TalkCall = { hangUp: () => void; tell: (text: string) => void }
 
 const QUIET_MS = 5_000 // nobody talking and nothing said for this long: the call ends and the panel closes
+const VOICE_LEVEL = 0.01 // the assistant's voice is playing above this level (0 to 1)
 
 /** Whether this browser can hold a talking-mode call. */
 export const canTalk = () =>
@@ -117,6 +120,9 @@ export function warmTalk(): void {
   mic.catch(() => {})
   warm = { mic, drop: setTimeout(() => { const w = warm; warm = null; void w?.mic.then(m => m.getTracks().forEach(t => t.stop()), () => {}) }, 8000) }
 }
+
+/** The microphone warmTalk() is getting ready, if any. */
+export const warmMic = (): Promise<MediaStream> | null => warm?.mic ?? null
 
 /** Starts a call. `connect` hands the offer to the server; `first` is something already said
  *  (after the wake word), else the assistant says hello. Throws when the microphone or the
@@ -137,6 +143,7 @@ export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promi
     speaker.play().catch(err => console.warn('talking mode: could not play the voice', err))
   }
   for (const track of mic.getAudioTracks()) pc.addTrack(track, mic)
+  h.mic?.(mic)
   const dc = pc.createDataChannel('oai-events')
   let over = false
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -160,6 +167,7 @@ export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promi
     over = true
     clearTimeout(timer)
     clearTimeout(quiet)
+    clearInterval(voiceWatch)
     clearTimeout(calm)
     if (engine === 'live') { flush(); send({ type: 'session.close' }) }
     if (connectedAt) h.lasted?.(Math.round((Date.now() - connectedAt) / 1000))
@@ -170,7 +178,18 @@ export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promi
     speaker.remove()
     if (why) h.ended(why)
   }
-  const stillThere = () => { clearTimeout(quiet); quiet = setTimeout(() => end('quiet'), QUIET_MS) }
+  // The quiet count starts again whenever someone talks. `waiting`: a task is underway, so no count.
+  let waiting = false
+  const stillThere = () => { waiting = false; clearTimeout(quiet); quiet = setTimeout(() => end('quiet'), QUIET_MS) }
+  const hold = () => { waiting = true; clearTimeout(quiet) }
+  // Its words arrive before its voice has said them, so the quiet count only starts once the voice
+  // itself has gone quiet: a child gets the whole pause to answer, not what's left of it.
+  const voiceWatch = setInterval(() => {
+    if (over || waiting) return
+    void pc.getStats().then(stats => stats.forEach((r: { type?: string; kind?: string; audioLevel?: number }) => {
+      if (!over && !waiting && r.type === 'inbound-rtp' && r.kind === 'audio' && (r.audioLevel ?? 0) > VOICE_LEVEL) stillThere()
+    }), () => {})
+  }, 250)
 
   dc.onopen = () => {
     if (engine === 'live') { stillThere(); return } // GPT-Live got the first words or the hello with the session
@@ -186,12 +205,12 @@ export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promi
     if (engine === 'live') { onLive(raw); return }
     const a = readVoiceEvent(raw)
     if (!a || over) return
-    if (a.kind === 'mood') { if (a.mood === 'thinking') clearTimeout(quiet); else stillThere(); h.mood(a.mood) }
+    if (a.kind === 'mood') { if (a.mood === 'thinking') hold(); else stillThere(); h.mood(a.mood) }
     else if (a.kind === 'heard') h.heard(a.text)
     else if (a.kind === 'said') h.said(a.text)
     else if (a.kind === 'tool') {
       h.mood('thinking')
-      clearTimeout(quiet) // a task underway isn't silence
+      hold() // a task underway isn't silence
       pending.push(h.tool(a.name, a.input)
         .catch(() => 'Error: that did not work.')
         .then(output => { stillThere(); send({ type: 'conversation.item.create', item: { type: 'function_call_output', call_id: a.callId, output } }); return quietAfter(a.name, output) }))
@@ -219,12 +238,12 @@ export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promi
       calm = setTimeout(() => { if (!over) { flush(); h.mood('listening') } }, 1500)
     } else if (a.kind === 'mood') {
       // Thinking (a task handed to the helper model) isn't silence: the call waits for it.
-      if (a.mood === 'thinking') clearTimeout(quiet); else stillThere()
+      if (a.mood === 'thinking') hold(); else stillThere()
       h.mood(a.mood)
     }
     else if (a.kind === 'tool') {
       h.mood('thinking')
-      clearTimeout(quiet) // a task underway isn't silence
+      hold() // a task underway isn't silence
       pending.push(h.tool(a.name, a.input)
         .catch(() => 'Error: that did not work.')
         .then(output => { stillThere(); send({ type: 'response.item.create', item: { type: 'function_call_output', call_id: a.callId, output } }); return quietAfter(a.name, output) }))

@@ -4905,6 +4905,11 @@ body:has(.assistant-backdrop) .sheet-backdrop { z-index: 160; }
 .hue-scene[aria-pressed="true"]::before { content: "✓ "; }
 
 /* ---------- Learning voices (VoiceLearn.tsx) ---------- */
+.assistant-heard { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+.assistant-heard-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.assistant-heard-list li { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; padding: 6px 10px; border-radius: var(--radius-sm); background: var(--bg-alt); }
+.assistant-heard-text { flex: 1; min-width: 0; font-style: italic; }
+.assistant-heard-result { flex: none; color: var(--text-dim); font-size: 0.9em; }
 .voice-learn { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
 .voice-learn-row { display: flex; align-items: center; gap: 10px; min-height: 48px; flex-wrap: wrap; }
 .voice-learn-name { flex: 1; min-width: 0; font-weight: 600; }

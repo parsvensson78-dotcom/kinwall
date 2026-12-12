@@ -7047,5 +7047,12 @@
   "Sounds like {name}.": "Låter som {name}.",
   "Thanks, {name}! Now I know your voice.": "Tack, {name}! Nu känner jag igen din röst.",
   "That didn’t work: {reason}": "Det gick inte: {reason}",
-  "Your turn! Say it now.": "Din tur! Säg det nu."
+  "Your turn! Say it now.": "Din tur! Säg det nu.",
+  "✅ Woke me": "✅ Väckte mig",
+  "👂 Didn’t hear my name": "👂 Hörde inte mitt namn",
+  "🤔 Too unclear ({n} % sure)": "🤔 För otydligt ({n} % säker)",
+  "Kept on this screen for 15 minutes, so you can see why someone wasn’t heard.": "Sparas på den här skärmen i en kvart, så att du kan se varför någon inte blev hörd.",
+  "Listening for my name stopped working: {reason}": "Att lyssna efter mitt namn slutade fungera: {reason}",
+  "Nothing yet. Say hello to me, then look here.": "Inget än. Säg hej till mig och titta sedan här.",
+  "What I heard just now": "Det här hörde jag nyss"
 }

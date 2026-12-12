@@ -26,9 +26,12 @@ export function wakeNames(wakeWords: string[]): string[] {
 // One or two words each, as speech recognition writes them.
 const SOCIAL = ['god morgon', 'godmorgon', 'morgon', 'god kväll', 'godkväll', 'god natt', 'godnatt', 'natti natti', 'hej då', 'hejdå', 'adjö', 'vi ses', 'tjena', 'tjenare', 'tja', 'tjabba', 'tjenixen', 'morsning', 'halloj', 'hallå där', 'good morning', 'good night', 'bye']
 
+// Words that make the name something talked about rather than someone talked to.
+const ABOUT = ['till', 'med', 'hos', 'åt', 'om', 'på', 'för', 'av', 'från', 'och', 'att', 'heter', 'to', 'with', 'about', 'and']
+
 /** What woke it: the question that followed, and a greeting said in its own right (or ''). Also
- *  wakes on the name alone at the start ("Bengt, vad blir det för mat?"), since kids often skip the
- *  hello. Null when it wasn't woken. */
+ *  wakes on the name alone at the start ("Bengt, vad blir det för mat?") or at the end of something
+ *  short ("du är bäst Bengt"), since kids often skip the hello. Null when it wasn't woken. */
 export function wakeHeard(heard: string, wakeWords: string[]): { rest: string; greeting: string } | null {
   const words = normalizeSpeech(heard).split(' ').filter(Boolean)
   const names = wakeNames(wakeWords)
@@ -41,6 +44,11 @@ export function wakeHeard(heard: string, wakeWords: string[]): { rest: string; g
   }
   // The name alone only with a question of at least two words after it, so a name in passing doesn't wake it.
   if (isName(words[0]) && words.length >= 3) return { rest: words.slice(1).join(' '), greeting: '' }
+  // Or said to him at the end of something short, the way kids talk ("du är bäst Konrad", "tack Konrad").
+  // Not when it's about him: "till Bengts", "med Bengt".
+  const last = words.at(-1) ?? ''
+  const aboutHim = ABOUT.includes(words.at(-2) ?? '') || names.some(n => last === n + 's' || last.endsWith('s') && !n.endsWith('s') && sameName(last.slice(0, -1), n))
+  if (words.length >= 2 && words.length <= 6 && isName(last) && !aboutHim) return { rest: words.slice(0, -1).join(' '), greeting: '' }
   return null
 }
 
@@ -49,15 +57,29 @@ export function wakeMatch(heard: string, wakeWords: string[]): string | null {
   return wakeHeard(heard, wakeWords)?.rest ?? null
 }
 
-/** "bengt" heard as "bengt", "bengts", "bengtan", "bengan", "bänkt", "bent", "göta" as "jöta" or "göte":
- *  same first letters, close enough. */
+/** "bengt" heard as "bengt", "bengts", "bengtan", "bengan", "bänkt", "bent", "göta" as "jöta" or "göte",
+ *  "konrad" as "conrad", "kunrad" or "kondrad": same first sound, close enough. */
 function sameName(heard: string, name: string): boolean {
   if (heard === name) return true
-  // A soft g sounds like j in Swedish, and a hard c like k ("Konrad" written "Conrad") ("Göta" is often heard as "Jöta" or "Yota"), so they count as one sound.
-  const fold = (s: string) => s.replace(/^(gj|dj|hj|j|y)/, 'g').replace(/^(ch|c|q)/, 'k').replace(/ä/g, 'e').replace(/[åá]/g, 'a').replace(/[öó]/g, 'o')
-  const h = fold(heard), n = fold(name)
+  const h = foldName(heard), n = foldName(name)
   if (h.startsWith(n) || n.startsWith(h) && h.length >= 4) return true
-  return h.length >= 4 && h.slice(0, 3) === n.slice(0, 3) && editDistance(h, n) <= 2
+  if (h.length < 4 || h[0] !== n[0]) return false
+  const d = editDistance(h, n)
+  // The same first letters and at most two slips, or one slip per three letters (a child's "Kunrad").
+  return (h.slice(0, 3) === n.slice(0, 3) && d <= 2) || d <= Math.floor(n.length / 3)
+}
+
+// A soft g sounds like j in Swedish ("Göta" is often heard as "Jöta" or "Yota"), and a hard c like k
+// ("Konrad" written "Conrad"), so each pair counts as one sound.
+const foldName = (s: string) => s.replace(/^(gj|dj|hj|j|y)/, 'g').replace(/^(ch|c|q)/, 'k').replace(/ä/g, 'e').replace(/[åá]/g, 'a').replace(/[öó]/g, 'o')
+
+/** Whether something heard might have been meant for the assistant (a greeting, or a word that
+ *  starts like its name), so the screen can show it when it didn't wake: kept on the screen only,
+ *  to see why a child wasn't heard. Everyday talk in the room is left out. */
+export function wakeish(heard: string, wakeWords: string[]): boolean {
+  const words = normalizeSpeech(heard).split(' ').filter(Boolean)
+  const names = wakeNames(wakeWords).map(foldName)
+  return words.some(w => (GREETINGS.includes(w) && !['ok', 'okej', 'he'].includes(w)) || SOCIAL.includes(w) || names.some(n => foldName(w).slice(0, 2) === n.slice(0, 2) && w.length >= 3))
 }
 
 function editDistance(a: string, b: string): number {

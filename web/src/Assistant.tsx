@@ -14,12 +14,12 @@ import { Segmented, Switch } from './a11y.tsx'
 import { Choose } from './PickField.tsx'
 import { speak, stopSpeaking } from './pluginSpeech.ts'
 import { FRAME_WAKE_EVENT } from './PhotoFrame.tsx'
-import { canTalk, startTalk, warmTalk, type TalkCall } from './talkMode.ts'
+import { canTalk, warmMic, startTalk, warmTalk, type TalkCall } from './talkMode.ts'
 import { NO_HELPER, castAtHome, homeRooms, playAtHome } from './homeSonos.ts'
 import VoiceLearn from './VoiceLearn.tsx'
 import { speakerNote } from './talkPrompts.ts'
 import { VoiceEar, loadVoiceModel, voiceprints, whoIsTalking, type Voiceprint } from './voiceId.ts'
-import { PITCHES, nextHistory, pickVoice, speechChunks, voicesFor, wakeHeard, interruptedBy, sentenceSplitter, speakable, type Pitch, type Turn, type VoiceInfo } from './assistant.ts'
+import { PITCHES, nextHistory, pickVoice, speechChunks, voicesFor, wakeHeard, wakeish, interruptedBy, sentenceSplitter, speakable, type Pitch, type Turn, type VoiceInfo } from './assistant.ts'
 
 // The browser's speech recognition (Chrome and Edge, on Windows and Android). Not in TypeScript's DOM types.
 type Recognition = {
@@ -60,6 +60,15 @@ const clearEnough = (alt: { confidence?: number }, hearing: Hearing) => !alt.con
 // heard with low confidence even close by: so it asks for less than "stopp" does.
 const WAKE_CONFIDENCE: Record<Hearing, number> = { near: 0.2, normal: 0.1, room: 0 } // low: Chrome is less sure of children's voices
 const wakeClear = (alt: { confidence?: number }, hearing: Hearing) => !alt.confidence || alt.confidence >= WAKE_CONFIDENCE[hearing]
+// What the wake-word listener heard lately (only what might have been meant for the assistant: a
+// greeting, or a word like its name), kept in this page for a while, never sent anywhere, so a
+// grown-up can see in the settings why a child wasn't heard.
+type HeardNote = { at: number; text: string; sure: number; result: 'woke' | 'unclear' | 'missed' }
+const HEARD_KEEP_MS = 15 * 60_000
+const heardNotes: HeardNote[] = []
+let listenTrouble: { at: number; error: string } | null = null
+const noteHeard = (n: Omit<HeardNote, 'at'>) => { heardNotes.unshift({ ...n, at: Date.now() }); heardNotes.splice(8) }
+const WAKE_LOCK = 'kinwall.wakeWord' // held by the one page of this browser that listens for the wake word
 const VOICE_KEY = 'kinwall.assistantVoice' // this device's voice for it: { name, pitch }
 type VoicePick = { name: string | null; pitch: Pitch }
 function savedVoice(): VoicePick {
@@ -320,12 +329,32 @@ export default function Assistant() {
     const speaker = speakerRef.current
     speakerRef.current = null
     let told = false
+    // Not known from the wake word (it was said alone): the first thing said in the call tells.
+    let callEar: VoiceEar | null = null
+    const tellWho = (who: Voiceprint | null, call: TalkCall | null) => {
+      if (!who || told || !call || callRef.current !== call) return
+      told = true
+      setNote(t('Sounds like {name}.', { name: who.name }))
+      call.tell(speakerNote(who.name))
+    }
     // What was said with the wake word goes to the call as text, so it never comes back as heard speech.
     if (first?.trim()) add('user', first.trim())
     try {
       const call = await startTalk({
         mood: m => { if (openRef.current) setPhase(m === 'ready' ? 'listening' : m) },
-        heard: text => add('user', text),
+        heard: text => {
+          add('user', text)
+          if (!callEar) return
+          const clip = callEar.last(4000)
+          callEar.stop()
+          callEar = null
+          void whoIsTalking(clip).catch(() => null).then(who => tellWho(who, callRef.current))
+        },
+        mic: stream => {
+          if (speaker || !voiceprints().length) return
+          callEar = new VoiceEar(6000)
+          void callEar.start(stream).catch(() => {})
+        },
         said: text => add('assistant', text),
         // Music Spotify can't start on a Sonos speaker: this screen starts it through the home network if it can.
         lasted: seconds => { api.voiceEnd(seconds).catch(() => {}) },
@@ -338,6 +367,8 @@ export default function Assistant() {
           return done ?? r.output
         },
         ended: why => {
+          callEar?.stop()
+          callEar = null
           // The only assistant: a call that went quiet closes the panel at once, so "Hej Bengt" is heard again.
           if (why === 'quiet' && onlyCall) { closeRef.current(); return }
           callRef.current = null
@@ -355,12 +386,9 @@ export default function Assistant() {
       }, first)
       if (!openRef.current) { call.hangUp(); return }
       callRef.current = call
-      void speaker?.then(who => {
-        if (!who || told || callRef.current !== call) return
-        setNote(t('Sounds like {name}.', { name: who.name }))
-        call.tell(speakerNote(who.name))
-      })
+      void speaker?.then(who => tellWho(who, call))
     } catch (e) {
+      (callEar as VoiceEar | null)?.stop() // set by the call's handlers
       setInCall(false)
       setPhase('ready')
       console.warn('talking mode:', e)
@@ -465,9 +493,36 @@ export default function Assistant() {
     let giveUp: ReturnType<typeof setTimeout> | undefined
     // After the wake word: which result held it, what was said since (one piece per result), and which
     // assistant it was for. The panel shows while the rest of the sentence is heard.
-    // With voices learned on this screen: the last seconds of sound, to tell who said the wake word.
-    const ear = voiceprints().length ? new VoiceEar(6000) : null
-    if (ear) { void ear.start().catch(() => {}); void loadVoiceModel().catch(() => {}) }
+    // With voices learned on this screen: once the wake word is heard, what's said next is kept from
+    // the call's microphone (never a microphone of its own while waiting), to tell whose voice it is.
+    const knowsVoices = voiceprints().length > 0
+    if (knowsVoices) void loadVoiceModel().catch(() => {})
+    let ear: VoiceEar | null = null
+    const stopEar = () => { ear?.stop(); ear = null }
+    // One page listens at a time. Two pages of Kinwall in one browser (a forgotten tab, a second window)
+    // keep cutting each other's listening short, and then neither hears the wake word. The page in
+    // view takes over; a page that's taken over from stops until it's in view again.
+    const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined
+    let ours = !locks
+    let turn = 0 // which take-over is current, so losing an older one to this same page changes nothing
+    let letGo: (() => void) | undefined
+    const takeOver = () => {
+      if (!locks || document.hidden || stopped) return
+      const mine = ++turn
+      void locks.request(WAKE_LOCK, { steal: true }, () => {
+        if (mine !== turn || stopped) return
+        ours = true
+        if (!wakeRec.current) begin()
+        return new Promise<void>(r => { letGo = r })
+      }).catch(() => {
+        if (mine !== turn) return
+        ours = false
+        clearTimeout(restart)
+        const r = wakeRec.current
+        wakeRec.current = null
+        if (r) { r.onend = null; try { r.abort() } catch { /* already stopped */ } }
+      })
+    }
     let wakeAt = -1
     let parts: string[] = []
     let asCall = false
@@ -480,13 +535,13 @@ export default function Assistant() {
       const r = wakeRec.current
       wakeRec.current = null
       if (r) { r.onend = null; try { r.abort() } catch { /* already stopped */ } }
-      if (ear) speakerRef.current = whoIsTalking(ear.last(4000)).catch(() => null)
+      if (ear) { const clip = ear.last(4000); stopEar(); speakerRef.current = whoIsTalking(clip).catch(() => null) }
       const said = heardSince()
       openPanel(greeted || said.split(' ').length >= 2 ? said : undefined, asCall ? 'voice' : 'bengt')
       setWoke(false)
     }
     const begin = () => {
-      if (stopped || document.hidden) return
+      if (stopped || document.hidden || !ours) return
       const r = new Ctor()
       wakeAt = -1 // result numbers start again with each listening session
       parts = []
@@ -498,14 +553,19 @@ export default function Assistant() {
       r.maxAlternatives = 1
       r.onresult = (e) => {
         failures = 0
+        listenTrouble = null
         for (let i = e.resultIndex; i < e.results.length; i++) {
           const res = e.results[i]
           if (wakeAt < 0 || i === wakeAt) {
             const forCall = status.voice && canTalk() && !onlyCall ? wakeHeard(res[0].transcript, status.voiceWakeWords ?? []) : null
             const woken = forCall ?? wakeHeard(res[0].transcript, status.wakeWords) // with only one assistant, its own wake word starts the call
+            const clear = woken !== null && wakeClear(res[0], hearingRef.current)
+            if (res.isFinal && (woken !== null || wakeish(res[0].transcript, [...status.wakeWords, ...(status.voiceWakeWords ?? [])]))) {
+              noteHeard({ text: res[0].transcript.trim(), sure: res[0].confidence ?? 0, result: clear ? 'woke' : woken ? 'unclear' : 'missed' })
+            }
             if (woken === null) continue
-            if (!wakeClear(res[0], hearingRef.current)) { // a TV or someone across the room
-              if (res.isFinal && wakeAt >= 0) { wakeAt = -1; parts = []; clearTimeout(giveUp); setHeard(''); setWoke(false) }
+            if (!clear) { // a TV or someone across the room
+              if (res.isFinal && wakeAt >= 0) { wakeAt = -1; parts = []; clearTimeout(giveUp); stopEar(); setHeard(''); setWoke(false) }
               continue
             }
             if (wakeAt < 0) {
@@ -513,6 +573,8 @@ export default function Assistant() {
               // it's listening.
               wakeAt = i
               if (canTalk() && (onlyCall || forCall)) warmTalk() // the microphone gets ready while they finish
+              const mic = knowsVoices ? warmMic() : null
+              if (mic) { const e = new VoiceEar(6000); ear = e; void mic.then(m => ear === e ? e.start(m) : undefined).catch(() => {}) }
               window.dispatchEvent(new Event(FRAME_WAKE_EVENT))
               setPhase('listening')
               setWoke(true)
@@ -535,7 +597,7 @@ export default function Assistant() {
       }
       r.onerror = (e) => {
         if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { stopped = true; setNote(t('The microphone is blocked. Allow it in the browser to talk to me.')) }
-        else if (e.error !== 'no-speech' && e.error !== 'aborted') failures++
+        else if (e.error !== 'no-speech' && e.error !== 'aborted') { failures++; listenTrouble = { at: Date.now(), error: e.error } }
       }
       r.onend = () => {
         if (stopped) return
@@ -547,14 +609,21 @@ export default function Assistant() {
       wakeRec.current = r
       try { r.start() } catch { restart = setTimeout(begin, 2000) }
     }
-    const onVisible = () => { if (!document.hidden && !wakeRec.current && !stopped) begin() }
+    const onVisible = () => {
+      if (document.hidden || stopped) return
+      if (locks) takeOver()
+      else if (!wakeRec.current) begin()
+    }
     document.addEventListener('visibilitychange', onVisible)
-    begin()
+    if (locks) takeOver()
+    else begin()
     return () => {
       stopped = true
+      turn++
+      letGo?.()
       clearTimeout(restart)
       clearTimeout(giveUp)
-      ear?.stop()
+      stopEar()
       document.removeEventListener('visibilitychange', onVisible)
       const r = wakeRec.current
       wakeRec.current = null
@@ -674,6 +743,7 @@ export default function Assistant() {
                   </button>
                   {homeSpeakers && <p className="settings-row-sub" role="status">{homeSpeakers}</p>}
                 </>}
+                {wakeOn && <HeardJustNow />}
                 {onlyCall && canTalk() && <VoiceLearn assistant={mainName} />}
                 {parentDevice && <button type="button" className="link-btn" onClick={() => setShowLog(true)}>{callable && !onlyCall ? t('What {name} and {other} have done', { name: mainName, other: callName }) : t('What {name} has done', { name: mainName })}</button>}
                 {!onlyCall && <p className="assistant-foot">{tn(status.left, '{n} question left today', '{n} questions left today')}</p>}
@@ -707,6 +777,29 @@ export default function Assistant() {
 }
 
 /** How each kind of log line reads (the action is the tool's name). */
+/** What the wake-word listener heard lately, and whether listening failed (see heardNotes). */
+function HeardJustNow() {
+  const [now] = useState(() => Date.now())
+  const notes = heardNotes.filter(n => now - n.at < HEARD_KEEP_MS)
+  const trouble = listenTrouble && now - listenTrouble.at < HEARD_KEEP_MS ? listenTrouble : null
+  return (
+    <div className="assistant-heard">
+      <div className="settings-row-label">{t('What I heard just now')}</div>
+      <p className="settings-row-sub">{t('Kept on this screen for 15 minutes, so you can see why someone wasn’t heard.')}</p>
+      {trouble && <p className="settings-row-sub" role="status">{t('Listening for my name stopped working: {reason}', { reason: trouble.error })}</p>}
+      {notes.length === 0 && !trouble && <p className="settings-row-sub">{t('Nothing yet. Say hello to me, then look here.')}</p>}
+      {notes.length > 0 && <ul className="assistant-heard-list">
+        {notes.map((n, i) => (
+          <li key={`${n.at}-${i}`}>
+            <span className="assistant-heard-text">{n.text}</span>
+            <span className={`assistant-heard-result is-${n.result}`}>{n.result === 'woke' ? t('✅ Woke me') : n.result === 'unclear' ? t('🤔 Too unclear ({n} % sure)', { n: Math.round(n.sure * 100) }) : t('👂 Didn’t hear my name')}</span>
+          </li>
+        ))}
+      </ul>}
+    </div>
+  )
+}
+
 const LOG_ACTIONS: Record<string, string> = {
   change_event: msg('Changed the calendar'),
   add_event: msg('Added to the calendar'),
