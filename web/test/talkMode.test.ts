@@ -16,6 +16,9 @@ test('readVoiceEvent: what was said, both ways, is written out', () => {
   assert.deepEqual(readVoiceEvent({ type: 'conversation.item.input_audio_transcription.completed', transcript: ' Vad blir det för mat? ' }), { kind: 'heard', text: 'Vad blir det för mat?' })
   assert.deepEqual(readVoiceEvent({ type: 'response.output_audio_transcript.done', transcript: 'Tacos!' }), { kind: 'said', text: 'Tacos!' })
   assert.equal(readVoiceEvent({ type: 'conversation.item.input_audio_transcription.completed', transcript: '  ' }), null)
+  // While the person talks, the words so far show on the screen, not only once the answer comes.
+  assert.deepEqual(readVoiceEvent({ type: 'conversation.item.input_audio_transcription.delta', item_id: 'i1', delta: 'Vad blir ' }), { kind: 'heardPiece', text: 'Vad blir ' })
+  assert.equal(readVoiceEvent({ type: 'conversation.item.input_audio_transcription.delta', delta: '' }), null)
 })
 
 test('readVoiceEvent: tool calls, with arguments that may be broken', () => {

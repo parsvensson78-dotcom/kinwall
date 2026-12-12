@@ -11,6 +11,7 @@ import { claimsAction } from './assistant.ts'
 export type VoiceAction =
   | { kind: 'mood'; mood: PandaMood }
   | { kind: 'heard'; text: string } // what the person said, written out
+  | { kind: 'heardPiece'; text: string } // what the person is saying, a piece at a time
   | { kind: 'said'; text: string } // what the assistant said, written out
   | { kind: 'tool'; callId: string; name: string; input: unknown }
   | { kind: 'turnDone' } // the model's turn is over: answer its tool calls, if any
@@ -27,6 +28,8 @@ export function readVoiceEvent(raw: unknown): VoiceAction | null {
     case 'output_audio_buffer.started': return { kind: 'mood', mood: 'speaking' }
     case 'output_audio_buffer.stopped':
     case 'output_audio_buffer.cleared': return { kind: 'mood', mood: 'listening' }
+    case 'conversation.item.input_audio_transcription.delta':
+      return typeof ev.delta === 'string' && ev.delta ? { kind: 'heardPiece', text: ev.delta } : null
     case 'conversation.item.input_audio_transcription.completed': {
       const t = text(ev.transcript)
       return t ? { kind: 'heard', text: t } : null
@@ -58,7 +61,7 @@ export function quietAfter(tool: string, output: string): boolean {
   return ['spotify', 'sonos', 'tv'].includes(tool) && /^(Playing|The fireplace is on|Stopped)\b/.test(output)
 }
 
-export function readLiveEvent(raw: unknown): VoiceAction | { kind: 'heardPiece' | 'saidPiece'; text: string } | null {
+export function readLiveEvent(raw: unknown): VoiceAction | { kind: 'saidPiece'; text: string } | null {
   const ev = raw as Record<string, unknown> | null
   if (!ev || typeof ev.type !== 'string') return null
   switch (ev.type) {
@@ -88,7 +91,10 @@ export function readLiveEvent(raw: unknown): VoiceAction | { kind: 'heardPiece' 
 
 export type TalkHandlers = {
   mood: (mood: PandaMood) => void
+  /** What the person said, once it's whole (an answer is coming). */
   heard: (text: string) => void
+  /** What the person is saying so far, while they talk, so the screen always shows what it hears. */
+  hearing?: (text: string) => void
   said: (text: string) => void
   /** Runs a tool on the server and says how it went, for the model. */
   tool: (name: string, input: unknown) => Promise<string>
@@ -174,7 +180,8 @@ export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promi
   const pending: Promise<boolean>[] = []
   let engine: 'realtime' | 'live' = 'realtime'
   let connectedAt = 0
-  // GPT-Live writes out speech in pieces: each side's words gather until the other side talks.
+  // Speech is written out in pieces: what the person says shows as it comes (h.hearing). With GPT-Live
+  // each side's words gather until the other side talks; the realtime model says when a turn is whole.
   let heardText = ''
   let saidText = ''
   let calm: ReturnType<typeof setTimeout> | undefined
@@ -236,7 +243,8 @@ export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promi
     const a = readVoiceEvent(raw)
     if (!a || over) return
     if (a.kind === 'mood') { if (a.mood === 'thinking') hold(); else stillThere(); h.mood(a.mood) }
-    else if (a.kind === 'heard') { lastSaid = ''; h.heard(a.text) }
+    else if (a.kind === 'heardPiece') { lastSaid = ''; heardText += a.text; h.hearing?.(heardText.trim()) }
+    else if (a.kind === 'heard') { lastSaid = ''; heardText = ''; h.heard(a.text) }
     else if (a.kind === 'said') { spoke = true; lastSaid = a.text; h.said(a.text) }
     else if (a.kind === 'tool') {
       h.mood('thinking')
@@ -282,6 +290,7 @@ export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promi
       if (!heardText) { handedOver = false; rescued = false; clearTimeout(handOver) } // something new is asked
       heardText += a.text
       asked = heardText.trim()
+      h.hearing?.(asked)
       h.mood('listening')
     } else if (a.kind === 'saidPiece') {
       spoke = true

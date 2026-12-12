@@ -342,7 +342,10 @@ export default function Assistant() {
     try {
       const call = await startTalk({
         mood: m => { if (openRef.current) setPhase(m === 'ready' ? 'listening' : m) },
+        // What it hears shows while the person talks, then becomes their turn: never only "listening".
+        hearing: text => { if (openRef.current) setHeard(text) },
         heard: text => {
+          setHeard('')
           add('user', text)
           if (!callEar) return
           const clip = callEar.last(4000)
@@ -378,6 +381,7 @@ export default function Assistant() {
           return { output, done: r.done, quiet: r.done.length > 0 && r.done.every(name => quietAfter(name, output)) }
         },
         ended: (why, detail) => {
+          setHeard('')
           callEar?.stop()
           callEar = null
           // The only assistant: a call that went quiet closes the panel at once, so "Hej Konrad" is heard again.

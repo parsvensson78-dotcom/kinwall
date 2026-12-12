@@ -131,7 +131,7 @@ She costs more per use than a question to Konrad: roughly a few cents a minute o
 
 ## The panel
 
-The panda sits beside the conversation on a tablet or wall screen, and above it on a phone. Only the latest question and answer show; **Show earlier messages** brings back the rest. The answer appears and is read aloud while it is still being written, so the first sentence starts right away. This screen's settings (the wake word, stopping by voice, the voice itself and what Konrad has done) are behind the ⚙ button at the top.
+The panda sits beside the conversation on a tablet or wall screen, and above it on a phone. Only the latest question and answer show; **Show earlier messages** brings back the rest. What it hears is written out while you talk, in a call too, so you can always see whether it heard you and what it understood. The answer appears and is read aloud while it is still being written, so the first sentence starts right away. This screen's settings (the wake word, stopping by voice, the voice itself and what Konrad has done) are behind the ⚙ button at the top.
 
 ## Its voice
 
