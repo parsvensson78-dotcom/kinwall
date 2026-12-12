@@ -19,7 +19,7 @@ import { NO_HELPER, castAtHome, homeRooms, playAtHome } from './homeSonos.ts'
 import VoiceLearn from './VoiceLearn.tsx'
 import { speakerNote } from './talkPrompts.ts'
 import { VoiceEar, loadVoiceModel, voiceprints, whoIsTalking, type Voiceprint } from './voiceId.ts'
-import { PITCHES, nextHistory, pickVoice, speechChunks, voicesFor, wakeHeard, wakeish, interruptedBy, sentenceSplitter, speakable, type Pitch, type Turn, type VoiceInfo } from './assistant.ts'
+import { PITCHES, nextHistory, pickVoice, speechChunks, voicesFor, wakeHow, wakeish, interruptedBy, sentenceSplitter, speakable, type Pitch, type Turn, type VoiceInfo } from './assistant.ts'
 
 // The browser's speech recognition (Chrome and Edge, on Windows and Android). Not in TypeScript's DOM types.
 type Recognition = {
@@ -550,18 +550,26 @@ export default function Assistant() {
       r.lang = speechLang()
       r.continuous = true
       r.interimResults = true
-      r.maxAlternatives = 1
+      r.maxAlternatives = 5
       r.onresult = (e) => {
         failures = 0
         listenTrouble = null
         for (let i = e.resultIndex; i < e.results.length; i++) {
           const res = e.results[i]
           if (wakeAt < 0 || i === wakeAt) {
-            const forCall = status.voice && canTalk() && !onlyCall ? wakeHeard(res[0].transcript, status.voiceWakeWords ?? []) : null
-            const woken = forCall ?? wakeHeard(res[0].transcript, status.wakeWords) // with only one assistant, its own wake word starts the call
-            const clear = woken !== null && wakeClear(res[0], hearingRef.current)
+            // The browser's best guess, or one of its next guesses: a child's "Konrad" is often only
+            // second or third best.
+            let forCall: ReturnType<typeof wakeHow> = null
+            let woken: ReturnType<typeof wakeHow> = null
+            let alt = res[0]
+            for (let k = 0; k < res.length && !woken; k++) {
+              forCall = status.voice && canTalk() && !onlyCall ? wakeHow(res[k].transcript, status.voiceWakeWords ?? []) : null
+              woken = forCall ?? wakeHow(res[k].transcript, status.wakeWords) // with only one assistant, its own wake word starts the call
+              if (woken) alt = res[k]
+            }
+            const clear = woken !== null && (woken.hello || wakeClear(res[0], hearingRef.current))
             if (res.isFinal && (woken !== null || wakeish(res[0].transcript, [...status.wakeWords, ...(status.voiceWakeWords ?? [])]))) {
-              noteHeard({ text: res[0].transcript.trim(), sure: res[0].confidence ?? 0, result: clear ? 'woke' : woken ? 'unclear' : 'missed' })
+              noteHeard({ text: alt.transcript.trim(), sure: res[0].confidence ?? 0, result: clear ? 'woke' : woken ? 'unclear' : 'missed' })
             }
             if (woken === null) continue
             if (!clear) { // a TV or someone across the room

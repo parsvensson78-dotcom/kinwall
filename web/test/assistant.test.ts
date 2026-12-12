@@ -1,7 +1,7 @@
 // The voice assistant's wake word and speech pieces (src/assistant.ts).
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { wakeish, nextHistory, speechChunks, wakeHeard, wakeMatch, wakeNames, interruptedBy, sentenceSplitter, speakable } from '../src/assistant.ts'
+import { wakeish, wakeHow, nextHistory, speechChunks, wakeHeard, wakeMatch, wakeNames, interruptedBy, sentenceSplitter, speakable } from '../src/assistant.ts'
 
 const WAKE = ['Hej Bengt', 'Hej Bengan']
 
@@ -52,6 +52,17 @@ test('wakeHeard: the name said to him at the end of something short wakes it, ta
   assert.deepEqual(wakeHeard('Du är bäst Konrad!', k), { rest: 'du är bäst', greeting: '' })
   assert.deepEqual(wakeHeard('tack Konrad', k), { rest: 'tack', greeting: '' })
   for (const heard of ['vi ska till Konrads', 'jag pratade med Konrad', 'det här är Konrads', 'han heter Konrad', 'vet du vad jag tycker om dig när du är som bäst Konrad']) assert.equal(wakeHeard(heard, k), null, heard)
+})
+
+test('wakeHow: a hello needs no confidence, and "Hej Konrad" said as one word still wakes it', () => {
+  const k = ['Hej Konrad', 'Hej Bengt']
+  assert.equal(wakeHow('Hej Konrad', k)?.hello, true)
+  assert.equal(wakeHow('god morgon Konrad', k)?.hello, true)
+  assert.equal(wakeHow('Konrad vad blir det för mat', k)?.hello, false)
+  assert.equal(wakeHow('du är bäst Konrad', k)?.hello, false)
+  assert.deepEqual(wakeHow('hejkonrad', k), { rest: '', greeting: '', hello: true })
+  assert.deepEqual(wakeHeard('heykonrad spela musik', k), { rest: 'spela musik', greeting: '' })
+  assert.equal(wakeHow('hejsanhoppsan', k), null)
 })
 
 test('wakeish: greetings and name-like words are kept for the settings, everyday talk is not', () => {

@@ -33,22 +33,33 @@ const ABOUT = ['till', 'med', 'hos', 'åt', 'om', 'på', 'för', 'av', 'från', 
  *  wakes on the name alone at the start ("Bengt, vad blir det för mat?") or at the end of something
  *  short ("du är bäst Bengt"), since kids often skip the hello. Null when it wasn't woken. */
 export function wakeHeard(heard: string, wakeWords: string[]): { rest: string; greeting: string } | null {
-  const words = normalizeSpeech(heard).split(' ').filter(Boolean)
+  const w = wakeHow(heard, wakeWords)
+  return w && { rest: w.rest, greeting: w.greeting }
+}
+
+/** wakeHeard, and whether it came with a hello ("Hej Konrad"), which a TV or talk across the room
+ *  rarely says: then it needs no confidence from the browser, which is often unsure of a child. */
+export function wakeHow(heard: string, wakeWords: string[]): { rest: string; greeting: string; hello: boolean } | null {
   const names = wakeNames(wakeWords)
   const isName = (w: string | undefined) => !!w && names.some(n => sameName(w, n))
+  // Said quickly, "Hej Konrad" can come out as one word ("hejkonrad").
+  const words = normalizeSpeech(heard).split(' ').filter(Boolean).flatMap(w => {
+    const g = ['hejsan', 'hej', 'hey'].find(g => w.startsWith(g) && w.length - g.length >= 4)
+    return g && isName(w.slice(g.length)) ? [g, w.slice(g.length)] : [w]
+  })
   for (let i = 0; i < words.length - 1; i++) {
     const two = words[i] + ' ' + words[i + 1]
-    if (SOCIAL.includes(two) && isName(words[i + 2])) return { rest: words.slice(i + 3).join(' '), greeting: two }
-    if (SOCIAL.includes(words[i]) && isName(words[i + 1])) return { rest: words.slice(i + 2).join(' '), greeting: words[i] }
-    if (GREETINGS.includes(words[i]) && isName(words[i + 1])) return { rest: words.slice(i + 2).join(' '), greeting: '' }
+    if (SOCIAL.includes(two) && isName(words[i + 2])) return { rest: words.slice(i + 3).join(' '), greeting: two, hello: true }
+    if (SOCIAL.includes(words[i]) && isName(words[i + 1])) return { rest: words.slice(i + 2).join(' '), greeting: words[i], hello: true }
+    if (GREETINGS.includes(words[i]) && isName(words[i + 1])) return { rest: words.slice(i + 2).join(' '), greeting: '', hello: true }
   }
   // The name alone only with a question of at least two words after it, so a name in passing doesn't wake it.
-  if (isName(words[0]) && words.length >= 3) return { rest: words.slice(1).join(' '), greeting: '' }
+  if (isName(words[0]) && words.length >= 3) return { rest: words.slice(1).join(' '), greeting: '', hello: false }
   // Or said to him at the end of something short, the way kids talk ("du är bäst Konrad", "tack Konrad").
   // Not when it's about him: "till Bengts", "med Bengt".
   const last = words.at(-1) ?? ''
   const aboutHim = ABOUT.includes(words.at(-2) ?? '') || names.some(n => last === n + 's' || last.endsWith('s') && !n.endsWith('s') && sameName(last.slice(0, -1), n))
-  if (words.length >= 2 && words.length <= 6 && isName(last) && !aboutHim) return { rest: words.slice(0, -1).join(' '), greeting: '' }
+  if (words.length >= 2 && words.length <= 6 && isName(last) && !aboutHim) return { rest: words.slice(0, -1).join(' '), greeting: '', hello: false }
   return null
 }
 
