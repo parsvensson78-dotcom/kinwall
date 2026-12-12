@@ -20,7 +20,7 @@ It never sees health data, medications, journals, contacts or photos. Questions 
 
 It also answers general questions (animals, space, words, homework hints, jokes), short and in plain words, in the family's language. It's written for children: it keeps answers age-appropriate, points scary or grown-up topics to a grown-up at home, and never asks for personal details, links to anything or suggests buying things. It has a playful sense of humor, tells jokes and riddles when asked, and cheers kids on when they've done something, but it reads the tone: a sad, worried or serious question gets a calm, serious answer with no jokes. Grown-ups get fuller answers than kids.
 
-It thinks of itself as part of the family: a helper who knows everyone by name and is there to make everyday life easier and more fun. To tell it more about the family than the app knows, such as the dog's name or who the grown-ups are, set `ASSISTANT_ABOUT_FAMILY` to a few plain sentences (see [Configuration](../self-hosting/configuration.md)).
+It thinks of itself as part of the family: a helper who knows everyone by name and is there to make everyday life easier and more fun. To tell it more about the family than the app knows, such as the dog's name or who the grown-ups are, set `ASSISTANT_ABOUT_FAMILY` to a few plain sentences (see [Configuration](../self-hosting/configuration.md)). It also has favorites of its own (a song, a food, a color, an animal), which the kids love asking about: write them there too ("Din favoritlåt är …"), or it picks its own. "Play your favorite song" starts that song.
 
 ## Ticking off chores by voice
 
