@@ -20,10 +20,8 @@ const TAIL_MS = 250;
 /** GPT-Live runs on the clock of the audio it hears, so a line session sends silence as it would a
  *  quiet room: chunks of this much, from session.started on. */
 export const SILENCE_CHUNK_MS = 100;
-/** Sent this many times faster than real time (and a second's worth at once to start), so the line
- *  comes sooner: nobody hears this room, only its clock matters. */
-export const SILENCE_PACE = 3;
-const SILENCE_HEAD_START = 10;
+/** In real time: sent faster (3x was tried on 12 Dec 2026), GPT-Live drops most of the line's audio. */
+export const SILENCE_PACE = 1;
 /** A line never takes longer than this; past it, what came so far is used, or nothing. Speech is
  *  made as fast as it's said, so a longer line gets longer. */
 export const speechTimeout = (text: string) => Math.min(6_000 + text.length * 80, 20_000);
@@ -189,7 +187,7 @@ export async function liveLine(env: Env, voice: string, voicePrompt: string, tex
       if (ev.type === 'session.started' && !room) {
         // It talks on the clock of what it hears: a quiet room, in real time, like a microphone would.
         const hush = () => { if (!over) try { ws.send(JSON.stringify({ type: 'session.input_audio.append', audio: SILENCE })); } catch { finish(); } };
-        for (let i = 0; i < SILENCE_HEAD_START; i++) hush();
+        hush();
         room = setInterval(hush, SILENCE_CHUNK_MS / SILENCE_PACE);
       }
       if (line.event(ev, now())) finish();

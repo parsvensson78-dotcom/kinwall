@@ -3,9 +3,10 @@
 // a new GPT-Live session. Only short lines in the call voice are kept (a text-to-speech stand-in
 // isn't), up to KEEP of them, oldest out first. Browser Cache Storage, this device only.
 
-// v1 kept silent recordings (12 Dec 2026: GPT-Live talks only while it hears a room), so it goes.
-const STORE = 'kinwall-voice-v2'
-const OLD_STORES = ['kinwall-voice-v1']
+// v1 kept silent recordings (12 Dec 2026: GPT-Live talks only while it hears a room), and v2 lines
+// cut short for a few minutes (a faster room clock), so both go.
+const STORE = 'kinwall-voice-v3'
+const OLD_STORES = ['kinwall-voice-v1', 'kinwall-voice-v2']
 const KEEP = 400
 /** Longer than this is an answer, not a line that comes back. */
 const LONGEST = 300
