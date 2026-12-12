@@ -24,11 +24,11 @@ const KEY_CALLS = new Set(['t', 'tc', 'tn', 'msg'])
 const ALL_CALLS = new Set([...KEY_CALLS, 'tm'])
 const SKIP_CALLS = new Set([...ALL_CALLS, 'require', 'import', 'querySelector', 'querySelectorAll', 'getItem', 'setItem', 'removeItem', 'prepare', 'get', 'set', 'has', 'fetch', 'addEventListener', 'removeEventListener', 'startsWith', 'endsWith', 'includes', 'split', 'join', 'replace', 'test', 'exec', 'format', 'parse', 'log', 'warn', 'error', 'debug', 'matchMedia', 'getElementById', 'closest', 'Error'])
 const UI_ATTRS = new Set(['aria-label', 'title', 'placeholder', 'label', 'alt', 'hint', 'subtitle', 'description', 'emptyText', 'confirmLabel', 'heading'])
-// Not UI copy: demo data, content files (translated as content later), test helpers, and model-facing tool results (homeSonos, talkPrompts, timerVoice), and words matched in speech (assistant).
-const SKIP_FILES = /^(mock[\w-]*|tidbits|coloringPages|catalog|choreLibrary|homeSonos|talkPrompts|assistant|timerVoice)\.ts$/
+// Not UI copy: demo data, content files (translated as content later), test helpers, and model-facing tool results (homeSonos, talkPrompts, timerVoice), cache keys (voiceCache), and words matched in speech (assistant).
+const SKIP_FILES = /^(mock[\w-]*|tidbits|coloringPages|catalog|choreLibrary|homeSonos|talkPrompts|assistant|timerVoice|voiceCache)\.ts$/
 // Server: MCP, OpenAPI and what the voice assistant tells Claude stay English (AGENTS.md), and so do the migrations.
 // Shared suggestion reasons are English MCP output; the web translates their rule/fact codes.
-const SERVER_SKIP_FILES = /^(mcp|travel-mcp|assistant-prompt|assistant-tools|assistant-hue|assistant-live|assistant-tv|assistant-games|assistant-timer|schemas|meal-schemas|worker-migrations|redact|recipe-tag-suggestions)\.ts$/
+const SERVER_SKIP_FILES = /^(mcp|travel-mcp|assistant-prompt|assistant-tools|assistant-hue|assistant-live|assistant-tv|assistant-games|assistant-timer|assistant-speech|schemas|meal-schemas|worker-migrations|redact|recipe-tag-suggestions)\.ts$/
 // Server: what isn't for people: OpenAPI and zod text, SQL, logs, headers.
 const SERVER_SKIP_CALLS = new Set(['describe', 'openapi', 'refine', 'regex', 'header', 'bind', 'all', 'first', 'run', 'createRoute', 'json'])
 const SERVER_SKIP_PROPS = new Set(['description', 'summary', 'example', 'path', 'method', 'tags', 'name', 'key', 'kind', 'url', 'tag', 'id', 'source'])

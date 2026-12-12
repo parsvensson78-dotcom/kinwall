@@ -27,7 +27,8 @@ import { SPOTIFY, runSpotify, type HomePlay } from '../assistant-spotify.ts';
 import { DEFAULT_FIREPLACE, TV, runTv, type HomeCast } from '../assistant-tv.ts';
 import { OPEN_GAME, openGame, GAMES, type OpenGame } from '../assistant-games.ts';
 import { TIMER, runTimer, type TimerCommand } from '../assistant-timer.ts';
-import { LIVE_GREETING, liveBackend, liveSession, liveVoice, liveVoicePrompt, liveFailed, liveNoVoice, missedTaskLog, missedTaskOutput, runMissedTask, speakerNote } from '../assistant-live.ts';
+import { liveLine } from '../assistant-speech.ts';
+import { LIVE_GREETING, liveBackend, liveSession, liveVoice, liveVoicePrompt, liveFailed, liveNoVoice, missedTaskLog, missedTaskOutput, runMissedTask, speakerNote, savedLiveVoice } from '../assistant-live.ts';
 import { spotifyState } from '../spotify.ts';
 import { loadAway } from '../away.ts';
 import type { Milestone } from '../milestones.ts';
@@ -726,11 +727,11 @@ export function createAssistantRoutes(call: AppCaller) {
       method: 'post',
       path: '/api/assistant/speech',
       tags: ['Assistant'],
-      summary: "Read an answer aloud in the assistant's own natural voice (OpenAI text-to-speech, gpt-4o-mini-tts; ASSISTANT_SPEECH_VOICE picks the voice, default cedar). Returns MP3 audio. The text isn't stored.",
+      summary: "Read a line aloud in the assistant's own voice: the family's GPT-Live voice from its calls once a call has made it (a short GPT-Live session reads the line word for word; WAV, X-Voice: live), else OpenAI text-to-speech (gpt-4o-mini-tts, ASSISTANT_SPEECH_VOICE, default cedar; MP3, X-Voice: tts). The text isn't stored.",
       security: [{ Bearer: [] }],
       request: { body: { content: { 'application/json': { schema: SpeechSchema } }, required: true } },
       responses: {
-        200: { description: 'MP3 audio', content: { 'audio/mpeg': { schema: z.string().openapi({ format: 'binary' }) } } },
+        200: { description: 'WAV audio in the call voice, or MP3 from text-to-speech', content: { 'audio/wav': { schema: z.string().openapi({ format: 'binary' }) }, 'audio/mpeg': { schema: z.string().openapi({ format: 'binary' }) } } },
         429: { description: 'too many at once', content: { 'application/json': { schema: ErrorSchema } } },
         502: { description: 'OpenAI could not be reached or refused', content: { 'application/json': { schema: ErrorSchema } } },
         503: { description: 'no OpenAI key', content: { 'application/json': { schema: ErrorSchema } } },
@@ -743,6 +744,14 @@ export function createAssistantRoutes(call: AppCaller) {
       if (!env.OPENAI_API_KEY) return c.json({ error: t('The voice assistant is off.') }, 503);
       if (!(await checkRate(env.DB, 'assistant-speech', 30, 60_000))) return c.json({ error: t('Lots of questions right now. Try again in a minute.') }, 429);
       const { text } = c.req.valid('json');
+      // The same voice as in a call (the family's own GPT-Live voice), once a call has made it.
+      const name = assistantName(env);
+      const voice = await savedLiveVoice(env, lang, name);
+      if (voice) {
+        const line = await liveLine(env, voice, liveVoicePrompt(lang, name), text).catch(() => null);
+        if (line) return c.body(line.wav.buffer as ArrayBuffer, 200, { 'Content-Type': 'audio/wav', 'Cache-Control': 'no-store', 'X-Voice': 'live' });
+        console.error('assistant speech: the call voice did not read the line; text-to-speech reads it');
+      }
       try {
         const res = await fetch('https://api.openai.com/v1/audio/speech', {
           method: 'POST',
@@ -754,7 +763,7 @@ export function createAssistantRoutes(call: AppCaller) {
           console.error(`assistant speech: OpenAI answered ${res.status}`);
           return c.json({ error: t('Something went wrong. Try again soon.') }, 502);
         }
-        return c.body(await res.arrayBuffer(), 200, { 'Content-Type': 'audio/mpeg', 'Cache-Control': 'no-store' });
+        return c.body(await res.arrayBuffer(), 200, { 'Content-Type': 'audio/mpeg', 'Cache-Control': 'no-store', 'X-Voice': 'tts' });
       } catch {
         console.error('assistant speech: could not reach OpenAI');
         return c.json({ error: t("I can't reach the internet right now. Try again soon.") }, 502);

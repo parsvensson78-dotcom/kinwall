@@ -30,21 +30,31 @@ const SAMPLE: Partial<Record<Lang, string>> = {
 export const liveVoicePrompt = (lang: Lang, name: string) =>
   (LANG_VOICE[lang] ?? `A warm, friendly grandfather in his late sixties, a native speaker of the language he speaks, with a natural accent and an everyday conversational pace.`) + ` His name is ${name}.`;
 
-/** The family's Live voice: made once from the description, then reused. null: it couldn't be made. */
 /** After OpenAI refuses the voice, how long before it's asked again. */
 const VOICE_RETRY_MS = 6 * 3_600_000;
 
 /** Why the voice couldn't be made last time, for the assistant's log. */
 export let lastVoiceError = '';
 
-export async function liveVoice(env: Env, lang: Lang, name: string): Promise<string | null> {
-  // Without the name: a named voice description reads like copying a real person's voice.
-  const prompt = liveVoicePrompt(lang, name).replace(/ His name is .*$/, '');
+// Without the name: a named voice description reads like copying a real person's voice.
+const voiceDescription = (lang: Lang, name: string) => liveVoicePrompt(lang, name).replace(/ His name is .*$/, '');
+
+/** The family's Live voice if a call has made it, without making it (reading a line aloud, assistant-speech.ts). */
+export async function savedLiveVoice(env: Env, lang: Lang, name: string): Promise<string | null> {
   const row = await env.DB.prepare('SELECT value FROM settings WHERE key = ?').bind(VOICE_KEY).first<{ value: string }>();
   try {
     const saved = row ? (JSON.parse(row.value) as { id?: string; prompt?: string }) : null;
-    if (saved?.id && saved.prompt === prompt) return saved.id;
-  } catch { /* made again below */ }
+    return saved?.id && saved.prompt === voiceDescription(lang, name) ? saved.id : null;
+  } catch { return null; }
+}
+
+/** The family's Live voice, made from the description the first time. The family likes the one it
+ *  has (12 Dec 2026): a changed description makes a new, different voice, so leave LANG_VOICE as it is. */
+export async function liveVoice(env: Env, lang: Lang, name: string): Promise<string | null> {
+  const prompt = voiceDescription(lang, name);
+  const saved = await savedLiveVoice(env, lang, name);
+  if (saved) return saved;
+  const row = await env.DB.prepare('SELECT value FROM settings WHERE key = ?').bind(VOICE_KEY).first<{ value: string }>();
   // OpenAI said no to this description lately: don't ask again on every call (it slows each start).
   const failed = (() => { try { return row ? (JSON.parse(row.value) as { failed?: number; prompt?: string; why?: string }) : null } catch { return null } })();
   if (failed?.failed && failed.prompt === prompt && Date.now() - failed.failed < VOICE_RETRY_MS) {

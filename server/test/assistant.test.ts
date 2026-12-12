@@ -7,6 +7,8 @@ import path from 'node:path';
 import { createApp } from '../src/app.ts';
 import { openDb, applyMigrations } from '../src/d1-sqlite.ts';
 import { spokenText } from '../src/assistant-prompt.ts';
+import { liveSocket } from '../src/assistant-speech.ts';
+import { liveVoicePrompt } from '../src/assistant-live.ts';
 import type { Env } from '../src/env.ts';
 
 const MIGRATIONS = path.join(import.meta.dirname, '..', 'migrations');
@@ -28,6 +30,9 @@ let liveAnswer: () => Response = () => Response.json({ transport: { type: 'webrt
 /** Requests to the helper model (Responses API), and its answer to the nth one. */
 const responses: any[] = [];
 let responsesAnswer: (n: number) => Response = () => Response.json({ id: 'resp_x', output: [] });
+
+/** POST /api/assistant/speech, as the raw response (audio, and the X-Voice header). */
+const rawSpeech = (env: Env, text: string) => createApp().request('/api/assistant/speech', { method: 'POST', body: JSON.stringify({ text }), headers: { Authorization: `Bearer ${ADMIN}`, 'Content-Type': 'application/json', 'Accept-Language': 'sv' } }, env);
 
 async function setup(extra: Partial<Env> = {}, reply: (sent: Sent) => Response = () => claude('Idag ska **Maya** till simningen klockan fyra.')) {
   mock.timers.reset();
@@ -82,7 +87,7 @@ async function setup(extra: Partial<Env> = {}, reply: (sent: Sent) => Response =
   const maya = (await req('/api/members', 'POST', { name: 'Maya', color: '#7ED9A6' })).json;
   const leo = (await req('/api/members', 'POST', { name: 'Leo', color: '#5B8DEF' })).json;
   await req('/api/members', 'POST', { name: 'Alex', color: '#FF8FA3', grownUp: true });
-  return { req, sent, maya, leo, db };
+  return { req, sent, maya, leo, db, env };
 }
 
 /** A Messages API reply as the server-sent events the SDK reads when it streams. */
@@ -789,6 +794,52 @@ test("Konrad's own voice: OpenAI reads his answer in a deep, warm voice, when th
   assert.match(sent.body.instructions, /Swedish/);
   assert.match(sent.body.instructions, /brisk and natural/, 'everyday pace, not slow and over-clear');
   assert.match(sent.body.instructions, /Never slow, never over-articulated/);
+});
+
+test("Konrad's own voice: once a call has made his voice, lines are read in that same voice", async (t) => {
+  t.after(() => { mock.restoreAll(); mock.timers.reset(); speech.length = 0; liveSocket.open = realOpen; });
+  const realOpen = liveSocket.open;
+  const { env } = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake', OPENAI_API_KEY: 'sk-openai-test-fake' });
+  // No call yet, so no voice of his own: text-to-speech reads it, and no voice is made for it.
+  let opened = 0;
+  liveSocket.open = async () => { opened++; return null; };
+  const before = await rawSpeech(env, 'Säg: jag heter Maya.');
+  assert.equal(before.headers.get('x-voice'), 'tts');
+  assert.equal(opened, 0);
+  await env.DB.prepare('INSERT INTO settings (key, value) VALUES (?, ?)').bind('assistant_live_voice', JSON.stringify({ id: 'voice_fake_konrad', prompt: liveVoicePrompt('sv', 'Konrad').replace(/ His name is .*$/, '') })).run();
+  // The call voice reads the line: one GPT-Live session, the line in its instructions, a WAV back.
+  const sent: any[] = [];
+  liveSocket.open = async () => {
+    opened++;
+    const fns: Record<string, ((e: { data?: unknown }) => void)[]> = {};
+    const emit = (type: string, data?: unknown) => (fns[type] ?? []).forEach((f) => f({ data }));
+    return {
+      addEventListener: (type, fn) => { (fns[type] ??= []).push(fn); },
+      close: () => emit('close'),
+      send: (data: string) => {
+        sent.push(JSON.parse(data));
+        if (sent.length !== 1) return;
+        setTimeout(() => {
+          emit('message', JSON.stringify({ type: 'session.started' }));
+          emit('message', JSON.stringify({ type: 'session.output_transcript.delta', delta: 'Säg: jag heter Maya.', end_ms: 1_000 }));
+          emit('message', JSON.stringify({ type: 'session.output_audio.delta', delta: Buffer.alloc(24_000 * 2 * 2, 1).toString('base64') }));
+        }, 5);
+      },
+    };
+  };
+  const r = await rawSpeech(env, 'Säg: jag heter Maya.');
+  assert.equal(r.status, 200);
+  assert.equal(r.headers.get('x-voice'), 'live');
+  assert.equal(r.headers.get('content-type'), 'audio/wav');
+  const wav = new Uint8Array(await r.arrayBuffer());
+  assert.equal(new TextDecoder().decode(wav.subarray(0, 4)), 'RIFF');
+  assert.equal(sent[0].type, 'session.start');
+  assert.deepEqual(sent[0].session.audio.output.voice, { id: 'voice_fake_konrad' });
+  assert.match(sent[0].session.input[0].content[0].text, /Säg: jag heter Maya\.$/);
+  assert.equal(sent.at(-1).type, 'session.close');
+  // GPT-Live doesn't answer: text-to-speech reads it after all.
+  liveSocket.open = async () => null;
+  assert.equal((await rawSpeech(env, 'Bra jobbat!')).headers.get('x-voice'), 'tts');
 });
 
 test('Talking mode as the only assistant: the call is Konrad himself, a grandpa with his own voice', async (t) => {

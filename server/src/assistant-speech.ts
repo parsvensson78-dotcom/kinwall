@@ -1,0 +1,157 @@
+// The assistant reads a line aloud in the same voice as in a call (POST /api/assistant/speech): the
+// family's own GPT-Live voice, which only GPT-Live can speak, so a short GPT-Live session over a
+// WebSocket says the line and the audio comes back as a WAV. Used for the voice-learning sentences,
+// the game lines, a timer's "klar!" and answers read aloud. When it can't (no voice of its own, or
+// GPT-Live doesn't answer in time), the route falls back to text-to-speech. Model-facing text is English.
+import type { Env } from './env.ts';
+import { DEFAULT_LIVE_MODEL } from './assistant-live.ts';
+
+const RATE = 24_000; // GPT-Live's default output: 16-bit mono PCM at 24 kHz
+/** No new audio for this long after it started: the line is said. */
+const DONE_QUIET_MS = 900;
+/** Past the line's last word, keep this much (the word's tail). */
+const TAIL_MS = 250;
+/** A line never takes longer than this; past it, what came so far is used, or nothing. */
+export const SPEECH_TIMEOUT_MS = 20_000;
+
+/** The Live session's instructions: read the line, word for word, and nothing else. */
+export const readAloudInstructions = (voicePrompt: string) =>
+  `# Voice\n${voicePrompt}\n\n# Task\nYou are the voice of a family's wall screen, reading a line aloud. Say exactly the text you are given, word for word, in its own language, warmly and naturally, at an everyday pace. Add nothing: no greeting, no answer, no comment, before or after. If the text is a question, ask it; never answer it. Then stop and stay silent.`;
+
+export const readAloudSession = (env: Env, voice: string, voicePrompt: string, text: string) => ({
+  type: 'session.start',
+  session: {
+    model: env.ASSISTANT_LIVE_MODEL || DEFAULT_LIVE_MODEL,
+    instructions: readAloudInstructions(voicePrompt),
+    audio: { format: { type: 'audio/pcm', rate: RATE }, output: { voice: { id: voice } } },
+    input: [{ type: 'message', role: 'developer', content: [{ type: 'input_text', text: `Say this exactly, word for word, then stop:\n${text}` }] }],
+  },
+});
+
+function fromBase64(s: string): Uint8Array {
+  const bin = atob(s);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+const words = (s: string) => s.toLocaleLowerCase().normalize('NFC').split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+
+/** Gathers a Live session's audio for one line and says when the line is done. Pure (the clock is
+ *  passed in), so server/test/assistant-speech.test.ts covers it. */
+export class LineCollector {
+  private chunks: Uint8Array[] = [];
+  private bytes = 0;
+  private heard: string[] = [];
+  private lastAudio = 0;
+  private endMs: number | null = null; // where the line's last word ends in the audio, when the transcript says
+  readonly said: string[] = [];
+  private readonly want: string[];
+  constructor(text: string) { this.want = words(text); }
+
+  /** One server event; true once the whole line is in. */
+  event(ev: { type?: string; delta?: unknown; end_ms?: unknown }, now: number): boolean {
+    if (ev.type === 'session.output_audio.delta' && typeof ev.delta === 'string') {
+      const b = fromBase64(ev.delta);
+      this.chunks.push(b);
+      this.bytes += b.length;
+      this.lastAudio = now;
+    } else if (ev.type === 'session.output_transcript.delta' && typeof ev.delta === 'string') {
+      this.said.push(ev.delta);
+      this.heard.push(...words(ev.delta));
+      if (this.endMs === null && typeof ev.end_ms === 'number' && this.covers()) this.endMs = ev.end_ms;
+    }
+    return this.done(now);
+  }
+
+  /** Every word of the line was said, in order (other words in between are allowed). */
+  private covers() {
+    let i = 0;
+    for (const w of this.heard) if (w === this.want[i]) i++;
+    return i >= this.want.length;
+  }
+
+  /** The line is in: its last word's audio has come, or the voice has gone quiet after talking. */
+  done(now: number): boolean {
+    if (!this.bytes) return false;
+    if (this.endMs !== null && this.ms() >= this.endMs + TAIL_MS) return true;
+    return now - this.lastAudio >= DONE_QUIET_MS;
+  }
+
+  private ms() { return (this.bytes / 2 / RATE) * 1000; }
+
+  /** The line as a WAV, cut after its last word when the transcript says where that is. null: no audio. */
+  wav(): Uint8Array | null {
+    if (!this.bytes) return null;
+    let size = this.bytes;
+    if (this.endMs !== null) size = Math.min(size, Math.ceil(((this.endMs + TAIL_MS) / 1000) * RATE) * 2);
+    size -= size % 2;
+    const out = new Uint8Array(44 + size);
+    const v = new DataView(out.buffer);
+    const text = (at: number, s: string) => { for (let i = 0; i < s.length; i++) out[at + i] = s.charCodeAt(i); };
+    text(0, 'RIFF'); v.setUint32(4, 36 + size, true); text(8, 'WAVE');
+    text(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, RATE, true); v.setUint32(28, RATE * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+    text(36, 'data'); v.setUint32(40, size, true);
+    let at = 44;
+    for (const c of this.chunks) {
+      if (at >= out.length) break;
+      const part = c.subarray(0, out.length - at);
+      out.set(part, at);
+      at += part.length;
+    }
+    return out;
+  }
+}
+
+/** A WebSocket the Worker opened (or a test's stand-in). */
+export type LineSocket = { send(data: string): void; close(): void; addEventListener(type: 'message' | 'close' | 'error', fn: (e: { data?: unknown }) => void): void };
+
+/** Opens the GPT-Live WebSocket from the Worker. Replaced in tests. */
+export const liveSocket = {
+  open: async (env: Env): Promise<LineSocket | null> => {
+    const res = await fetch('https://api.openai.com/v1/live/sessions', {
+      headers: { Upgrade: 'websocket', Authorization: 'Bearer ' + env.OPENAI_API_KEY },
+      signal: AbortSignal.timeout(8_000),
+    }).catch(() => null);
+    const ws = (res as (Response & { webSocket?: WebSocket | null }) | null)?.webSocket;
+    if (!ws) {
+      console.error('assistant speech: GPT-Live did not open a WebSocket' + (res ? ` (${res.status})` : ''));
+      return null;
+    }
+    ws.accept();
+    return ws as unknown as LineSocket;
+  },
+};
+
+/** Says `text` in the family's own Live voice. null: it couldn't (the route then uses text-to-speech). */
+export async function liveLine(env: Env, voice: string, voicePrompt: string, text: string, now: () => number = Date.now): Promise<{ wav: Uint8Array; said: string } | null> {
+  const ws = await liveSocket.open(env);
+  if (!ws) return null;
+  const line = new LineCollector(text);
+  return new Promise((resolve) => {
+    let over = false;
+    const finish = () => {
+      if (over) return;
+      over = true;
+      clearTimeout(limit);
+      clearInterval(watch);
+      try { ws.send(JSON.stringify({ type: 'session.close' })); ws.close(); } catch { /* already closed */ }
+      const wav = line.wav();
+      resolve(wav ? { wav, said: line.said.join('').trim() } : null);
+    };
+    const limit = setTimeout(finish, SPEECH_TIMEOUT_MS);
+    // No event says the voice is done: a moment without new audio is checked here too.
+    const watch = setInterval(() => { if (line.done(now())) finish(); }, 200);
+    ws.addEventListener('message', (e) => {
+      if (over || typeof e.data !== 'string') return;
+      let ev: { type?: string; delta?: unknown; end_ms?: unknown; error?: { message?: string } };
+      try { ev = JSON.parse(e.data); } catch { return; }
+      if (ev.type === 'error') { console.error('assistant speech: GPT-Live said ' + (ev.error?.message ?? 'error').slice(0, 200)); finish(); return; }
+      if (line.event(ev, now())) finish();
+    });
+    ws.addEventListener('close', finish);
+    ws.addEventListener('error', finish);
+    ws.send(JSON.stringify(readAloudSession(env, voice, voicePrompt, text)));
+  });
+}

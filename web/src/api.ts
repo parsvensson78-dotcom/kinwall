@@ -1,4 +1,5 @@
 import type { SonosAction, SonosFavorite, SonosStatus } from './sonos.ts'
+import { keepLine, keptLine } from './voiceCache.ts'
 import type { DepartureChoice, DepartureStop, StopDepartures, StopMatch } from './departures.ts'
 import type { HueStatus } from './hue.ts'
 import type { PlanningDraft, WeeklyPlanning } from './weekly-planning.ts'
@@ -389,6 +390,21 @@ export type AssistantLogEntry = { at: string; device: string | null; action: str
 export type AssistantAnswer = { answer: string; ticked: { choreId: string; memberId: string; pending: boolean }[]; open?: import('./gameLink.ts').GameLink; timer?: import('./timerVoice.ts').TimerCommand }
 const sonosRoom = (roomId: string, what: string) => 'api/sonos/rooms/' + encodeURIComponent(roomId) + '/' + what
 
+const linesUnderway = new Map<string, Promise<Blob>>()
+async function speechLine(text: string): Promise<Blob> {
+  if (MOCK) throw new ApiError(503, '')
+  const kept = await keptLine(text, lang())
+  if (kept) return kept
+  let res: Response
+  try {
+    res = await fetch(apiUrl('api/assistant/speech'), { method: 'POST', headers: { Authorization: 'Bearer ' + (getKey() ?? ''), 'Content-Type': 'application/json', 'Accept-Language': lang() }, body: JSON.stringify({ text }), signal: AbortSignal.timeout(25_000) })
+  } catch { throw new ApiError(0, tm(OFFLINE_MESSAGE)) }
+  if (!res.ok) throw new ApiError(res.status, failureMessage(res.status, res.statusText))
+  const audio = await res.blob()
+  void keepLine(text, lang(), res.headers.get('X-Voice'), audio)
+  return audio
+}
+
 export const api = {
   getAssistantLog: () => MOCK ? import('./mock-assistant.ts').then(m => m.mockAssistantLog()) : get<AssistantLogEntry[]>('api/assistant/log'),
   getAssistant: () => MOCK ? import('./mock-assistant.ts').then(m => m.mockAssistantStatus()) : get<AssistantStatus>('api/assistant'),
@@ -439,14 +455,14 @@ export const api = {
     return done
   },
   /** The assistant's answer read aloud in its own voice (MP3), when the server has an OpenAI key. */
-  assistantSpeech: async (text: string): Promise<Blob> => {
-    if (MOCK) throw new ApiError(503, '')
-    let res: Response
-    try {
-      res = await fetch(apiUrl('api/assistant/speech'), { method: 'POST', headers: { Authorization: 'Bearer ' + (getKey() ?? ''), 'Content-Type': 'application/json', 'Accept-Language': lang() }, body: JSON.stringify({ text }), signal: AbortSignal.timeout(10_000) })
-    } catch { throw new ApiError(0, tm(OFFLINE_MESSAGE)) }
-    if (!res.ok) throw new ApiError(res.status, failureMessage(res.status, res.statusText))
-    return res.blob()
+  /** A line in the assistant's own voice: the call voice when the server has it (kept on this device
+   *  for next time, voiceCache.ts), else text-to-speech. A new line in the call voice takes a few seconds. */
+  assistantSpeech: (text: string): Promise<Blob> => {
+    // The same line asked twice at once (fetched ahead, then said) is one request.
+    const key = lang() + '\n' + text
+    const asked = linesUnderway.get(key) ?? speechLine(text).finally(() => linesUnderway.delete(key))
+    linesUnderway.set(key, asked)
+    return asked
   },
   /** Talking mode: hands the browser's WebRTC offer to the server, which connects it to OpenAI. */
   startVoiceCall: (sdp: string, hearing: 'near' | 'normal' | 'room' = 'near', as: 'call' | 'main' = 'call', voice?: string, engine: 'realtime' | 'live' = 'realtime', first?: string, speaker?: string) => req<{ sdp: string; maxSeconds: number; engine: 'realtime' | 'live' }>('api/assistant/voice', { method: 'POST', body: JSON.stringify({ sdp, hearing, as, engine, ...(voice ? { voice } : {}), ...(first?.trim() ? { first: first.trim().slice(0, 500) } : {}), ...(speaker ? { speaker: speaker.slice(0, 60) } : {}) }), quiet: true }),

@@ -12,7 +12,7 @@ import type { Member } from './types.ts'
 
 const TAKE_MS = 4000
 
-/** Says a line in the assistant's own voice, or the browser's when that isn't there. */
+/** Says a line in the assistant's own voice (the one from its calls), or the browser's when that isn't there. */
 async function say(text: string): Promise<void> {
   try {
     const url = URL.createObjectURL(await api.assistantSpeech(text))
@@ -65,6 +65,9 @@ function LearnSheet({ member, assistant, onClose }: { member: Member; assistant:
     t('I like pancakes and ice cream.'),
     t('Can you play some music in the kitchen?'),
   ]
+  // Fetched ahead in the assistant's own voice while they get ready, so each sentence comes at once.
+  const ahead = lines.map(line => t('Say after me: {line}', { line })).join('\n')
+  useEffect(() => { for (const text of ahead.split('\n')) void api.assistantSpeech(text).catch(() => {}) }, [ahead])
   const [step, setStep] = useState(-1) // -1: not started; lines.length: learning
   const [phase, setPhase] = useState<'idle' | 'listen' | 'speak' | 'learn' | 'done' | 'failed'>('idle')
   const [error, setError] = useState('')
