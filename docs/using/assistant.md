@@ -13,6 +13,8 @@ Each question goes to Claude with what the wall knows for today and the next sev
 * who's in the family, and who is home or away (including [every-other-week](away.md) schedules),
 * the calendar's events (title, time, who and where; never an event's notes),
 * today's chores, schoolwork and late chores, the week's meals, birthdays, to-dos due this week,
+* everyone's birthday from their profile (Family settings), so on someone's birthday it congratulates them and offers to sing; a birthday without a year works too,
+* today's date, said first in a call, so it never guesses the day or the season,
 * the weather,
 * each person's points to spend, what they're saving for, and how far they are on the [reward ladder](rewards.md#a-reward-ladder).
 

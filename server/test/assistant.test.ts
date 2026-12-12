@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { createApp } from '../src/app.ts';
 import { openDb, applyMigrations } from '../src/d1-sqlite.ts';
-import { spokenText } from '../src/assistant-prompt.ts';
+import { birthdayToday, spokenText } from '../src/assistant-prompt.ts';
 import { liveSocket } from '../src/assistant-speech.ts';
 import { liveVoicePrompt } from '../src/assistant-live.ts';
 import type { Env } from '../src/env.ts';
@@ -872,7 +872,7 @@ test('Talking mode as the only assistant: the call is Konrad himself, a grandpa 
   assert.match(session.instructions, /warm, friendly grandpa/);
   assert.doesNotMatch(session.instructions, /two helpers|Göta|grandmother/);
   // The Swedish speech notes come first, and a screen can pick another voice.
-  assert.match(session.instructions, /^# Role and voice/);
+  assert.match(session.instructions, /^# Today\n[^\n]+\n\n# Role and voice/, "the date, then who he is");
   assert.equal((await req('/api/assistant/voice', 'POST', { sdp: 'v=0\r\no=- offer', as: 'main', voice: 'ash' })).status, 200);
   assert.equal(JSON.parse(openai[1].form.get('session') as string).audio.output.voice, 'ash');
   assert.equal((await req('/api/assistant/voice', 'POST', { sdp: 'v=0\r\no=- offer', as: 'main', voice: 'nobody' })).status, 400);
@@ -1030,4 +1030,27 @@ test('Konrad remembers nothing when the host turns memory off', async (t) => {
   openai.length = 0;
   await req('/api/assistant/voice', 'POST', { sdp: 'v=0\r\no=- offer', as: 'main', engine: 'realtime' });
   assert.doesNotMatch(JSON.parse(openai[0].form.get('session') as string).instructions, /What you remember/);
+});
+
+test("Konrad knows everyone's birthday and today's date first thing in a call", async (t) => {
+  t.after(() => { mock.restoreAll(); mock.timers.reset(); openai.length = 0; });
+  const { req, sent, maya, leo } = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake', OPENAI_API_KEY: 'sk-openai-test-fake' });
+  assert.equal((await req(`/api/members/${maya.id}`, 'PATCH', { birthday: '2017-10-03' })).status, 200);
+  assert.equal((await req(`/api/members/${leo.id}`, 'PATCH', { birthday: '--12-11' })).status, 200); // year unknown, and today
+  await req('/api/assistant', 'POST', { question: 'När fyller Maya år?' });
+  const last = sent[0].body.messages.at(-1).content as string;
+  assert.match(last, /Birthdays: Maya 3 October, Leo 11 December\./);
+  assert.match(last, /TODAY is Leo's birthday!/);
+  assert.match(sent[0].body.system, /On a family member's birthday, congratulate them/);
+  openai.length = 0;
+  await req('/api/assistant/voice', 'POST', { sdp: 'v=0\r\no=- offer', as: 'main', engine: 'realtime' });
+  const instructions = JSON.parse(openai[0].form.get('session') as string).instructions as string;
+  assert.match(instructions, /^# Today\nToday is Friday 11 December 2026, and the time is 10:00\. Yesterday was Thursday 10 December; tomorrow is Saturday 12 December\./, 'the date before anything else, in the family\'s timezone');
+});
+
+test('a February 29 birthday is celebrated on February 28 in other years', () => {
+  assert.equal(birthdayToday('02-29', '2027-02-28'), true);
+  assert.equal(birthdayToday('02-29', '2028-02-28'), false);
+  assert.equal(birthdayToday('02-29', '2028-02-29'), true);
+  assert.equal(birthdayToday('10-03', '2026-10-03'), true);
 });

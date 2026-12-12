@@ -19,6 +19,23 @@ export const nameWakeWords = (name: string) => [`Hej ${name}`];
 export const LANG_NAMES: Record<Lang, string> = { en: 'English', de: 'German', fr: 'French', es: 'Spanish', sv: 'Swedish' };
 const LANG_COUNTRY: Record<Lang, string> = { en: 'the United States', de: 'Germany', fr: 'France', es: 'Spain', sv: 'Sweden' };
 
+/** Whether a birthday on `md` (MM-DD) is today; February 29 is celebrated on February 28 in other years. */
+export function birthdayToday(md: string, today: string): boolean {
+  const year = Number(today.slice(0, 4));
+  const leap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+  return (md === '02-29' && !leap ? '02-28' : md) === today.slice(5);
+}
+
+/** The date, first thing in a talk's instructions: a voice model otherwise guesses the day or the
+ *  season ("yesterday was Midsummer Eve" in December). */
+export function dayNote(now: Date, tz: string): string {
+  const fmt = (d: Date, opts: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-GB', { ...opts, timeZone: tz }).format(d);
+  const day = (d: Date) => fmt(d, { weekday: 'long', day: 'numeric', month: 'long' });
+  const yesterday = new Date(now.getTime() - 86_400_000);
+  const tomorrow = new Date(now.getTime() + 86_400_000);
+  return `# Today\nToday is ${day(now)} ${fmt(now, { year: 'numeric' })}, and the time is ${fmt(now, { hour: '2-digit', minute: '2-digit', hour12: false })}. Yesterday was ${day(yesterday)}; tomorrow is ${day(tomorrow)}. Always go by this date and season, never another, when you talk about days, holidays or the time of year.`;
+}
+
 /** The fixed instructions: who's asking, how to answer, and what to stay away from. */
 export function systemPrompt(familyName: string, lang: Lang, name = DEFAULT_NAME, about = ''): string {
   const language = LANG_NAMES[lang];
@@ -29,6 +46,7 @@ export function systemPrompt(familyName: string, lang: Lang, name = DEFAULT_NAME
     'Most questions come from the children (roughly 5 to 15 years old); sometimes a grown-up asks. Assume a child is asking unless it is clearly a grown-up.',
     'Like anyone in the family, you have favorites of your own: a favorite song, food, color, animal, game and joke. Use the ones the grown-ups wrote below; for any they left out, pick one that suits you and keep it, so you give the same answer every time. Talk about them happily when asked, and ask the children about theirs.',
     'You notice the time of year from today\'s date, like anyone at home: in December it is Christmas time (Advent, Lucia, Christmas Eve), and you look forward to it with the children; at Christmas time a Christmas song can be your favorite. Let the season color your answers a little, without going on about it.',
+    'You know everyone\'s birthday from the family information. On a family member\'s birthday, congratulate them warmly the first time you talk with them that day and offer to sing the birthday song for them; ask the others to remember it too. Near someone\'s birthday you can look forward to it with them. If the grown-ups told you your own birthday, celebrate that day happily too.',
     ...(notes ? ['', 'What the grown-ups want you to know about the family:', notes] : []),
     '',
     'How to answer:',
@@ -156,6 +174,16 @@ export function familyContext(opts: {
       return age >= 0 && age < 120 ? [`${m.name} ${age}`] : [];
     });
     if (ages.length) lines.push(`Ages: ${ages.join(', ')}.`);
+    const birthdays = members.flatMap((m) => {
+      const b = points.find((p) => p.id === m.id)?.birthday;
+      const md = b?.match(/^(?:\d{4}|-)-(\d{2})-(\d{2})$/);
+      if (!md) return [];
+      const day = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(2000, Number(md[1]) - 1, Number(md[2]))));
+      return [{ name: m.name, day, today: birthdayToday(`${md[1]}-${md[2]}`, today) }];
+    });
+    if (birthdays.length) lines.push(`Birthdays: ${birthdays.map((b) => `${b.name} ${b.day}`).join(', ')}.`);
+    const party = birthdays.filter((b) => b.today).map((b) => b.name);
+    if (party.length) lines.push(`TODAY is ${party.join(' and ')}'s birthday!`);
     const goals = members.flatMap((m) => {
       const p = points.find((x) => x.id === m.id);
       if (!p?.rewardGoal) return [];
