@@ -3,7 +3,7 @@
 // coming tomorrow and who comes home or leaves, tonight's dinner) with a card under it for each
 // category of chores the kids share (GroupCard.tsx, "🐕 Viggo"), and a card per kid beside them with
 // their chores to tick (KidsChores.tsx KidColumn). With no kid home, the grown-ups' week instead.
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { KidColumn, KidsBack } from './KidsChores.tsx'
 import { GroupCard } from './GroupCard.tsx'
 import { noKidHome } from './kidsBoard.ts'
@@ -17,6 +17,7 @@ import { SlidersIcon } from './icons.tsx'
 import { SonosChip } from './Sonos.tsx'
 import { DeparturesCard } from './Departures.tsx'
 import { HueChip } from './Hue.tsx'
+import WeatherSheet from './WeatherSheet.tsx'
 import type { Board as BoardData, EventInstance, Member, SnapshotEvent } from './types.ts'
 
 const dayDate = (d: string) => new Date(`${d}T00:00`)
@@ -42,6 +43,7 @@ export default function FamilyWall({ data, events, now, tz, clockTz, members, on
   const dinner = data.meals.find(m => m.date === data.today && m.slot === 'dinner')
   const tomorrowEvents = events.filter(e => e.date === tomorrow)
   const nobody = noKidHome(kids)
+  const [forecast, setForecast] = useState(false)
 
   const head = (
     <>
@@ -51,11 +53,13 @@ export default function FamilyWall({ data, events, now, tz, clockTz, members, on
         <h2 className="fw-date">{new Intl.DateTimeFormat(intlLocale(), { weekday: 'long', month: 'long', day: 'numeric', timeZone: clockTz }).format(now)}</h2>
         <div className="fw-week">{t('Week {n}', { n: isoWeek(data.today) })} · {tm(greetingFor(p.hour))}</div>
       </div>
-      {w?.now && <div className="fw-weather" role="group" aria-label={t('Weather in {place}', { place: w.location })}>
+      {/* Tap for the week ahead (WeatherSheet.tsx). */}
+      {w?.now && <button type="button" className="fw-weather" onClick={() => setForecast(true)} aria-haspopup="dialog" aria-label={t('Weather in {place}: {temp}°, {text}. Show the week ahead', { place: w.location, temp: w.now.temp, text: w.now.text })}>
         <span className="fw-wx-emoji" aria-hidden="true">{w.now.emoji}</span>
         <span className="fw-wx-temp">{w.now.temp}°</span>
         <span className="fw-wx-text">{w.now.text}{wToday && <span className="snap-dim"> · {wToday.high}° / {wToday.low}°</span>}</span>
-      </div>}
+      </button>}
+      {forecast && w && <WeatherSheet weather={w} today={data.today} onClose={() => setForecast(false)} />}
       {onLayout && <button type="button" className="icon-btn fw-layout" onClick={onLayout} aria-haspopup="dialog" aria-label={t('Layout and filter')}><SlidersIcon width={20} height={20} /></button>}
     </header>
     {/* The next bus and train, once a grown-up picked the stops: a strip under the clock, in sight on the way out. */}

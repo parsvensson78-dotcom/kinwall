@@ -3150,7 +3150,37 @@ button.board-empty-tap { display: block; width: 100%; text-align: left; backgrou
 .fw-weather { flex: none; display: flex; align-items: center; gap: 8px; font-weight: 500; }
 .fw-wx-emoji { font-size: 2.25rem; line-height: 1; }
 .fw-wx-temp { font-size: 2rem; font-weight: 600; }
-.fw-wx-text { max-width: 14em; color: var(--text-dim); line-height: 1.25; }
+.fw-wx-text { max-width: 14em; color: var(--text-dim); line-height: 1.25; text-align: left; }
+button.fw-weather { font-weight: 500; padding: 4px 8px; margin: -4px -8px; }
+
+/* The week's weather (WeatherSheet.tsx): a row a day, today highlighted, high and low on a bar
+   shared by the whole week. Big emoji and numbers, so a kid reads it across the kitchen. */
+.wx-now { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; font-size: 1.125rem; }
+.wx-now-emoji { font-size: 2.5rem; line-height: 1; }
+.wx-now-temp { font-size: 2rem; }
+.wx-days { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.wx-day { display: grid; grid-template-columns: 6.5em auto minmax(0, 1fr) 8.5em; align-items: center; gap: 10px; padding: 10px 14px; border-radius: var(--radius); background: var(--bg-alt); border: 2px solid transparent; }
+.wx-day.today { border-color: var(--accent); }
+.wx-day-name { display: flex; flex-direction: column; font-weight: 700; font-size: 1.0625rem; line-height: 1.2; }
+.wx-day-name::first-letter { text-transform: uppercase; }
+.wx-day-date { font-size: 0.8125rem; font-weight: 600; }
+.wx-day-emoji { font-size: 2rem; line-height: 1; }
+.wx-day-text { color: var(--text-dim); font-weight: 600; line-height: 1.25; min-width: 0; overflow-wrap: anywhere; }
+.wx-day-rain { display: block; font-size: 0.875rem; color: var(--text); }
+.wx-day-temps { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 1.125rem; }
+.wx-day-low { color: var(--text-dim); min-width: 2.2em; text-align: right; }
+.wx-day-high { min-width: 2.2em; }
+.wx-bar { position: relative; flex: 1; height: 8px; min-width: 40px; border-radius: 999px; background: var(--border); }
+.wx-bar > span { position: absolute; top: 0; bottom: 0; min-width: 8px; border-radius: 999px; background: linear-gradient(90deg, #4a90d9, #f0a030); }
+/* A phone: the condition drops under the day so the numbers keep their room. */
+@media (max-width: 560px) {
+  .wx-day { grid-template-columns: auto 1fr auto; grid-template-areas: "emoji name temps" "emoji text text"; row-gap: 4px; padding: 10px 12px; }
+  .wx-day-emoji { grid-area: emoji; }
+  .wx-day-name { grid-area: name; flex-direction: row; align-items: baseline; gap: 6px; }
+  .wx-day-text { grid-area: text; }
+  .wx-day-temps { grid-area: temps; }
+  .wx-bar { display: none; }
+}
 .fw-layout { flex: none; }
 .fw-main { flex: 1; min-height: 0; display: grid; grid-template-columns: clamp(200px, 24cqi, 290px) repeat(var(--kids), minmax(0, 1fr)); gap: var(--gap); }
 .fw-main > .board-card { overflow-y: auto; }
@@ -3352,7 +3382,7 @@ a.btn { text-decoration: none; } /* a link that looks like a button (the Board's
 
 .board-time { font-size: 2.5rem; font-size: min(3.25rem, 17cqi); font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
 .board-date { margin-top: 2px; font-weight: 800; color: var(--text-dim); font-size: 0.9375rem; }
-.board-wx-where { margin-top: 8px; font-size: 0.8125rem; font-weight: 700; }
+.board-wx-where { display: block; margin-top: 8px; font-size: 0.8125rem; font-weight: 700; }
 /* On the board the header hands the clock over to the big card */
 :root[data-view="board"] .header .clock-row { visibility: hidden; } /* keeps the header the same size on every view, so nothing jumps when switching */
 /* The Board has its own big clock, so the family name takes the header clock's place: a copy laid
@@ -3373,7 +3403,10 @@ a.btn { text-decoration: none; } /* a link that looks like a button (the Board's
 .board-wx-big { font-size: 1.75rem; line-height: 1; margin-right: 6px; vertical-align: middle; }
 .board-wx-temp { font-size: 1.5rem; }
 .board-weather { font-weight: 700; }
-.board-weather-now { margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* The weather is a button (tap for the week, WeatherSheet.tsx) that looks like the card's text. */
+:where(button).board-weather, :where(button).fw-weather { appearance: none; border: 0; background: none; color: inherit; font: inherit; text-align: inherit; padding: 0; margin: 0; border-radius: 12px; min-height: 44px; max-width: 100%; }
+:where(button).board-weather { display: block; width: 100%; font-weight: 700; }
+.board-weather-now { display: block; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .board-weather-now strong { font-size: 1.25rem; }
 .board-wx-text { color: var(--text-dim); font-weight: 600; }
 .board-wx-unit { white-space: nowrap; } /* high / low and rain wrap between, never inside */
@@ -4953,7 +4986,7 @@ body:has(.assistant-backdrop) .sheet-backdrop { z-index: 160; }
   :where(.leaderboard-pill, a.chores-away-line, .btn-primary, .btn-danger, .swipe-delete, .icon-btn, .fab, .assistant-fab, .assistant-orb, .today-btn, .segmented button, .tab-btn, .nav-rail-btn, .who-btn,
     .family-row, .family-pick, .board-tile, .kids-tile, .snap-row, .shop-row, .board-empty-tap, .notif-item, .member-list-item, .cal-edit-btn,
     .schedule-item, .month-cell, .list-item-row, .lists-section-head, .add-row-btn, .trk-book-main, .trk-visit-main, .trk-memory, .lib-book,
-    .activity-card, .cd-gift, .rw-person, .school-work-main, .school-work.compact, button.school-plan-day, .school-kid-toggle, .chore-card-edit, .list-card-edit, button.plugin-chore-chip, .recipe-step, .menu-pick, .order-tick, .order-row, .note, .more-row, .setup-chore-tap, .board-poll-btn, .board-slot-row, .board-slot-chip, a.board-slot-full, button.board-slot-full, .board-slot-head-link, .fw-chip, .fw-dinner, .catalog-row-main, .paint-btn, .trip-plan-link, .paint-brush-tile, .paint-stamp, .paint-size, .settings-acc-btn, button.profile-bonus-row, .toast-action, .outing-pile-head, .outing-pile-item, .sonos-chip-open, .sonos-play):not(:disabled, .active):hover {
+    .activity-card, .cd-gift, .rw-person, .school-work-main, .school-work.compact, button.school-plan-day, .school-kid-toggle, .chore-card-edit, .list-card-edit, button.plugin-chore-chip, .recipe-step, .menu-pick, .order-tick, .order-row, .note, .more-row, .setup-chore-tap, .board-poll-btn, .board-slot-row, .board-slot-chip, a.board-slot-full, button.board-slot-full, .board-slot-head-link, .fw-chip, .fw-dinner, .catalog-row-main, .paint-btn, .trip-plan-link, .paint-brush-tile, .paint-stamp, .paint-size, .settings-acc-btn, button.profile-bonus-row, .toast-action, .outing-pile-head, .outing-pile-item, .sonos-chip-open, .sonos-play, button.board-weather, button.fw-weather):not(:disabled, .active):hover {
     background-image: linear-gradient(color-mix(in srgb, var(--text) 8%, transparent) 0 0);
   }
   /* Switches: a soft accent ring (the "off" track keeps its own inset ring). */
