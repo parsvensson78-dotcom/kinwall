@@ -5083,6 +5083,15 @@ body:has(.assistant-backdrop) .sheet-backdrop { z-index: 160; }
 .chess-b { color: #1d1d22; text-shadow: 0 2px 2px rgb(0 0 0 / 0.25); }
 .games-taken .chess-piece, .games-pick-art .chess-piece { font-size: inherit; }
 /* Checkers: round pieces, the player's red and the assistant's near-black, a king wears a crown. */
+.ttt-board { grid-template: repeat(3, 1fr) / repeat(3, 1fr); gap: 8px; background: var(--text); padding: 0; }
+.ttt-sq { background: var(--card); cursor: pointer; }
+.ttt-sq.ttt-win { background: #ffe58a; }
+.ttt-mark { font-size: calc(var(--board, 400px) / 3 * 0.6); line-height: 1; font-weight: 700; }
+.ttt-x { color: #c0392b; }
+.ttt-o { color: #2563a8; }
+.ttt-win .ttt-mark { animation: games-pulse 1.2s ease-in-out infinite; }
+.ttt-mini { font-size: 26px; }
+.games-pick-art .ttt-mark { font-size: 56px; }
 .ck-piece { display: grid; place-items: center; width: 78%; height: 78%; border-radius: 50%; position: relative; z-index: 1; font-size: calc(var(--board, 400px) / 8 * 0.42); line-height: 1; box-shadow: inset 0 -5px 0 rgb(0 0 0 / 0.28), 0 3px 4px rgb(0 0 0 / 0.35); }
 .ck-p { background: radial-gradient(circle at 50% 40%, #ff6b5e, #c92a2a); color: #ffe28a; }
 .ck-k { background: radial-gradient(circle at 50% 40%, #555a66, #1d1f25); color: #ffd23f; }

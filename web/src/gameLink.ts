@@ -2,7 +2,7 @@
 // there when a child asks to play ("Konrad, jag vill spela schack"). Pure (test/gameLink.test.ts).
 import { hashPath, hashQuery } from './hashQuery.ts'
 
-export const GAME_NAMES = ['chess', 'checkers', 'cards'] as const
+export const GAME_NAMES = ['chess', 'checkers', 'cards', 'ttt'] as const
 export type GameName = (typeof GAME_NAMES)[number]
 /** The game, and who plays (a member id; null: the games page asks who is playing). */
 export type GameLink = { game: GameName; memberId: string | null }

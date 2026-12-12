@@ -1,13 +1,13 @@
 // Who sits where in a game (Activities → Games): the people picked, in the order they were tapped,
 // and the voice assistant. Pure (test/gameSeats.test.ts).
 
-export type GameKind = 'chess' | 'checkers' | 'cards'
+export type GameKind = 'chess' | 'checkers' | 'cards' | 'ttt'
 /** A member's id, 'guest' for someone not picked, or BOT for the assistant. */
 export const BOT = 'bot'
 export const GUEST = 'guest'
 
-/** The seats for a game: chess and checkers have two (the first moves first), vändtia two to four.
- * Two people picked play chess or checkers against each other; one (or none) plays the assistant.
+/** The seats for a game: chess, checkers and tic-tac-toe have two (the first moves first), vändtia two to four.
+ * Two people picked play those against each other; one (or none) plays the assistant.
  * In vändtia the assistant plays when picked, or when only one person is. */
 export function seatsFor(game: GameKind, people: string[], withBot: boolean): string[] {
   const unique = [...new Set(people.filter(p => p && p !== BOT && p !== GUEST))]

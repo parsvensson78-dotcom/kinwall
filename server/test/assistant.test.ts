@@ -647,6 +647,7 @@ test('Talking mode: "Konrad, jag vill spela schack" opens the game on the screen
   assert.match(chess.json.output, /^Opened chess for Maya/);
   // A name instead of an id still finds the child; nobody known opens the games to pick who plays.
   assert.deepEqual((await req('/api/assistant/voice/tool', 'POST', { name: 'open_game', input: { game: 'checkers', member_id: 'maya' } })).json.open, { game: 'checkers', memberId: maya.id });
+  assert.deepEqual((await req('/api/assistant/voice/tool', 'POST', { name: 'open_game', input: { game: 'ttt', member_id: maya.id } })).json.open, { game: 'ttt', memberId: maya.id });
   const nobody = await req('/api/assistant/voice/tool', 'POST', { name: 'open_game', input: { game: 'cards' } });
   assert.deepEqual(nobody.json.open, { game: 'cards', memberId: null });
   assert.match(nobody.json.output, /tap their name/);

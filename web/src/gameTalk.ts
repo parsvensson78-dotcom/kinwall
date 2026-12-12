@@ -6,7 +6,7 @@ import { msg, tm } from './i18n.ts'
 import { api } from './api.ts'
 import { speak, stopSpeaking } from './pluginSpeech.ts'
 
-export type TalkEvent = 'startChess' | 'startCheckers' | 'yourTurnHelp' | 'niceTake' | 'bigTake' | 'check' | 'iTake' | 'iCheck' | 'crowned' | 'iCrowned' | 'thinking' | 'cheer' | 'undo' | 'youWin' | 'iWin' | 'draw' | 'timeYou' | 'timeMe' | 'startCards' | 'youBurn' | 'iBurn' | 'youPickUp' | 'iPickUp' | 'blindMiss' | 'two' | 'duelChess' | 'duelCheckers' | 'duelCards' | 'duelTake' | 'duelCheck' | 'duelWin' | 'duelTime' | 'handOver'
+export type TalkEvent = 'startChess' | 'startCheckers' | 'yourTurnHelp' | 'niceTake' | 'bigTake' | 'check' | 'iTake' | 'iCheck' | 'crowned' | 'iCrowned' | 'thinking' | 'cheer' | 'undo' | 'youWin' | 'iWin' | 'draw' | 'timeYou' | 'timeMe' | 'startCards' | 'youBurn' | 'iBurn' | 'youPickUp' | 'iPickUp' | 'blindMiss' | 'two' | 'duelChess' | 'duelCheckers' | 'duelCards' | 'duelTake' | 'duelCheck' | 'duelWin' | 'duelTime' | 'handOver' | 'startTtt' | 'duelTtt' | 'iBlock' | 'youBlock'
 
 const LINES: Record<TalkEvent, string[]> = {
   startChess: [msg('Ready, {name}? I’ve been practicing. You’re white, so you start!'), msg("Chess, {name}! You're white, so you start."), msg("Let's play chess, {name}. White goes first, and that's you.")],
@@ -42,6 +42,10 @@ const LINES: Record<TalkEvent, string[]> = {
   duelWin: [msg('{name} wins! Well played, both of you.'), msg('Hooray for {name}! Good game, {other}.')],
   duelTime: [msg('Time’s up for {other}! {name} wins.')],
   handOver: [msg('{name}’s turn. Hand the screen over.'), msg('Over to you, {name}!')],
+  startTtt: [msg('Tic-tac-toe, {name}! Get three in a row: across, down or corner to corner.'), msg('Three in a row wins, {name}. Tap a square!')],
+  duelTtt: [msg('{name} is X and {other} is O. Three in a row wins!'), msg('Tic-tac-toe: {name} against {other}. Good luck!')],
+  iBlock: [msg('Not so fast! I’m blocking that.'), msg('Ha, I saw that one coming!')],
+  youBlock: [msg('Oh, you blocked me, {name}!'), msg('Clever, {name}, you stopped my row.')],
   draw: [msg('A draw! We’re just as good, {name}.'), msg('Nobody won. Shall we play again?')],
 }
 

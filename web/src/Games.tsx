@@ -1,6 +1,6 @@
-// Games on the wall (Activities → Games): chess, checkers and vändtia, against the voice assistant
+// Games on the wall (Activities → Games): chess, checkers, vändtia and tic-tac-toe, against the voice assistant
 // or each other on the same screen. Everything runs here: chess.js for chess's rules, checkers.ts
-// and vandtia.ts for the others, a small bot for each (chessBot.ts, checkers.ts, vandtia.ts), and
+// vandtia.ts and tictactoe.ts for the others, a small bot for each (chessBot.ts and those), and
 // short spoken lines from gameTalk.ts. Nothing goes to the server but the assistant's voice for a
 // line, so a game costs nothing per move. Each line-up's game is kept on this device (gameSeats.ts),
 // so they can leave and carry on later, also after a reload.
@@ -17,6 +17,7 @@ import { intlLocale, lang, msg, t, tm, tn } from './i18n.ts'
 import { chessBotMove, ELO_STEPS, VALUE } from './chessBot.ts'
 import * as ck from './checkers.ts'
 import * as vt from './vandtia.ts'
+import * as ttt from './tictactoe.ts'
 import { BOT, GUEST, seatsFor, seatsKey, type GameKind as Game } from './gameSeats.ts'
 import { line, say, hush, type TalkEvent } from './gameTalk.ts'
 import { readGameLink } from './gameLink.ts'
@@ -36,14 +37,16 @@ const KEY = 'kinwall.games' // this device: who plays, sound, each line-up's lev
 /** A chess clock: the minutes each side started with, and what's left of each side's time (a moves first), in ms. */
 export type Clock = { minutes: number; a: number; b: number }
 /** A line-up's game, kept until they start another: chess as PGN, checkers as the boards so far, vändtia whole. */
-type SavedGame = { pgn?: string; boards?: ck.Board[]; cards?: vt.State; clock?: Clock | null; over?: Over }
+/** Tic-tac-toe: the grid, and who started it (they take turns starting). */
+type TttGame = { grid: ttt.Grid; first: 0 | 1 }
+type SavedGame = { pgn?: string; boards?: ck.Board[]; cards?: vt.State; ttt?: TttGame; clock?: Clock | null; over?: Over }
 type Saved = { player?: string | null; players?: string[]; withBot?: boolean; muted?: boolean; levels?: Record<string, Level>; elo?: Record<string, number>; clocks?: Record<string, number>; games?: Record<string, SavedGame> }
 const load = (): Saved => { try { return JSON.parse(localStorage.getItem(KEY) ?? '{}') as Saved } catch { return {} } }
 const store = (patch: Partial<Saved>) => { try { localStorage.setItem(KEY, JSON.stringify({ ...load(), ...patch })) } catch { /* storage blocked */ } }
 const loadGame = (key: string): SavedGame => load().games?.[key] ?? {}
 const saveGame = (key: string, patch: Partial<SavedGame>) => store({ games: { ...load().games, [key]: { ...loadGame(key), ...patch } } })
 /** Whether this line-up has a game of this kind to carry on with: started and not over. */
-const inProgress = (key: string) => { const g = loadGame(key); return (g.over ?? null) === null && (!!g.pgn?.trim() || (g.boards?.length ?? 0) > 1 || !!g.cards?.last) }
+const inProgress = (key: string) => { const g = loadGame(key); return (g.over ?? null) === null && (!!g.pgn?.trim() || (g.boards?.length ?? 0) > 1 || !!g.cards?.last || !!g.ttt?.grid.some(c => c !== null)) }
 
 /** The bot's level to start at in checkers and vändtia: the last one picked, else easy checkers and medium vändtia. */
 const levelFor = (key: string, game: Game): Level => load().levels?.[key] ?? (game === 'cards' ? 'medium' : 'easy')
@@ -133,11 +136,12 @@ export default function Games() {
             <span>{botName}</span>
           </button>
         </div>
-        <p className="field-hint games-hint">{t('Tap everyone who plays. Two people play chess and checkers against each other; vändtia takes up to four.')}</p>
+        <p className="field-hint games-hint">{t('Tap everyone who plays. Two people play chess, checkers and tic-tac-toe against each other; vändtia takes up to four.')}</p>
         <div className="games-pick">
           {card('chess', t('Chess'), <><span className="chess-piece chess-w">{GLYPH.n}</span><span className="chess-piece chess-b">{GLYPH.q}</span></>)}
           {card('checkers', t('Checkers'), <><span className="ck-piece ck-p" /><span className="ck-piece ck-k ck-king">♛</span></>)}
           {card('cards', t('Vändtia'), <><PlayingCard c={{ r: 10, s: 1 }} /><PlayingCard c={{ r: 2, s: 0 }} /></>)}
+          {card('ttt', t('Tic-tac-toe'), <><span className="ttt-mark ttt-x">✕</span><span className="ttt-mark ttt-o">◯</span></>)}
         </div>
       </div>
     )
@@ -192,7 +196,7 @@ function Match({ game, players, bot, muted, onMute, onBack }: { game: Game; play
       {hasBot && (game === 'chess'
         ? <Choose label={t('How strong I play (rating)')} value={elo} onChange={pickElo} options={ELO_STEPS.map(e => ({ value: e, label: t('About {n}', { n: e }), detail: tm(ELO_HINT[e]) }))} />
         : <Segmented label={t('How hard')} value={level} onChange={pickLevel} options={LEVELS.map(l => ({ key: l.key, label: tm(l.label) }))} />)}
-      {game !== 'cards' && <div>
+      {(game === 'chess' || game === 'checkers') && <div>
         <Choose label={t('Speed game')} value={clockMinutes} onChange={pickClock}
           options={CLOCKS.map(m => ({ value: m, label: m ? t('{n} minutes each', { n: m }) : t('No clock'), emoji: m ? '⏱️' : '♾️' }))} />
         {!fresh && (clock?.minutes ?? 0) !== clockMinutes && <p className="field-hint">{t('From the next new game.')}</p>}
@@ -205,7 +209,7 @@ function Match({ game, players, bot, muted, onMute, onBack }: { game: Game; play
     </aside>
   )
   const shared: Shared = { saveKey, players, level, elo, clockMinutes, talk, setThinking, setOver, over, side }
-  return <div className="games-match">{game === 'chess' ? <ChessGame {...shared} /> : game === 'checkers' ? <CheckersGame {...shared} /> : <CardsGame {...shared} />}</div>
+  return <div className="games-match">{game === 'chess' ? <ChessGame {...shared} /> : game === 'checkers' ? <CheckersGame {...shared} /> : game === 'ttt' ? <TttGame {...shared} /> : <CardsGame {...shared} />}</div>
 }
 
 /** Runs the bot's turn a moment after the last move, unless the game changed meanwhile. */
@@ -567,6 +571,89 @@ function CheckersGame({ saveKey, players, level, clockMinutes, talk, setThinking
         <button type="button" className="btn btn-secondary" onClick={undo} disabled={boards.length < 2 || !!clock}>↩ {t('Take back')}</button>
         <button type="button" className="btn btn-secondary" onClick={restart}>✨ {t('New game')}</button>
       </>, clock, fresh)}
+    </>
+  )
+}
+
+// ---------- Tic-tac-toe ----------
+
+const MARK = ['✕', '◯']
+
+function TttGame({ saveKey, players, level, talk, setThinking, setOver, over, side }: Shared) {
+  const [game, setGameState] = useState<TttGame>(() => loadGame(saveKey).ttt ?? { grid: ttt.empty(), first: 0 })
+  const [busy, setBusy] = useState(false)
+  const botTurn = useBotTurn()
+  const levelRef = useRef(level)
+  useEffect(() => { levelRef.current = level }, [level])
+  const duel = !players.some(p => p.bot)
+  const toMove = ttt.turn(game.grid, game.first)
+  const botToMove = players[toMove].bot
+  const winRow = ttt.winningLine(game.grid)
+  const fresh = game.grid.every(c => c === null)
+  const keep = (next: TttGame) => { setGameState(next); saveGame(saveKey, { ttt: next }) }
+
+  const after = (next: TttGame, i: number, who: 0 | 1, before: ttt.Grid) => {
+    keep(next)
+    const r = ttt.result(next.grid)
+    if (r !== null) { setOver(r); endTalk(talk, players, r); return }
+    if (ttt.blocked(before, i, who)) {
+      if (players[who].bot) talk('iBlock', 0.8)
+      else if (players[1 - who].bot) talk('youBlock', 0.8, players[who].name)
+    }
+    if (players[1 - who].bot) botMoves(next)
+  }
+  const botMoves = (from: TttGame) => {
+    setBusy(true); setThinking(true)
+    botTurn.later(() => {
+      const me = ttt.turn(from.grid, from.first)
+      const i = ttt.botMove(from.grid, me, levelRef.current)
+      setThinking(false); setBusy(false)
+      after({ ...from, grid: ttt.play(from.grid, i, me)! }, i, me, from.grid)
+    })
+  }
+  const hello = (first: 0 | 1) => talk(duel ? 'duelTtt' : 'startTtt', 1, players[duel ? first : players.findIndex(p => !p.bot)].name, players[duel ? 1 - first : 1].name)
+
+  useEffect(() => {
+    if (fresh) hello(game.first)
+    if (over === null && botToMove) botMoves(game)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const tap = (i: number) => {
+    if (busy || over !== null || botToMove) return
+    const grid = ttt.play(game.grid, i, toMove)
+    if (grid) after({ ...game, grid }, i, toMove, game.grid)
+  }
+  const restart = () => {
+    botTurn.cancel(); setBusy(false); setThinking(false)
+    // Whoever didn't start last time starts now.
+    const next: TttGame = { grid: ttt.empty(), first: (1 - game.first) as 0 | 1 }
+    keep(next); setOver(null)
+    hello(next.first)
+    if (players[next.first].bot) botMoves(next)
+  }
+
+  return (
+    <>
+      <div className="games-board-wrap">
+        <div className="games-row">
+          <span className="ttt-mark ttt-o ttt-mini" aria-hidden="true">{MARK[1]}</span>
+          <Nameplate p={players[1]} active={over === null && toMove === 1} />
+        </div>
+        <div className="games-board ttt-board" role="grid" aria-label={t('Tic-tac-toe grid')}>
+          {game.grid.map((c, i) => (
+            <button key={i} type="button" className={`games-sq ttt-sq${winRow?.includes(i) ? ' ttt-win' : ''}`}
+              aria-label={c === null ? t('Empty') : t('{name}’s {mark}', { name: players[c].name, mark: MARK[c] })}
+              onClick={() => tap(i)}>
+              {c !== null && <span className={`ttt-mark ttt-${c ? 'o' : 'x'}`} aria-hidden="true">{MARK[c]}</span>}
+            </button>
+          ))}
+        </div>
+        <div className="games-row">
+          <span className="ttt-mark ttt-x ttt-mini" aria-hidden="true">{MARK[0]}</span>
+          <Nameplate p={players[0]} active={over === null && toMove === 0} />
+        </div>
+      </div>
+      {side(<button type="button" className="btn btn-secondary" onClick={restart}>✨ {t('New game')}</button>, null, fresh)}
     </>
   )
 }
