@@ -25,6 +25,7 @@ Kinwall is configured with environment variables. On Docker and Node they're pro
 | `ASSISTANT_FIREPLACE_URL` | a YouTube fireplace | What a talking-mode call puts on the TV for "tänd brasan på tv:n": a YouTube link or a video file. Needs the [cast helper](../integrations/sonos.md#a-fireplace-on-the-tv) on the wall screen's computer. |
 | `ASSISTANT_VOICE_MINUTES` | `60` | Talking-mode minutes per day, counted by how long each call lasted (a minute at least). |
 | `ASSISTANT_CALL_MINUTES` | `5` | The longest single talking-mode call, in minutes (at most 60); it also ends after a few seconds of quiet. |
+| `ASSISTANT_MEMORY` | on | `off`: the assistant remembers nothing between talks (by default it keeps a few short notes from each talk, never health; see [Remembering between talks](../using/assistant.md#remembering-between-talks)). |
 | `ASSISTANT_ABOUT_FAMILY` | — | A few plain sentences the assistant should know about the family that the app doesn't, such as pets or who the grown-ups are. Up to 2,000 characters. |
 | `ASSISTANT_WAKE_WORDS` | `Hej Konrad` | Comma-separated phrases that wake it on a screen that listens for them (with `ASSISTANT_NAME` set: `Hej <name>`). |
 | `GITHUB_ISSUES_TOKEN` | — | A GitHub token (fine-grained, **Issues: Read and write** on one repository) that lets the voice assistant file the family's feature wishes as issues. Store it as a secret. |

@@ -3,7 +3,8 @@
 // loud, and the answer is shown and read aloud. "It's Maya, I made my bed" ticks the chore off.
 // Logic in assistant.ts; the server side is server/src/routes/assistant.ts.
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
-import { api, type AssistantLogEntry, type AssistantStatus } from './api.ts'
+import { api, type AssistantLogEntry, type AssistantNote, type AssistantStatus, type TalkLine } from './api.ts'
+import { useDialog } from './dialog.tsx'
 import { gameLink } from './gameLink.ts'
 import { VOICE_TIMER_KEY, ownName, planTimer, type TimerCommand } from './timerVoice.ts'
 import { say as sayLine } from './gameTalk.ts'
@@ -172,6 +173,7 @@ export default function Assistant() {
   const [note, setNote] = useState('') // a problem, said plainly
   const { parentDevice } = useApp()
   const [showLog, setShowLog] = useState(false)
+  const [showMemory, setShowMemory] = useState(false)
   const [homeSpeakers, setHomeSpeakers] = useState<string | null>(null) // what the home speaker check found, said plainly
   const [showSettings, setShowSettings] = useState(false) // this screen's voice settings, folded away by default
   const [showEarlier, setShowEarlier] = useState(false) // earlier turns of the conversation, folded away by default
@@ -418,10 +420,16 @@ export default function Assistant() {
     let early = ''
     const stopEar = earlyEar(text => { early = text; if (openRef.current) setHeard(text) })
     earRef.current = stopEar
-    const add = (role: Turn['role'], text: string) => setTurns(ts => [...ts, { role, text }].slice(-12))
+    // Everything said in this call, for the assistant to note what's worth remembering when it ends.
+    const talkLog: TalkLine[] = []
+    const add = (role: Turn['role'], text: string) => {
+      talkLog.push({ role, text })
+      setTurns(ts => [...ts, { role, text }].slice(-12))
+    }
     const speaker = speakerRef.current
     speakerRef.current = null
     let told = false
+    let toldName: string | undefined // who the screen thinks is talking, by voice
     // Not known from the wake word (said alone, or too short to tell): what's said in the call tells,
     // the first two things said, until one of them is sure.
     let callEar: VoiceEar | null = null
@@ -429,6 +437,7 @@ export default function Assistant() {
     const tellWho = (who: Voiceprint | null, call: TalkCall | null) => {
       if (!who || told || !call || callRef.current !== call) return
       told = true
+      toldName = who.name
       setNote(t('Sounds like {name}.', { name: who.name }))
       call.tell(speakerNote(who.name))
     }
@@ -465,7 +474,7 @@ export default function Assistant() {
         },
         said: text => add('assistant', text),
         // Music Spotify can't start on a Sonos speaker: this screen starts it through the home network if it can.
-        lasted: seconds => { api.voiceEnd(seconds).catch(() => {}) },
+        lasted: seconds => { api.voiceEnd(seconds, onlyCall ? talkLog : undefined, toldName).catch(() => {}) },
         tool: async (name, input) => {
           const r = await api.voiceTool(name, input)
           if (r.open) location.hash = gameLink(r.open) // "jag vill spela schack": the game opens on this screen
@@ -511,7 +520,7 @@ export default function Assistant() {
       }, async sdp => {
         // Whose voice it was, if this screen knows voices and can tell in time; else told mid-call.
         const who = speaker ? await Promise.race([speaker, new Promise<undefined>(r => setTimeout(() => r(undefined), 700))]) : undefined
-        if (who) { told = true; setNote(t('Sounds like {name}.', { name: who.name })) }
+        if (who) { told = true; toldName = who.name; setNote(t('Sounds like {name}.', { name: who.name })) }
         return api.startVoiceCall(sdp, hearingRef.current, onlyCall ? 'main' : 'call', callVoiceRef.current || (onlyCall ? 'ash' : undefined), onlyCall && liveRef.current ? 'live' : 'realtime', first, who?.name)
       }, first)
       if (!openRef.current || learningRef.current) { call.hangUp(); return }
@@ -927,6 +936,7 @@ export default function Assistant() {
                 {wakeOn && <HeardJustNow listening={holder} />}
                 {onlyCall && canTalk() && <VoiceLearn assistant={mainName} onBusy={learnVoice} />}
                 {parentDevice && <button type="button" className="link-btn" onClick={() => setShowLog(true)}>{callable && !onlyCall ? t('What {name} and {other} have done', { name: mainName, other: callName }) : t('What {name} has done', { name: mainName })}</button>}
+                {parentDevice && onlyCall && <button type="button" className="link-btn" onClick={() => setShowMemory(true)}>{t('What {name} remembers', { name: mainName })}</button>}
                 {!onlyCall && <p className="assistant-foot">{tn(status.left, '{n} question left today', '{n} questions left today')}</p>}
                 <button type="button" className="btn assistant-switch" onClick={() => setShowSettings(false)}>{t('Done')}</button>
               </div>
@@ -954,6 +964,7 @@ export default function Assistant() {
       </div>
     )}
     {showLog && <AssistantLog name={status?.name ?? ''} onClose={() => setShowLog(false)} />}
+    {showMemory && <AssistantMemory name={status?.name ?? ''} onClose={() => setShowMemory(false)} />}
   </>
 }
 
@@ -1005,6 +1016,39 @@ const LOG_ACTIONS: Record<string, string> = {
 }
 
 /** What the assistant did or refused lately (GET /api/assistant/log), for parent devices. */
+/** What the assistant noted from earlier talks, for a grown-up to look over and make it forget. */
+function AssistantMemory({ name, onClose }: { name: string; onClose: () => void }) {
+  const dialog = useDialog()
+  const [notes, setNotes] = useState<AssistantNote[] | null>(null)
+  const [failed, setFailed] = useState(false)
+  useEffect(() => { api.getAssistantMemory().then(setNotes).catch(() => setFailed(true)) }, [])
+  const forget = async (n: AssistantNote) => {
+    await api.forgetAssistantNote(n.id).catch(() => null)
+    setNotes(ns => ns?.filter(x => x.id !== n.id) ?? null)
+  }
+  const forgetAll = async () => {
+    if (!await dialog.confirm({ title: t('Make {name} forget everything?', { name }), body: t('The notes from earlier talks are deleted. New talks start new ones.'), confirmLabel: t('Forget everything'), danger: true })) return
+    await api.forgetAssistantMemory().catch(() => null)
+    setNotes([])
+  }
+  return <Sheet title={t('What {name} remembers', { name })} onClose={onClose}>
+    <p className="field-hint">{t('After each talk, {name} notes a few things to ask about next time, like a test coming up or a favorite. Never health, never what was said word for word. A note about a day goes away after it.', { name })}</p>
+    {failed ? <p>{t("Couldn't load the notes.")}</p> : !notes ? <p>{t('Loading…')}</p> : !notes.length ? <p>{t('Nothing yet.')}</p> : (
+      <ul className="snap-list assistant-log">{notes.map(n => (
+        <li key={n.id}>
+          <strong>{n.about ?? t('The family')}</strong>
+          <span className="snap-meta">{formatDate(new Date(n.at), { weekday: 'short', day: 'numeric', month: 'short' })}</span>
+          <span>{n.note}</span>
+          <button type="button" className="link-btn" onClick={() => void forget(n)}>{t('Forget')}</button>
+        </li>
+      ))}</ul>
+    )}
+    {!!notes?.length && <div className="sheet-danger-zone">
+      <button type="button" className="link-btn link-danger" onClick={() => void forgetAll()}>{t('Forget everything')}</button>
+    </div>}
+  </Sheet>
+}
+
 function AssistantLog({ name, onClose }: { name: string; onClose: () => void }) {
   const [entries, setEntries] = useState<AssistantLogEntry[] | null>(null)
   const [failed, setFailed] = useState(false)

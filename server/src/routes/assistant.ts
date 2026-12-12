@@ -11,7 +11,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { createRoute, z } from '@hono/zod-openapi';
 import { createRouter } from '../router.ts';
-import { hostTimezone, type Env } from '../env.ts';
+import { hostTimezone, waitUntil, type Env, type WaitCtx } from '../env.ts';
 import { addRate, checkRate, refundRate } from '../ratelimit.ts';
 import { ErrorSchema } from '../schemas.ts';
 import { readSettings } from './settings.ts';
@@ -28,6 +28,7 @@ import { DEFAULT_FIREPLACE, TV, runTv, type HomeCast } from '../assistant-tv.ts'
 import { OPEN_GAME, openGame, GAMES, type OpenGame } from '../assistant-games.ts';
 import { TIMER, runTimer, type TimerCommand } from '../assistant-timer.ts';
 import { liveLine } from '../assistant-speech.ts';
+import { MEMORY_IN_TALK, memories, memoryOn, memoryPrompt, rememberTalk } from '../assistant-memory.ts';
 import { LIVE_GREETING, liveBackend, liveSession, liveVoice, liveVoicePrompt, liveFailed, liveNoVoice, missedTaskLog, missedTaskOutput, runMissedTask, speakerNote, savedLiveVoice } from '../assistant-live.ts';
 import { spotifyState } from '../spotify.ts';
 import { loadAway } from '../away.ts';
@@ -91,8 +92,25 @@ export const VoiceAnswerSchema = z
   })
   .openapi('AssistantVoiceAnswer');
 export const VoiceEndSchema = z
-  .object({ seconds: z.number().min(0).max(3600).openapi({ description: 'How long the call lasted.' }) })
+  .object({
+    seconds: z.number().min(0).max(3600).openapi({ description: 'How long the call lasted.' }),
+    talk: z
+      .array(z.object({ role: z.enum(['user', 'assistant']), text: z.string().max(1000) }))
+      .max(80)
+      .optional()
+      .openapi({ description: "What was said in the call, as the screen heard it, for the assistant to note what's worth remembering next time (assistant memory). Read once and not stored; only the notes are kept." }),
+    speaker: z.string().max(80).optional().openapi({ description: 'Who the screen thought was talking, by voice.' }),
+  })
   .openapi('AssistantVoiceEnd');
+export const MemoryNoteSchema = z
+  .object({
+    id: z.string(),
+    at: z.string().openapi({ description: 'When it was noted (ISO).' }),
+    about: z.string().nullable().openapi({ description: "The family member it's about, by name, or null for the whole family." }),
+    note: z.string(),
+    until: z.string().nullable().openapi({ description: 'The day after which it no longer matters (YYYY-MM-DD), or null.' }),
+  })
+  .openapi('AssistantMemoryNote');
 export const VoiceHomeSchema = z
   .object({ detail: z.string().min(1).max(300).openapi({ description: 'How playing or casting through the helper on the screen\'s computer went, as told to the assistant.' }) })
   .openapi('AssistantVoiceHome');
@@ -528,10 +546,12 @@ export function createAssistantRoutes(call: AppCaller) {
       const callName = alone ? assistantName(env) : voiceName(env);
       const refund = () => Promise.all([refundRate(db, `assistant-voice:${today}`), refundRate(db, `assistant-day:${today}`)]).catch(() => {});
       const turn = await prepareTurn(call, env, c.req.header('Authorization') ?? '', lang, settings, now);
+      // What it remembers from earlier talks (the main assistant only: a second helper is someone else).
+      const remembered = alone && memoryOn(env) ? memoryPrompt(await memories(db, today, MEMORY_IN_TALK).catch(() => []), today) : '';
       const session = {
         type: 'realtime',
         model: env.ASSISTANT_VOICE_MODEL || DEFAULT_VOICE_MODEL,
-        instructions: `${voiceNotes(assistantName(env), lang, alone).trim()}\n\n${systemPrompt(settings.familyName || 'Kinwall', lang, callName, env.ASSISTANT_ABOUT_FAMILY ?? '')}\n\n<family_information>\n${turn.context}\n</family_information>${speaker ? '\n\n' + speakerNote(speaker) : ''}`,
+        instructions: `${voiceNotes(assistantName(env), lang, alone).trim()}\n\n${systemPrompt(settings.familyName || 'Kinwall', lang, callName, env.ASSISTANT_ABOUT_FAMILY ?? '')}\n\n<family_information>\n${turn.context}\n</family_information>${remembered ? '\n\n' + remembered : ''}${speaker ? '\n\n' + speakerNote(speaker) : ''}`,
         tools: turn.tools.map((x) => ({ type: 'function', name: x.name, description: x.description ?? '', parameters: x.input_schema })),
         tool_choice: 'auto',
         max_output_tokens: 1024,
@@ -685,6 +705,49 @@ export function createAssistantRoutes(call: AppCaller) {
   );
   routes.openapi(
     createRoute({
+      method: 'get',
+      path: '/api/assistant/memory',
+      tags: ['Assistant'],
+      summary: "What the voice assistant remembers from earlier talks (short notes it took when a talk ended), newest first. Grown-ups' devices only; never connected apps.",
+      security: [{ Bearer: [] }],
+      responses: { 200: { description: 'ok', content: { 'application/json': { schema: z.array(MemoryNoteSchema) } } } },
+    }),
+    async (c) => {
+      const settings = await readSettings(c.env.DB);
+      return c.json(await memories(c.env.DB, todayInTz(settings.timezone ?? hostTimezone(), new Date())), 200);
+    },
+  );
+  routes.openapi(
+    createRoute({
+      method: 'delete',
+      path: '/api/assistant/memory/{id}',
+      tags: ['Assistant'],
+      summary: 'Make the voice assistant forget one note.',
+      security: [{ Bearer: [] }],
+      request: { params: z.object({ id: z.string().max(80) }) },
+      responses: { 200: { description: 'ok', content: { 'application/json': { schema: z.object({ ok: z.boolean() }) } } } },
+    }),
+    async (c) => {
+      await c.env.DB.prepare('DELETE FROM assistant_memory WHERE id = ?').bind(c.req.valid('param').id).run();
+      return c.json({ ok: true }, 200);
+    },
+  );
+  routes.openapi(
+    createRoute({
+      method: 'delete',
+      path: '/api/assistant/memory',
+      tags: ['Assistant'],
+      summary: 'Make the voice assistant forget everything it remembers from earlier talks.',
+      security: [{ Bearer: [] }],
+      responses: { 200: { description: 'ok', content: { 'application/json': { schema: z.object({ ok: z.boolean() }) } } } },
+    }),
+    async (c) => {
+      await c.env.DB.prepare('DELETE FROM assistant_memory').run();
+      return c.json({ ok: true }, 200);
+    },
+  );
+  routes.openapi(
+    createRoute({
       method: 'post',
       path: '/api/assistant/voice/end',
       tags: ['Assistant'],
@@ -694,13 +757,25 @@ export function createAssistantRoutes(call: AppCaller) {
       responses: { 200: { description: 'ok', content: { 'application/json': { schema: z.object({ ok: z.boolean() }) } } } },
     }),
     async (c) => {
-      const { seconds } = c.req.valid('json');
+      const { seconds, talk, speaker } = c.req.valid('json');
       const settings = await readSettings(c.env.DB);
       const today = todayInTz(settings.timezone ?? hostTimezone(), new Date());
       // The first minute was counted at the start; a call lasts ASSISTANT_CALL_MINUTES at most.
       const longest = callSeconds(c.env);
       const more = Math.min(Math.ceil(Math.min(seconds, longest) / 60), longest / 60) - 1;
       await addRate(c.env.DB, `assistant-voice:${today}`, more);
+      // What's worth remembering from it, noted after the answer (the screen doesn't wait).
+      if (talk?.length && memoryOn(c.env) && c.env.OPENAI_API_KEY) {
+        const env = c.env;
+        const lang = await requestLang(c);
+        const noting = (async () => {
+          const { results } = await env.DB.prepare('SELECT name FROM members ORDER BY sort, created_at').all<{ name: string }>();
+          return rememberTalk(env, { talk, speaker: speaker ?? null, lang, today, assistant: assistantName(env), names: results.map((m) => m.name) });
+        })();
+        let ctx: WaitCtx | undefined;
+        try { ctx = c.executionCtx; } catch { /* Node: no ExecutionContext */ }
+        waitUntil(ctx, noting);
+      }
       return c.json({ ok: true }, 200);
     },
   );

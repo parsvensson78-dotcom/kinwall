@@ -443,6 +443,8 @@ const NOT_A_DEVICE = stored('error', "Connected apps can't get push notification
 const NO_WEBHOOKS = stored('error', "Connected apps can't set up webhooks. Do this from a parent's own device.");
 const NO_PLUGINS = stored('error', "Connected apps can't add or update activities. Do this from a parent's own device.");
 const CONNECTED_APP_DENIED: { method: RegExp; pattern: RegExp; error?: string }[] = [
+  // What the voice assistant remembers about the family's talks stays with the family's own devices.
+  { method: /^(GET|DELETE)$/, pattern: /^\/api\/assistant\/memory(\/[^/]+)?$/ },
   { method: /^(PUT)$/, pattern: /^\/api\/push\/(native|android)$/, error: NOT_A_DEVICE },
   { method: /^(POST)$/, pattern: /^\/api\/keys$/ },
   { method: /^(PATCH|DELETE)$/, pattern: /^\/api\/keys\/[^/]+$/ },

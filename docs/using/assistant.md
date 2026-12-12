@@ -60,6 +60,12 @@ It never gives, changes or takes away points, rewards, stickers or screen time, 
 
 On a parent's device, **What Konrad has done** at the bottom of its panel lists what it did or said no to in the last 90 days: ticked chores, calendar changes, list adds, grades, wishes, music and lights, refused points requests. Each line has the time and the screen (the device's name), never what was said. API: `GET /api/assistant/log` (parent devices).
 
+## Remembering between talks
+
+Konrad remembers what the family tells him from one talk to the next. When a talk ends, a small model reads what was said and notes the few things a family friend would remember: a test or a trip coming up, a favorite, a game he played and who won, a running joke. The next talk starts with those notes, so he can ask "Hur gick matteprovet, Maya?" on his own, or answer "What do you remember about me?".
+
+He keeps at most 40 short notes, and a note about a day goes a day or two after it. What was said is read once and never stored, and he never notes health, anything between grown-ups, addresses, phone numbers or secrets. On a grown-up's device, **What Konrad remembers** (in his ⚙ settings) lists the notes, with **Forget** on each and **Forget everything** at the bottom. Saying "glöm det där" in a talk works too. The notes stay out of connected apps, and the host can turn it all off with `ASSISTANT_MEMORY=off`.
+
 ## Adding to a list
 
 "Hej Konrad, lägg till mjölk och bananer på inköpslistan" puts each thing on the family's default grocery list (else the first one); name another list ("lägg en lampa på Ikea-listan") and it goes there. Something already on the list isn't added twice, and it says so. It goes through the same Lists rules as a tap.
@@ -165,4 +171,4 @@ Which voices there are depends on the device:
 
 ## What it costs
 
-With the default model, Claude Sonnet 5.5, a question costs roughly one US cent (about 10 öre), a little more when it ticks off a chore. 30 questions a day is around 9 dollars a month; the daily cap of 100 keeps it under about 30 dollars. `ASSISTANT_MODEL=claude-haiku-5-5` costs about a twentieth of that and answers faster, a little less cleverly.
+With the default model, Claude Sonnet 5.5, a question costs roughly one US cent (about 10 öre), a little more when it ticks off a chore. 30 questions a day is around 9 dollars a month; the daily cap of 100 keeps it under about 30 dollars. `ASSISTANT_MODEL=claude-haiku-5-5` costs about a twentieth of that and answers faster, a little less cleverly. Remembering between talks adds one small OpenAI request when a talk ends, a fraction of a cent.

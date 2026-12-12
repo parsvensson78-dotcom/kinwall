@@ -958,3 +958,76 @@ test('Talking minutes count the time actually talked, not five minutes a call', 
   assert.equal((await req('/api/assistant/voice/end', 'POST', { seconds: 70 })).status, 200); // two minutes: 3 in all
   assert.equal((await call()).status, 429);
 });
+
+test('Konrad remembers between talks: a talk that ended leaves short notes, the next call starts with them', async (t) => {
+  t.after(() => { mock.restoreAll(); mock.timers.reset(); openai.length = 0; responses.length = 0; responsesAnswer = () => Response.json({ id: 'resp_x', output: [] }); });
+  const { req, env } = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake', OPENAI_API_KEY: 'sk-openai-test-fake' });
+  responses.length = 0;
+  const notes = (add: unknown[], forget: string[] = []) => () => Response.json({ id: 'resp_notes', output: [{ type: 'message', content: [{ type: 'output_text', text: JSON.stringify({ add, forget }) }] }] });
+  responsesAnswer = notes([
+    { about: 'maya', note: 'Maya har matteprov måndag 14 december.', until: '2026-12-15' },
+    { about: 'Someone else', note: 'Gillar pannkakor med sylt.', until: 'tomorrow' },
+    { about: null, note: '   ', until: null },
+  ]);
+  const talk = [
+    { role: 'user', text: 'Hej Konrad, det är Maya. Jag har matteprov på måndag.' },
+    { role: 'assistant', text: 'Lycka till, Maya! Du kommer klara det.' },
+  ];
+  assert.equal((await req('/api/assistant/voice/end', 'POST', { seconds: 40, talk, speaker: 'Maya' })).status, 200);
+  await new Promise((r) => setImmediate(r));
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(responses.length, 1, 'the note-taker read the talk once');
+  assert.match(responses[0].instructions, /Never note health or medical things/);
+  assert.match(responses[0].instructions, /in Swedish/);
+  assert.match(responses[0].instructions, /Maya, Leo, Alex/);
+  assert.match(responses[0].instructions, /probably Maya, by voice/);
+  assert.match(responses[0].input, /Family: Hej Konrad, det är Maya/);
+  assert.equal(responses[0].store, false, 'OpenAI keeps nothing of it');
+  let kept = (await req('/api/assistant/memory')).json;
+  assert.deepEqual(kept.map((n: any) => [n.about, n.note, n.until]).sort((a: string[], b: string[]) => a[1].localeCompare(b[1])), [
+    [null, 'Gillar pannkakor med sylt.', null],
+    ['Maya', 'Maya har matteprov måndag 14 december.', '2026-12-15'],
+  ], 'a name from the family (else nobody), a real date (else none), no empty note');
+  // The next call starts with them.
+  openai.length = 0;
+  const r = await req('/api/assistant/voice', 'POST', { sdp: 'v=0\r\no=- offer', as: 'main', engine: 'realtime' });
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  const session = JSON.parse(openai[0].form.get('session') as string);
+  assert.match(session.instructions, /# What you remember from earlier talks/);
+  assert.match(session.instructions, /- today \(Maya\): Maya har matteprov måndag 14 december\./);
+  // A talk that changes a note: the old one goes, the new one comes; a forgotten id that isn't there is ignored.
+  const test = kept.find((n: any) => n.about === 'Maya');
+  responsesAnswer = notes([{ about: 'Maya', note: 'Maya fick A på matteprovet.', until: null }], [test.id, 'not-a-note']);
+  await req('/api/assistant/voice/end', 'POST', { seconds: 30, talk: [{ role: 'user', text: 'Jag fick A på provet!' }] });
+  await new Promise((r) => setTimeout(r, 20));
+  kept = (await req('/api/assistant/memory')).json;
+  assert.deepEqual(kept.map((n: any) => n.note).sort(), ['Gillar pannkakor med sylt.', 'Maya fick A på matteprovet.']);
+  // Nobody said anything: the note-taker isn't asked.
+  const asked = responses.length;
+  await req('/api/assistant/voice/end', 'POST', { seconds: 5, talk: [{ role: 'assistant', text: 'Hej!' }] });
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(responses.length, asked);
+  // A grown-up forgets one, then all.
+  assert.equal((await req(`/api/assistant/memory/${kept[0].id}`, 'DELETE')).status, 200);
+  assert.equal((await req('/api/assistant/memory')).json.length, 1);
+  assert.equal((await req('/api/assistant/memory', 'DELETE')).status, 200);
+  assert.deepEqual((await req('/api/assistant/memory')).json, []);
+  // The wall screen and connected apps can't read them.
+  const wall = (await req('/api/keys', 'POST', { name: 'Köket', scope: 'display' })).json.key;
+  assert.equal((await req('/api/assistant/memory', 'GET', undefined, wall)).status, 403);
+  const mcp = await createApp().request('/api/assistant/memory', { headers: { Authorization: `Bearer ${ADMIN}`, 'X-Kinwall-Source': 'mcp' } }, env);
+  assert.equal(mcp.status, 403);
+});
+
+test('Konrad remembers nothing when the host turns memory off', async (t) => {
+  t.after(() => { mock.restoreAll(); mock.timers.reset(); openai.length = 0; responses.length = 0; });
+  const { req, db } = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake', OPENAI_API_KEY: 'sk-openai-test-fake', ASSISTANT_MEMORY: 'off' });
+  responses.length = 0;
+  await (db as any).prepare('INSERT INTO assistant_memory (id, at, about, note, until) VALUES (?, ?, ?, ?, ?)').bind('n1', NOW.toISOString(), 'Leo', 'Leo gillar dinosaurier.', null).run();
+  await req('/api/assistant/voice/end', 'POST', { seconds: 30, talk: [{ role: 'user', text: 'Jag gillar dinosaurier.' }] });
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(responses.length, 0);
+  openai.length = 0;
+  await req('/api/assistant/voice', 'POST', { sdp: 'v=0\r\no=- offer', as: 'main', engine: 'realtime' });
+  assert.doesNotMatch(JSON.parse(openai[0].form.get('session') as string).instructions, /What you remember/);
+});

@@ -1,5 +1,5 @@
 // Demo build: the voice assistant answers from a few canned replies (no server, no Claude).
-import type { AssistantAnswer, AssistantLogEntry, AssistantStatus } from './api.ts'
+import type { AssistantAnswer, AssistantLogEntry, AssistantNote, AssistantStatus } from './api.ts'
 
 export const mockAssistantStatus = (): Promise<AssistantStatus> => Promise.resolve({ enabled: true, left: 100, name: 'Konrad', wakeWords: ['Hej Konrad'], voice: false, voiceName: 'Göta', voiceWakeWords: ['Hej Göta'], fireplace: 'https://www.youtube.com/watch?v=L_LUpnjgPso' })
 
@@ -18,4 +18,10 @@ export const mockAssistantLog = (): Promise<AssistantLogEntry[]> => Promise.reso
   { at: ago(6), device: 'Hallway wall', action: 'change_event', detail: 'Moved "Dentist" to 2026-12-15 15:00.' },
   { at: ago(40), device: "Maya's tablet", action: 'refused', detail: 'asked for 10 points' },
   { at: ago(90), device: 'Hallway wall', action: 'complete_chore', detail: 'Ticked as done.' },
+])
+
+export const mockAssistantMemory = (): Promise<AssistantNote[]> => Promise.resolve([
+  { id: 'n1', at: ago(60), about: 'Maya', note: 'Maya har matteprov på måndag.', until: null },
+  { id: 'n2', at: ago(26 * 60), about: 'Leo', note: 'Leo vann schack mot Konrad och vill ha revansch.', until: null },
+  { id: 'n3', at: ago(3 * 24 * 60), about: null, note: 'Familjen ska åka pulka på lördag.', until: null },
 ])

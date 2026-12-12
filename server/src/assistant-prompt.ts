@@ -16,7 +16,7 @@ export const DEFAULT_WAKE_WORDS = ['Hej Konrad'];
 /** The wake word for a name the host picked (ASSISTANT_NAME). */
 export const nameWakeWords = (name: string) => [`Hej ${name}`];
 
-const LANG_NAMES: Record<Lang, string> = { en: 'English', de: 'German', fr: 'French', es: 'Spanish', sv: 'Swedish' };
+export const LANG_NAMES: Record<Lang, string> = { en: 'English', de: 'German', fr: 'French', es: 'Spanish', sv: 'Swedish' };
 const LANG_COUNTRY: Record<Lang, string> = { en: 'the United States', de: 'Germany', fr: 'France', es: 'Spain', sv: 'Sweden' };
 
 /** The fixed instructions: who's asking, how to answer, and what to stay away from. */
