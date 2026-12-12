@@ -1,11 +1,11 @@
 // Checkers (dam) for the Games activity: the rules and a small bot, all on this screen (no server,
-// nothing to pay per move). The rules are dam as it's played in Sweden and the rest of the Nordics:
-// an 8×8 board with the pieces on the dark squares; a piece steps one square diagonally forward, but
-// takes by jumping an opponent's piece forward or backward; taking is a must, a jump goes on while
-// it can, and you must take as many pieces as you can. A piece whose move ends on the far side
+// nothing to pay per move). The rules are dam as the family's kids play it at school: an 8×8 board
+// with the pieces on the dark squares; a plain piece steps one square diagonally forward and takes
+// one piece per move, by jumping it forward. Taking is a must. A piece that reaches the far side
 // becomes a dam (a king), which flies: it moves any number of empty squares diagonally, and takes a
-// piece at any distance along a diagonal, landing on any empty square beyond it. Pieces taken stay
-// on the board until the move ends (they can't be jumped twice). No moves left = that side has lost.
+// piece at any distance along a diagonal, landing on any empty square beyond it, and goes on taking
+// while it can. Pieces taken stay on the board until the move ends (they can't be jumped twice).
+// No moves left = that side has lost.
 //
 // The board is 64 squares, index = row * 8 + col, row 0 at the top. The player ('p') starts at the
 // bottom and moves up; the bot ('k', for Konrad) starts at the top and moves down.
@@ -38,7 +38,8 @@ const lastRow = (s: Side) => (s === 'p' ? 0 : 7)
 function jumps(b: Board, from: number, p: Piece, start: number, path: number[], taken: number[], out: Move[]) {
   let more = false
   const free = (i: number) => i >= 0 && (i === start || !b[i])
-  for (const [dr, dc] of ALL) {
+  const fwd = p.side === 'p' ? -1 : 1
+  for (const [dr, dc] of p.king ? ALL : ALL.filter(([dr]) => dr === fwd)) {
     let r = row(from) + dr, c = col(from) + dc
     if (p.king) while (free(at(r, c))) { r += dr; c += dc } // fly up to the first piece
     const over = at(r, c)
@@ -49,16 +50,16 @@ function jumps(b: Board, from: number, p: Piece, start: number, path: number[], 
       const land = at(r + k * dr, c + k * dc)
       if (!free(land)) break
       more = true
+      if (!p.king) { out.push({ from: start, path: [land], taken: [over], crowned: row(land) === lastRow(p.side) }); break } // one piece, right behind
       jumps(b, land, p, start, [...path, land], [...taken, over], out)
-      if (!p.king) break // a plain piece lands right behind
     }
   }
-  if (!more && taken.length) out.push({ from: start, path, taken, crowned: !p.king && row(from) === lastRow(p.side) })
+  if (!more && taken.length) out.push({ from: start, path, taken, crowned: false })
 }
 
-/** The legal moves for `side`: when any piece can take, only the takes that take the most. */
+/** The legal moves for `side`: only takes when any piece can take. */
 export function legalMoves(b: Board, side: Side): Move[] {
-  let takes: Move[] = []
+  const takes: Move[] = []
   const steps: Move[] = []
   for (let i = 0; i < 64; i++) {
     const p = b[i]
@@ -75,8 +76,6 @@ export function legalMoves(b: Board, side: Side): Move[] {
     }
   }
   if (!takes.length) return steps
-  const most = Math.max(...takes.map(m => m.taken.length))
-  takes = takes.filter(m => m.taken.length === most)
   // The same piece taking the same pieces to the same square by another route is one move.
   const seen = new Set<string>()
   return takes.filter(m => { const k = `${m.from}>${target(m)}:${[...m.taken].sort((x, y) => x - y).join(',')}`; return !seen.has(k) && seen.add(k) })
