@@ -1,10 +1,24 @@
 # Activities
 
-The **Activities** tab holds things to do on the wall that aren't the family schedule. It works the same on every device, including paired wall displays and the demo. There are three activities: **Paint**, the **Sticker book** and [**Photos**](photos.md). [Rewards](rewards.md) have their own screen, next to Chores.
+The **Activities** tab holds things to do on the wall that aren't the family schedule. It works the same on every device, including paired wall displays and the demo. There are four activities: [**Chess and checkers**](#chess-and-checkers), **Paint**, the **Sticker book** and [**Photos**](photos.md). [Rewards](rewards.md) have their own screen, next to Chores.
 
 Families can add more activities made by others: see [Activities from others](#activities-from-others).
 
-An admin can turn off **Paint** or **Photos** in **Settings → General** (tap **Change** under **Features**); the Sticker book goes with **Chores & points** or the sticker shop. When all of them are off and no [activity from others](#activities-from-others) is on, the Activities tab is hidden. A chore's **Play** link still opens its activity. See [Features](../settings/general.md#features).
+An admin can turn off **Paint** or **Photos** in **Settings → General** (tap **Change** under **Features**); the Sticker book goes with **Chores & points** or the sticker shop. Chess and checkers has no switch, so the Activities tab is always there. A chore's **Play** link still opens its activity. See [Features](../settings/general.md#features).
+
+## Chess and checkers
+
+Play chess or checkers against the [voice assistant](assistant.md) on the wall. Tap **Activities → Chess and checkers**, tap who is playing (their face), then **Chess** or **Checkers**.
+
+* **Tap a piece, then a dot** to move it. A ring around a piece means it can be taken there. The last move is shown in yellow.
+* **Chess**: you're white and start. A pawn that reaches the far side becomes a queen.
+* **Checkers**: you're red and start. A piece steps one square diagonally forward and takes the assistant's piece by jumping over it, and keeps jumping while it can. Taking is a must: when you can, the pieces that can take pulse in yellow. A piece that reaches the far side becomes a king (👑) and goes both ways. Whoever can't move has lost.
+* **How hard**: **Easy**, **Medium** or **Hard**. Easy checkers is for small children (it often makes silly moves); medium chess is a fair game for a beginner, hard looks a few moves ahead. Each person's choice is remembered for each game on this screen.
+* **Take back** undoes your last move (and the assistant's answer). **New game** starts over. **Other game** goes back to choosing.
+
+The assistant cheers, jokes and grumbles a little when you take its pieces, in short spoken lines with the player's name, shown in its speech bubble too. **Sound off** keeps it quiet on this screen.
+
+Everything runs on the screen itself, so a game doesn't count toward the assistant's daily questions or talking minutes. With an OpenAI key (`OPENAI_API_KEY`), the lines are read in the assistant's own voice, a fraction of a cent each; otherwise in the browser's voice. A game in progress is kept on the screen, so it carries on after a reload.
 
 ## Paint
 

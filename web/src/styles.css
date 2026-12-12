@@ -4933,6 +4933,68 @@ body:has(.assistant-backdrop) .sheet-backdrop { z-index: 160; }
 .voice-learn-cue { font-size: 1.25rem; margin: 0; padding: 12px; border-radius: var(--radius-sm); background: var(--bg-alt); }
 .voice-learn-cue.is-on { background: var(--accent-soft); color: var(--text); font-weight: 700; }
 
+/* ---------- Chess and checkers (Games.tsx) ----------
+   The board is as big as the screen allows beside (or, on a phone, above) the assistant's panel:
+   the match is a size container, so the board's side is the smaller of what's left each way. */
+.games { flex: 1; padding: var(--pad); display: flex; flex-direction: column; gap: var(--gap); }
+.games-heading { margin: 0; font-size: 1.25rem; }
+.games-players { display: flex; flex-wrap: wrap; gap: 10px; }
+.games-player { flex: none; display: flex; align-items: center; gap: 8px; min-height: 56px; padding: 6px 16px 6px 6px; border-radius: 999px; border: 3px solid transparent; background: var(--card); box-shadow: var(--shadow); color: var(--text); font: inherit; font-weight: 700; }
+.games-player .member-avatar { width: 44px; height: 44px; }
+.games-player[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.games-pick { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--gap); }
+.games-pick-card { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 28px 16px; border-radius: var(--radius); border: 3px solid transparent; background: var(--card); box-shadow: var(--shadow); color: var(--text); font: inherit; }
+.games-pick-card:active { transform: scale(0.98); }
+.games-pick-art { display: flex; gap: 8px; align-items: center; justify-content: center; height: 96px; font-size: 80px; }
+.games-pick-art .ck-piece { width: 80px; height: 80px; font-size: 44px; }
+.games-pick-title { font-weight: 800; font-size: 1.75rem; }
+
+.games-match { flex: 1; min-height: 0; display: flex; gap: var(--gap); padding: var(--pad); box-sizing: border-box; container-type: size; align-items: center; justify-content: center; }
+.games-board-wrap { flex: none; display: flex; flex-direction: column; gap: 4px; align-items: stretch; }
+.games-board { --board: min(100cqh - 2 * 34px - 8px, 100cqw - 340px - var(--gap)); width: var(--board); height: var(--board); display: grid; grid-template: repeat(8, 1fr) / repeat(8, 1fr); border-radius: 10px; overflow: hidden; box-shadow: var(--shadow); touch-action: manipulation; user-select: none; }
+.games-taken, .games-score { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; min-height: 34px; font-size: 26px; line-height: 1; font-weight: 800; color: var(--text-dim); }
+.games-sq { position: relative; display: grid; place-items: center; padding: 0; border: 0; margin: 0; min-width: 0; min-height: 0; font: inherit; color: inherit; }
+.games-light { background: #f0dfbf; }
+.games-dark { background: #b07d52; }
+.games-sq.games-last { box-shadow: inset 0 0 0 100vmax rgb(255 214 64 / 0.45); }
+.games-sq.games-picked { box-shadow: inset 0 0 0 4px #1f6feb, inset 0 0 0 100vmax rgb(31 111 235 / 0.25); }
+.games-sq.games-check { box-shadow: inset 0 0 0 100vmax rgb(220 40 40 / 0.55); }
+/* Where the picked piece can go: a dot, or a ring around a piece it would take. */
+.games-target::after { content: ""; width: 30%; height: 30%; border-radius: 50%; background: rgb(20 20 20 / 0.35); position: absolute; }
+.games-hit::after { content: ""; position: absolute; inset: 6%; border-radius: 50%; border: 5px solid rgb(20 20 20 / 0.35); }
+.chess-piece { font-family: "Segoe UI Symbol", "Noto Sans Symbols 2", "DejaVu Sans", sans-serif; font-size: calc(var(--board, 400px) / 8 * 0.78); line-height: 1; position: relative; z-index: 1; }
+.chess-w { color: #fff; -webkit-text-stroke: 1.5px #222; paint-order: stroke fill; text-shadow: 0 2px 2px rgb(0 0 0 / 0.35); }
+.chess-b { color: #1d1d22; text-shadow: 0 2px 2px rgb(0 0 0 / 0.25); }
+.games-taken .chess-piece, .games-pick-art .chess-piece { font-size: inherit; }
+/* Checkers: round pieces, the player's red and the assistant's near-black, a king wears a crown. */
+.ck-piece { display: grid; place-items: center; width: 78%; height: 78%; border-radius: 50%; position: relative; z-index: 1; font-size: calc(var(--board, 400px) / 8 * 0.42); line-height: 1; box-shadow: inset 0 -5px 0 rgb(0 0 0 / 0.28), 0 3px 4px rgb(0 0 0 / 0.35); }
+.ck-p { background: radial-gradient(circle at 50% 40%, #ff6b5e, #c92a2a); color: #ffe28a; }
+.ck-k { background: radial-gradient(circle at 50% 40%, #555a66, #1d1f25); color: #ffd23f; }
+.ck-mini { width: 26px; height: 26px; }
+.games-movable .ck-piece { outline: 3px solid rgb(255 255 255 / 0.7); outline-offset: 2px; }
+.games-must .ck-piece { outline-color: #ffd23f; animation: games-pulse 1.2s ease-in-out infinite; }
+@keyframes games-pulse { 50% { outline-offset: 6px; } }
+@media (prefers-reduced-motion: reduce) { .games-must .ck-piece { animation: none; } }
+
+.games-side { flex: none; width: 320px; max-height: 100%; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+.games-bot { display: flex; align-items: flex-start; gap: 10px; }
+.games-bot .panda { flex: none; }
+.games-bubble { flex: 1; margin: 0; min-height: 88px; display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); font-size: 1.125rem; font-weight: 600; }
+.games-bubble strong { font-size: 0.875rem; color: var(--text-dim); }
+.games-over { margin: 0; position: relative; padding: 12px 16px; border-radius: var(--radius); background: var(--accent-soft); font-size: 1.5rem; font-weight: 800; text-align: center; }
+.games-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.games-buttons .btn { min-height: 52px; }
+/* Taller than wide (a phone, a tablet on end): the panel goes under the board. */
+@container (max-aspect-ratio: 1/1) {
+  .games-board { --board: min(100cqw, 100cqh - 2 * 34px - 8px - 280px); }
+}
+@media (max-aspect-ratio: 1/1) {
+  .games-match { flex-direction: column; justify-content: flex-start; overflow-y: auto; }
+  .games-side { width: min(100%, 520px); padding-bottom: 72px; } /* clear of the assistant's button */
+  .games-bot .panda { width: 64px; height: 64px; }
+  .games-bubble { min-height: 64px; }
+}
+
 /* ---------- Pointer and hover ----------
    Anything clickable shows a pointer; a disabled control shows not-allowed. :where() keeps this at
    zero specificity, so a component's own cursor (a grab handle, a crosshair) still wins. */
@@ -4953,7 +5015,7 @@ body:has(.assistant-backdrop) .sheet-backdrop { z-index: 160; }
   :where(.leaderboard-pill, a.chores-away-line, .btn-primary, .btn-danger, .swipe-delete, .icon-btn, .fab, .assistant-fab, .assistant-orb, .today-btn, .segmented button, .tab-btn, .nav-rail-btn, .who-btn,
     .family-row, .family-pick, .board-tile, .kids-tile, .snap-row, .shop-row, .board-empty-tap, .notif-item, .member-list-item, .cal-edit-btn,
     .schedule-item, .month-cell, .list-item-row, .lists-section-head, .add-row-btn, .trk-book-main, .trk-visit-main, .trk-memory, .lib-book,
-    .activity-card, .cd-gift, .rw-person, .school-work-main, .school-work.compact, button.school-plan-day, .school-kid-toggle, .chore-card-edit, .list-card-edit, button.plugin-chore-chip, .recipe-step, .menu-pick, .order-tick, .order-row, .note, .more-row, .setup-chore-tap, .board-poll-btn, .board-slot-row, .board-slot-chip, a.board-slot-full, button.board-slot-full, .board-slot-head-link, .fw-chip, .fw-dinner, .catalog-row-main, .paint-btn, .trip-plan-link, .paint-brush-tile, .paint-stamp, .paint-size, .settings-acc-btn, button.profile-bonus-row, .toast-action, .outing-pile-head, .outing-pile-item, .sonos-chip-open, .sonos-play):not(:disabled, .active):hover {
+    .activity-card, .games-player, .games-pick-card, .games-sq, .cd-gift, .rw-person, .school-work-main, .school-work.compact, button.school-plan-day, .school-kid-toggle, .chore-card-edit, .list-card-edit, button.plugin-chore-chip, .recipe-step, .menu-pick, .order-tick, .order-row, .note, .more-row, .setup-chore-tap, .board-poll-btn, .board-slot-row, .board-slot-chip, a.board-slot-full, button.board-slot-full, .board-slot-head-link, .fw-chip, .fw-dinner, .catalog-row-main, .paint-btn, .trip-plan-link, .paint-brush-tile, .paint-stamp, .paint-size, .settings-acc-btn, button.profile-bonus-row, .toast-action, .outing-pile-head, .outing-pile-item, .sonos-chip-open, .sonos-play):not(:disabled, .active):hover {
     background-image: linear-gradient(color-mix(in srgb, var(--text) 8%, transparent) 0 0);
   }
   /* Switches: a soft accent ring (the "off" track keeps its own inset ring). */

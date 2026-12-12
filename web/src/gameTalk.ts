@@ -1,0 +1,75 @@
+// What the assistant says while playing chess or checkers in the Games activity: short lines picked
+// on this screen (no question to the assistant, so a game costs nothing per move), read aloud in the
+// assistant's own voice when the host has one (one short clip per line, kept for the game), else in
+// the browser's. The lines are marked with msg() and shown with tm(), with {name} for the player.
+import { msg, tm } from './i18n.ts'
+import { api } from './api.ts'
+import { speak, stopSpeaking } from './pluginSpeech.ts'
+
+export type TalkEvent = 'startChess' | 'startCheckers' | 'yourTurnHelp' | 'niceTake' | 'bigTake' | 'check' | 'iTake' | 'iCheck' | 'crowned' | 'iCrowned' | 'thinking' | 'cheer' | 'undo' | 'youWin' | 'iWin' | 'draw'
+
+const LINES: Record<TalkEvent, string[]> = {
+  startChess: [msg('Ready, {name}? I’ve been practicing. You’re white, so you start!'), msg("Chess, {name}! You're white, so you start."), msg("Let's play chess, {name}. White goes first, and that's you.")],
+  startCheckers: [msg("Checkers, {name}! You're red. Tap a red piece, then tap where it goes."), msg("Let's play checkers, {name}! Tap one of your red pieces, then where it should go.")],
+  yourTurnHelp: [msg('Tap one of your pieces, then one of the dots.'), msg('Your turn! Tap a piece, then a dot.')],
+  niceTake: [msg('Ouch! Good one, {name}.'), msg('Hey, that was mine!'), msg('Nicely done, {name}!'), msg('Sneaky!')],
+  bigTake: [msg('Oh no, not that one! Well played, {name}.'), msg('Whoa! I didn’t see that coming.'), msg('That hurt. You’re good at this, {name}!')],
+  check: [msg('Check! I have to watch my king.'), msg('Check! You’re making me sweat, {name}.')],
+  iTake: [msg('Thank you very much, I’ll take that one.'), msg('Yum, a piece for me.'), msg('Ha! Got one.')],
+  iCheck: [msg('Check! Look after your king.'), msg('Check! Where will your king go?')],
+  crowned: [msg('A king! Now it can go both ways, {name}.'), msg('Crowned! That piece is a king now.')],
+  iCrowned: [msg('Hooray, I got a king too!'), msg('My piece is a king now. Watch out!')],
+  thinking: [msg('Hmm, let me think…'), msg('Tricky one…'), msg('Let me see…')],
+  cheer: [msg('You’re playing well, {name}!'), msg('Good move.'), msg('Clever, {name}.'), msg('I like how you think.')],
+  undo: [msg('Sure, take it back. Try another move.'), msg('No problem, let’s try that again.')],
+  youWin: [msg('You won, {name}! Hooray! Rematch?'), msg('You beat me, {name}! That was a great game.')],
+  iWin: [msg('I won this time, but that was close. Again, {name}?'), msg('My win! You’ll get me next time, {name}.')],
+  draw: [msg('A draw! We’re just as good, {name}.'), msg('Nobody won. Shall we play again?')],
+}
+
+/** The line for `event`, in the family's language, with the player's name. */
+export function line(event: TalkEvent, name: string, rand: () => number = Math.random): string {
+  const pick = LINES[event]
+  return tm(pick[Math.floor(rand() * pick.length)], { name })
+}
+
+const clips = new Map<string, Promise<Blob | null>>()
+let playing: HTMLAudioElement | null = null
+let run = 0
+
+/** Says `text` in the assistant's voice when `natural` (the host has one), else or failing that in
+ * the browser's; a newer line cuts off the one before. */
+export async function say(text: string, lang: string, natural: boolean): Promise<void> {
+  hush()
+  const mine = run
+  let clip = natural ? clips.get(text) : Promise.resolve(null)
+  if (!clip) {
+    clip = api.assistantSpeech(text).catch(() => null)
+    clips.set(text, clip)
+  }
+  const audio = await clip
+  if (mine !== run) return
+  if (audio) {
+    const url = URL.createObjectURL(audio)
+    const a = new Audio(url)
+    playing = a
+    const ok = await new Promise<boolean>(resolve => {
+      a.onended = () => resolve(true)
+      a.onerror = () => resolve(false)
+      a.play().catch(() => resolve(false))
+    })
+    URL.revokeObjectURL(url)
+    if (playing === a) playing = null
+    if (ok || mine !== run) return
+  }
+  await speak(text, 1, lang)
+}
+
+/** Stops whatever is being said. */
+export function hush() {
+  run++
+  stopSpeaking()
+  const a = playing
+  playing = null
+  if (a) { a.pause(); a.removeAttribute('src'); a.load() }
+}
