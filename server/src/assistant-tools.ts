@@ -3,6 +3,7 @@
 // API as the asking device (the same checks and limits as a tap), and answers Claude in plain
 // English (model-facing, like MCP's text: AGENTS.md).
 import type Anthropic from '@anthropic-ai/sdk';
+import { z } from '@hono/zod-openapi';
 import { pickRoom, roomKey, type SonosFavorite, type SonosRoom } from './sonos.ts';
 import { zonedTimeToUtc } from './recurrence.ts';
 import { departuresText, type StopDepartures } from './departures.ts';
@@ -612,4 +613,28 @@ export function logLine(tool: string, input: unknown, result: string): { action:
   if (tool === 'timer' && i.action === 'list') return null;
   if (tool === 'log_refusal') return { action: 'refused', detail: String(i.what ?? '').trim().slice(0, 300) || 'a request it may not do' };
   return { action: tool, detail: result.replace(/\s+/g, ' ').trim().slice(0, 300) };
+}
+
+/** A wall screen's hourly wake-word count (POST /api/assistant/wake-report). */
+export const WakeReportSchema = z
+  .object({
+    woke: z.number().int().min(0).max(10_000),
+    unclear: z.number().int().min(0).max(10_000).openapi({ description: 'The name was heard, but too unclearly for how far away this screen listens.' }),
+    missed: z.number().int().min(0).max(10_000).openapi({ description: 'Something like a greeting or the name was heard, but not the wake word.' }),
+    listened: z.number().min(0).max(1).nullable().openapi({ description: 'The share of the time it meant to listen that it really was (Chrome stops and starts listening every few seconds); null when it did not mean to.' }),
+    firstSoundMs: z.array(z.number().int().min(0).max(120_000)).max(200).default([]).openapi({ description: "For each call started by the wake word: how long from the wake word until the assistant's voice was heard." }),
+  })
+  .openapi('AssistantWakeReport');
+
+/** The log's line for a wake report, or null when there's nothing to say. Model-free, English. */
+export function wakeReportLine(r: z.infer<typeof WakeReportSchema>): string | null {
+  if (!r.woke && !r.unclear && !r.missed && r.listened === null && !r.firstSoundMs.length) return null;
+  const parts = [`Last hour: woke ${r.woke}, too unclear ${r.unclear}, name not heard ${r.missed}.`];
+  if (r.listened !== null) parts.push(`Listened ${Math.round(r.listened * 100)} % of the time.`);
+  if (r.firstSoundMs.length) {
+    const sorted = [...r.firstSoundMs].sort((a, b) => a - b);
+    const mid = sorted[Math.floor(sorted.length / 2)];
+    parts.push(`First sound ${(mid / 1000).toFixed(1)} s after the wake word (middle of ${sorted.length} call${sorted.length === 1 ? '' : 's'}).`);
+  }
+  return parts.join(' ');
 }

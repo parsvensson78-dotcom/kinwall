@@ -19,7 +19,7 @@ import { readSettings } from './settings.ts';
 import { todayInTz } from './members.ts';
 import { addDays } from './snapshot.ts';
 import { DEFAULT_NAME, DEFAULT_WAKE_WORDS, familyContext, nameWakeWords, WEEK_AHEAD, spokenText, speechStyle, systemPrompt, livePrompt, voiceNotes, dayNote, type Board } from '../assistant-prompt.ts';
-import { ADD_EVENT, ADD_TO_LIST, CHANGE_EVENT, LOG_REFUSAL, logLine, COMPLETE_CHORE, REVIEW_CALENDAR, changeEvent, reviewCalendar, DEPARTURES, SET_FEATURE, setFeature, IDEAS_PER_DAY, SUGGEST_FEATURE, suggestFeature, REPORT_GRADE, SONOS, WISH_REWARD, addEvent, addToList, nextDepartures, reportGrade, runSonos, tickChore, wishList, wishReward, type ApiCall } from '../assistant-tools.ts';
+import { WakeReportSchema, wakeReportLine, ADD_EVENT, ADD_TO_LIST, CHANGE_EVENT, LOG_REFUSAL, logLine, COMPLETE_CHORE, REVIEW_CALENDAR, changeEvent, reviewCalendar, DEPARTURES, SET_FEATURE, setFeature, IDEAS_PER_DAY, SUGGEST_FEATURE, suggestFeature, REPORT_GRADE, SONOS, WISH_REWARD, addEvent, addToList, nextDepartures, reportGrade, runSonos, tickChore, wishList, wishReward, type ApiCall } from '../assistant-tools.ts';
 import { readDepartureStops } from '../departures.ts';
 import { sonosState } from '../sonos.ts';
 import { hueState } from '../hue.ts';
@@ -114,28 +114,6 @@ export const MemoryNoteSchema = z
 export const VoiceHomeSchema = z
   .object({ detail: z.string().min(1).max(300).openapi({ description: 'How playing or casting through the helper on the screen\'s computer went, as told to the assistant.' }) })
   .openapi('AssistantVoiceHome');
-export const WakeReportSchema = z
-  .object({
-    woke: z.number().int().min(0).max(10_000),
-    unclear: z.number().int().min(0).max(10_000).openapi({ description: 'The name was heard, but too unclearly for how far away this screen listens.' }),
-    missed: z.number().int().min(0).max(10_000).openapi({ description: 'Something like a greeting or the name was heard, but not the wake word.' }),
-    listened: z.number().min(0).max(1).nullable().openapi({ description: 'The share of the time it meant to listen that it really was (Chrome stops and starts listening every few seconds); null when it did not mean to.' }),
-    firstSoundMs: z.array(z.number().int().min(0).max(120_000)).max(200).default([]).openapi({ description: "For each call started by the wake word: how long from the wake word until the assistant's voice was heard." }),
-  })
-  .openapi('AssistantWakeReport');
-
-/** The log's line for a wake report, or null when there's nothing to say. Model-free, English. */
-export function wakeReportLine(r: z.infer<typeof WakeReportSchema>): string | null {
-  if (!r.woke && !r.unclear && !r.missed && r.listened === null && !r.firstSoundMs.length) return null;
-  const parts = [`Last hour: woke ${r.woke}, too unclear ${r.unclear}, name not heard ${r.missed}.`];
-  if (r.listened !== null) parts.push(`Listened ${Math.round(r.listened * 100)} % of the time.`);
-  if (r.firstSoundMs.length) {
-    const sorted = [...r.firstSoundMs].sort((a, b) => a - b);
-    const mid = sorted[Math.floor(sorted.length / 2)];
-    parts.push(`First sound ${(mid / 1000).toFixed(1)} s after the wake word (middle of ${sorted.length} call${sorted.length === 1 ? '' : 's'}).`);
-  }
-  return parts.join(' ');
-}
 export const VoiceToolSchema = z
   .object({ name: z.string().min(1).max(64), input: z.record(z.string(), z.unknown()).default({}) })
   .openapi('AssistantVoiceTool');
