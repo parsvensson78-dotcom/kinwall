@@ -277,7 +277,7 @@ export async function wishReward(api: ApiCall, input: unknown, members: { id: st
 export const ADD_TO_LIST: Anthropic.Beta.BetaTool = {
   name: 'add_to_list',
   description:
-    'Add things to one of the family\'s lists, usually the grocery list ("Bengt, lägg till mjölk och bananer på inköpslistan", "vi behöver toapapper"). items: each thing on its own, short, as people write it on a list ("Mjölk", "2 paket smör"). list: the list\'s name if they said one (e.g. "Ikea"); empty means the grocery list.',
+    'Add things to one of the family\'s lists, usually the grocery list ("lägg till mjölk och bananer på inköpslistan", "vi behöver toapapper"). items: each thing on its own, short, as people write it on a list ("Mjölk", "2 paket smör"). list: the list\'s name if they said one (e.g. "Ikea"); empty means the grocery list.',
   input_schema: {
     type: 'object',
     properties: {

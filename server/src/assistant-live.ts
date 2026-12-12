@@ -115,7 +115,7 @@ export const liveFailed = (status: number, why: string) =>
   'GPT-Live did not start (' + (status ? 'OpenAI answered ' + status + (why ? ': ' + why : '') : why) + '); the call used the realtime voice.';
 
 /** The assistant log's line when OpenAI wouldn't make the family's own GPT-Live voice. */
-export const liveNoVoice = () => "GPT-Live couldn't make Bengt's own voice (" + lastVoiceError + '), so the call used a stock voice.';
+export const liveNoVoice = () => "GPT-Live couldn't make the assistant's own voice (" + lastVoiceError + '), so the call used a stock voice.';
 
 /** Who is probably talking, recognized by voice on the screen (web/src/voiceId.ts). */
 export const speakerNote = (name: string) =>
