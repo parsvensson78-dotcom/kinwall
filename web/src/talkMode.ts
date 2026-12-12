@@ -99,7 +99,7 @@ export type TalkHandlers = {
 
 export type TalkCall = { hangUp: () => void }
 
-const QUIET_MS = 30_000 // nobody talking and nothing said: the call ends
+const QUIET_MS = 5_000 // nobody talking and nothing said for this long: the call ends and the panel closes
 
 /** Whether this browser can hold a talking-mode call. */
 export const canTalk = () =>
@@ -175,9 +175,10 @@ export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promi
     else if (a.kind === 'said') h.said(a.text)
     else if (a.kind === 'tool') {
       h.mood('thinking')
+      clearTimeout(quiet) // a task underway isn't silence
       pending.push(h.tool(a.name, a.input)
         .catch(() => 'Error: that did not work.')
-        .then(output => { send({ type: 'conversation.item.create', item: { type: 'function_call_output', call_id: a.callId, output } }); return quietAfter(a.name, output) }))
+        .then(output => { stillThere(); send({ type: 'conversation.item.create', item: { type: 'function_call_output', call_id: a.callId, output } }); return quietAfter(a.name, output) }))
     } else if (a.kind === 'turnDone' && pending.length) {
       const all = pending.splice(0)
       // Music or the TV that started: it already said what it's putting on, so it doesn't talk over it.
@@ -203,9 +204,10 @@ export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promi
     } else if (a.kind === 'mood') h.mood(a.mood)
     else if (a.kind === 'tool') {
       h.mood('thinking')
+      clearTimeout(quiet) // a task underway isn't silence
       pending.push(h.tool(a.name, a.input)
         .catch(() => 'Error: that did not work.')
-        .then(output => { send({ type: 'response.item.create', item: { type: 'function_call_output', call_id: a.callId, output } }); return quietAfter(a.name, output) }))
+        .then(output => { stillThere(); send({ type: 'response.item.create', item: { type: 'function_call_output', call_id: a.callId, output } }); return quietAfter(a.name, output) }))
     } else if (a.kind === 'turnDone' && pending.length) {
       const all = pending.splice(0)
       // Music or the TV that started: it already said what it's putting on, so it doesn't talk over it.

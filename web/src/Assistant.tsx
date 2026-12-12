@@ -78,6 +78,7 @@ function useVoices(): VoiceInfo[] {
   }, [])
   return voices
 }
+const WAKE_PAUSE_MS = 2000 // after the wake word, a pause this long ends the question
 const CLOSE_AFTER_MS = 45_000 // an open conversation nobody uses closes, and the wake word listens again
 
 type Phase = 'ready' | 'listening' | 'thinking' | 'speaking'
@@ -445,10 +446,27 @@ export default function Assistant() {
     let failures = 0
     let restart: ReturnType<typeof setTimeout> | undefined
     let giveUp: ReturnType<typeof setTimeout> | undefined
-    let shown = false // the panel shows while the rest of the sentence is heard
+    // After the wake word: which result held it, what was said since (one piece per result), and which
+    // assistant it was for. The panel shows while the rest of the sentence is heard.
+    let wakeAt = -1
+    let parts: string[] = []
+    let asCall = false
+    const heardSince = () => parts.filter(Boolean).join(' ').trim()
+    const go = () => {
+      stopped = true
+      clearTimeout(giveUp)
+      const r = wakeRec.current
+      wakeRec.current = null
+      if (r) { r.onend = null; try { r.abort() } catch { /* already stopped */ } }
+      const said = heardSince()
+      openPanel(said.split(' ').length >= 2 ? said : undefined, asCall ? 'voice' : 'bengt')
+      setWoke(false)
+    }
     const begin = () => {
       if (stopped || document.hidden) return
       const r = new Ctor()
+      wakeAt = -1 // result numbers start again with each listening session
+      parts = []
       r.lang = speechLang()
       r.continuous = true
       r.interimResults = true
@@ -457,45 +475,40 @@ export default function Assistant() {
         failures = 0
         for (let i = e.resultIndex; i < e.results.length; i++) {
           const res = e.results[i]
-          const forCall = status.voice && canTalk() && !onlyCall ? wakeMatch(res[0].transcript, status.voiceWakeWords ?? []) : null
-          const rest = forCall ?? wakeMatch(res[0].transcript, status.wakeWords) // with only one assistant, its own wake word starts the call
-          if (rest === null) continue
-          const go = (said: string, asCall: boolean) => {
-            stopped = true
-            clearTimeout(giveUp)
-            r.onend = null
-            try { r.abort() } catch { /* already stopped */ }
-            wakeRec.current = null
-            openPanel(said.split(' ').length >= 2 ? said : undefined, asCall ? 'voice' : 'bengt')
-            setWoke(false)
-          }
-          if (!res.isFinal) {
-            // Heard the name: show the panel at once, and start when the sentence ends, so "Hej Bengt,
-            // vad blir det för mat?" still asks in one go. The browser can take a second or two to
-            // say a sentence ended, so after a pause it starts with what it has.
-            if (!wakeClear(res[0], hearingRef.current)) continue
-            if (!shown) { shown = true; window.dispatchEvent(new Event(FRAME_WAKE_EVENT)); setPhase('listening'); setWoke(true) }
-            setHeard(res[0].transcript.trim()) // shows the words as they come, so it's clear it's listening
-            clearTimeout(giveUp)
-            const asCall = forCall !== null
-            giveUp = setTimeout(() => { if (!stopped) go(rest, asCall) }, 1200)
-            continue
-          }
-          if (!wakeClear(res[0], hearingRef.current)) { // a TV or someone across the room
-            if (shown) { shown = false; clearTimeout(giveUp); setWoke(false) }
-            continue
-          }
-          go(rest, forCall !== null)
-          return
+          if (wakeAt < 0 || i === wakeAt) {
+            const forCall = status.voice && canTalk() && !onlyCall ? wakeMatch(res[0].transcript, status.voiceWakeWords ?? []) : null
+            const rest = forCall ?? wakeMatch(res[0].transcript, status.wakeWords) // with only one assistant, its own wake word starts the call
+            if (rest === null) continue
+            if (!wakeClear(res[0], hearingRef.current)) { // a TV or someone across the room
+              if (res.isFinal && wakeAt >= 0) { wakeAt = -1; parts = []; clearTimeout(giveUp); setHeard(''); setWoke(false) }
+              continue
+            }
+            if (wakeAt < 0) {
+              // Heard the name: show the panel at once, with the words as they come, so it's clear
+              // it's listening.
+              wakeAt = i
+              window.dispatchEvent(new Event(FRAME_WAKE_EVENT))
+              setPhase('listening')
+              setWoke(true)
+            }
+            asCall = forCall !== null
+            parts[0] = rest
+          } else if (i > wakeAt) parts[i - wakeAt] = res[0].transcript.trim()
         }
+        if (wakeAt < 0) return
+        setHeard(heardSince())
+        // It starts after a pause of about two seconds, so "Hej Bengt, … vad blir det för mat?" is one question.
+        clearTimeout(giveUp)
+        giveUp = setTimeout(() => { if (!stopped) go() }, WAKE_PAUSE_MS)
       }
       r.onerror = (e) => {
         if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { stopped = true; setNote(t('The microphone is blocked. Allow it in the browser to talk to me.')) }
         else if (e.error !== 'no-speech' && e.error !== 'aborted') failures++
       }
       r.onend = () => {
-        if (wakeRec.current === r) wakeRec.current = null
         if (stopped) return
+        if (wakeAt >= 0) { go(); return } // the browser stopped listening mid-question: ask what it has
+        if (wakeRec.current === r) wakeRec.current = null
         // Chrome ends a listening session after a while or a network hiccup: start again, slower after failures.
         restart = setTimeout(begin, Math.min(30_000, 300 * 2 ** failures))
       }
