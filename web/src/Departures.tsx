@@ -6,23 +6,28 @@ import { api } from './api.ts'
 import { t, tn } from './i18n.ts'
 import { formatTime } from './timeFormat.ts'
 import { onMinute } from './minuteTick.ts'
+import { resting, whenAwake } from './screenState.ts'
 import { MINUTES_UP_TO, POLL_MS, SHOWN, minutesUntil, modeName, showLines, stopEmoji, upcoming, type Departure, type StopDepartures } from './departures.ts'
 
-export function useDepartures() {
+/** `onTop`: shown on the idle clock, over the board, so it keeps checking while the screen rests; the
+ *  board's own strip waits behind it and catches up when it goes (screenState.ts). */
+export function useDepartures(onTop = false) {
   const [stops, setStops] = useState<StopDepartures[] | null>(null)
   const [now, setNow] = useState(() => Date.now())
   const alive = useRef(true)
+  const loaded = useRef(false) // the first check always runs, so the board is ready when the screensaver goes
   const refresh = useCallback(() => {
-    if (document.hidden) return
-    api.getDepartures().then(s => { if (alive.current) { setStops(s); setNow(Date.now()) } }).catch(() => { /* offline: keep what's shown */ })
-  }, [])
+    if (document.hidden || (!onTop && resting() && loaded.current)) return
+    api.getDepartures().then(s => { if (alive.current) { loaded.current = true; setStops(s); setNow(Date.now()) } }).catch(() => { /* offline: keep what's shown */ })
+  }, [onTop])
   useEffect(() => {
     alive.current = true
     refresh()
     const id = setInterval(refresh, POLL_MS)
     const stopTick = onMinute(() => setNow(Date.now()))
     document.addEventListener('visibilitychange', refresh)
-    return () => { alive.current = false; clearInterval(id); stopTick(); document.removeEventListener('visibilitychange', refresh) }
+    const stopWaiting = whenAwake(refresh)
+    return () => { alive.current = false; clearInterval(id); stopTick(); stopWaiting(); document.removeEventListener('visibilitychange', refresh) }
   }, [refresh])
   return { stops, now }
 }

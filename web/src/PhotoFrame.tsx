@@ -18,6 +18,7 @@ import { useBackClose } from './backStack.ts'
 import { announce } from './a11y.tsx'
 import IdleClock from './IdleClock.tsx'
 import { cameBackQuietly } from './appUpdate.ts'
+import { isOpen, onOpenChange, opened, useOpenOnScreen } from './screenState.ts'
 
 /** Settings' "Show it now": the frame shows on this device until a tap or key, wall screen or not. */
 export const FRAME_PREVIEW_EVENT = 'kinwall:photo-frame-preview'
@@ -55,17 +56,20 @@ export default function PhotoFrame({ settings, wall }: { settings: Settings; wal
     events.forEach(ev => window.addEventListener(ev, touch))
     // A conversation with the voice assistant counts as a touch while it lasts, so the frame waits its
     // full time after the talk ends, not from when it began.
-    const stopTick = onMinute(() => { if (document.querySelector('.assistant-backdrop')) lastActive.current = Date.now(); setNow(new Date()) })
+    let talked = isOpen('talk')
+    const stopTalk = onOpenChange(() => { const now = isOpen('talk'); if (now || talked) lastActive.current = Date.now(); talked = now })
+    const stopTick = onMinute(() => { if (isOpen('talk')) lastActive.current = Date.now(); setNow(new Date()) })
     const onPreview = () => { setManual(true); announce(t('Picture frame on. Tap or press any key to end.')) }
     window.addEventListener(FRAME_PREVIEW_EVENT, onPreview)
     window.addEventListener(FRAME_WAKE_EVENT, touch)
-    return () => { clearTimeout(fade.current); stopTick(); events.forEach(ev => window.removeEventListener(ev, touch)); window.removeEventListener(FRAME_PREVIEW_EVENT, onPreview); window.removeEventListener(FRAME_WAKE_EVENT, touch) }
+    return () => { clearTimeout(fade.current); stopTick(); stopTalk(); events.forEach(ev => window.removeEventListener(ev, touch)); window.removeEventListener(FRAME_PREVIEW_EVENT, onPreview); window.removeEventListener(FRAME_WAKE_EVENT, touch) }
   }, [])
   // Something left open in a sheet (a half-filled form) waits for Back to Home when idle to close it;
   // a conversation with the voice assistant keeps the frame away until its panel closes.
-  const talking = !!document.querySelector('.assistant-backdrop')
-  const due = photoFrameDue({ ...settings, wall, frameAfter: device.frameAfter, now, lastActive: lastActive.current, talking }) && !document.querySelector('.sheet')
+  const open = useOpenOnScreen()
+  const due = photoFrameDue({ ...settings, wall, frameAfter: device.frameAfter, now, lastActive: lastActive.current, talking: open.talk }) && !open.sheet
   const on = manual || due
+  useEffect(() => (on ? opened('rest') : undefined), [on]) // what the board fetches now and then waits behind the frame
   const frame = useRef<HTMLDivElement>(null)
   useEffect(() => { showing.current = on; if (on) frame.current?.focus({ preventScroll: true }) }, [on])
   const wakeNow = () => { clearTimeout(fade.current); setLeaving(false); setManual(false); lastActive.current = Date.now(); setNow(new Date()) }

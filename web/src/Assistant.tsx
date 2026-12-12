@@ -30,6 +30,7 @@ import { VoiceEar, lastVoiceCheck, loadVoiceModel, voiceprints, whoIsTalking, ty
 import { closeSpan, listenedShare, openSpan, restartDelay, type Span } from './wakeHealth.ts'
 import { WakeTally, worthSending } from './wakeStats.ts'
 import { WAKE_BOOST_KEY, boostedMic, type BoostedMic } from './wakeEar.ts'
+import { opened } from './screenState.ts'
 import { PITCHES, waitAfterWake, nextHistory, pickVoice, speechChunks, voicesFor, wakeHow, wakeish, interruptedBy, sentenceSplitter, speakable, type Pitch, type Turn, type VoiceInfo } from './assistant.ts'
 
 // The browser's speech recognition (Chrome and Edge, on Windows and Android). Not in TypeScript's DOM types.
@@ -246,6 +247,9 @@ export default function Assistant() {
   }, [])
   useEffect(() => { turnsRef.current = turns }, [turns])
   useEffect(() => { openRef.current = open }, [open])
+  // A talk counts as a touch for the picture frame while the panel is up (screenState.ts).
+  const panelUp = open || woke
+  useEffect(() => (panelUp ? opened('talk') : undefined), [panelUp])
 
   useEffect(() => { naturalRef.current = natural && !!status?.speech }, [natural, status])
   // A timer the assistant started says its name when it rings, once ("Timern för pastan är klar!"),

@@ -7,6 +7,7 @@ import { sheetHistory, unsavedChanges } from './sheetHistory.ts'
 import { useDialogMaybe } from './dialog.tsx'
 import { useBackClose } from './backStack.ts'
 import { t } from './i18n.ts'
+import { opened } from './screenState.ts'
 
 let nextToken = 0
 
@@ -66,6 +67,7 @@ export default function Sheet({ title, onClose, children, actions, variant, clas
   }
   const onGoneRef = useRef(onGone)
   onGoneRef.current = onGone
+  useEffect(() => opened('sheet'), []) // the picture frame waits while a sheet is open (screenState.ts)
   useEffect(() => {
     sheetHistory.opened(token, () => onBackRef.current())
     return () => sheetHistory.closed(token, () => onGoneRef.current?.())

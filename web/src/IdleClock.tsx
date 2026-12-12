@@ -33,14 +33,14 @@ function ClockTime({ text }: { text: string }) {
 }
 
 export default function IdleClock({ now, tz }: { now: Date; tz: string | undefined }) {
-  const { stops, now: depNow } = useDepartures()
+  const { stops, now: depNow } = useDepartures(true)
   const weather = useWeather()
   const minute = Math.floor(now.getTime() / 60_000)
   const drift = driftFor(minute)
   const date = new Intl.DateTimeFormat(intlLocale(), { weekday: 'long', month: 'long', day: 'numeric', timeZone: tz }).format(now)
   const todayKey = new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(now)
   const today = weather?.days.find(d => d.date === todayKey)
-  const { kids, points } = useKidChores()
+  const { kids, points } = useKidChores(true)
   const home = kids.filter(k => !k.awayUntil)
   const side = (stops?.length ?? 0) > 0 || !!weather?.now
   return (

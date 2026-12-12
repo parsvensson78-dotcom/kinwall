@@ -28,6 +28,7 @@ import { durationLabel } from './timers.ts'
 import { intlLocale, msg, t, tn } from './i18n.ts'
 import { useDeviceAppearance } from './useTheme.ts'
 import { fitPicture, useSlideshowPictures } from './Screensaver.tsx'
+import { resting, whenAwake } from './screenState.ts'
 import { boardSources, nightFieldsFor } from './saverSources.ts'
 import { tidbitCardTitle, tidbitCards, tidbitFor, tidbitQuery, tidbitSlot, type Tidbit } from './tidbits.ts'
 import { BirthdayRow, ItemRow, dayName } from './Snapshot.tsx'
@@ -314,8 +315,11 @@ export default function Board({ show, onTap, chipHost, onLayout }: { show: (e: E
   const [tick, setTick] = useState(0)
   useEffect(() => {
     const stopClock = onMinute(() => setNow(new Date()))
-    const refresh = setInterval(() => setTick(t => t + 1), REFRESH_MS)
-    return () => { stopClock(); clearInterval(refresh) }
+    // Under a screensaver the board waits, and catches up the moment it goes (screenState.ts).
+    const again = () => setTick(t => t + 1)
+    const refresh = setInterval(() => { if (!resting()) again() }, REFRESH_MS)
+    const stopWaiting = whenAwake(again)
+    return () => { stopClock(); clearInterval(refresh); stopWaiting() }
   }, [])
   const [data, setData] = useState<BoardData | null>(null)
   const [error, setError] = useState(false)
@@ -1016,7 +1020,7 @@ function PhotoCard({ area, density }: { area: string; density?: CardDensity }) {
   const nightPicks = nightFieldsFor(device, settings.nightLook).saverSources ?? [] // this screen's Night screen, or the family's
   const picked = nightPicks.length > 0
   useEffect(() => { if (!picked) api.getPhotoQuota().then(q => setHasPhotos(q.count - (q.memoryPhotos ?? 0) > 0)).catch(() => {}) }, [picked, refreshTick])
-  const { pics, failed } = useSlideshowPictures(boardSources(nightPicks, { photos: settings.features.photos, paint: settings.features.paint, googlePhotos: settings.googlePhotos, photoFolder: settings.photoFolder }, hasPhotos), 60)
+  const { pics, failed } = useSlideshowPictures(boardSources(nightPicks, { photos: settings.features.photos, paint: settings.features.paint, googlePhotos: settings.googlePhotos, photoFolder: settings.photoFolder }, hasPhotos), 60, true)
   const current = pics[pics.length - 1]
   return (
     <section style={{ gridArea: area }} className={`board-card board-photo${densityClass(density)}`} aria-label={t('Picture')}>

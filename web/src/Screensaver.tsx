@@ -7,6 +7,7 @@ import { api, ApiError } from './api.ts'
 import type { DeviceAppearance, SaverSource } from './useTheme.ts'
 import { spotStyle, type Spot } from './nightClock.ts'
 import { artCaption, MET_SEARCH, nextPhoto } from './saverSources.ts'
+import { resting } from './screenState.ts'
 
 interface Pic { key: number; src: string; caption?: string; revoke?: boolean }
 type Source = () => Promise<Omit<Pic, 'key'> | null> // null = nothing to show (no drawings)
@@ -131,7 +132,8 @@ export function fitPicture(img: HTMLImageElement) {
  * round-robin over `sources`, a new picture every `everySeconds`, paused while the page is hidden.
  * `pics` is the current picture plus the one fading out (never more than two); `n` counts changes;
  * `failed` = every source came up empty on the last change. */
-export function useSlideshowPictures(sources: SaverSource[], everySeconds: number) {
+/** `behind`: on the board, under any screensaver, so it doesn't fetch new pictures while one shows. */
+export function useSlideshowPictures(sources: SaverSource[], everySeconds: number, behind = false) {
   const [pics, setPics] = useState<Pic[]>([]) // current + the one fading out; never more than two
   const [failed, setFailed] = useState(false)
   const [n, setN] = useState(0) // picture count
@@ -147,8 +149,9 @@ export function useSlideshowPictures(sources: SaverSource[], everySeconds: numbe
     let turn = 0
     let canceled = false
     let busy = false
+    let shown = false
     const change = async () => {
-      if (busy || document.hidden) return // pause while the screen is off / tab hidden
+      if (busy || document.hidden || (behind && shown && resting())) return // pause while the screen is off / tab hidden, or a screensaver covers it (after a first picture)
       busy = true
       let pic: Omit<Pic, 'key'> | null = null
       for (let i = 0; i < list.length && !pic && !canceled; i++) {
@@ -167,6 +170,7 @@ export function useSlideshowPictures(sources: SaverSource[], everySeconds: numbe
       setFailed(!pic) // try again next change: a wifi blip shouldn't end the slideshow for the night
       if (!pic) return
       const key = Date.now()
+      shown = true
       setPics(p => [...p.slice(-1), { ...pic, key }])
       setN(c => c + 1)
     }
@@ -175,7 +179,7 @@ export function useSlideshowPictures(sources: SaverSource[], everySeconds: numbe
     const onVis = () => { if (!document.hidden) change() }
     document.addEventListener('visibilitychange', onVis)
     return () => { canceled = true; clearInterval(id); document.removeEventListener('visibilitychange', onVis) }
-  }, [sourceKey, every])
+  }, [sourceKey, every, behind])
 
   // Drop (and free) the picture underneath once the crossfade is done.
   useEffect(() => {

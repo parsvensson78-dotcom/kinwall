@@ -1,6 +1,7 @@
 import BirthdayWelcome from './BirthdayWelcome.tsx'
 import { openJournal } from './pageNavigation.ts'
 import { holdAwake } from './wakeLock.ts'
+import { opened } from './screenState.ts'
 import { Suspense, lazy, Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { navRailFit } from './navRailFit.ts'
 import { hashPath } from './hashQuery.ts'
@@ -351,6 +352,7 @@ function QuietOverlay({ settings, wall, remote }: { settings: Settings; wall: bo
   const hideKeypad = useCallback(() => setKeypad(false), [])
   const asleep = !!manual || due
   useEffect(() => { tellAppNight(asleep); return () => tellAppNight(false) }, [asleep])
+  useEffect(() => (asleep ? opened('rest') : undefined), [asleep]) // what the board fetches now and then waits behind it (screenState.ts)
   const overlay = useRef<HTMLDivElement>(null)
   useEffect(() => { showing.current = asleep; if (asleep) overlay.current?.focus({ preventScroll: true }) }, [asleep])
   const activate = () => { setManual(''); if (pinLocked.current) setKeypad(true); else wake() }

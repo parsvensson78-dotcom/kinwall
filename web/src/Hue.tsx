@@ -8,22 +8,25 @@ import { announce } from './a11y.tsx'
 import { api } from './api.ts'
 import { useApp } from './AppContext.tsx'
 import { t, tn } from './i18n.ts'
+import { resting, whenAwake } from './screenState.ts'
 import { BRIGHTNESS_STEP, POLL_MS, afterSet, roomsOn, scenesFor, stepBrightness, type HueGroup, type HueScene, type HueStatus } from './hue.ts'
 
 /** Hue's state, checked every 30 seconds while the page is in sight. */
 function useHue() {
   const [status, setStatus] = useState<HueStatus | null>(null)
   const alive = useRef(true)
+  const loaded = useRef(false) // the first check always runs, so the board is ready when the screensaver goes
   const refresh = useCallback(() => {
-    if (document.hidden) return
-    api.getHue().then(s => { if (alive.current) setStatus(s) }).catch(() => { /* offline: keep what's shown */ })
+    if (document.hidden || (resting() && loaded.current)) return // under a screensaver: caught up when it goes
+    api.getHue().then(s => { if (alive.current) { loaded.current = true; setStatus(s) } }).catch(() => { /* offline: keep what's shown */ })
   }, [])
   useEffect(() => {
     alive.current = true
     refresh()
     const id = setInterval(refresh, POLL_MS)
     document.addEventListener('visibilitychange', refresh)
-    return () => { alive.current = false; clearInterval(id); document.removeEventListener('visibilitychange', refresh) }
+    const stopWaiting = whenAwake(refresh)
+    return () => { alive.current = false; clearInterval(id); stopWaiting(); document.removeEventListener('visibilitychange', refresh) }
   }, [refresh])
   return { status, setStatus, refresh }
 }

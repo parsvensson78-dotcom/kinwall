@@ -9,6 +9,7 @@ import { announce } from './a11y.tsx'
 import { api } from './api.ts'
 import { useApp } from './AppContext.tsx'
 import { t } from './i18n.ts'
+import { resting, whenAwake } from './screenState.ts'
 import {
   POLL_MS, QUIET_POLL_MS, VOLUME_STEP, afterAction, isPlaying, mainRoom, saveRoomName, savedRoomName, stepVolume, trackLine,
   type SonosAction, type SonosFavorite, type SonosRoom, type SonosStatus,
@@ -19,11 +20,13 @@ function useSonos() {
   const [status, setStatus] = useState<SonosStatus | null>(null)
   const alive = useRef(true)
   const last = useRef({ at: 0, quiet: false })
+  const loaded = useRef(false) // the first check always runs, so the board is ready when the screensaver goes
   const refresh = useCallback(() => {
-    if (document.hidden) return
+    if (document.hidden || (resting() && loaded.current)) return // under a screensaver: caught up when it goes
     last.current.at = Date.now()
     api.getSonos().then(s => {
       if (!alive.current) return
+      loaded.current = true
       last.current.quiet = s.state !== 'ready' || !s.rooms.some(isPlaying)
       setStatus(s)
     }).catch(() => { /* offline: keep what's shown */ })
@@ -34,7 +37,8 @@ function useSonos() {
     // Every 15 seconds while music plays; once a minute while every room is quiet or Sonos isn't set up.
     const id = setInterval(() => { if (!last.current.quiet || Date.now() - last.current.at >= QUIET_POLL_MS) refresh() }, POLL_MS)
     document.addEventListener('visibilitychange', refresh)
-    return () => { alive.current = false; clearInterval(id); document.removeEventListener('visibilitychange', refresh) }
+    const stopWaiting = whenAwake(refresh)
+    return () => { alive.current = false; clearInterval(id); stopWaiting(); document.removeEventListener('visibilitychange', refresh) }
   }, [refresh])
   const patchRoom = useCallback((id: string, f: (r: SonosRoom) => SonosRoom) => {
     setStatus(s => s && { ...s, rooms: s.rooms.map(r => (r.id === id ? f(r) : r)) })

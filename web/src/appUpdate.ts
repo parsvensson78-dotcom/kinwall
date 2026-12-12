@@ -1,4 +1,5 @@
 import { VOICE_STORE } from './voiceCache.ts'
+import { isOpen } from './screenState.ts'
 
 /** Is a freshly fetched app shell a newer build than the page showing? Only when it is Kinwall's
  * shell (it loads a script from /assets/) and that script isn't `mine`. Anything else, like Home
@@ -40,7 +41,7 @@ export function screenBusy(): boolean {
   const field = document.activeElement
   if (field instanceof HTMLElement && field.closest('input, textarea, [contenteditable]')) return true
   if (location.hash.startsWith('#/activities/') || location.hash.startsWith('#/authorize') || /^#\/lists\/[^/]+\/shop/.test(location.hash)) return true
-  return !!document.querySelector('.sheet, .assistant-panel, .cook-mode, .shop-mode')
+  return isOpen('sheet') || isOpen('talk') || !!document.querySelector('.cook-mode, .shop-mode')
 }
 
 /** Cache Storage that Reload empties: everything but the assistant's recorded lines (voiceCache.ts),

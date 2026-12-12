@@ -2,7 +2,7 @@
 // (FamilyWall.tsx): the columns (kidsBoard.ts), who's away today and tomorrow (saved away periods
 // and every-other-week kids), and what a tap on a chore does. Ticking works as on the Chores page
 // (queued, so it works offline; a parent's OK where the chore or the kid needs one).
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useApp } from './AppContext.tsx'
 import { api, ApiError } from './api.ts'
 import { announce } from './a11y.tsx'
@@ -14,10 +14,13 @@ import { partOfDay } from './timeOfDay.ts'
 import { rotationAway } from './rotation.ts'
 import { addDays } from './upkeep-rules.ts'
 import { t, tn } from './i18n.ts'
+import { resting, whenAwake } from './screenState.ts'
 import { rewardsOn, type ChoreDay } from './types.ts'
 import type { AwayPeriod } from './trip-types.ts'
 
-export function useKidChores() {
+/** `onTop`: shown on the idle clock, over the board, so it keeps loading while the screen rests; the
+ *  board's own copy waits behind it and catches up when it goes (screenState.ts). */
+export function useKidChores(onTop = false) {
   const { members, settings, refreshTick, parentDevice, meMemberId, toast, reloadCore } = useApp()
   const dialog = useDialog()
   const tz = settings.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone
@@ -36,7 +39,9 @@ export function useKidChores() {
     api.getChoresDay(today).then(setChores, () => {})
     api.getAway(today, tomorrow).then(setSaved, () => setSaved([]))
   }, [today, tomorrow])
-  useEffect(load, [load, refreshTick])
+  const loaded = useRef(false) // the first load always runs, so the board is ready when the screensaver goes
+  useEffect(() => { if (onTop || !resting() || !loaded.current) { loaded.current = true; load() } }, [load, refreshTick, onTop])
+  useEffect(() => (onTop ? undefined : whenAwake(load)), [load, onTop])
 
   // Every-other-week kids are away on their weeks at the other home without a saved away period.
   const away = [...saved, ...rotationAway(settings.rotations ?? [], today, tomorrow, t('At their other home'))]
