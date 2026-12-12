@@ -7,7 +7,7 @@
 import { CatchUp, MAX_REPLAY_S } from './catchUp.ts'
 import type { PandaMood } from './Panda.tsx'
 import { GREETING_NOTE, TASK_ALREADY_DONE, TASK_DONE_QUIET, taskDoneNote } from './talkPrompts.ts'
-import { claimsAction } from './assistant.ts'
+import { asksAction, claimsAction } from './assistant.ts'
 
 export type VoiceAction =
   | { kind: 'mood'; mood: PandaMood }
@@ -365,8 +365,10 @@ export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promi
         const said = saidText
         flush()
         h.mood('listening')
-        // It said it's doing something: a hand-over should be on its way. If none comes, the screen does it.
-        if (!handedOver && !rescued && claimsAction(said)) { clearTimeout(handOver); handOver = setTimeout(rescue, HAND_OVER_MS) }
+        // It said it's doing something, or they asked for something to be done and it didn't ask back:
+        // a hand-over should be on its way. If none comes, the screen does it.
+        const askedBack = /\?\s*["”»)]?\s*$/.test(said.trim())
+        if (!handedOver && !rescued && (claimsAction(said) || (!askedBack && asksAction(asked)))) { clearTimeout(handOver); handOver = setTimeout(rescue, HAND_OVER_MS) }
       }, 1500)
     } else if (a.kind === 'mood') {
       // Thinking (a task handed to the helper model) isn't silence: the call waits for it.

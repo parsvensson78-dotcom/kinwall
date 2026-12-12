@@ -2,7 +2,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { quietAfter, quietFor, readVoiceEvent, readLiveEvent } from '../src/talkMode.ts'
-import { claimsAction } from '../src/assistant.ts'
+import { asksAction, claimsAction } from '../src/assistant.ts'
 
 test('readVoiceEvent: the panda follows the conversation', () => {
   assert.deepEqual(readVoiceEvent({ type: 'input_audio_buffer.speech_started' }), { kind: 'mood', mood: 'listening' })
@@ -76,6 +76,12 @@ test('claimsAction: it said it is doing something, so a hand-over should follow'
     "I'll open chess for you.",
     "Sure, I'll put on some music.",
     'Turning off the lights.',
+    // Said in other ways (Fable's review, 12 Dec 2026): these went by without a hand-over.
+    'Brasan är tänd nu.',
+    'Nu spelas Pippi i köket.',
+    'Absolut, jag ordnar det.',
+    'Okej, öppnar jag den nu.',
+    'Musiken är igång!',
   ]) assert.equal(claimsAction(said), true, said)
   for (const said of [
     'Ska jag tända brasan?',
@@ -85,4 +91,31 @@ test('claimsAction: it said it is doing something, so a hand-over should follow'
     'Haha, vilken rolig fråga.',
     '',
   ]) assert.equal(claimsAction(said), false, said)
+})
+
+test('asksAction: they asked for something to be done, so the screen steps in if nothing is handed over', () => {
+  for (const asked of [
+    'Tänd brasan',
+    'Hej Konrad, kan du tända brasan på tv:n',
+    'spela Pippi i köket',
+    'sätt på lite musik',
+    'Släck lamporna i vardagsrummet',
+    'lägg till mjölk på inköpslistan',
+    'jag har bäddat sängen, bocka av det',
+    'höj volymen lite',
+    'stäng av musiken',
+    'öppna schack',
+    'starta en timer på tio minuter',
+    'pausa musiken',
+    'turn off the lights',
+    'play some music',
+  ]) assert.equal(asksAction(asked), true, asked)
+  for (const asked of [
+    'vad blir det för mat idag',
+    'hur många poäng har jag',
+    'god morgon Konrad',
+    'berätta ett skämt',
+    'vad spelade du för låt nyss',
+    '',
+  ]) assert.equal(asksAction(asked), false, asked)
 })
