@@ -1,5 +1,5 @@
 // The Family screen's card for a category of "just one of them" chores (kidsBoard.ts groupCards):
-// "🐕 Viggo" with feeding, water and the evening walk, once instead of on every kid's card. A tap
+// "🐕 Biscuit" with feeding, water and the evening walk, once instead of on every kid's card. A tap
 // always asks which kid did it, and the points go to that kid; a done row says who did it, and a
 // tap on it asks again, to move the tick to someone else or take it back.
 import { useState } from 'react'
@@ -15,7 +15,7 @@ type Row = Group['chores'][number]
 type Tap = ReturnType<typeof useKidChores>['tap']
 type Reassign = ReturnType<typeof useKidChores>['reassign']
 
-/** "🐕 Viggo" → its emoji for the card's picture and the rest for its name. */
+/** "🐕 Biscuit" → its emoji for the card's picture and the rest for its name. */
 export function splitLead(name: string): { emoji: string | null; label: string } {
   const m = /^(\p{Extended_Pictographic}(?:️|‍\p{Extended_Pictographic})*)\s*(.+)$/u.exec(name)
   return m ? { emoji: m[1], label: m[2] } : { emoji: null, label: name }

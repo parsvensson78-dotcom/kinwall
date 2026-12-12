@@ -1,7 +1,7 @@
 // The family wall: Home on a screen set to the Family screen layout (familyWall.ts FAMILY_WALL).
 // A big clock and today's date on top, a narrow day column on the left (today's events, what's
 // coming tomorrow and who comes home or leaves, tonight's dinner) with a card under it for each
-// category of chores the kids share (GroupCard.tsx, "🐕 Viggo"), and a card per kid beside them with
+// category of chores the kids share (GroupCard.tsx, "🐕 Biscuit"), and a card per kid beside them with
 // their chores to tick (KidsChores.tsx KidColumn). With no kid home, the grown-ups' week instead.
 import type { ReactNode } from 'react'
 import { KidColumn, KidsBack } from './KidsChores.tsx'
@@ -98,7 +98,7 @@ export default function FamilyWall({ data, events, now, tz, clockTz, members, on
     <div className="fw">
       {head}
       <div className="fw-main" style={{ ['--kids' as string]: String(Math.max(1, kids.length)) }}>
-        {/* The day on top, and under it a card for each category of chores the kids share ("🐕 Viggo"). */}
+        {/* The day on top, and under it a card for each category of chores the kids share ("🐕 Biscuit"). */}
         <div className="fw-side">
         <section className="board-card fw-day" aria-label={t('Today')}>
           <h3 className="fw-h">{t('Today')}</h3>

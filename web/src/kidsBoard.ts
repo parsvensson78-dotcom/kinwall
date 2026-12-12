@@ -29,7 +29,7 @@ export function kidColumns<M extends { id: string; sort?: number; grownUp?: bool
   })
 }
 
-/** A "just one of them" chore with a category (feed the dog, in "🐕 Viggo"): the Family screen lists
+/** A "just one of them" chore with a category (feed the dog, in "🐕 Biscuit"): the Family screen lists
  * it once, on a card for its category, instead of on every kid's card. */
 export const inGroupCard = (c: KidChore) => !c.memberId && !!c.eligibleMemberIds?.length && !!c.category?.trim()
 
