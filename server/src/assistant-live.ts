@@ -116,3 +116,7 @@ export const liveFailed = (status: number, why: string) =>
 
 /** The assistant log's line when OpenAI wouldn't make the family's own GPT-Live voice. */
 export const liveNoVoice = () => "GPT-Live couldn't make Bengt's own voice (" + lastVoiceError + '), so the call used a stock voice.';
+
+/** Who is probably talking, recognized by voice on the screen (web/src/voiceId.ts). */
+export const speakerNote = (name: string) =>
+  'The person talking is probably ' + name + ' (recognized by their voice on this screen). Use it when it matters, such as ticking off their chores, without remarking on it. If they say they are someone else, believe them.';

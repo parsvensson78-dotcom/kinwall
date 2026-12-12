@@ -16,6 +16,9 @@ import { speak, stopSpeaking } from './pluginSpeech.ts'
 import { FRAME_WAKE_EVENT } from './PhotoFrame.tsx'
 import { canTalk, startTalk, warmTalk, type TalkCall } from './talkMode.ts'
 import { NO_HELPER, castAtHome, homeRooms, playAtHome } from './homeSonos.ts'
+import VoiceLearn from './VoiceLearn.tsx'
+import { speakerNote } from './talkPrompts.ts'
+import { VoiceEar, loadVoiceModel, voiceprints, whoIsTalking, type Voiceprint } from './voiceId.ts'
 import { PITCHES, nextHistory, pickVoice, speechChunks, voicesFor, wakeHeard, interruptedBy, sentenceSplitter, speakable, type Pitch, type Turn, type VoiceInfo } from './assistant.ts'
 
 // The browser's speech recognition (Chrome and Edge, on Windows and Android). Not in TypeScript's DOM types.
@@ -303,6 +306,7 @@ export default function Assistant() {
 
   /** Talking mode: a live call with the assistant's voice. `first`: what was said after the wake word. */
   const closeRef = useRef<() => void>(() => {}) // close(), for the call's end (close is defined below)
+  const speakerRef = useRef<Promise<Voiceprint | null> | null>(null) // whose voice woke it (voiceId.ts), being worked out
   const talk = useCallback(async (first?: string) => {
     hangUp()
     stopListening()
@@ -313,6 +317,9 @@ export default function Assistant() {
     setPhase('thinking')
     setInCall(true)
     const add = (role: Turn['role'], text: string) => setTurns(ts => [...ts, { role, text }].slice(-12))
+    const speaker = speakerRef.current
+    speakerRef.current = null
+    let told = false
     // What was said with the wake word goes to the call as text, so it never comes back as heard speech.
     if (first?.trim()) add('user', first.trim())
     try {
@@ -340,9 +347,19 @@ export default function Assistant() {
           if (why === 'time') setNote(t('That call is over. Tap me to talk again.'))
           else if (why === 'error') setNote(t("I can't reach the internet right now. Try again soon."))
         },
-      }, sdp => api.startVoiceCall(sdp, hearingRef.current, onlyCall ? 'main' : 'call', callVoiceRef.current || (onlyCall ? 'ash' : undefined), onlyCall && liveRef.current ? 'live' : 'realtime', first), first)
+      }, async sdp => {
+        // Whose voice it was, if this screen knows voices and can tell in time; else told mid-call.
+        const who = speaker ? await Promise.race([speaker, new Promise<undefined>(r => setTimeout(() => r(undefined), 700))]) : undefined
+        if (who) { told = true; setNote(t('Sounds like {name}.', { name: who.name })) }
+        return api.startVoiceCall(sdp, hearingRef.current, onlyCall ? 'main' : 'call', callVoiceRef.current || (onlyCall ? 'ash' : undefined), onlyCall && liveRef.current ? 'live' : 'realtime', first, who?.name)
+      }, first)
       if (!openRef.current) { call.hangUp(); return }
       callRef.current = call
+      void speaker?.then(who => {
+        if (!who || told || callRef.current !== call) return
+        setNote(t('Sounds like {name}.', { name: who.name }))
+        call.tell(speakerNote(who.name))
+      })
     } catch (e) {
       setInCall(false)
       setPhase('ready')
@@ -448,6 +465,9 @@ export default function Assistant() {
     let giveUp: ReturnType<typeof setTimeout> | undefined
     // After the wake word: which result held it, what was said since (one piece per result), and which
     // assistant it was for. The panel shows while the rest of the sentence is heard.
+    // With voices learned on this screen: the last seconds of sound, to tell who said the wake word.
+    const ear = voiceprints().length ? new VoiceEar(6000) : null
+    if (ear) { void ear.start().catch(() => {}); void loadVoiceModel().catch(() => {}) }
     let wakeAt = -1
     let parts: string[] = []
     let asCall = false
@@ -460,6 +480,7 @@ export default function Assistant() {
       const r = wakeRec.current
       wakeRec.current = null
       if (r) { r.onend = null; try { r.abort() } catch { /* already stopped */ } }
+      if (ear) speakerRef.current = whoIsTalking(ear.last(4000)).catch(() => null)
       const said = heardSince()
       openPanel(greeted || said.split(' ').length >= 2 ? said : undefined, asCall ? 'voice' : 'bengt')
       setWoke(false)
@@ -533,6 +554,7 @@ export default function Assistant() {
       stopped = true
       clearTimeout(restart)
       clearTimeout(giveUp)
+      ear?.stop()
       document.removeEventListener('visibilitychange', onVisible)
       const r = wakeRec.current
       wakeRec.current = null
@@ -652,6 +674,7 @@ export default function Assistant() {
                   </button>
                   {homeSpeakers && <p className="settings-row-sub" role="status">{homeSpeakers}</p>}
                 </>}
+                {onlyCall && canTalk() && <VoiceLearn assistant={mainName} />}
                 {parentDevice && <button type="button" className="link-btn" onClick={() => setShowLog(true)}>{callable && !onlyCall ? t('What {name} and {other} have done', { name: mainName, other: callName }) : t('What {name} has done', { name: mainName })}</button>}
                 {!onlyCall && <p className="assistant-foot">{tn(status.left, '{n} question left today', '{n} questions left today')}</p>}
                 <button type="button" className="btn assistant-switch" onClick={() => setShowSettings(false)}>{t('Done')}</button>

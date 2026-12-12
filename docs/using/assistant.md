@@ -99,6 +99,14 @@ Tap the panda while it talks: it stops at once, the rest of the answer too, and 
 
 On a screen where **Stop me by saying “stop” or “Bengt”** is on (in the assistant's panel, per screen, off to begin with), you can also just say "stopp", "tyst", "vänta" or its name while it talks. It listens only for those words while it talks, and ignores its own voice coming back through the microphone. This works best on a screen with good speakers and microphone, like a tablet on the wall; on a phone on speaker it can now and then stop itself.
 
+## Knowing who is talking (test)
+
+On a wall screen, open the assistant's ⚙ settings and, under **Know who is talking (test)**, tap **Learn the voice** beside a family member. The assistant says a sentence and the person says it after, three times, so it also works for children who can't read yet. The first time, the screen downloads a speaker-recognition model (about 100 MB) and keeps it.
+
+After that, when someone wakes the assistant on that screen, it compares the voice with the ones it has learned and is told who is probably talking (the panel shows "Sounds like Maya."). It uses that for things like ticking off their chores, and if they say they're someone else, it believes them. When two voices sound alike, it makes no guess.
+
+A voice is kept as a voiceprint (a list of numbers, not a recording) on that screen only. It never leaves the screen, and **Forget** deletes it.
+
 ## Talking mode: Göta
 
 With an OpenAI API key, talking mode is the fastest way to talk with the assistant, so it's how Bengt works on every screen: tap the panda or say "Hej Bengt" and a live call starts, with Bengt's own voice and manner. The switch **Two helpers: Bengt and Göta** in the panel's ⚙ settings brings back the slower ask-one-question Bengt alongside a second helper you call, described below. It's set per screen. When a call goes quiet the panel closes at once, so "Hej Bengt" is heard again right away, and whatever you say after it is the first question: "Hej Bengt, sätt igång The Beatles i köket". **Voice** in ⚙ picks Bengt's voice for this screen from OpenAI's voices (Ash unless you pick another).

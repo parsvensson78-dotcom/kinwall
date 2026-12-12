@@ -25,7 +25,7 @@ import { hueState } from '../hue.ts';
 import { LIGHTS, runLights } from '../assistant-hue.ts';
 import { SPOTIFY, runSpotify, type HomePlay } from '../assistant-spotify.ts';
 import { TV, runTv, type HomeCast } from '../assistant-tv.ts';
-import { LIVE_GREETING, liveSession, liveVoice, liveVoicePrompt, liveFailed, liveNoVoice } from '../assistant-live.ts';
+import { LIVE_GREETING, liveSession, liveVoice, liveVoicePrompt, liveFailed, liveNoVoice, speakerNote } from '../assistant-live.ts';
 import { spotifyState } from '../spotify.ts';
 import { loadAway } from '../away.ts';
 import type { Milestone } from '../milestones.ts';
@@ -74,6 +74,7 @@ export const VoiceCallSchema = z
     hearing: z.enum(['near', 'normal', 'room']).default('near').openapi({ description: "How far away the assistant listens on this screen: near (only someone right at the screen; the default, so a TV or people across the room don't start or stop it), normal, or room." }),
     voice: z.enum(REALTIME_VOICES).optional().openapi({ description: "The voice this screen picked for the call (one of OpenAI's realtime voices). Empty: the server's default." }),
     engine: z.enum(['realtime', 'live']).default('realtime').openapi({ description: "realtime: OpenAI's realtime voice. live: GPT-Live, which speaks in a voice made from a description of the assistant (made once and kept); if it can't start, the call uses realtime." }),
+    speaker: z.string().trim().max(60).optional().openapi({ description: "Who is probably talking, recognized by voice on the screen itself (the voice never leaves it); the assistant is told, and believes the person if they say otherwise." }),
     first: z.string().trim().max(500).optional().openapi({ description: 'What was said after the wake word, as the first question (GPT-Live; the realtime call gets it from the browser).' }),
     as: z.enum(['call', 'main']).default('call').openapi({ description: "call: the second helper the family calls (ASSISTANT_VOICE_NAME, voice ASSISTANT_VOICE). main: talking mode is the family's only assistant, with the usual name and wake word (ASSISTANT_NAME) and the usual voice (ASSISTANT_SPEECH_VOICE)." }),
   })
@@ -488,7 +489,7 @@ export function createAssistantRoutes(call: AppCaller) {
       // Counted in minutes: one when a call starts, the rest when the browser says how long it lasted.
       if (!(await checkRate(db, `assistant-voice:${today}`, voiceMinutes(env), 24 * 60 * 60 * 1000))) return c.json({ error: t("That's all the talking for today. Try again tomorrow!") }, 429);
       if (!(await checkRate(db, `assistant-day:${today}`, dailyLimit(env), 24 * 60 * 60 * 1000))) return c.json({ error: t("That's all the questions for today. Try again tomorrow!") }, 429);
-      const { sdp, hearing, as, voice, engine, first } = c.req.valid('json');
+      const { sdp, hearing, as, voice, engine, first, speaker } = c.req.valid('json');
       const alone = as === 'main';
       const callName = alone ? assistantName(env) : voiceName(env);
       const refund = () => Promise.all([refundRate(db, `assistant-voice:${today}`), refundRate(db, `assistant-day:${today}`)]).catch(() => {});
@@ -496,7 +497,7 @@ export function createAssistantRoutes(call: AppCaller) {
       const session = {
         type: 'realtime',
         model: env.ASSISTANT_VOICE_MODEL || DEFAULT_VOICE_MODEL,
-        instructions: `${voiceNotes(assistantName(env), lang, alone).trim()}\n\n${systemPrompt(settings.familyName || 'Kinwall', lang, callName, env.ASSISTANT_ABOUT_FAMILY ?? '')}\n\n<family_information>\n${turn.context}\n</family_information>`,
+        instructions: `${voiceNotes(assistantName(env), lang, alone).trim()}\n\n${systemPrompt(settings.familyName || 'Kinwall', lang, callName, env.ASSISTANT_ABOUT_FAMILY ?? '')}\n\n<family_information>\n${turn.context}\n</family_information>${speaker ? '\n\n' + speakerNote(speaker) : ''}`,
         tools: turn.tools.map((x) => ({ type: 'function', name: x.name, description: x.description ?? '', parameters: x.input_schema })),
         tool_choice: 'auto',
         max_output_tokens: 1024,

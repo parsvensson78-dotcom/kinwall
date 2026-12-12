@@ -599,6 +599,16 @@ test('Talking mode: Kinwall connects the call to OpenAI with Bengt, the family\'
   assert.ok(session.tools.every((x: any) => x.type === 'function' && x.parameters?.type === 'object'));
 });
 
+test('Talking mode: the voice the screen recognized is passed on, and only as a likely guess', async (t) => {
+  t.after(() => { mock.restoreAll(); mock.timers.reset(); openai.length = 0; });
+  const { req } = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake', OPENAI_API_KEY: 'sk-openai-test-fake' });
+  assert.equal((await req('/api/assistant/voice', 'POST', { sdp: 'v=0\r\no=- offer', as: 'main', speaker: 'Maya' })).status, 200);
+  const session = JSON.parse(openai[0].form.get('session') as string);
+  assert.match(session.instructions, /probably Maya \(recognized by their voice on this screen\)/);
+  assert.match(session.instructions, /If they say they are someone else, believe them/);
+  assert.equal((await req('/api/assistant/voice', 'POST', { sdp: 'v=0', speaker: 'x'.repeat(61) })).status, 400);
+});
+
 test('Talking mode: a tool Bengt asks for runs as before, and is logged', async (t) => {
   t.after(() => { mock.restoreAll(); mock.timers.reset(); openai.length = 0; });
   const { req, maya } = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake', OPENAI_API_KEY: 'sk-openai-test-fake' });

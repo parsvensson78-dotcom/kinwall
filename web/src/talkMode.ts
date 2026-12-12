@@ -97,7 +97,8 @@ export type TalkHandlers = {
   lasted?: (seconds: number) => void
 }
 
-export type TalkCall = { hangUp: () => void }
+/** `tell`: quiet context for the assistant mid-call (who is talking), not something to answer. */
+export type TalkCall = { hangUp: () => void; tell: (text: string) => void }
 
 const QUIET_MS = 5_000 // nobody talking and nothing said for this long: the call ends and the panel closes
 
@@ -250,5 +251,11 @@ export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promi
     throw err
   }
   h.mood('listening')
-  return { hangUp: () => end() }
+  return {
+    hangUp: () => end(),
+    tell: text => {
+      if (engine === 'live') send({ type: 'session.instructions.append', content: text, delegation_id: null })
+      else send({ type: 'conversation.item.create', item: { type: 'message', role: 'system', content: [{ type: 'input_text', text }] } })
+    },
+  }
 }
