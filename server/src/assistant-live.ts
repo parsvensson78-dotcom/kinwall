@@ -74,7 +74,7 @@ export async function liveVoice(env: Env, lang: Lang, name: string): Promise<str
 }
 
 /** Woken without a question: only a hello, then wait (no news about the day). */
-export const LIVE_GREETING = 'The call just started. Say only a short hello and ask what they want help with, in one short sentence. Nothing about the day, the calendar or the weather. Then wait.';
+export const LIVE_GREETING = 'The call just started. Say only a short hello and ask what they want help with, in one short sentence. Nothing about the day, the calendar or the weather. Then wait. If they are already talking, skip the hello: let them finish and answer what they said.';
 
 /** First in the Live instructions: when to hand a task over. OpenAI's prompting guide asks for concrete
  *  triggers and the helper's abilities, short and before the rest; the Live model otherwise sometimes

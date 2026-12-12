@@ -4,6 +4,7 @@
 // instructions and tools, and runs each tool the model asks for (POST /api/assistant/voice/tool).
 // What the model sends on the data channel is read by `readVoiceEvent`, pure and tested
 // (test/talkMode.test.ts).
+import { CatchUp, MAX_REPLAY_S } from './catchUp.ts'
 import type { PandaMood } from './Panda.tsx'
 import { GREETING_NOTE, TASK_ALREADY_DONE, TASK_DONE_QUIET, taskDoneNote } from './talkPrompts.ts'
 import { claimsAction } from './assistant.ts'
@@ -158,7 +159,41 @@ export const warmMic = (): Promise<MediaStream> | null => warm?.mic ?? null
 /** Starts a call. `connect` hands the offer to the server; `first` is something already said
  *  (after the wake word), else the assistant says hello. Throws when the microphone or the
  *  connection fails. */
+/** The microphone through a delay (catchUp.ts): what's said while the call connects is kept and
+ *  reaches the call once it's there, and the delay drops to zero in the first pause. null: no Web
+ *  Audio, or it isn't allowed to run yet; the call then gets the microphone as it is. */
+async function delayLine(mic: MediaStream, startedAt: number) {
+  try {
+    const ctx = new AudioContext()
+    await Promise.race([ctx.resume(), new Promise(r => setTimeout(r, 300))])
+    if (ctx.state !== 'running') { void ctx.close(); return null }
+    const src = ctx.createMediaStreamSource(mic)
+    const delay = ctx.createDelay(MAX_REPLAY_S + 1)
+    const out = ctx.createMediaStreamDestination()
+    const meter = ctx.createAnalyser()
+    meter.fftSize = 1024
+    src.connect(delay).connect(out)
+    src.connect(meter)
+    const catchUp = new CatchUp(startedAt)
+    const buf = new Float32Array(meter.fftSize)
+    let once = false // a reconnect mid-call doesn't put the delay back
+    const watch = setInterval(() => {
+      meter.getFloatTimeDomainData(buf)
+      let sum = 0
+      for (const v of buf) sum += v * v
+      if (catchUp.level(Math.sqrt(sum / buf.length), performance.now())) delay.delayTime.setValueAtTime(0, ctx.currentTime)
+    }, 50)
+    return {
+      stream: out.stream,
+      /** The call is there: it hears from the start, as late as it took to connect. */
+      connected: () => { if (!once) { once = true; delay.delayTime.setValueAtTime(catchUp.connected(performance.now()), ctx.currentTime) } },
+      stop: () => { clearInterval(watch); void ctx.close().catch(() => {}) },
+    }
+  } catch { return null }
+}
+
 export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promise<{ sdp: string; maxSeconds: number; engine?: 'realtime' | 'live' }>, first?: string): Promise<TalkCall> {
+  const startedAt = performance.now()
   const ready = warm
   warm = null
   if (ready) clearTimeout(ready.drop)
@@ -173,7 +208,10 @@ export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promi
     speaker.srcObject = e.streams[0]
     speaker.play().catch(err => console.warn('talking mode: could not play the voice', err))
   }
-  for (const track of mic.getAudioTracks()) pc.addTrack(track, mic)
+  // Heard from the first moment: what's said while it connects goes to the call too, a little late.
+  const line = await delayLine(mic, startedAt)
+  const sent = line?.stream ?? mic
+  for (const track of sent.getAudioTracks()) pc.addTrack(track, sent)
   h.mic?.(mic)
   const dc = pc.createDataChannel('oai-events')
   let over = false
@@ -210,6 +248,7 @@ export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promi
     try { dc.close() } catch { /* closed */ }
     try { pc.close() } catch { /* closed */ }
     for (const t of mic.getTracks()) t.stop()
+    line?.stop()
     speaker.srcObject = null
     speaker.remove()
     if (why === 'quiet' && !spoke) h.ended('silent', lastError || undefined)
@@ -338,7 +377,10 @@ export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promi
       void Promise.all(all).then(() => { if (!over) send({ type: 'response.create' }) })
     } else if (a.kind === 'error') { lastError = a.message; console.warn('talking mode (live):', a.message) }
   }
-  pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed') end('error') }
+  pc.onconnectionstatechange = () => {
+    if (pc.connectionState === 'connected') line?.connected()
+    if (pc.connectionState === 'failed') end('error')
+  }
 
   try {
     const offer = await pc.createOffer()

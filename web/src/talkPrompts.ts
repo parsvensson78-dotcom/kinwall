@@ -1,7 +1,7 @@
 // What the browser itself tells the talking-mode model. Model-facing, so English and not translated.
 
 /** Woken without a question: only a hello, then wait (no news about the day). */
-export const GREETING_NOTE = 'The call just started. Say only a short hello and ask what they want help with, in one short sentence. Nothing about the day, the calendar or the weather. Then wait.'
+export const GREETING_NOTE = 'The call just started. Say only a short hello and ask what they want help with, in one short sentence. Nothing about the day, the calendar or the weather. Then wait. If they are already talking, skip the hello: let them finish and answer what they said.'
 
 /** Who is probably talking, from their voice on this screen (voiceId.ts). Quiet context, not news. */
 export const speakerNote = (name: string) =>

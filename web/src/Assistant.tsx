@@ -44,6 +44,48 @@ const Recognizer = (): RecognitionCtor | undefined => {
 const SPEECH_LANG: Record<string, string> = { sv: 'sv-SE', en: 'en-US', de: 'de-DE', fr: 'fr-FR', es: 'es-ES' }
 const speechLang = () => SPEECH_LANG[lang()] ?? 'en-US'
 
+/** While a call connects, the browser's own speech recognition shows what's said straight away (the
+ *  call hears it too, a moment later: catchUp.ts). Returns how to stop it. */
+function earlyEar(onText: (text: string) => void): () => void {
+  const Ctor = Recognizer()
+  if (!Ctor) return () => {}
+  let stopped = false
+  let r: Recognition | null = null
+  // A moment after the wake-word listener has let go of the microphone (the panel opening stops it),
+  // and never for long: the call's own words take over within seconds.
+  const begin = setTimeout(() => { if (!stopped) r = hear(Ctor, onText) }, 150)
+  const done = setTimeout(() => stop(), 15_000)
+  const stop = () => {
+    if (stopped) return
+    stopped = true
+    clearTimeout(begin)
+    clearTimeout(done)
+    if (r) { r.onresult = null; try { r.abort() } catch { /* already stopped */ } }
+  }
+  return stop
+}
+function hear(Ctor: RecognitionCtor, onText: (text: string) => void): Recognition | null {
+  const r = new Ctor()
+  r.lang = speechLang()
+  r.continuous = true
+  r.interimResults = true
+  r.maxAlternatives = 1
+  let final = ''
+  r.onresult = (e) => {
+    let interim = ''
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const res = e.results[i]
+      if (res.isFinal) final += res[0].transcript + ' '
+      else interim += res[0].transcript
+    }
+    onText((final + interim).trim())
+  }
+  r.onerror = () => {}
+  r.onend = null
+  try { r.start() } catch { return null }
+  return r
+}
+
 const WAKE_KEY = 'kinwall.assistantWake' // this device listens for the wake word: '1'
 const NATURAL_KEY = 'kinwall.assistantNaturalVoice' // '0': this device reads answers in the browser's voice, not the assistant's own
 const BARGE_KEY = 'kinwall.assistantBargeIn' // on this device, saying "stopp" or the name stops an answer: '1'
@@ -348,7 +390,9 @@ export default function Assistant() {
   const listenRef = useRef(listen)
   useEffect(() => { listenRef.current = listen }, [listen])
 
+  const earRef = useRef<() => void>(() => {}) // the early words while a call connects (earlyEar)
   const hangUp = useCallback(() => {
+    earRef.current()
     const call = callRef.current
     callRef.current = null
     call?.hangUp()
@@ -366,8 +410,13 @@ export default function Assistant() {
     hush()
     setNote('')
     setHeard('')
-    setPhase('thinking')
+    // Listening from the first moment, never "thinking" while it connects: what's said meanwhile
+    // shows at once, and the call hears it as soon as it's there (catchUp.ts).
+    setPhase('listening')
     setInCall(true)
+    let early = ''
+    const stopEar = earlyEar(text => { early = text; if (openRef.current) setHeard(text) })
+    earRef.current = stopEar
     const add = (role: Turn['role'], text: string) => setTurns(ts => [...ts, { role, text }].slice(-12))
     const speaker = speakerRef.current
     speakerRef.current = null
@@ -384,10 +433,16 @@ export default function Assistant() {
     if (first?.trim()) add('user', first.trim())
     try {
       const call = await startTalk({
-        mood: m => { if (openRef.current) setPhase(m === 'ready' ? 'listening' : m) },
+        mood: m => {
+          if (m === 'speaking') stopEar() // its own voice isn't the person talking
+          if (openRef.current) setPhase(m === 'ready' ? 'listening' : m)
+        },
         // What it hears shows while the person talks, then becomes their turn: never only "listening".
-        hearing: text => { if (openRef.current) setHeard(text) },
+        // The call's own words take over from the early ones, without showing less than was already there.
+        hearing: text => { stopEar(); if (openRef.current) setHeard(early.length > text.length ? early : text) },
         heard: text => {
+          stopEar()
+          early = ''
           setHeard('')
           add('user', text)
           if (!callEar) return
@@ -427,6 +482,7 @@ export default function Assistant() {
           return { output, done: r.done, quiet: r.done.length > 0 && r.done.every(name => quietAfter(name, output)) }
         },
         ended: (why, detail) => {
+          stopEar()
           setHeard('')
           callEar?.stop()
           callEar = null
@@ -455,7 +511,9 @@ export default function Assistant() {
       callRef.current = call
       void speaker?.then(who => tellWho(who, call))
     } catch (e) {
-      (callEar as VoiceEar | null)?.stop() // set by the call's handlers
+      const ear = callEar as VoiceEar | null // set by the call's handlers
+      ear?.stop()
+      stopEar()
       setInCall(false)
       setPhase('ready')
       console.warn('talking mode:', e)
