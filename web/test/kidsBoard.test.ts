@@ -130,7 +130,7 @@ test('group cards: "just one of them" chores with a category get a card of their
   assert.deepEqual(dog.chores.map(x => x.id), ['water', 'brush', 'breakfast']) // open first, then ticked
   assert.deepEqual(dog.chores.map(x => x.who), [kids, ['Maya'], kids])
   assert.equal(dog.done, 1)
-  assert.equal(dog.total, 3)
+  assert.equal(dog.left, 2)
   // Maya away: Leo is the only one for water, and brushing (Maya's only) waits.
   const mayaAway = [{ member: { id: 'Maya' }, awayUntil: '2026-12-18' }, { member: { id: 'Leo' }, awayUntil: null }]
   const [dog2] = groupCards(chores, mayaAway, 'morning')
@@ -214,9 +214,13 @@ test('kid columns: an optional chore comes after the ones to do and only counts 
   assert.deepEqual([allOptional.done, allOptional.total, allOptional.chores.length], [0, 0, 1])
 })
 
-test('group cards: an optional row left open is not counted as left', async () => {
+test('group cards: an optional row comes last and still shows as left on the band', async () => {
   const { groupCards } = await import('../src/kidsBoard.ts')
   const dog = (id: string, extra = {}) => c(id, null, { eligibleMemberIds: ['Leo'], category: '🐕 Dog', ...extra })
-  const [card] = groupCards([dog('walk'), dog('brush', { optional: true })], [{ member: { id: 'Leo' }, awayUntil: null }])
-  assert.deepEqual([card.done, card.total, card.chores.map(x => x.id)], [0, 1, ['walk', 'brush']])
+  const leo = [{ member: { id: 'Leo' }, awayUntil: null }]
+  const [card] = groupCards([dog('brush', { optional: true }), dog('walk')], leo)
+  assert.deepEqual([card.done, card.left, card.chores.map(x => x.id)], [0, 2, ['walk', 'brush']])
+  // A band of only optional rows is not "all done" while a row is still open.
+  const [extras] = groupCards([dog('brush', { optional: true }), dog('play', { optional: true, completed: true })], leo)
+  assert.deepEqual([extras.done, extras.left], [1, 1])
 })

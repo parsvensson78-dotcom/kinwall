@@ -158,6 +158,7 @@ Switch on **Optional** in the chore's sheet for something a kid may do for extra
 * Left undone, an optional chore isn't missed: it doesn't count in "3 of 8 done" or **⏰ chores left from earlier today**, never breaks a [streak](#streaks-and-grace-days), is never late on the Board, and stays out of the reminder about chores still to do.
 * Done, it counts like any chore: its points, and one more in "4 of 9 done".
 * On the [Family screen](calendar.md#family-screen) and the Kids' chores card it comes after the chores to do, marked **+1 point · optional**. The Chores page says **Optional** on the card.
+* On a Family screen band for a [category](#shared-chore-categories), such as the dog's chores, an open optional chore still counts in "2 chores left", so a band of only optional chores never says it's all done while a tile is open.
 * It works with everything else: a part of the day, a parent's OK, several people.
 
 **API and MCP:** `optional` (`true` or `false`, default `false`) on `POST/PATCH /api/chores`, and in `create_chore` and `update_chore`. Exports include it.

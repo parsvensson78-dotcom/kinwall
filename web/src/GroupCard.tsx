@@ -29,8 +29,8 @@ export function GroupCard({ group, tap, reassign, points }: { group: Group; tap:
   const [whoFor, setWhoFor] = useState<Row | null>(null)
   const nameOf = (id: string | null | undefined) => members.find(m => m.id === id)?.name ?? ''
   const { emoji, label } = splitLead(group.name)
-  const allDone = group.done === group.total // an optional chore left open isn't left to do
-  const left = group.total - group.done
+  const { left } = group
+  const allDone = left === 0
   // Ticked by whoever is picked; on a done row, picking someone else moves the tick to them.
   const pick = (c: Row, id: string) => {
     setWhoFor(null)

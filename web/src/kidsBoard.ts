@@ -68,7 +68,9 @@ export function groupCards<C extends KidChore>(chores: C[], kids: { member: { id
     const list = choreOrder(shared.filter(c => c.category!.trim() === name).map(c => ({ ...c, who: c.eligibleMemberIds!.filter(id => home.has(id)) })).filter(c => c.who.length > 0 || isTicked(c)))
     const now = openFirst(list.filter(c => !part || !c.timeOfDay || c.timeOfDay === part))
     const later = part ? DAY_PARTS.slice(DAY_PARTS.indexOf(part) + 1).map(p => ({ part: p, chores: list.filter(c => c.timeOfDay === p) })).filter(x => x.chores.length > 0) : []
-    return { name, part: part ?? null, chores: now, later, done: now.filter(isTicked).length, total: now.filter(c => isTicked(c) || !c.optional).length }
+    // Every open row counts as left, optional ones too: the band is the family's shared to-do
+    // for the dog or the house, nobody's streak, so it never says "all done" over open rows.
+    return { name, part: part ?? null, chores: now, later, done: now.filter(isTicked).length, left: now.filter(c => !isTicked(c)).length }
   }).filter(g => g.chores.length > 0 || g.later.length > 0)
 }
 
