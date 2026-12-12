@@ -1,6 +1,6 @@
-// Chess and checkers against the voice assistant (Activities → Chess and checkers). Everything runs
-// on this screen: chess.js for chess's rules, checkers.ts for checkers, a small bot for each
-// (chessBot.ts, checkers.ts), and short spoken lines from gameTalk.ts. Nothing goes to the server but
+// Games against the voice assistant (Activities → Games): chess, checkers and vändtia. Everything
+// runs on this screen: chess.js for chess's rules, checkers.ts and vandtia.ts for the others, a small
+// bot for each (chessBot.ts, checkers.ts, vandtia.ts), and short spoken lines from gameTalk.ts. Nothing goes to the server but
 // the assistant's voice for a line, so a game costs nothing per move. A game in progress is kept on
 // this device, so a reload (a new version, a restart) carries on where it was.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
@@ -12,13 +12,14 @@ import { Face } from './Face.tsx'
 import { Segmented } from './a11y.tsx'
 import { Choose } from './PickField.tsx'
 import { Confetti } from './Confetti.tsx'
-import { lang, msg, t, tm } from './i18n.ts'
+import { lang, msg, t, tm, tn } from './i18n.ts'
 import { chessBotMove, ELO_STEPS, VALUE } from './chessBot.ts'
 import * as ck from './checkers.ts'
+import * as vt from './vandtia.ts'
 import { line, say, hush, type TalkEvent } from './gameTalk.ts'
 import type { Member } from './types.ts'
 
-type Game = 'chess' | 'checkers'
+type Game = 'chess' | 'checkers' | 'cards'
 type Level = 'easy' | 'medium' | 'hard'
 type Over = 'you' | 'bot' | 'draw' | null
 const LEVELS: { key: Level; label: string }[] = [{ key: 'easy', label: msg('Easy') }, { key: 'medium', label: msg('Medium') }, { key: 'hard', label: msg('Hard') }]
@@ -29,7 +30,7 @@ const KEY = 'kinwall.games' // this device: who plays, sound, each player's leve
 /** A chess clock: the minutes each side started with, and what's left of each side's time, in ms. */
 export type Clock = { minutes: number; you: number; bot: number }
 /** One player's game, kept until they start another: chess as PGN, checkers as the boards so far. */
-type SavedGame = { pgn?: string; boards?: ck.Board[]; clock?: Clock | null; over?: Over }
+type SavedGame = { pgn?: string; boards?: ck.Board[]; cards?: vt.State; clock?: Clock | null; over?: Over }
 type Saved = { player?: string | null; muted?: boolean; levels?: Record<string, Level>; elo?: Record<string, number>; clocks?: Record<string, number>; games?: Record<string, SavedGame> }
 const load = (): Saved => { try { return JSON.parse(localStorage.getItem(KEY) ?? '{}') as Saved } catch { return {} } }
 const store = (patch: Partial<Saved>) => { try { localStorage.setItem(KEY, JSON.stringify({ ...load(), ...patch })) } catch { /* storage blocked */ } }
@@ -37,10 +38,10 @@ const gameKey = (player: string | null, game: Game) => `${player ?? ''}:${game}`
 const loadGame = (key: string): SavedGame => load().games?.[key] ?? {}
 const saveGame = (key: string, patch: Partial<SavedGame>) => store({ games: { ...load().games, [key]: { ...loadGame(key), ...patch } } })
 /** Whether this player has a game of this kind to carry on with: started and not over. */
-const inProgress = (key: string) => { const g = loadGame(key); return !g.over && (!!g.pgn?.trim() || (g.boards?.length ?? 0) > 1) }
+const inProgress = (key: string) => { const g = loadGame(key); return !g.over && (!!g.pgn?.trim() || (g.boards?.length ?? 0) > 1 || !!g.cards?.last) }
 
 /** Checkers' level to start at: the last one this player picked, else easy. */
-const levelFor = (key: string): Level => load().levels?.[key] ?? 'easy'
+const levelFor = (key: string, game: Game): Level => load().levels?.[key] ?? (game === 'cards' ? 'medium' : 'easy')
 /** Chess strength as a rough rating (Elo); 1000 to start, a beginner who plays now and then. */
 const eloFor = (key: string): number => load().elo?.[key] ?? 1000
 const ELO_HINT: Record<number, string> = { 400: msg('Just learned the moves'), 600: msg('Knows the moves'), 800: msg('Beginner'), 1000: msg('Plays now and then'), 1200: msg('Plays often'), 1400: msg('Club player'), 1600: msg('Strong'), 1800: msg('Very strong') }
@@ -88,6 +89,11 @@ export default function Games() {
             <span className="games-pick-title">{t('Checkers')}</span>
             {going('checkers') && <span className="games-continue">▶ {t('Carry on with your game')}</span>}
           </button>
+          <button type="button" className="games-pick-card" onClick={() => setGame('cards')}>
+            <span className="games-pick-art" aria-hidden="true"><PlayingCard c={{ r: 10, s: 1 }} /><PlayingCard c={{ r: 2, s: 0 }} /></span>
+            <span className="games-pick-title">{t('Vändtia')}</span>
+            {going('cards') && <span className="games-continue">▶ {t('Carry on with your game')}</span>}
+          </button>
         </div>
       </div>
     )
@@ -97,7 +103,7 @@ export default function Games() {
 
 function Match({ game, who, bot, muted, onMute, onBack }: { game: Game; who: Member | null; bot: { name: string; speech: boolean }; muted: boolean; onMute: () => void; onBack: () => void }) {
   const saveKey = gameKey(who?.id ?? null, game)
-  const [level, setLevel] = useState<Level>(() => levelFor(saveKey))
+  const [level, setLevel] = useState<Level>(() => levelFor(saveKey, game))
   const [elo, setElo] = useState(() => eloFor(saveKey))
   const [clockMinutes, setClockMinutes] = useState(() => load().clocks?.[saveKey] ?? 0)
   const [bubble, setBubble] = useState('')
@@ -134,11 +140,11 @@ function Match({ game, who, bot, muted, onMute, onBack }: { game: Game; who: Mem
       {game === 'chess'
         ? <Choose label={t('How strong I play (rating)')} value={elo} onChange={pickElo} options={ELO_STEPS.map(e => ({ value: e, label: t('About {n}', { n: e }), detail: tm(ELO_HINT[e]) }))} />
         : <Segmented label={t('How hard')} value={level} onChange={pickLevel} options={LEVELS.map(l => ({ key: l.key, label: tm(l.label) }))} />}
-      <div>
+      {game !== 'cards' && <div>
         <Choose label={t('Speed game')} value={clockMinutes} onChange={pickClock}
           options={CLOCKS.map(m => ({ value: m, label: m ? t('{n} minutes each', { n: m }) : t('No clock'), emoji: m ? '⏱️' : '♾️' }))} />
         {!fresh && (clock?.minutes ?? 0) !== clockMinutes && <p className="field-hint">{t('From the next new game.')}</p>}
-      </div>
+      </div>}
       <div className="games-buttons">
         {actions}
         <button type="button" className="btn btn-secondary" aria-pressed={!muted} onClick={onMute}>{muted ? `🔇 ${t('Sound off')}` : `🔊 ${t('Sound on')}`}</button>
@@ -147,7 +153,7 @@ function Match({ game, who, bot, muted, onMute, onBack }: { game: Game; who: Mem
     </aside>
   )
   const shared: Shared = { saveKey, level, elo, clockMinutes, talk, setThinking, setOver, over, side }
-  return <div className="games-match">{game === 'chess' ? <ChessGame {...shared} /> : <CheckersGame {...shared} />}</div>
+  return <div className="games-match">{game === 'chess' ? <ChessGame {...shared} /> : game === 'checkers' ? <CheckersGame {...shared} /> : <CardsGame {...shared} />}</div>
 }
 
 /** Runs the bot's turn a moment after the player's, unless the game changed meanwhile. */
@@ -459,6 +465,145 @@ function CheckersGame({ saveKey, level, clockMinutes, talk, setThinking, setOver
         <button type="button" className="btn btn-secondary" onClick={undo} disabled={boards.length < 2 || !!clock}>↩ {t('Take back')}</button>
         <button type="button" className="btn btn-secondary" onClick={restart}>✨ {t('New game')}</button>
       </>, clock, fresh)}
+    </>
+  )
+}
+
+// ---------- Vändtia ----------
+
+const SUITS = ['♠', '♥', '♦', '♣']
+const SUIT_NAME = [msg('spades'), msg('hearts'), msg('diamonds'), msg('clubs')]
+// Picture cards and the ace, as the family's own deck prints them (Kn, D, K, E in Swedish).
+const FACE: Record<number, string> = { 11: msg('J'), 12: msg('Q'), 13: msg('K'), 14: msg('A') }
+const FACE_NAME: Record<number, string> = { 11: msg('jack'), 12: msg('queen'), 13: msg('king'), 14: msg('ace') }
+const rankText = (r: number) => (FACE[r] ? tm(FACE[r]) : String(r))
+const cardName = (c: vt.Card) => t('{rank} of {suit}', { rank: FACE_NAME[c.r] ? tm(FACE_NAME[c.r]) : String(c.r), suit: tm(SUIT_NAME[c.s]) })
+const sameCard = (a: vt.Card, b: vt.Card) => a.r === b.r && a.s === b.s
+
+/** A playing card, face up: its rank in the corner and its suit in the middle; red for hearts and diamonds. */
+function PlayingCard({ c }: { c: vt.Card }) {
+  return <span className={`vt-card${c.s === 1 || c.s === 2 ? ' vt-red' : ''}`} aria-hidden="true"><b>{rankText(c.r)}</b><i>{SUITS[c.s]}</i></span>
+}
+const CardBack = () => <span className="vt-card vt-back" aria-hidden="true" />
+
+function CardsGame({ saveKey, level, talk, setThinking, setOver, over, side }: Shared) {
+  const [game, setGameState] = useState<vt.State>(() => loadGame(saveKey).cards ?? vt.deal(level))
+  const [picked, setPicked] = useState<vt.Card[]>([])
+  const [busy, setBusy] = useState(false)
+  const botTurn = useBotTurn()
+  const levelRef = useRef(level)
+  useEffect(() => { levelRef.current = level }, [level])
+  const keep = (next: vt.State) => { setGameState(next); saveGame(saveKey, { cards: next }) }
+  const src = vt.source(game, 'you')
+  const ranks = game.turn === 'you' && !game.winner ? vt.playable(game, 'you') : []
+  const mustTake = game.turn === 'you' && !game.winner && !ranks.length && src !== 'down' && src !== null
+
+  /** What the assistant says about what just happened, then whose turn it is. */
+  const after = (next: vt.State) => {
+    const h = next.last
+    if (next.winner) { setOver(next.winner); talk(next.winner === 'you' ? 'youWin' : 'iWin'); return }
+    if (h) {
+      if (h.who === 'you') talk(h.kind === 'burn' ? 'youBurn' : h.kind === 'pickup' ? 'youPickUp' : h.kind === 'blindMiss' ? 'blindMiss' : h.kind === 'two' ? 'two' : 'cheer', h.kind === 'play' ? 0.1 : h.kind === 'two' ? 0.5 : 1)
+      else talk(h.kind === 'burn' ? 'iBurn' : h.kind === 'pickup' || h.kind === 'blindMiss' ? 'iPickUp' : 'iTake', h.kind === 'play' || h.kind === 'two' ? 0 : 1)
+    }
+    if (next.turn === 'bot') bot(next)
+  }
+  const bot = (from: vt.State) => {
+    setBusy(true); setThinking(true)
+    botTurn.later(() => {
+      const next = vt.botTurn(from, levelRef.current)
+      setThinking(false); setBusy(false)
+      keep(next)
+      after(next)
+    })
+  }
+
+  useEffect(() => {
+    if (!game.last) talk('startCards')
+    else if (!game.winner && game.turn === 'bot') bot(game)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const playPicked = (cards: vt.Card[]) => {
+    const next = vt.play(game, 'you', cards)
+    if (!next) return
+    setPicked([]); keep(next); after(next)
+  }
+  const tapCard = (c: vt.Card, from: vt.Source) => {
+    if (busy || over || game.turn !== 'you' || from !== src) return
+    if (from === 'down') {
+      const i = game.you.down.findIndex(x => sameCard(x, c))
+      const next = vt.playBlind(game, 'you', i)
+      if (next) { setPicked([]); keep(next); after(next) }
+      return
+    }
+    if (!vt.fits(c.r, game.pile)) return
+    if (picked.some(x => sameCard(x, c))) return playPicked(picked) // a second tap plays them
+    setPicked(game.you[from].filter(x => x.r === c.r))
+  }
+  const take = () => {
+    const next = vt.pickUp(game, 'you')
+    if (next) { setPicked([]); keep(next); after(next) }
+  }
+  const restart = () => {
+    botTurn.cancel(); setBusy(false); setThinking(false)
+    const next = vt.deal(levelRef.current)
+    setPicked([]); setOver(null); keep(next)
+    talk('startCards')
+  }
+
+  const hand = [...game.you.hand].sort((a, b) => a.r - b.r || a.s - b.s)
+  const top = game.pile[game.pile.length - 1]
+  const mine = (c: vt.Card, from: vt.Source) => {
+    const live = from === src && game.turn === 'you' && !game.winner && !busy
+    const can = live && (from === 'down' || vt.fits(c.r, game.pile))
+    const label = from === 'down' ? t('A face-down card') : cardName(c)
+    return (
+      <button key={`${from}${c.r}${c.s}`} type="button" className={`vt-slot${can ? ' vt-can' : ''}${picked.some(x => sameCard(x, c)) ? ' vt-picked' : ''}`} aria-label={label} aria-disabled={!can} onClick={() => tapCard(c, from)}>
+        {from === 'down' ? <CardBack /> : <PlayingCard c={c} />}
+      </button>
+    )
+  }
+  return (
+    <>
+      <div className="vt-table">
+        <div className="vt-row" aria-label={t('The assistant’s cards')}>
+          <span className="vt-count"><CardBack /> <span>{tn(game.bot.hand.length, '{n} card in hand', '{n} cards in hand')}</span></span>
+          <span className="vt-stacks">
+            {[0, 1, 2].map(i => (
+              <span key={i} className="vt-stack">
+                {game.bot.down[i] && <CardBack />}
+                {game.bot.up[i] && <PlayingCard c={game.bot.up[i]} />}
+              </span>
+            ))}
+          </span>
+        </div>
+        <div className="vt-row vt-middle">
+          <span className="vt-count" aria-label={tn(game.deck.length, '{n} card left in the deck', '{n} cards left in the deck')}>{game.deck.length ? <CardBack /> : <span className="vt-card vt-empty" />}<span>{game.deck.length}</span></span>
+          <span className={`vt-pile${game.last?.kind === 'burn' ? ' vt-burned' : ''}`} role="status" aria-label={top ? t('Pile: {card}', { card: cardName(top) }) : t('The pile is empty')}>
+            {game.pile.length > 1 && <PlayingCard c={game.pile[game.pile.length - 2]} />}
+            {top ? <PlayingCard c={top} /> : <span className="vt-card vt-empty">{game.last?.kind === 'burn' ? '🔄' : ''}</span>}
+            <span className="vt-pile-n">{game.pile.length}</span>
+          </span>
+          <span className="vt-turn">{game.winner ? '' : game.turn === 'you' ? t('Your turn') : t('My turn')}</span>
+        </div>
+        <div className="vt-row" aria-label={t('Your cards on the table')}>
+          <span className="vt-stacks">
+            {[0, 1, 2].map(i => (
+              <span key={i} className="vt-stack">
+                {game.you.down[i] && (src === 'down' ? mine(game.you.down[i], 'down') : <CardBack />)}
+                {game.you.up[i] && mine(game.you.up[i], 'up')}
+              </span>
+            ))}
+          </span>
+        </div>
+        <div className="vt-hand" aria-label={t('Your hand')}>{hand.map(c => mine(c, 'hand'))}</div>
+        <div className="vt-actions">
+          {picked.length > 0 && <button type="button" className="btn btn-primary" onClick={() => playPicked(picked)}>{tn(picked.length, 'Play {n} card', 'Play {n} cards')}</button>}
+          {mustTake && <button type="button" className="btn btn-primary vt-take" onClick={take}>✋ {t('Take the pile')}</button>}
+          {src === 'down' && game.turn === 'you' && !game.winner && <span className="vt-hint">{t('Pick a face-down card and turn it over.')}</span>}
+        </div>
+      </div>
+      {side(<button type="button" className="btn btn-secondary" onClick={restart}>✨ {t('New game')}</button>, null, !game.last)}
     </>
   )
 }

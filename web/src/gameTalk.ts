@@ -6,7 +6,7 @@ import { msg, tm } from './i18n.ts'
 import { api } from './api.ts'
 import { speak, stopSpeaking } from './pluginSpeech.ts'
 
-export type TalkEvent = 'startChess' | 'startCheckers' | 'yourTurnHelp' | 'niceTake' | 'bigTake' | 'check' | 'iTake' | 'iCheck' | 'crowned' | 'iCrowned' | 'thinking' | 'cheer' | 'undo' | 'youWin' | 'iWin' | 'draw' | 'timeYou' | 'timeMe'
+export type TalkEvent = 'startChess' | 'startCheckers' | 'yourTurnHelp' | 'niceTake' | 'bigTake' | 'check' | 'iTake' | 'iCheck' | 'crowned' | 'iCrowned' | 'thinking' | 'cheer' | 'undo' | 'youWin' | 'iWin' | 'draw' | 'timeYou' | 'timeMe' | 'startCards' | 'youBurn' | 'iBurn' | 'youPickUp' | 'iPickUp' | 'blindMiss' | 'two'
 
 const LINES: Record<TalkEvent, string[]> = {
   startChess: [msg('Ready, {name}? I’ve been practicing. You’re white, so you start!'), msg("Chess, {name}! You're white, so you start."), msg("Let's play chess, {name}. White goes first, and that's you.")],
@@ -26,6 +26,13 @@ const LINES: Record<TalkEvent, string[]> = {
   iWin: [msg('I won this time, but that was close. Again, {name}?'), msg('My win! You’ll get me next time, {name}.')],
   timeYou: [msg('Your time ran out, {name}! That clock is tough. Again?'), msg('Beep beep, time’s up! I win on time this round, {name}.')],
   timeMe: [msg('Oh no, my time ran out! You win, {name}!'), msg('I thought too long and my clock ran out. Your win, {name}!')],
+  startCards: [msg('Vändtia, {name}! Play the same or higher. A two starts over, a ten turns the pile away. You start!'), msg('Let’s play vändtia, {name}! Same or higher, two starts over, ten turns the pile. Your go!')],
+  youBurn: [msg('Whoosh, away with the pile! Go again, {name}.'), msg('The pile is gone! Your turn again, {name}.')],
+  iBurn: [msg('Whoosh! I turn the pile away, and I go again.'), msg('Away with the pile! My turn again.')],
+  youPickUp: [msg('Oops, the whole pile! You’ll get rid of them, {name}.'), msg('That’s a lot of cards. Don’t worry, {name}!')],
+  iPickUp: [msg('Oh no, I have to take the whole pile!'), msg('Ugh, all those cards are mine now.')],
+  blindMiss: [msg('Unlucky, {name}! That card didn’t fit, so you take the pile.'), msg('Oh, it didn’t fit. The pile is yours, {name}.')],
+  two: [msg('A two! Now anything goes.'), msg('Clever, a two starts it over.')],
   draw: [msg('A draw! We’re just as good, {name}.'), msg('Nobody won. Shall we play again?')],
 }
 

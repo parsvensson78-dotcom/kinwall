@@ -5067,6 +5067,42 @@ body:has(.assistant-backdrop) .sheet-backdrop { z-index: 160; }
 .games-clock-low.games-clock-on { background: #c92a2a; }
 .games-continue { padding: 6px 14px; border-radius: 999px; background: var(--accent); color: #fff; font-weight: 800; }
 .games-buttons .games-leave { grid-column: 1 / -1; }
+/* Vändtia: the assistant's cards at the top, the deck and pile in the middle, yours below. Cards
+   size to the table, which is as wide as the screen allows beside the panel. */
+.vt-table { --vt-w: min(100cqw - 340px - var(--gap), 820px); --card-w: min(calc(var(--vt-w) / 8.5), calc((100cqh - 120px) / 7.6)); width: var(--vt-w); display: flex; flex-direction: column; gap: 10px; align-self: stretch; justify-content: center; }
+.vt-row { display: flex; align-items: center; justify-content: center; gap: 18px; flex-wrap: wrap; }
+.vt-middle { gap: 28px; }
+.vt-card { position: relative; flex: none; display: grid; place-items: center; width: var(--card-w, 64px); height: calc(var(--card-w, 64px) * 1.4); box-sizing: border-box; border-radius: calc(var(--card-w, 64px) * 0.1); background: #fff; color: #1d1d22; border: 1px solid #c9ccd4; box-shadow: 0 2px 4px rgb(0 0 0 / 0.25); font-weight: 800; user-select: none; }
+.vt-card b { position: absolute; top: 4%; left: 9%; font-size: calc(var(--card-w, 64px) * 0.3); line-height: 1; }
+.vt-card i { font-style: normal; font-size: calc(var(--card-w, 64px) * 0.5); line-height: 1; }
+.vt-red { color: #c92a2a; }
+.vt-back { background: repeating-linear-gradient(45deg, #2f5fbf 0 6px, #3e72d6 6px 12px); border: 4px solid #fff; }
+.vt-empty { background: none; border: 3px dashed var(--border); box-shadow: none; font-size: calc(var(--card-w, 64px) * 0.4); }
+.games-pick-art .vt-card { --card-w: 64px; }
+.vt-count { display: flex; align-items: center; gap: 8px; font-weight: 800; color: var(--text-dim); }
+.vt-stacks { display: flex; gap: calc(var(--card-w) * 0.35); }
+/* A face-up card lies on its face-down one, a little lower so both show. */
+.vt-stack { position: relative; width: var(--card-w); height: calc(var(--card-w) * 1.65); }
+.vt-stack > * { position: absolute; left: 0; top: 0; }
+.vt-stack > :nth-child(2) { top: calc(var(--card-w) * 0.25); }
+.vt-pile { position: relative; display: flex; align-items: center; }
+.vt-pile > .vt-card:nth-child(1):not(:last-of-type) { position: absolute; transform: rotate(-8deg) translate(-12%, 2%); }
+.vt-pile-n { margin-left: 10px; font-weight: 800; color: var(--text-dim); font-size: 1.25rem; }
+.vt-burned .vt-empty { border-color: var(--accent); }
+.vt-turn { min-width: 6em; font-weight: 800; font-size: 1.25rem; }
+.vt-hand { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; min-height: calc(var(--card-w) * 1.4 + 14px); }
+.vt-slot { padding: 0; border: 0; background: none; border-radius: calc(var(--card-w) * 0.1); transition: transform 0.12s; }
+.vt-slot[aria-disabled="true"] .vt-card { filter: saturate(0.5) brightness(0.92); }
+.vt-can .vt-card { outline: 3px solid var(--accent); outline-offset: 1px; }
+.vt-picked { transform: translateY(-14px); }
+.vt-picked .vt-card { outline: 4px solid #ffd23f; }
+.vt-actions { display: flex; justify-content: center; align-items: center; gap: 10px; min-height: 52px; }
+.vt-actions .btn { flex: none; min-height: 52px; padding: 0 22px; }
+.vt-take { animation: games-pulse-btn 1.4s ease-in-out infinite; }
+@keyframes games-pulse-btn { 50% { transform: scale(1.05); } }
+.vt-hint { font-weight: 700; color: var(--text-dim); }
+@media (prefers-reduced-motion: reduce) { .vt-take { animation: none; } .vt-slot { transition: none; } }
+@container (max-aspect-ratio: 1/1) { .vt-table { --vt-w: 100cqw; --card-w: calc(100cqw / 8.5); } }
 .games-side { flex: none; width: 320px; max-height: 100%; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
 .games-bot { display: flex; align-items: flex-start; gap: 10px; }
 .games-bot .panda { flex: none; }
@@ -5106,7 +5142,7 @@ body:has(.assistant-backdrop) .sheet-backdrop { z-index: 160; }
   :where(.leaderboard-pill, a.chores-away-line, .btn-primary, .btn-danger, .swipe-delete, .icon-btn, .fab, .assistant-fab, .assistant-orb, .today-btn, .segmented button, .tab-btn, .nav-rail-btn, .who-btn,
     .family-row, .family-pick, .board-tile, .kids-tile, .fw-group-tile, .snap-row, .shop-row, .board-empty-tap, .notif-item, .member-list-item, .cal-edit-btn,
     .schedule-item, .month-cell, .list-item-row, .lists-section-head, .add-row-btn, .trk-book-main, .trk-visit-main, .trk-memory, .lib-book,
-    .activity-card, .games-player, .games-pick-card, .games-sq, .cd-gift, .rw-person, .school-work-main, .school-work.compact, button.school-plan-day, .school-kid-toggle, .chore-card-edit, .list-card-edit, button.plugin-chore-chip, .recipe-step, .menu-pick, .order-tick, .order-row, .note, .more-row, .setup-chore-tap, .board-poll-btn, .board-slot-row, .board-slot-chip, a.board-slot-full, button.board-slot-full, .board-slot-head-link, .fw-chip, .fw-dinner, .catalog-row-main, .paint-btn, .trip-plan-link, .paint-brush-tile, .paint-stamp, .paint-size, .settings-acc-btn, button.profile-bonus-row, .toast-action, .outing-pile-head, .outing-pile-item, .sonos-chip-open, .sonos-play, button.board-weather, button.fw-weather):not(:disabled, .active):hover {
+    .activity-card, .games-player, .games-pick-card, .games-sq, .vt-slot, .cd-gift, .rw-person, .school-work-main, .school-work.compact, button.school-plan-day, .school-kid-toggle, .chore-card-edit, .list-card-edit, button.plugin-chore-chip, .recipe-step, .menu-pick, .order-tick, .order-row, .note, .more-row, .setup-chore-tap, .board-poll-btn, .board-slot-row, .board-slot-chip, a.board-slot-full, button.board-slot-full, .board-slot-head-link, .fw-chip, .fw-dinner, .catalog-row-main, .paint-btn, .trip-plan-link, .paint-brush-tile, .paint-stamp, .paint-size, .settings-acc-btn, button.profile-bonus-row, .toast-action, .outing-pile-head, .outing-pile-item, .sonos-chip-open, .sonos-play, button.board-weather, button.fw-weather):not(:disabled, .active):hover {
     background-image: linear-gradient(color-mix(in srgb, var(--text) 8%, transparent) 0 0);
   }
   /* Switches: a soft accent ring (the "off" track keeps its own inset ring). */

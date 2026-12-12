@@ -1,21 +1,22 @@
 # Activities
 
-The **Activities** tab holds things to do on the wall that aren't the family schedule. It works the same on every device, including paired wall displays and the demo. There are four activities: [**Chess and checkers**](#chess-and-checkers), **Paint**, the **Sticker book** and [**Photos**](photos.md). [Rewards](rewards.md) have their own screen, next to Chores.
+The **Activities** tab holds things to do on the wall that aren't the family schedule. It works the same on every device, including paired wall displays and the demo. There are four activities: [**Games**](#games), **Paint**, the **Sticker book** and [**Photos**](photos.md). [Rewards](rewards.md) have their own screen, next to Chores.
 
 Families can add more activities made by others: see [Activities from others](#activities-from-others).
 
-An admin can turn off **Paint** or **Photos** in **Settings → General** (tap **Change** under **Features**); the Sticker book goes with **Chores & points** or the sticker shop. Chess and checkers has no switch, so the Activities tab is always there. A chore's **Play** link still opens its activity. See [Features](../settings/general.md#features).
+An admin can turn off **Paint** or **Photos** in **Settings → General** (tap **Change** under **Features**); the Sticker book goes with **Chores & points** or the sticker shop. Games has no switch, so the Activities tab is always there. A chore's **Play** link still opens its activity. See [Features](../settings/general.md#features).
 
-## Chess and checkers
+## Games
 
-Play chess or checkers against the [voice assistant](assistant.md) on the wall. Tap **Activities → Chess and checkers**, tap who is playing (their face), then **Chess** or **Checkers**.
+Play chess, checkers or vändtia against the [voice assistant](assistant.md) on the wall. Tap **Activities → Games**, tap who is playing (their face), then **Chess**, **Checkers** or **Vändtia**.
 
 * **Tap a piece, then a dot** to move it. A ring around a piece means it can be taken there. The last move is shown in yellow.
 * **Chess**: you're white and start. A pawn that reaches the far side becomes a queen.
 * **Checkers**: you're red and start. A piece steps one square diagonally forward and takes the assistant's piece by jumping over it, and keeps jumping while it can. Taking is a must: when you can, the pieces that can take pulse in yellow. A piece that reaches the far side becomes a king (👑) and goes both ways. Whoever can't move has lost.
+* **Vändtia** (a Swedish card game): each of you has three cards face down, three face up on them and three in hand. Tap a card that fits (outlined), or all cards of a rank, then **Play**, or tap it again; you draw back up to three while the deck lasts. Same or higher goes on the pile (ace is high); a **2** goes on anything and starts the pile over; a **10** goes on anything and turns the pile away, and so do four of the same rank, and then you go again. Nothing fits: **Take the pile**. With your hand and the deck empty, you play your face-up cards, then the face-down ones without looking: one that doesn't fit is taken with the pile. First with no cards left wins.
 * **How strong** (chess): the assistant plays at a rough chess rating (Elo), from about 400 (just learned the moves) to about 1800, in steps of 200; 1000 to start. It's an estimate to find an opponent near your level, not a measured rating.
-* **How hard** (checkers): **Easy**, **Medium** or **Hard**. Easy is for small children (it often makes silly moves).
-* **Speed game**: **No clock**, or **3**, **5** or **10 minutes each**. Each side's time runs on its own move, starting with your first move, and whoever runs out loses. A new choice starts at once before anyone has moved, otherwise from the next new game. **Take back** is off in a speed game.
+* **How hard** (checkers and vändtia): **Easy**, **Medium** or **Hard**. Easy checkers is for small children (it often makes silly moves); in vändtia, easy plays any card that fits and medium starts.
+* **Speed game** (chess and checkers): **No clock**, or **3**, **5** or **10 minutes each**. Each side's time runs on its own move, starting with your first move, and whoever runs out loses. A new choice starts at once before anyone has moved, otherwise from the next new game. **Take back** is off in a speed game.
 * **Take back** undoes your last move (and the assistant's answer). **New game** starts over.
 * **Pause and leave** goes back to choosing. Each person's game is kept on this screen (the clock stops too), and the game's card shows **▶ Carry on with your game** next time that person is picked. Leaving another way, such as tapping Home, keeps it as well.
 
