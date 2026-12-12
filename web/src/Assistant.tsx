@@ -27,6 +27,8 @@ import { voiceCheckWords } from './voiceCheck.ts'
 import { speakerNote } from './talkPrompts.ts'
 import { VoiceEar, lastVoiceCheck, loadVoiceModel, voiceprints, whoIsTalking, type Voiceprint } from './voiceId.ts'
 import { closeSpan, listenedShare, openSpan, restartDelay, type Span } from './wakeHealth.ts'
+import { WakeTally, worthSending } from './wakeStats.ts'
+import { WAKE_BOOST_KEY, boostedMic, type BoostedMic } from './wakeEar.ts'
 import { PITCHES, waitAfterWake, nextHistory, pickVoice, speechChunks, voicesFor, wakeHow, wakeish, interruptedBy, sentenceSplitter, speakable, type Pitch, type Turn, type VoiceInfo } from './assistant.ts'
 
 // The browser's speech recognition (Chrome and Edge, on Windows and Android). Not in TypeScript's DOM types.
@@ -39,6 +41,8 @@ type Recognition = {
   onaudiostart?: (() => void) | null
 }
 type RecognitionCtor = new () => Recognition
+/** Chrome 135+ on a computer hears a given track instead of the default microphone (wakeEar.ts). */
+const startOn = (r: Recognition, track: MediaStreamTrack | null) => { if (track) (r.start as (t?: MediaStreamTrack) => void)(track); else r.start() }
 const Recognizer = (): RecognitionCtor | undefined => {
   const w = window as unknown as { SpeechRecognition?: RecognitionCtor; webkitSpeechRecognition?: RecognitionCtor }
   return w.SpeechRecognition ?? w.webkitSpeechRecognition
@@ -121,7 +125,10 @@ let listenTrouble: { at: number; error: string } | null = null
 // When it meant to listen for its name, and when it really was (wakeHealth.ts): shown with heardNotes.
 const listenWanted: Span[] = []
 const listenHeard: Span[] = []
-const noteHeard = (n: Omit<HeardNote, 'at'>) => { heardNotes.unshift({ ...n, at: Date.now() }); heardNotes.splice(8) }
+const noteHeard = (n: Omit<HeardNote, 'at'>) => { heardNotes.unshift({ ...n, at: Date.now() }); heardNotes.splice(8); wakeTally.count(n.result) }
+// The hourly count for the assistant's log (wakeStats.ts), sent by the page that listens.
+const wakeTally = new WakeTally()
+const REPORT_EVERY_MS = 60 * 60_000
 const WAKE_LOCK = 'kinwall.wakeWord' // held by the one page of this browser that listens for the wake word
 const TIMER_SAY_LOCK = 'kinwall.timerSaid.' // + the timer's id: held by the one page that says a timer is done
 const VOICE_KEY = 'kinwall.assistantVoice' // this device's voice for it: { name, pitch }
@@ -183,6 +190,7 @@ export default function Assistant() {
   const [wakeOn, setWakeOn] = useState(() => localStorage.getItem(WAKE_KEY) === '1')
   const [woke, setWoke] = useState(false) // the wake word was heard; the rest of the sentence is coming
   const [bargeOn, setBargeOn] = useState(() => localStorage.getItem(BARGE_KEY) === '1')
+  const [boostOn, setBoostOn] = useState(() => localStorage.getItem(WAKE_BOOST_KEY) === '1')
   const [hearing, setHearing] = useState<Hearing>(savedHearing)
   const hearingRef = useRef<Hearing>(hearing)
   const [liveOn, setLiveOn] = useState(() => localStorage.getItem(ENGINE_KEY) !== 'realtime')
@@ -470,7 +478,7 @@ export default function Assistant() {
     try {
       const call = await startTalk({
         mood: m => {
-          if (m === 'speaking') stopEar() // its own voice isn't the person talking
+          if (m === 'speaking') { stopEar(); wakeTally.firstSound(Date.now()) } // its own voice isn't the person talking
           if (openRef.current) setPhase(m === 'ready' ? 'listening' : m)
         },
         // What it hears shows while the person talks, then becomes their turn: never only "listening".
@@ -708,6 +716,9 @@ export default function Assistant() {
     // the call's microphone (never a microphone of its own while waiting), to tell whose voice it is.
     const knowsVoices = voiceprints().length > 0
     if (knowsVoices) void loadVoiceModel().catch(() => {})
+    // "Hear children better": the microphone through a compressor and gain of its own (wakeEar.ts).
+    let boosted: BoostedMic | null = null
+    const boosting = boostOn ? boostedMic().then(b => { if (stopped) b?.stop(); else boosted = b; return b }) : null
     let ear: VoiceEar | null = null
     const stopEar = () => { ear?.stop(); ear = null }
     const quiet = () => {
@@ -782,6 +793,7 @@ export default function Assistant() {
               // Heard the name: show the panel at once, with the words as they come, so it's clear
               // it's listening.
               wakeAt = i
+              wakeTally.woke(Date.now())
               if (canTalk() && (onlyCall || forCall)) warmTalk() // the microphone gets ready while they finish
               const mic = knowsVoices ? warmMic() : null
               if (mic) { const e = new VoiceEar(6000); ear = e; void mic.then(m => ear === e ? e.start(m) : undefined).catch(() => {}) }
@@ -822,7 +834,7 @@ export default function Assistant() {
         restart = setTimeout(begin, restartDelay(failures))
       }
       wakeRec.current = r
-      try { r.start() } catch { restart = setTimeout(begin, 1000) }
+      try { startOn(r, boosted?.track.readyState === 'live' ? boosted.track : null) } catch { restart = setTimeout(begin, 1000) }
     }
     const onVisible = () => {
       if (stopped) return
@@ -838,16 +850,31 @@ export default function Assistant() {
       if (r && Date.now() - lastEvent > 75_000) { r.abort(); return } // its onend starts a new one
       if (!r && restart === undefined) begin()
     }, 10_000)
-    begin()
+    // With the boost, listening starts once the boosted microphone is there (or isn't to be had).
+    if (boosting) void boosting.then(() => { if (!stopped && !wakeRec.current) begin() })
+    else begin()
     return () => {
       stopped = true
+      boosted?.stop()
+      boosted = null
       clearInterval(watch)
       clearTimeout(giveUp)
       stopEar()
       document.removeEventListener('visibilitychange', onVisible)
       quiet()
     }
-  }, [status, wakeOn, open, holder, learning, openPanel, onlyCall])
+  }, [status, wakeOn, open, holder, learning, openPanel, onlyCall, boostOn])
+
+  // Once an hour, the page that listens tells the assistant's log how the wake word went (counts only),
+  // so a grown-up can see whether children go unheard because it wasn't listening or misheard them.
+  useEffect(() => {
+    if (!status?.enabled || !wakeOn || !holder) return
+    const id = setInterval(() => {
+      const report = wakeTally.take(listenedShare(listenHeard, listenWanted, Date.now(), REPORT_EVERY_MS))
+      if (worthSending(report)) void api.wakeReport(report).catch(() => {})
+    }, REPORT_EVERY_MS)
+    return () => clearInterval(id)
+  }, [status?.enabled, wakeOn, holder])
 
   useEffect(() => () => { stopListening(); hush(); callRef.current?.hangUp() }, [stopListening, hush])
 
@@ -914,6 +941,11 @@ export default function Assistant() {
                   <Switch checked={wakeOn} onChange={on => { setWakeOn(on); localStorage.setItem(WAKE_KEY, on ? '1' : '0') }}
                     label={onlyCall ? t('Wake me with “{wake}” on this screen', { wake: wakeWord }) : callable ? t('Wake us with “{wake}” or “{call}” on this screen', { wake: wakeWord, call: callWake }) : t('Wake me with “{wake}” on this screen', { wake: wakeWord })}
                     hint={onlyCall ? t('The microphone stays on while the screen is awake, and the browser’s speech service listens for my name.') : callable ? t('The microphone stays on while the screen is awake, and the browser’s speech service listens for our names.') : t('The microphone stays on while the screen is awake, and the browser’s speech service listens for my name.')} />
+                )}
+                {canHear && wakeOn && (
+                  <Switch checked={boostOn} onChange={on => { setBoostOn(on); localStorage.setItem(WAKE_BOOST_KEY, on ? '1' : '0') }}
+                    label={t('Hear children better (test)')}
+                    hint={t('Turns the microphone up before I listen for my name, so a child a few steps away is heard. Try it if children aren’t heard; turn it off if it gets worse.')} />
                 )}
                 {canHear && !onlyCall && (
                   <Switch checked={bargeOn} onChange={on => { setBargeOn(on); localStorage.setItem(BARGE_KEY, on ? '1' : '0') }}

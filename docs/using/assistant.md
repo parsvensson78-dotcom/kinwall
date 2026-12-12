@@ -109,6 +109,10 @@ A hello with the name ("Hej Konrad") wakes it even when the browser isn't sure w
 
 When someone isn't heard, open the assistant's ⚙ settings: **What I heard just now** lists the last few things that sounded like a hello or the name, with whether each one woke it, wasn't clear enough, or didn't sound like its name. It also says how much of the last 15 minutes it was really listening: the browser stops listening every few seconds of quiet and the screen starts it again at once, so this should be close to 100 %. The list is kept on that screen for 15 minutes and never sent anywhere. Only one page in a browser listens for the wake word at a time (the one on screen), since two would keep cutting each other off; when that page is hidden, another one in view takes over.
 
+Once an hour, the screen that listens also writes a line in [What Konrad has done](#what-it-has-done): how often it woke, heard its name too unclearly or didn't hear its name, how much of the hour it was really listening, and how many seconds a call took from "Hej Konrad" to his first word. Only counts, never what was said.
+
+**Hear children better (test)**, under ⚙ while the wake word is on, turns the microphone up (a compressor and extra gain) before the browser listens for the name, so a child a few steps away comes through as clearly as a grown-up at the screen. It needs Chrome 135 or later on a computer; elsewhere it changes nothing. Try it for a day and compare the hourly lines; turn it off if more TV or kitchen noise starts waking him.
+
 If it hears grown-ups but not children, check the computer's own microphone level. On Windows that's Settings → System → Sound → your microphone → Input volume; set it high (100 on a tablet on the wall). Kinwall no longer lets the browser turn that level down on its own.
 
 While the wake word is on, the microphone stays on and the browser's speech service (Google's, in Chrome and Edge) hears what's said near the screen. Leave it off where that isn't OK; the button always works.

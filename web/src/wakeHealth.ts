@@ -29,7 +29,7 @@ export function listenedShare(heard: Span[], wanted: Span[], now: number, window
 export function openSpan(spans: Span[], now = Date.now()) {
   if (spans.at(-1)?.to === null) return
   spans.push({ from: now, to: null })
-  if (spans.length > 400) spans.splice(0, spans.length - 400)
+  if (spans.length > 4000) spans.splice(0, spans.length - 4000) // an hour of restarts every second or so
 }
 
 /** Closes the open span, if any. */
