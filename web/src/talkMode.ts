@@ -105,8 +105,11 @@ export type TalkHandlers = {
    *  `quiet`: music or the TV started, so nothing more needs saying; `done`: the tools that ran. */
   task?: (request: string) => Promise<{ output: string; quiet: boolean; done: string[] }>
   /** The call ended: 'quiet' (nobody talked for a while), 'silent' (the assistant never said a word),
-   *  'time' (the call's minutes are up), 'error'. `detail` for 'silent': OpenAI's last error, if any. */
-  ended: (why: 'quiet' | 'silent' | 'time' | 'error', detail?: string) => void
+   *  'time' (the call's minutes are up), 'error'. `detail` for 'silent': OpenAI's last error, if any;
+   *  `asked`: what was asked, so a silent call can be tried again once with the same words. */
+  ended: (why: 'quiet' | 'silent' | 'time' | 'error', detail?: string, asked?: string) => void
+  /** The browser wouldn't play the voice (it wants a tap first). */
+  blocked?: () => void
   /** However it ended: how many seconds the call was connected, for the day's talking minutes. */
   lasted?: (seconds: number) => void
   /** The call's microphone, once it's open (to tell whose voice it is). */
@@ -121,8 +124,12 @@ export type TalkCall = { hangUp: () => void; tell: (text: string) => void }
 const QUIET_MS = 6_000
 const QUIET_AFTER_QUESTION_MS = 12_000
 // Before its first word: the voice can take a few seconds to start, so the call waits longer, and a
-// call that ends without a word from it says so instead of closing in silence.
-const FIRST_WORDS_MS = 12_000
+// call that ends without a word from it is tried again once, or says so instead of closing in silence.
+const FIRST_WORDS_MS = 9_000
+// Still no word from it this long after the call connected (or the person stopped talking): nudged once.
+const NUDGE_MS = 4_000
+// The connection dropped and didn't come back within this long: the call ends rather than hang.
+const DROPPED_MS = 3_000
 // A task handed over ("thinking") isn't silence, but one that never comes back mustn't hold the call open.
 const LONGEST_TASK_MS = 30_000
 // After it says it's doing something, how long a hand-over may take before the screen does it itself.
@@ -206,7 +213,7 @@ export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promi
   document.body.appendChild(speaker)
   pc.ontrack = e => {
     speaker.srcObject = e.streams[0]
-    speaker.play().catch(err => console.warn('talking mode: could not play the voice', err))
+    speaker.play().catch(err => { console.warn('talking mode: could not play the voice', err); h.blocked?.() })
   }
   // Heard from the first moment: what's said while it connects goes to the call too, a little late.
   const line = await delayLine(mic, startedAt)
@@ -243,6 +250,8 @@ export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promi
     clearTimeout(handOver)
     clearInterval(voiceWatch)
     clearTimeout(calm)
+    clearTimeout(nudge)
+    clearTimeout(dropped)
     if (engine === 'live') { flush(); send({ type: 'session.close' }) }
     if (connectedAt) h.lasted?.(Math.round((Date.now() - connectedAt) / 1000))
     try { dc.close() } catch { /* closed */ }
@@ -251,14 +260,23 @@ export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promi
     line?.stop()
     speaker.srcObject = null
     speaker.remove()
-    if (why === 'quiet' && !spoke) h.ended('silent', lastError || undefined)
+    if (why === 'quiet' && !spoke) h.ended('silent', lastError || undefined, (asked || heardText).trim() || undefined)
     else if (why) h.ended(why)
   }
   // The quiet count starts again whenever someone talks. `waiting`: a task is underway, so no count.
   let waiting = false
   let holding: ReturnType<typeof setTimeout> | undefined
   let lastSaid = '' // what it said last, if nobody has talked since: after a question, it waits longer
-  const stillThere = () => { waiting = false; clearTimeout(holding); clearTimeout(quiet); quiet = setTimeout(() => end('quiet'), spoke ? quietFor(lastSaid) : FIRST_WORDS_MS) }
+  let nudge: ReturnType<typeof setTimeout> | undefined
+  let nudged = false
+  let dropped: ReturnType<typeof setTimeout> | undefined
+  const stillThere = () => {
+    waiting = false; clearTimeout(holding); clearTimeout(quiet); clearTimeout(nudge)
+    quiet = setTimeout(() => end('quiet'), spoke ? quietFor(lastSaid) : FIRST_WORDS_MS)
+    // Not a word from it yet: the realtime voice is asked to answer once (GPT-Live has no such nudge;
+    // a silent call there is tried again from the start).
+    if (!spoke && !nudged && engine === 'realtime') nudge = setTimeout(() => { if (!over && !spoke && !waiting) { nudged = true; send({ type: 'response.create' }) } }, NUDGE_MS)
+  }
   const hold = () => { waiting = true; clearTimeout(quiet); clearTimeout(holding); holding = setTimeout(() => { if (!over) stillThere() }, LONGEST_TASK_MS) }
   // Its words arrive before its voice has said them, so the quiet count only starts once the voice
   // itself has gone quiet: a child gets the whole pause to answer, not what's left of it.
@@ -378,9 +396,13 @@ export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promi
     } else if (a.kind === 'error') { lastError = a.message; console.warn('talking mode (live):', a.message) }
   }
   pc.onconnectionstatechange = () => {
+    clearTimeout(dropped)
     if (pc.connectionState === 'connected') line?.connected()
     if (pc.connectionState === 'failed') end('error')
+    if (pc.connectionState === 'disconnected') dropped = setTimeout(() => { if (pc.connectionState === 'disconnected') end('error') }, DROPPED_MS)
   }
+  // The events channel closing mid-call means OpenAI hung up: say so rather than sit there.
+  dc.onclose = () => { if (connectedAt) end('error') }
 
   try {
     const offer = await pc.createOffer()

@@ -123,6 +123,7 @@ const listenWanted: Span[] = []
 const listenHeard: Span[] = []
 const noteHeard = (n: Omit<HeardNote, 'at'>) => { heardNotes.unshift({ ...n, at: Date.now() }); heardNotes.splice(8) }
 const WAKE_LOCK = 'kinwall.wakeWord' // held by the one page of this browser that listens for the wake word
+const TIMER_SAY_LOCK = 'kinwall.timerSaid.' // + the timer's id: held by the one page that says a timer is done
 const VOICE_KEY = 'kinwall.assistantVoice' // this device's voice for it: { name, pitch }
 type VoicePick = { name: string | null; pitch: Pitch }
 function savedVoice(): VoicePick {
@@ -144,6 +145,7 @@ function useVoices(): VoiceInfo[] {
   }, [])
   return voices
 }
+const REST_AFTER_MS = 30_000 // the round button's panda rests after this long without a touch
 const CLOSE_AFTER_MS = 45_000 // an open conversation nobody uses closes, and the wake word listens again
 
 type Phase = 'ready' | 'listening' | 'thinking' | 'speaking'
@@ -218,10 +220,21 @@ export default function Assistant() {
   const saying = useRef('') // the answer being read aloud, so its echo in the microphone isn't taken as someone talking
   const canHear = typeof window !== 'undefined' && !!Recognizer()
   const callable = !!status?.voice && canTalk()
-  const onlyCall = callable && !twoHelpers // the one you call is the family's only assistant on this screen
+  // The one you call is the family's only assistant on this screen (always, when the server has no Claude key).
+  const onlyCall = callable && (!twoHelpers || status?.ask === false)
   const talkMode = (who === 'voice' || onlyCall) && callable
 
   useEffect(() => { api.getAssistant().then(setStatus).catch(() => setStatus(null)) }, [])
+  // The round button's panda stops moving after a while without a touch (styles.css), so the wall
+  // screen isn't redrawn all day for nobody.
+  const [resting, setResting] = useState(false)
+  useEffect(() => {
+    let id = setTimeout(() => setResting(true), REST_AFTER_MS)
+    const wake = () => { setResting(false); clearTimeout(id); id = setTimeout(() => setResting(true), REST_AFTER_MS) }
+    window.addEventListener('pointerdown', wake, true)
+    window.addEventListener('keydown', wake, true)
+    return () => { clearTimeout(id); window.removeEventListener('pointerdown', wake, true); window.removeEventListener('keydown', wake, true) }
+  }, [])
   useEffect(() => { turnsRef.current = turns }, [turns])
   useEffect(() => { openRef.current = open }, [open])
 
@@ -237,7 +250,16 @@ export default function Assistant() {
         told.add(x.id)
         if (callRef.current) continue
         const name = ownName(x)
-        void sayLine(name ? t('The {name} timer is done!', { name }) : t('The timer is done!'), speechLang(), naturalRef.current).catch(() => {})
+        const line = name ? t('The {name} timer is done!', { name }) : t('The timer is done!')
+        const say = () => sayLine(line, speechLang(), naturalRef.current).catch(() => {})
+        // Every open window of the app sees the timer ring: only the first to get here says it.
+        const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined
+        if (!locks) { void say(); continue }
+        void locks.request(TIMER_SAY_LOCK + x.id, { ifAvailable: true }, async lock => {
+          if (!lock) return
+          await say()
+          await new Promise(r => setTimeout(r, 10_000)) // a window that's late still finds it taken
+        }).catch(() => {})
       }
     })
   }, [])
@@ -404,8 +426,10 @@ export default function Assistant() {
 
   /** Talking mode: a live call with the assistant's voice. `first`: what was said after the wake word. */
   const closeRef = useRef<() => void>(() => {}) // close(), for the call's end (close is defined below)
-  const speakerRef = useRef<Promise<Voiceprint | null> | null>(null) // whose voice woke it (voiceId.ts), being worked out
-  const talk = useCallback(async (first?: string) => {
+  // What was said with the wake word, to tell whose voice it is (voiceId.ts). Worked out only once the
+  // call is connected: the voice model holds up the whole page for a second or more on the wall screen.
+  const speakerRef = useRef<Float32Array | null>(null)
+  const talk = useCallback(async (first?: string, retry = false) => {
     if (learningRef.current) return
     hangUp()
     stopListening()
@@ -442,7 +466,7 @@ export default function Assistant() {
       call.tell(speakerNote(who.name))
     }
     // What was said with the wake word goes to the call as text, so it never comes back as heard speech.
-    if (first?.trim()) add('user', first.trim())
+    if (first?.trim() && !retry) add('user', first.trim())
     try {
       const call = await startTalk({
         mood: m => {
@@ -497,7 +521,8 @@ export default function Assistant() {
           }
           return { output, done: r.done, quiet: r.done.length > 0 && r.done.every(name => quietAfter(name, output)) }
         },
-        ended: (why, detail) => {
+        blocked: () => setNote(t('The sound is blocked. Tap the screen so I can talk.')),
+        ended: (why, detail, asked) => {
           stopEar()
           setHeard('')
           callEar?.stop()
@@ -510,6 +535,10 @@ export default function Assistant() {
           setLastUse(Date.now())
           if (why === 'time') setNote(t('That call is over. Tap me to talk again.'))
           else if (why === 'error') setNote(t("I can't reach the internet right now. Try again soon."))
+          else if (why === 'silent' && !retry && openRef.current) {
+            // Not a word from the voice: the call starts once more, with what was asked, before giving up.
+            setTimeout(() => { if (openRef.current && !callRef.current) void talkRef.current(asked ?? first, true) }, 300)
+          }
           else if (why === 'silent') {
             // Never just gone: it says, in the browser's own voice, that the answer didn't come.
             const sorry = t("Sorry, I heard you but my voice didn't answer. Say it again, or tap me.")
@@ -517,15 +546,11 @@ export default function Assistant() {
             void speak(sorry, 1, speechLang(), voiceRef.current).catch(() => {})
           }
         },
-      }, async sdp => {
-        // Whose voice it was, if this screen knows voices and can tell in time; else told mid-call.
-        const who = speaker ? await Promise.race([speaker, new Promise<undefined>(r => setTimeout(() => r(undefined), 700))]) : undefined
-        if (who) { told = true; toldName = who.name; setNote(t('Sounds like {name}.', { name: who.name })) }
-        return api.startVoiceCall(sdp, hearingRef.current, onlyCall ? 'main' : 'call', callVoiceRef.current || (onlyCall ? 'ash' : undefined), onlyCall && liveRef.current ? 'live' : 'realtime', first, who?.name)
-      }, first)
+      }, sdp => api.startVoiceCall(sdp, hearingRef.current, onlyCall ? 'main' : 'call', callVoiceRef.current || (onlyCall ? 'ash' : undefined), onlyCall && liveRef.current ? 'live' : 'realtime', first), first)
       if (!openRef.current || learningRef.current) { call.hangUp(); return }
       callRef.current = call
-      void speaker?.then(who => tellWho(who, call))
+      // Whose voice it was is told mid-call, once it's worked out: the call never waits for it.
+      if (speaker) void whoIsTalking(speaker).catch(() => null).then(who => tellWho(who, call))
     } catch (e) {
       const ear = callEar as VoiceEar | null // set by the call's handlers
       ear?.stop()
@@ -538,6 +563,9 @@ export default function Assistant() {
         : t("The call couldn't start: {reason}", { reason: e instanceof Error ? e.message : String(e) }))
     }
   }, [hangUp, stopListening, hush, onlyCall])
+
+  const talkRef = useRef(talk)
+  useEffect(() => { talkRef.current = talk }, [talk])
 
   /** Opens the panel: `as` 'voice' calls the talking-mode assistant (its own name and wake word). */
   const openPanel = useCallback((question?: string, as: 'ask' | 'voice' = 'ask') => {
@@ -701,7 +729,7 @@ export default function Assistant() {
       stopped = true
       clearTimeout(giveUp)
       quiet()
-      if (ear) { const clip = ear.last(4000); stopEar(); speakerRef.current = whoIsTalking(clip).catch(() => null) }
+      if (ear) { speakerRef.current = ear.last(4000); stopEar() }
       const said = heardSince()
       openPanel(greeted || said.split(' ').length >= 2 ? said : undefined, asCall ? 'voice' : 'ask')
       setWoke(false)
@@ -839,7 +867,7 @@ export default function Assistant() {
 
   return <>
     {!open && !woke && (
-      <button type="button" className="assistant-fab" onClick={() => openPanel()} aria-label={t('Ask {name}', { name: mainName })}>
+      <button type="button" className={`assistant-fab${resting ? ' resting' : ''}`} onClick={() => openPanel()} aria-label={t('Ask {name}', { name: mainName })}>
         <Panda />
         <span className="assistant-fab-name" aria-hidden="true">{mainName}</span>
       </button>
@@ -912,7 +940,7 @@ export default function Assistant() {
                   <Segmented label={t('Voice pitch')} value={voicePick.pitch} onChange={pitch => changeVoice({ pitch })}
                     options={[{ key: 'light', label: t('Light') }, { key: 'normal', label: t('Normal') }, { key: 'deep', label: t('Deep') }]} />
                 </div>}
-                {callable && (
+                {callable && status.ask !== false && (
                   <Switch checked={twoHelpers} onChange={on => { hangUp(); setTwoHelpers(on); localStorage.setItem(TWO_HELPERS_KEY, on ? '1' : '0'); if (!on) setWho('voice') }}
                     label={t('Two helpers: {name} and {other}', { name: mainName, other: otherName })}
                     hint={t('{name} answers one question at a time, and you call {other} for a conversation. Off: {name} talks with you live, which is the fastest.', { name: mainName, other: otherName })} />

@@ -187,7 +187,7 @@ function Match({ game, players, bot, muted, onMute, onBack }: { game: Game; play
     setBubble(text)
     if (mutedRef.current) return
     setTalking(true)
-    void say(text, SPEECH_LANG[lang()] ?? 'en-US', bot.speech).finally(() => setTalking(false))
+    void say(text, SPEECH_LANG[lang()] ?? 'en-US', bot.speech, true).finally(() => setTalking(false))
   }
   const pickLevel = (l: Level) => { setLevel(l); store({ levels: { ...load().levels, [saveKey]: l } }) }
   const pickElo = (e: number) => { setElo(e); store({ elo: { ...load().elo, [saveKey]: e } }) }

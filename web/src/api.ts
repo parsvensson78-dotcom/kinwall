@@ -385,7 +385,7 @@ const routinePath = (id: string) => ['api', 'routine-mode', U(id)].join('/')
 
 const recipeTagsPath = 'api/recipe-tags'
 
-export type AssistantStatus = { enabled: boolean; left: number; name: string; wakeWords: string[]; voice?: boolean; voiceName?: string; voiceWakeWords?: string[]; speech?: boolean; fireplace?: string }
+export type AssistantStatus = { enabled: boolean; ask?: boolean; left: number; name: string; wakeWords: string[]; voice?: boolean; voiceName?: string; voiceWakeWords?: string[]; speech?: boolean; fireplace?: string }
 export type AssistantLogEntry = { at: string; device: string | null; action: string; detail: string }
 /** Something the assistant noted from a talk, to remember next time (GET /api/assistant/memory). */
 export type AssistantNote = { id: string; at: string; about: string | null; note: string; until: string | null }

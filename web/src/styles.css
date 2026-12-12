@@ -4924,6 +4924,10 @@ body:has(.assistant-backdrop) .sheet-backdrop { z-index: 160; }
   .panda-thinking .panda-dots circle:nth-child(3) { animation-delay: 0.4s; }
   .panda-speaking .panda-mouth { animation: panda-talk 0.9s linear infinite; }
 }
+/* The round button's panda rests when nobody has touched the screen for a while, and everything under
+   the night clock or picture frame stops moving: a wall screen that's on all day doesn't redraw for
+   nobody (SVG parts aren't animated on the graphics card). */
+.assistant-fab.resting .panda *, body:has(.quiet-overlay) :not(.quiet-overlay, .quiet-overlay *) { animation-play-state: paused !important; }
 .assistant-face { align-self: center; flex: none; display: flex; flex-direction: column; align-items: center; gap: 6px; color: var(--text); }
 .assistant-face .panda { width: 150px; height: 150px; }
 .assistant-fab .panda { width: 40px; height: 40px; margin-left: -8px; }

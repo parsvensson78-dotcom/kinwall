@@ -57,6 +57,10 @@ export function line(event: TalkEvent, name: string, other = '', rand: () => num
 const clips = new Map<string, Promise<Blob | null>>()
 let playing: HTMLAudioElement | null = null
 let run = 0
+/** A line came in the call voice (WAV) on this screen: from then on, a line that would come in another
+ *  voice (text-to-speech MP3, or the browser's) is left out rather than said in a voice that isn't his. */
+let callVoiceSeen = false
+const inCallVoice = (clip: Blob) => clip.type.includes('wav')
 
 /** One line in the assistant's voice, asked once per screen session; a failed one is asked again next time. */
 function clipOf(text: string): Promise<Blob | null> {
@@ -65,7 +69,11 @@ function clipOf(text: string): Promise<Blob | null> {
     // api.ts is loaded when a line is first said, so node tests can load the lines without the app.
     clip = import('./api.ts').then(m => m.api.assistantSpeech(text)).catch(() => null)
     clips.set(text, clip)
-    void clip.then(c => { if (!c && clips.get(text) === clip) clips.delete(text) })
+    void clip.then(c => {
+      if (c && inCallVoice(c)) callVoiceSeen = true
+      // A failed line, or one in a stand-in voice, is asked again next time.
+      if ((!c || !inCallVoice(c)) && clips.get(text) === clip) clips.delete(text)
+    })
   }
   return clip
 }
@@ -109,12 +117,16 @@ export function prepareLines(game: string, names: string[], duel: boolean): () =
 }
 
 /** Says `text` in the assistant's voice when `natural` (the host has one), else or failing that in
- * the browser's; a newer line cuts off the one before. */
-export async function say(text: string, lang: string, natural: boolean): Promise<void> {
+ * the browser's; a newer line cuts off the one before. `strict` (games): once his call voice has been
+ * heard on this screen, a line it can't say is left out instead of said in another voice. */
+export async function say(text: string, lang: string, natural: boolean, strict = false): Promise<void> {
   hush()
   const mine = run
   const audio = await (natural ? clipOf(text) : Promise.resolve(null))
   if (mine !== run) return
+  if (audio && inCallVoice(audio)) callVoiceSeen = true
+  // Better a line left out than one in a different voice (the family knows his).
+  if (strict && natural && callVoiceSeen && (!audio || !inCallVoice(audio))) return
   if (audio) {
     const url = URL.createObjectURL(audio)
     const a = new Audio(url)
