@@ -6,6 +6,8 @@
 // listening for the wake word. Nothing about voices leaves this screen: the speaker-recognition model
 // (WavLM, from Hugging Face) is downloaded once and runs in the browser.
 
+import { MIC } from './talkMode.ts'
+
 /** The model library, pinned, loaded only when this is used (it's large). */
 const LIBRARY = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2/dist/transformers.min.js'
 const MODEL = 'Xenova/wavlm-base-plus-sv'
@@ -118,7 +120,7 @@ export class VoiceEar {
     if (this.ctx) return
     // Processed the same way as a call's microphone, so a voice learned here sounds the same in a call.
     this.owned = !stream
-    const mic = stream ?? await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } })
+    const mic = stream ?? await navigator.mediaDevices.getUserMedia(MIC)
     this.stream = mic
     const ctx = new AudioContext()
     this.ctx = ctx
