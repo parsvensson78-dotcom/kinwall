@@ -17,6 +17,8 @@ import { chessBotMove, ELO_STEPS, VALUE } from './chessBot.ts'
 import * as ck from './checkers.ts'
 import * as vt from './vandtia.ts'
 import { line, say, hush, type TalkEvent } from './gameTalk.ts'
+import { readGameLink } from './gameLink.ts'
+import { hashPath } from './hashQuery.ts'
 import type { Member } from './types.ts'
 
 type Game = 'chess' | 'checkers' | 'cards'
@@ -64,6 +66,21 @@ export default function Games() {
   const who = people.find(m => m.id === player) ?? null
   const pickPlayer = (id: string) => { const next = id === player ? null : id; setPlayer(next); store({ player: next }) }
   const toggleMute = () => { const next = !muted; setMuted(next); store({ muted: next }); if (next) hush() }
+  // The voice assistant opens a game for whoever asked (gameLink.ts); without a player, they pick themselves.
+  useEffect(() => {
+    const take = () => {
+      const link = readGameLink(location.hash)
+      if (!link) return
+      history.replaceState(history.state, '', hashPath(location.hash))
+      if (!link.memberId) { setGame(null); return }
+      setPlayer(link.memberId)
+      store({ player: link.memberId })
+      setGame(link.game)
+    }
+    take()
+    window.addEventListener('hashchange', take)
+    return () => window.removeEventListener('hashchange', take)
+  }, [])
 
   if (!game) {
     const going = (g: Game) => inProgress(gameKey(who?.id ?? null, g))

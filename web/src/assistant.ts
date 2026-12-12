@@ -218,16 +218,16 @@ export function sentenceSplitter(short = 12) {
 // Doing words in what the assistant said: "Okej, jag tänder brasan", "Då sätter jag på musik",
 // "Jag har bockat av", "Det är fixat", "I'll put on…". A question ("Ska jag tända brasan?") offers, so
 // it doesn't count.
-const SV_DO = 'tänder|tände|släcker|släckte|sätter|satte|drar|drog|startar|startade|spelar|spelade|pausar|pausade|stoppar|stoppade|stänger|stängde|höjer|höjde|sänker|sänkte|bockar|bockade|lägger|lade|skriver|skrev|fixar|fixade|ändrar|ändrade|flyttar|flyttade|byter|bytte|tar bort|tog bort'
-const SV_WILL = 'tända|släcka|sätta|dra|starta|spela|pausa|stoppa|stänga|höja|sänka|bocka|lägga|skriva|fixa|ändra|flytta|byta|ta bort'
-const SV_DONE = 'tänt|släckt|satt|dragit|startat|spelat|pausat|stoppat|stängt|höjt|sänkt|bockat|lagt|skrivit|fixat|ändrat|flyttat|bytt|tagit bort'
+const SV_DO = 'tänder|tände|släcker|släckte|sätter|satte|drar|drog|startar|startade|spelar|spelade|pausar|pausade|stoppar|stoppade|stänger|stängde|höjer|höjde|sänker|sänkte|bockar|bockade|lägger|lade|skriver|skrev|fixar|fixade|ändrar|ändrade|flyttar|flyttade|byter|bytte|öppnar|öppnade|tar bort|tog bort'
+const SV_WILL = 'tända|släcka|sätta|dra|starta|spela|pausa|stoppa|stänga|höja|sänka|bocka|lägga|skriva|fixa|ändra|flytta|byta|öppna|ta bort'
+const SV_DONE = 'tänt|släckt|satt|dragit|startat|spelat|pausat|stoppat|stängt|höjt|sänkt|bockat|lagt|skrivit|fixat|ändrat|flyttat|bytt|öppnat|tagit bort'
 const CLAIM = new RegExp([
   `\\b(jag|nu|då)\\s+(ska\\s+)?(${SV_DO})\\b`,
   `\\b(${SV_DO})\\s+jag\\b`,
   `\\b(jag|nu|då)\\s+ska\\s+(jag\\s+)?(${SV_WILL})\\b`,
   `\\bjag\\s+har\\s+(${SV_DONE})\\b`,
   `\\b(det|allt)\\s+är\\s+(fixat|klart|gjort|ordnat)\\b`,
-  `\\b(i'll|i will|i'm|i am|let me)\\s+(turn|put|play|start|stop|pause|add|tick|switch|light|set)\\b`,
+  `\\b(i'll|i will|i'm|i am|let me)\\s+(turn|put|play|start|stop|pause|add|tick|switch|light|set|open)\\b`,
   `\\b(turning|switching)\\s+(on|off)\\b`,
 ].join('|'), 'i')
 

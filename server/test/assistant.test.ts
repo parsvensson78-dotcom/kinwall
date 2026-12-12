@@ -152,7 +152,7 @@ test("asks Claude with the family's day and answers in plain speakable text", as
   assert.match(body.system, /Always answer in Swedish/);
   assert.match(body.system, /Our Family/);
   assert.match(body.system, /Your name is Konrad/);
-  assert.deepEqual(body.tools.map((x: any) => x.name), ['complete_chore', 'add_event', 'add_to_list', 'report_grade', 'wish_reward', 'set_feature', 'review_calendar', 'change_event', 'log_refusal']);
+  assert.deepEqual(body.tools.map((x: any) => x.name), ['complete_chore', 'add_event', 'add_to_list', 'report_grade', 'wish_reward', 'set_feature', 'review_calendar', 'change_event', 'log_refusal', 'open_game']);
   // History starts with a question, then the new question carries the family's day.
   assert.deepEqual(body.messages.map((m: any) => m.role), ['user', 'assistant', 'user']);
   const last = body.messages.at(-1).content as string;
@@ -296,7 +296,7 @@ test('without Sonos connected, Konrad gets no music tool', async (t) => {
   t.after(() => { mock.restoreAll(); mock.timers.reset(); });
   const { req, sent } = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake' });
   await req('/api/assistant', 'POST', { question: 'Spela musik' });
-  assert.deepEqual(sent[0].body.tools.map((x: any) => x.name), ['complete_chore', 'add_event', 'add_to_list', 'report_grade', 'wish_reward', 'set_feature', 'review_calendar', 'change_event', 'log_refusal']);
+  assert.deepEqual(sent[0].body.tools.map((x: any) => x.name), ['complete_chore', 'add_event', 'add_to_list', 'report_grade', 'wish_reward', 'set_feature', 'review_calendar', 'change_event', 'log_refusal', 'open_game']);
 });
 
 test('"Lägg in tandläkaren på tisdag klockan tre": Konrad puts it on the family calendar at 15:00 Stockholm time', async (t) => {
@@ -631,6 +631,38 @@ test('Talking mode: a tool Konrad asks for runs as before, and is logged', async
   assert.equal((await req('/api/assistant/voice/tool', 'POST', { name: 'give_points', input: {} })).json.output, 'Error: unknown tool.');
   const log = (await req('/api/assistant/log')).json.map((l: any) => l.action);
   assert.ok(log.includes('complete_chore') && log.includes('refused'), JSON.stringify(log));
+});
+
+test('Talking mode: "Konrad, jag vill spela schack" opens the game on the screen for the right child', async (t) => {
+  t.after(() => { mock.restoreAll(); mock.timers.reset(); openai.length = 0; });
+  const { req, maya } = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake', OPENAI_API_KEY: 'sk-openai-test-fake' });
+  const chess = await req('/api/assistant/voice/tool', 'POST', { name: 'open_game', input: { game: 'chess', member_id: maya.id } });
+  assert.equal(chess.status, 200, JSON.stringify(chess.json));
+  assert.deepEqual(chess.json.open, { game: 'chess', memberId: maya.id });
+  assert.match(chess.json.output, /^Opened chess for Maya/);
+  // A name instead of an id still finds the child; nobody known opens the games to pick who plays.
+  assert.deepEqual((await req('/api/assistant/voice/tool', 'POST', { name: 'open_game', input: { game: 'checkers', member_id: 'maya' } })).json.open, { game: 'checkers', memberId: maya.id });
+  const nobody = await req('/api/assistant/voice/tool', 'POST', { name: 'open_game', input: { game: 'cards' } });
+  assert.deepEqual(nobody.json.open, { game: 'cards', memberId: null });
+  assert.match(nobody.json.output, /tap their name/);
+  const odd = await req('/api/assistant/voice/tool', 'POST', { name: 'open_game', input: { game: 'poker' } });
+  assert.equal(odd.json.open, undefined);
+  assert.match(odd.json.output, /^Error/);
+  assert.ok((await req('/api/assistant/log')).json.some((l: any) => l.action === 'open_game' && /chess/.test(l.detail)));
+});
+
+test('asked in words, opening a game comes back with the answer so the screen opens it', async (t) => {
+  t.after(() => { mock.restoreAll(); mock.timers.reset(); });
+  let mayaId = '';
+  const { req, maya } = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake' }, (s) =>
+    s.body.messages.at(-1).content[0]?.type === 'tool_result'
+      ? claude('Varsågod, Maya!')
+      : Response.json({ id: 'msg_1', type: 'message', role: 'assistant', model: 'claude-sonnet-5-5', stop_reason: 'tool_use', stop_sequence: null, usage: { input_tokens: 10, output_tokens: 5 },
+          content: [{ type: 'tool_use', id: 'toolu_1', name: 'open_game', input: { game: 'checkers', member_id: mayaId } }] }));
+  mayaId = maya.id;
+  const r = await req('/api/assistant', 'POST', { question: 'Det är Maya, jag vill spela dam' });
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  assert.deepEqual(r.json.open, { game: 'checkers', memberId: maya.id });
 });
 
 test('Talking mode: the TV tool tells the wall screen what to cast on the Chromecast', async (t) => {

@@ -71,6 +71,9 @@ test('claimsAction: it said it is doing something, so a hand-over should follow'
     'Jag ska tända brasan åt dig.',
     'Jag har bockat av bäddningen, bra jobbat!',
     'Det är fixat.',
+    'Jag öppnar schacket åt dig, Leo!',
+    'Nu ska jag öppna vändtia.',
+    "I'll open chess for you.",
     "Sure, I'll put on some music.",
     'Turning off the lights.',
   ]) assert.equal(claimsAction(said), true, said)

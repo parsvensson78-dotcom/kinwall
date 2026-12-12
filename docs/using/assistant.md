@@ -74,6 +74,10 @@ With [Sonos connected](../integrations/rest-api.md#sonos), it can play, pause an
 
 With [Spotify connected](../integrations/spotify.md), it can play anything on Spotify too: "spela The Beatles i köket", "spela Frost-låtarna", "lugn jazz till middagen". It finds the artist, album, playlist or song and starts it on that room's speaker.
 
+## Games
+
+"Hej Konrad, jag vill spela schack" (or dam, or vändtia) opens that game on the screen for whoever asked, ready to play against Konrad, the same as picking them and the game under [Activities → Games](activities.md#games). If Konrad can't tell who's asking, the games page opens and they tap their own face. Works in a call and when asked in words.
+
 ## A fireplace on the TV
 
 In a call on the wall screen, "Hej Konrad, tänd brasan på tv:n" puts a crackling fireplace on the TV's Chromecast, and "släck brasan" stops it. The wall screen's computer needs the small [cast helper](../integrations/sonos.md#a-fireplace-on-the-tv); other screens say they can't reach the TV.

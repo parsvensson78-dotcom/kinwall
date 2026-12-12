@@ -4,6 +4,7 @@
 // Logic in assistant.ts; the server side is server/src/routes/assistant.ts.
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { api, type AssistantLogEntry, type AssistantStatus } from './api.ts'
+import { gameLink } from './gameLink.ts'
 import { useApp } from './AppContext.tsx'
 import Sheet from './Sheet.tsx'
 import { ApiError } from './apiError.ts'
@@ -249,6 +250,7 @@ export default function Assistant() {
       api.getAssistant().then(setStatus).catch(() => {})
       if (!openRef.current || run !== talkRun.current) { voice.end(); return }
       setTurns(nextHistory(prior, q, res.answer, 12))
+      if (res.open) location.hash = gameLink(res.open)
       // Pieces the stream didn't carry (a refusal, or "Sorry, I didn't get that") are said whole.
       const left = written.trim() ? split.end() : [res.answer]
       for (const sentence of left) voice.push(sentence)
@@ -363,6 +365,7 @@ export default function Assistant() {
         lasted: seconds => { api.voiceEnd(seconds).catch(() => {}) },
         tool: async (name, input) => {
           const r = await api.voiceTool(name, input)
+          if (r.open) location.hash = gameLink(r.open) // "jag vill spela schack": the game opens on this screen
           if (!r.home && !r.cast) return r.output
           const done = r.home ? await playAtHome(r.home) : await castAtHome(r.cast!)
           // Into the log, so a grown-up can see why music or the TV didn't start. Model-facing English.
@@ -372,6 +375,7 @@ export default function Assistant() {
         // The voice said it's doing something and handed nothing over: this screen has it done.
         task: async request => {
           const r = await api.voiceTask(request)
+          if (r.open) location.hash = gameLink(r.open)
           let output = r.output
           if (r.home || r.cast) {
             const done = r.home ? await playAtHome(r.home) : await castAtHome(r.cast!)

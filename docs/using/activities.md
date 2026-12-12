@@ -8,7 +8,7 @@ An admin can turn off **Paint** or **Photos** in **Settings → General** (tap *
 
 ## Games
 
-Play chess, checkers or vändtia against the [voice assistant](assistant.md) on the wall. Tap **Activities → Games**, tap who is playing (their face), then **Chess**, **Checkers** or **Vändtia**.
+Play chess, checkers or vändtia against the [voice assistant](assistant.md) on the wall. Tap **Activities → Games**, tap who is playing (their face), then **Chess**, **Checkers** or **Vändtia**. Or just ask the assistant: "Hej Konrad, jag vill spela schack" (or dam, or vändtia) opens the game for whoever asked, the same as tapping their face and the game. When it doesn't know who's asking, it opens the games page so they can tap their own face.
 
 * **Tap a piece, then a dot** to move it. A ring around a piece means it can be taken there. The last move is shown in yellow.
 * **Chess**: you're white and start. A pawn that reaches the far side becomes a queen.
