@@ -3646,7 +3646,6 @@
   "Loading trips…": "Chargement des voyages…",
   "Loading your family calendar…": "Chargement du calendrier familial…",
   "Loading…": "Chargement…",
-  "Loads the latest version of Kinwall if this device seems stuck on an old one. You stay signed in.": "Charge la dernière version de Kinwall si cet appareil semble bloqué sur une ancienne. Tu restes connecté.",
   "Local calendar": "Calendrier local",
   "Location (optional)": "Lieu (facultatif)",
   "Lock view": "Verrouiller la vue",
@@ -6654,5 +6653,7 @@
   "ZIP code": "Code postal",
   "Zoom": "Zoom",
   "Zoom in": "Agrandir",
-  "Zoom out": "Réduire le zoom"
+  "Zoom out": "Réduire le zoom",
+  "Latest version": "Dernière version",
+  "Loads the latest version of Kinwall. You stay signed in. A wall screen also does this by itself once nobody has used it for two minutes.": "Charge la dernière version de Kinwall. Vous restez connecté. Un écran mural le fait aussi tout seul dès que personne ne l’a utilisé pendant deux minutes."
 }

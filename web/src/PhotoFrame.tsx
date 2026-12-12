@@ -17,6 +17,7 @@ import { intlLocale, t } from './i18n.ts'
 import { useBackClose } from './backStack.ts'
 import { announce } from './a11y.tsx'
 import IdleClock from './IdleClock.tsx'
+import { cameBackQuietly } from './appUpdate.ts'
 
 /** Settings' "Show it now": the frame shows on this device until a tap or key, wall screen or not. */
 export const FRAME_PREVIEW_EVENT = 'kinwall:photo-frame-preview'
@@ -25,12 +26,14 @@ export const FRAME_WAKE_EVENT = 'kinwall:photo-frame-wake'
 /** Minutes untouched before the frame shows, as offered in Settings. */
 export const FRAME_AFTER = [2, 5, 10, 15, 30] as const
 /** Seconds each picture stays: a photo frame changes faster than the Night screen. */
+// The wall reloaded itself into a new build while resting: no touch happened, so the frame comes straight back.
+const QUIET_START = cameBackQuietly()
 const FRAME_EVERY_S = 30
 
 export default function PhotoFrame({ settings, wall }: { settings: Settings; wall: boolean }) {
   const device = useDeviceAppearance()
   const [now, setNow] = useState(() => new Date())
-  const lastActive = useRef(Date.now()) // loading the page counts as a touch
+  const lastActive = useRef(QUIET_START ? 0 : Date.now()) // loading the page counts as a touch, unless it reloaded itself
   const [manual, setManual] = useState(false)
   const showing = useRef(false)
   useEffect(() => {

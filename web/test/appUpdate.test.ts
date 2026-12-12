@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { retryBoot, shellIsNewer } from '../src/appUpdate.ts'
+import { cameBackQuietly, reloadsItself, retryBoot, shellIsNewer, updateCheckEvery } from '../src/appUpdate.ts'
 
 const shell = (name: string) => `<!doctype html><script type="module" crossorigin src="./assets/${name}"></script>`
 
@@ -20,4 +20,33 @@ test('a failed start reloads once, then not again within a minute', () => {
   assert.equal(retryBoot(store, 1_000_000), true)
   assert.equal(retryBoot(store, 1_030_000), false)
   assert.equal(retryBoot(store, 1_061_000), true)
+})
+
+test('a wall screen with a new build waiting reloads only once nobody has used it for two minutes', () => {
+  assert.equal(reloadsItself({ wall: true, idleFor: 2 * 60_000, busy: false }), true)
+  assert.equal(reloadsItself({ wall: true, idleFor: 60_000, busy: false }), false)
+})
+
+test('never mid-call with Bengt, in an open sheet or in cooking or shopping mode', () => {
+  assert.equal(reloadsItself({ wall: true, idleFor: 60 * 60_000, busy: true }), false)
+})
+
+test("a phone or computer never reloads itself: it gets the tap-to-reload banner", () => {
+  assert.equal(reloadsItself({ wall: false, idleFor: 60 * 60_000, busy: false }), false)
+})
+
+test('a wall screen looks for a new build more often than a phone', () => {
+  assert.ok(updateCheckEvery(true) < updateCheckEvery(false))
+  assert.ok(updateCheckEvery(true) <= 2 * 60_000)
+})
+
+test('after reloading itself the picture frame comes straight back, but only right after', () => {
+  const m = new Map<string, string>()
+  const store = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => { m.set(k, v) }, removeItem: (k: string) => { m.delete(k) } }
+  assert.equal(cameBackQuietly(store, 1_000_000), false)
+  m.set('kinwall.quietReload', '1000000')
+  assert.equal(cameBackQuietly(store, 1_010_000), true)
+  assert.equal(cameBackQuietly(store, 1_020_000), false) // asked once
+  m.set('kinwall.quietReload', '1000000')
+  assert.equal(cameBackQuietly(store, 1_200_000), false)
 })

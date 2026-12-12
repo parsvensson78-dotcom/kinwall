@@ -1,7 +1,7 @@
 // Kinwall service worker: push notifications, and the app shell for opening offline.
 //
 // Offline shell only: the page itself is network-first (a caching SW that served the page first
-// once left installed PWAs stuck on old builds; see Settings' "Clear cache and reload"), falling back
+// once left installed PWAs stuck on old builds; see Settings' "Latest version"), falling back
 // to the last good copy only when the network fails or takes over NAV_TIMEOUT. Hashed /assets/ files
 // never change, so they come from cache when present. API calls are never touched here: the page
 // keeps its own offline copies per server in IndexedDB (src/outbox.ts), which also works where

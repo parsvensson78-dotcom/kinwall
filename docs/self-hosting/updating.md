@@ -2,7 +2,7 @@
 
 > New to this? Start with [the easy guide](../getting-started/self-host-quick-start.md).
 
-Database migrations run automatically on every target: at boot on Docker/Node, and on the first request or cron tick on Workers. You never run them by hand. After an update, open wall displays show **Kinwall updated — tap to reload**.
+Database migrations run automatically on every target: at boot on Docker/Node, and on the first request or cron tick on Workers. You never run them by hand. After an update, phones and computers show **Kinwall updated — tap to reload**; a wall screen reloads itself once nobody has used it for two minutes.
 
 ## Docker
 
@@ -28,4 +28,4 @@ Update from the add-on page like any other add-on.
 
 ## If a device shows an old version
 
-Home Screen apps can hang on to an old build. Use **Settings → General → Troubleshooting → Clear cache and reload**. See [Troubleshooting](troubleshooting.md#stale-app-after-an-update).
+Home Screen apps can hang on to an old build. Use **Settings → General → Only on this device → Latest version → Reload**. See [Troubleshooting](troubleshooting.md#stale-app-after-an-update).

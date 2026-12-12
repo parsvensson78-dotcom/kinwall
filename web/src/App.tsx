@@ -43,7 +43,7 @@ import { latestOnly } from './latest.ts'
 import { appPlatform, inNativeApp, tellAppHere, tellAppLeaveDemo, tellAppNight, tellAppSignedOut } from './native.ts'
 import { HelpButton } from './Help.tsx'
 import Slideshow, { SAVER_PREVIEW_EVENT, SAVER_START_EVENT } from './Screensaver.tsx'
-import PhotoFrame, { FRAME_PREVIEW_EVENT } from './PhotoFrame.tsx'
+import PhotoFrame, { FRAME_PREVIEW_EVENT, FRAME_WAKE_EVENT } from './PhotoFrame.tsx'
 import { TimerButton, TimerHost } from './Timers.tsx'
 import { CLOCK_SPOTS, nextSpot, spotStyle, type Spot } from './nightClock.ts'
 import SnapshotSheet from './Snapshot.tsx'
@@ -55,7 +55,7 @@ import { intlLocale, lang, msg, pickLang, rememberLang, setCurrency, setLang, t,
 import { dateKey } from './date.ts'
 import { nightFieldsFor, nightSources } from './saverSources.ts'
 import { onMinute } from './minuteTick.ts'
-import { shellIsNewer, shellUrl } from './appUpdate.ts'
+import { reloadQuietly, reloadsItself, screenBusy, shellIsNewer, shellUrl, updateCheckEvery } from './appUpdate.ts'
 import { clockTimeZone } from './timezone.ts'
 import { Brand } from './Brand.tsx'
 import { applyScreenScale, appliedScale } from './screenScale.ts'
@@ -242,31 +242,48 @@ function useHashTab() {
 
 /** A new build deployed while this tab stayed open (sw.js caches nothing, so a reload is all it
  * takes). Refetches the app shell and checks it still references the script this page loaded — the
- * server's package.json version rarely changes between deploys, so that's no signal. A wall
- * display reloads itself on its next idle reset; everyone else gets a "tap to reload" banner. */
-function useUpdateAvailable(enabled: boolean) {
+ * server's package.json version rarely changes between deploys, so that's no signal. A wall screen
+ * (`wall`, read when needed: it's known only after this hook) looks every two minutes and reloads
+ * itself once nobody has touched it for two minutes and nothing is in progress (appUpdate.ts
+ * reloadsItself); everyone else gets a "tap to reload" banner. */
+function useUpdateAvailable(enabled: boolean, wall: { current: boolean }) {
   const [stale, setStale] = useState(false)
   const [scope, setScope] = useState('')
+  const staleRef = useRef(false)
   useEffect(() => {
     if (!enabled) return
     api.meStrict().then(me => setScope(me.scope)).catch(() => {})
     const mine = (document.querySelector('script[src*="/assets/"]') as HTMLScriptElement | null)?.src.split('/').pop()
     if (!mine) return
-    const check = () => fetch(shellUrl(), { cache: 'no-store' }).then(r => r.ok ? r.text() : '')
-      .then(html => { if (shellIsNewer(html, mine)) setStale(true) })
-      .catch(() => { /* offline: try again later */ })
-    const onVis = () => { if (document.visibilityState === 'visible') check() }
-    check()
-    const id = setInterval(check, 10 * 60 * 1000)
+    let lastCheck = 0
+    let lastUse = Date.now()
+    const used = () => { lastUse = Date.now() }
+    const check = () => {
+      lastCheck = Date.now()
+      return fetch(shellUrl(), { cache: 'no-store' }).then(r => r.ok ? r.text() : '')
+        .then(html => { if (shellIsNewer(html, mine)) { staleRef.current = true; setStale(true) } })
+        .catch(() => { /* offline: try again later */ })
+    }
+    const tick = () => {
+      if (staleRef.current) {
+        if (reloadsItself({ wall: wall.current, idleFor: Date.now() - lastUse, busy: screenBusy() })) reloadQuietly()
+      } else if (Date.now() - lastCheck >= updateCheckEvery(wall.current)) void check()
+    }
+    const onVis = () => { if (document.visibilityState === 'visible' && !staleRef.current) void check() }
+    void check()
+    const id = setInterval(tick, 30 * 1000)
+    const events = ['pointerdown', 'touchstart', 'keydown', 'wheel']
+    events.forEach(ev => window.addEventListener(ev, used, { passive: true }))
+    // Hearing the wake word counts as use too (the assistant's panel then keeps it busy).
+    window.addEventListener(FRAME_WAKE_EVENT, used)
     document.addEventListener('visibilitychange', onVis)
-    return () => { clearInterval(id); document.removeEventListener('visibilitychange', onVis) }
-  }, [enabled])
-  useEffect(() => {
-    if (!stale) return
-    const onIdle = () => { if (scope === 'display' && !document.querySelector('.sheet')) location.reload() }
-    window.addEventListener(IDLE_RESET_EVENT, onIdle)
-    return () => window.removeEventListener(IDLE_RESET_EVENT, onIdle)
-  }, [stale, scope])
+    return () => {
+      clearInterval(id)
+      events.forEach(ev => window.removeEventListener(ev, used))
+      window.removeEventListener(FRAME_WAKE_EVENT, used)
+      document.removeEventListener('visibilitychange', onVis)
+    }
+  }, [enabled, wall])
   return { stale, scope }
 }
 
@@ -1244,9 +1261,11 @@ function AppRoutes({ urlKey }: { urlKey: string | null }) {
   const rest = more.join('/') // #/activities/plugin/sight-words -> 'sight-words'
   const { mode: navMode } = useNavMode()
   const isPhone = useIsPhone()
-  const { stale: updateAvailable, scope } = useUpdateAvailable(hasKey)
+  const wallRef = useRef(false)
+  const { stale: updateAvailable, scope } = useUpdateAvailable(hasKey, wallRef)
   const device = useDeviceAppearance()
   const wall = isWallScreen(scope, device)
+  useEffect(() => { wallRef.current = wall }, [wall])
   // A parent's own phone (not a wall screen or a kid's device) runs compact by default (density.ts).
   const shortLandscape = useMediaQuery(SHORT_LANDSCAPE)
   const parentPhone = parentDevice && !wall && (isPhone || shortLandscape)

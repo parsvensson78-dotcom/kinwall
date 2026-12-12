@@ -68,6 +68,7 @@ import { CommunityCalendars } from './Outings.tsx'
 import { TaskAppsRows } from './TaskApps.tsx'
 import { appName } from './taskSync.ts'
 import { intlLocale, lang, languageName, LANGUAGES, pickLang, t, tc, tn, type Lang, msg, tm } from './i18n.ts'
+import { hardReload } from './appUpdate.ts'
 
 // Mirrors BusEventType in server/src/bus.ts.
 const BUS_EVENTS = ['announcement.changed', 'member.changed', 'calendar.changed', 'calendar.synced', 'events.changed', 'chore.changed', 'chore.completed', 'chore.uncompleted', 'chore.pending', 'chore.rejected', 'chore.suggestion.changed', 'checkin.completed', 'tempcheck.changed', 'list.changed', 'list.item.changed', 'category.changed', 'settings.changed', 'sticker.changed', 'reward.changed', 'reward.redeemed', 'reward.approved', 'reward.declined', 'reward.given', 'points.awarded', 'points.removed', 'recipe.changed', 'recipe.tag.changed', 'meal.changed', 'restaurant.changed', 'photo.changed', 'tracker.changed', 'newscast.posted', 'newscast.changed', 'poll.changed', 'outing.changed', 'upkeep.changed', 'upkeep.done', 'upkeep.due', 'contact.changed', 'contact.category.changed', 'plugin.action', 'display.paired', 'display.night_screen']
@@ -218,6 +219,7 @@ export default function SettingsView() {
                 <NightScreenSection />
                 <PhotoFrameSection />
                 <NotificationsSection toast={toast} />
+                <ReloadSection />
                 <MoreSettings label={t('More: time cues and troubleshooting')} searching={words.length > 0}>
                   <TimeCuesSection />
                   <TroubleshootSection keyName={isDisplay ? me.keyName : undefined} />
@@ -2117,7 +2119,22 @@ function ScreenScaleRow() {
   )
 }
 
-/** Stuck-build reload, and unpairing for a display key. */
+/** Loads the latest version on this device: in plain sight, since a wall screen in kiosk mode has no
+ * address bar or reload button of its own. A resting wall screen also does it by itself after a
+ * deploy (App.tsx useUpdateAvailable). */
+function ReloadSection() {
+  const [refreshing, setRefreshing] = useState(false)
+  return (
+    <Section id="reload" title={t('Latest version')} keywords={[t('Reload'), t('Clear cache and reload')]}>
+      <div className="settings-row" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 8 }}>
+        <button className="btn btn-secondary" onClick={() => { setRefreshing(true); void hardReload() }} disabled={refreshing}>{refreshing ? t('Reloading…') : t('Reload')}</button>
+        <div className="settings-row-sub">{t('Loads the latest version of Kinwall. You stay signed in. A wall screen also does this by itself once nobody has used it for two minutes.')}</div>
+      </div>
+    </Section>
+  )
+}
+
+/** Unpairing for a display key, or signing out in the app. */
 function TroubleshootSection({ keyName }: { keyName?: string }) {
   const dialog = useDialog()
   const unpair = async () => {
@@ -2125,29 +2142,9 @@ function TroubleshootSection({ keyName }: { keyName?: string }) {
     await clearKey()
     location.reload()
   }
-  // For a Home Screen app stuck on an old build: iOS can keep the page alive in memory, and a plain
-  // reload may be served from HTTP cache. Drop any Cache Storage / service workers, re-fetch the page
-  // bypassing the cache, then load it under a fresh URL. Keeps the stored key and preferences.
-  const [refreshing, setRefreshing] = useState(false)
-  const hardReload = async () => {
-    setRefreshing(true)
-    try {
-      if ('caches' in window) await Promise.all((await caches.keys()).map(k => caches.delete(k)))
-      // Don't unregister the service worker - it's what push notifications run through. Just make
-      // sure it's re-checked for an update instead.
-      if ('serviceWorker' in navigator) await Promise.all((await navigator.serviceWorker.getRegistrations()).map(r => r.update().catch(() => {})))
-      await fetch(location.pathname, { cache: 'reload' })
-    } catch { /* best effort - reload regardless */ }
-    const url = new URL(location.href)
-    url.searchParams.set('v', Date.now().toString(36))
-    location.replace(url.toString())
-  }
+  if (!inNativeApp() && keyName === undefined) return null
   return (
     <Section id="troubleshooting" title={t('Troubleshooting')}>
-      <div className="settings-row" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 8 }}>
-        <button className="btn btn-secondary" onClick={hardReload} disabled={refreshing}>{refreshing ? t('Reloading…') : t('Clear cache and reload')}</button>
-        <div className="settings-row-sub">{t('Loads the latest version of Kinwall if this device seems stuck on an old one. You stay signed in.')}</div>
-      </div>
       {inNativeApp() ? (
         <div className="settings-row" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 8 }}>
           <button className="btn btn-danger" onClick={async () => {

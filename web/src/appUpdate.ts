@@ -17,3 +17,59 @@ export function retryBoot(storage: Pick<Storage, 'getItem' | 'setItem'>, now = D
   storage.setItem('kinwall.bootRetry', String(now))
   return true
 }
+
+/** How long a wall screen must sit untouched before it reloads into a newer build. */
+export const RELOAD_IDLE_MS = 2 * 60 * 1000
+
+/** How often to look for a newer build: a wall screen soon after a deploy, anything else now and then. */
+export function updateCheckEvery(wall: boolean): number {
+  return wall ? 2 * 60 * 1000 : 10 * 60 * 1000
+}
+
+/** A wall screen with a newer build waiting reloads itself once nobody has used it for a while and
+ * nothing is in progress (`busy`: a call with the assistant, an open sheet, cooking or shopping
+ * mode, an activity, a text field). Phones and computers get the tap-to-reload banner instead. */
+export function reloadsItself({ wall, idleFor, busy }: { wall: boolean; idleFor: number; busy: boolean }): boolean {
+  return wall && !busy && idleFor >= RELOAD_IDLE_MS
+}
+
+/** Something on screen that a reload would interrupt. */
+export function screenBusy(): boolean {
+  const field = document.activeElement
+  if (field instanceof HTMLElement && field.closest('input, textarea, [contenteditable]')) return true
+  if (location.hash.startsWith('#/activities/') || location.hash.startsWith('#/authorize') || /^#\/lists\/[^/]+\/shop/.test(location.hash)) return true
+  return !!document.querySelector('.sheet, .assistant-panel, .cook-mode, .shop-mode')
+}
+
+/** Loads the latest build now, also on a device stuck on an old one: iOS can keep the page alive in
+ * memory, and a plain reload may be served from HTTP cache. Drops Cache Storage, re-checks the
+ * service worker (kept: push notifications run through it), re-fetches the page bypassing the cache,
+ * then loads it under a fresh URL. Keeps the stored key and preferences. */
+export async function hardReload(): Promise<void> {
+  try {
+    if ('caches' in window) await Promise.all((await caches.keys()).map(k => caches.delete(k)))
+    if ('serviceWorker' in navigator) await Promise.all((await navigator.serviceWorker.getRegistrations()).map(r => r.update().catch(() => {})))
+    await fetch(location.pathname, { cache: 'reload' })
+  } catch { /* best effort - reload regardless */ }
+  const url = new URL(location.href)
+  url.searchParams.set('v', Date.now().toString(36))
+  location.replace(url.toString())
+}
+
+const QUIET_RELOAD_KEY = 'kinwall.quietReload'
+
+/** Reloads into the new build without anyone having touched the screen: the picture frame (and the
+ * clock) come straight back instead of the page load counting as a touch. */
+export function reloadQuietly(storage: Pick<Storage, 'setItem'> = sessionStorage, now = Date.now()): void {
+  try { storage.setItem(QUIET_RELOAD_KEY, String(now)) } catch { /* storage blocked: a plain reload */ }
+  location.reload()
+}
+
+/** Did this page just come from reloadQuietly()? Asked once, as the page loads. */
+export function cameBackQuietly(storage: Pick<Storage, 'getItem' | 'removeItem'> = sessionStorage, now = Date.now()): boolean {
+  try {
+    const at = Number(storage.getItem(QUIET_RELOAD_KEY)) || 0
+    storage.removeItem(QUIET_RELOAD_KEY)
+    return now - at < 60_000
+  } catch { return false }
+}

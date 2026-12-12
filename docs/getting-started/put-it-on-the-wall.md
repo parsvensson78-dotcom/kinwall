@@ -104,7 +104,7 @@ A Surface that's always plugged in keeps its battery healthier with **Battery Li
 
 * After 2 minutes without a touch it goes back to Home (the Board, or Calendar on today when it's locked to a calendar view) and closes any open sheet.
 * It checks for changes every 30 seconds (`GET /api/rev`), so edits from phones show up within about 30 seconds.
-* When a new version is deployed, a **Kinwall updated — tap to reload** banner appears.
+* When a new version is deployed, the wall screen notices within a few minutes and reloads itself once nobody has touched it for two minutes, never in the middle of a call with the assistant, an open sheet, cooking or shopping mode or an activity. A resting picture frame comes straight back. Until then a **Kinwall updated — tap to reload** banner shows. To load it at once, use **Settings → General → Only on this device → Latest version → Reload**.
 * **Settings** on a display shows **General** (the family cards and this device's cards) and **Family** (Members read-only, Categories). The **Calendars** and **Access** tabs are hidden. See [This screen](../settings/this-display.md).
 
 ## Nest Hub and other smart displays (DashCast)

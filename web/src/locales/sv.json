@@ -3794,7 +3794,6 @@
   "Loading trips…": "Laddar resor…",
   "Loading your family calendar…": "Laddar familjekalendern…",
   "Loading…": "Laddar…",
-  "Loads the latest version of Kinwall if this device seems stuck on an old one. You stay signed in.": "Laddar den senaste versionen av Kinwall om den här enheten verkar fast i en gammal. Du förblir inloggad.",
   "Local calendar": "Lokal kalender",
   "Location (optional)": "Plats (valfritt)",
   "Lock view": "Lås vyn",
@@ -7028,5 +7027,7 @@
   "The clock shows after {n} minutes without a touch": "Klockan visas efter {n} minuter utan tryck",
   "When nobody touches it": "När ingen rör den",
   "Points today": "Poäng idag",
-  "Show the clock": "Visa klockan"
+  "Show the clock": "Visa klockan",
+  "Latest version": "Senaste versionen",
+  "Loads the latest version of Kinwall. You stay signed in. A wall screen also does this by itself once nobody has used it for two minutes.": "Laddar den senaste versionen av Kinwall. Du förblir inloggad. En väggskärm gör det också själv när ingen har använt den på två minuter."
 }
