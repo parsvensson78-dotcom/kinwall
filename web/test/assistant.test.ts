@@ -1,7 +1,7 @@
 // The voice assistant's wake word and speech pieces (src/assistant.ts).
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { wakeish, wakeHow, nextHistory, speechChunks, wakeHeard, wakeMatch, wakeNames, interruptedBy, sentenceSplitter, speakable } from '../src/assistant.ts'
+import { waitAfterWake, wakeish, wakeHow, nextHistory, speechChunks, wakeHeard, wakeMatch, wakeNames, interruptedBy, sentenceSplitter, speakable } from '../src/assistant.ts'
 
 const WAKE = ['Hej Konrad']
 
@@ -150,4 +150,12 @@ test('sentenceSplitter: whole sentences as soon as they are complete, short ones
   assert.deepEqual(one.push('Ja!'), [])
   assert.deepEqual(one.end(), ['Ja!'])
   assert.equal(speakable('Se [här](https://x.se) - *nu*'), 'Se här - nu')
+})
+
+test('waitAfterWake: "Hej Konrad" alone waits a moment for the question said in the same breath', () => {
+  // Only the hello so far: a short wait, so "Hej Konrad, vad blir det för mat?" is caught whole,
+  // without a greeting in between; "Hej Konrad" alone still starts within a second.
+  assert.ok(waitAfterWake(true) >= 700 && waitAfterWake(true) <= 1000)
+  // Words came after the name: wait for a pause, a little longer than a breath.
+  assert.ok(waitAfterWake(false) > waitAfterWake(true) && waitAfterWake(false) <= 1500)
 })

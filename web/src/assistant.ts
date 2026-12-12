@@ -63,6 +63,13 @@ export function wakeHow(heard: string, wakeWords: string[]): { rest: string; gre
   return null
 }
 
+/** After the wake word, how long a pause ends what's being said (ms). `onlyHello`: nothing but
+ *  "Hej Konrad" so far, and the browser says that phrase ended. Then it waits a moment for the
+ *  question that usually follows in the same breath, so the whole sentence goes to the assistant and
+ *  it doesn't stop to say hello first. Once words follow, it waits for a pause a little longer than a
+ *  breath; anything said after that is still heard by the call itself. */
+export const waitAfterWake = (onlyHello: boolean) => onlyHello ? 900 : 1300
+
 /** Whether `heard` holds a wake phrase, and what was said after it (see wakeHeard). */
 export function wakeMatch(heard: string, wakeWords: string[]): string | null {
   return wakeHeard(heard, wakeWords)?.rest ?? null

@@ -21,7 +21,7 @@ import VoiceLearn from './VoiceLearn.tsx'
 import { speakerNote } from './talkPrompts.ts'
 import { VoiceEar, loadVoiceModel, voiceprints, whoIsTalking, type Voiceprint } from './voiceId.ts'
 import { closeSpan, listenedShare, openSpan, restartDelay, type Span } from './wakeHealth.ts'
-import { PITCHES, nextHistory, pickVoice, speechChunks, voicesFor, wakeHow, wakeish, interruptedBy, sentenceSplitter, speakable, type Pitch, type Turn, type VoiceInfo } from './assistant.ts'
+import { PITCHES, waitAfterWake, nextHistory, pickVoice, speechChunks, voicesFor, wakeHow, wakeish, interruptedBy, sentenceSplitter, speakable, type Pitch, type Turn, type VoiceInfo } from './assistant.ts'
 
 // The browser's speech recognition (Chrome and Edge, on Windows and Android). Not in TypeScript's DOM types.
 type Recognition = {
@@ -96,7 +96,6 @@ function useVoices(): VoiceInfo[] {
   }, [])
   return voices
 }
-const WAKE_PAUSE_MS = 2000 // after the wake word, a pause this long ends the question
 const CLOSE_AFTER_MS = 45_000 // an open conversation nobody uses closes, and the wake word listens again
 
 type Phase = 'ready' | 'listening' | 'thinking' | 'speaking'
@@ -591,7 +590,7 @@ export default function Assistant() {
     let parts: string[] = []
     let asCall = false
     let greeted = false // a hello or goodbye said in its own right, answered as said
-    let finished = false // the wake phrase alone ended: no need to wait for a pause
+    let onlyHello = false // nothing but the wake phrase so far, and it ended: a short wait for more
     const heardSince = () => parts.filter(Boolean).join(' ').trim()
     const go = () => {
       stopped = true
@@ -614,7 +613,7 @@ export default function Assistant() {
       wakeAt = -1 // result numbers start again with each listening session
       parts = []
       greeted = false
-      finished = false
+      onlyHello = false
       r.lang = speechLang()
       r.continuous = true
       r.interimResults = true
@@ -662,16 +661,17 @@ export default function Assistant() {
             const name = (asCall ? status.voiceName : status.name) || status.name
             greeted = !!woken.greeting
             parts[0] = woken.greeting ? woken.greeting[0].toUpperCase() + woken.greeting.slice(1) + ' ' + name + (woken.rest ? ', ' + woken.rest : '!') : woken.rest
-            // Only the name or a hello, and the browser says the sentence ended: start at once.
-            if (res.isFinal && (!woken.rest || woken.greeting) && !e.results[i + 1]) { finished = true }
+            // Only the name or a hello, and the browser says that phrase ended: the question usually
+            // follows in the same breath, so it waits a moment for it rather than saying hello first.
+            onlyHello = res.isFinal && !woken.rest
           } else if (i > wakeAt) parts[i - wakeAt] = res[0].transcript.trim()
         }
         if (wakeAt < 0) return
         setHeard(heardSince())
-        if (finished) { finished = false; go(); return }
-        // It starts after a pause of about two seconds, so "Hej Konrad, … vad blir det för mat?" is one question.
+        // It starts after a short pause, so "Hej Konrad, … vad blir det för mat?" is one question and
+        // goes to the call whole (waitAfterWake).
         clearTimeout(giveUp)
-        giveUp = setTimeout(() => { if (!stopped) go() }, WAKE_PAUSE_MS)
+        giveUp = setTimeout(() => { if (!stopped) go() }, waitAfterWake(onlyHello && !parts.slice(1).some(Boolean)))
       }
       r.onerror = (e) => {
         lastEvent = Date.now()
