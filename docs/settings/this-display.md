@@ -62,7 +62,7 @@ A wall screen can double as a photo frame, or a quiet clock, in the daytime. **W
 **Show** picks what it shows:
 
 * **Pictures**: the family's pictures full screen and bright, a new one every 30 seconds, with the time, the date and the picture's caption in the bottom corner.
-* **Clock**: a dim, thin clock on black with the date, each kid at home with today's points and how many chores are done, the next departures from the family's [stops](general.md#departures) (with when to leave, if a time to get there is set) and the weather. Few pixels are lit and none brightly, and the whole layout drifts a little every minute so nothing wears into the screen.
+* **Clock**: a dim, thin clock on black with the date, each kid at home with today's points and how many chores are done, the next departures from the family's [stops](general.md#departures) (with when to leave, if a time to get there is set) and the weather. Few pixels are lit and none brightly, and the whole layout drifts a little every minute so nothing wears into the screen. On this screen the 🌙 button at the top shows this clock instead of the Night screen.
 
 * With **Pictures**, they're the same as the Board's picture card: this screen's [Night screen](#night-screen-on-this-device) sources if it has any, otherwise the family's own ([family photos](../using/photos.md), [Google Photos](../using/photos.md#google-photos) when it's connected, the server's [photo folder](../using/photos.md#photo-folder)), or nature photos until there are some.
 * During the [night hours](../using/night.md), with **Rest at night** on, the Night screen takes over instead. With **Rest at night** off, the pictures carry on overnight.

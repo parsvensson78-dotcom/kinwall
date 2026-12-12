@@ -43,7 +43,7 @@ import { latestOnly } from './latest.ts'
 import { appPlatform, inNativeApp, tellAppHere, tellAppLeaveDemo, tellAppNight, tellAppSignedOut } from './native.ts'
 import { HelpButton } from './Help.tsx'
 import Slideshow, { SAVER_PREVIEW_EVENT, SAVER_START_EVENT } from './Screensaver.tsx'
-import PhotoFrame from './PhotoFrame.tsx'
+import PhotoFrame, { FRAME_PREVIEW_EVENT } from './PhotoFrame.tsx'
 import { TimerButton, TimerHost } from './Timers.tsx'
 import { CLOCK_SPOTS, nextSpot, spotStyle, type Spot } from './nightClock.ts'
 import SnapshotSheet from './Snapshot.tsx'
@@ -1131,10 +1131,13 @@ function WaitForApp() {
   )
 }
 
-/** Header icon on wall screens: the Night screen now, until a tap or key (QuietOverlay). */
+/** Header icon on wall screens: the Night screen now, until a tap or key (QuietOverlay). On a screen
+ * whose picture frame shows the clock (Settings → Picture frame → Show: Clock), that clock instead. */
 function NightScreenButton() {
+  const clock = useDeviceAppearance().frameLook === 'clock'
+  const label = clock ? t('Show the clock') : t('Night screen')
   return (
-    <button className="icon-btn header-bell" title={t('Night screen')} aria-label={t('Night screen')} onClick={() => window.dispatchEvent(new Event(SAVER_START_EVENT))}>
+    <button className="icon-btn header-bell" title={label} aria-label={label} onClick={() => window.dispatchEvent(new Event(clock ? FRAME_PREVIEW_EVENT : SAVER_START_EVENT))}>
       <MoonIcon width={22} height={22} />
     </button>
   )

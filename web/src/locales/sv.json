@@ -7027,5 +7027,6 @@
   "Shows the clock until you tap the screen. It only starts on its own on wall screens: paired displays, and devices with Use as a wall screen on under This screen.": "Visar klockan tills du trycker på skärmen. Den startar bara av sig själv på väggskärmar: parkopplade skärmar och enheter där Använd som väggskärm är på under Den här skärmen.",
   "The clock shows after {n} minutes without a touch": "Klockan visas efter {n} minuter utan tryck",
   "When nobody touches it": "När ingen rör den",
-  "Points today": "Poäng idag"
+  "Points today": "Poäng idag",
+  "Show the clock": "Visa klockan"
 }
