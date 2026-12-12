@@ -2272,6 +2272,8 @@ a.chores-away-line { display: block; min-height: 44px; padding-block: 12px; text
 /* Picture frame (PhotoFrame.tsx): the family's pictures full and bright in the daytime, each over a
    blurred copy of itself (like the Board's picture card), with the time in the bottom left. */
 .photo-frame { background: #000; overflow: hidden; }
+/* A tap fades it out (PhotoFrame.tsx FRAME_FADE_MS) while it still catches taps; no fade with reduced motion, just the short wait. */
+@media (prefers-reduced-motion: no-preference) { .photo-frame-leaving { opacity: 0; transition: opacity 0.7s ease; } }
 .photo-frame .quiet-clock { color: #efe7de; opacity: 0.9; }
 .photo-frame-pic { position: absolute; inset: 0; overflow: hidden; }
 @media (prefers-reduced-motion: no-preference) { .photo-frame-pic { animation: kw-fade 2.5s ease; } }

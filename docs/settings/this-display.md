@@ -57,7 +57,7 @@ Google Photos is connected for the whole family under [Night](general.md#night) 
 
 ## Picture frame
 
-A wall screen can double as a photo frame, or a quiet clock, in the daytime. **When nobody touches it** is **Off** (the default) or **After 2, 5, 10, 15 or 30 min without a touch**. A tap (or any key) brings back what was there; that tap doesn't press anything underneath. Saying the voice assistant's wake word wakes it too, and while a conversation lasts the time starts over.
+A wall screen can double as a photo frame, or a quiet clock, in the daytime. **When nobody touches it** is **Off** (the default) or **After 2, 5, 10, 15 or 30 min without a touch**. A tap (or any key) brings back what was there: it fades out for a moment first and catches taps until it's gone, so neither that tap nor a quick second one presses anything underneath. Saying the voice assistant's wake word wakes it at once, and while a conversation lasts the time starts over.
 
 **Show** picks what it shows:
 

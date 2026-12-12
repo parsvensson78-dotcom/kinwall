@@ -30,17 +30,24 @@ export const FRAME_AFTER = [2, 5, 10, 15, 30] as const
 const QUIET_START = cameBackQuietly()
 const FRAME_EVERY_S = 30
 
+/** A tap fades the frame out over this long, and it keeps catching taps until it's gone, so a second
+ * quick tap can't tick a chore or open an event underneath. The wake word skips it (FRAME_WAKE_EVENT). */
+export const FRAME_FADE_MS = 700
+
 export default function PhotoFrame({ settings, wall }: { settings: Settings; wall: boolean }) {
   const device = useDeviceAppearance()
   const [now, setNow] = useState(() => new Date())
   const lastActive = useRef(QUIET_START ? 0 : Date.now()) // loading the page counts as a touch, unless it reloaded itself
   const [manual, setManual] = useState(false)
   const showing = useRef(false)
+  const [leaving, setLeaving] = useState(false)
+  const fade = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   useEffect(() => {
     const touch = (e: Event) => {
       // While the frame shows, a pointer wakes it on the frame's own click (below), so the tap never
       // lands on what's underneath (a chore, an event).
       if (showing.current && e.type === 'pointerdown') return
+      clearTimeout(fade.current); setLeaving(false)
       setManual(false)
       lastActive.current = Date.now(); setNow(new Date())
     }
@@ -52,7 +59,7 @@ export default function PhotoFrame({ settings, wall }: { settings: Settings; wal
     const onPreview = () => { setManual(true); announce(t('Picture frame on. Tap or press any key to end.')) }
     window.addEventListener(FRAME_PREVIEW_EVENT, onPreview)
     window.addEventListener(FRAME_WAKE_EVENT, touch)
-    return () => { stopTick(); events.forEach(ev => window.removeEventListener(ev, touch)); window.removeEventListener(FRAME_PREVIEW_EVENT, onPreview); window.removeEventListener(FRAME_WAKE_EVENT, touch) }
+    return () => { clearTimeout(fade.current); stopTick(); events.forEach(ev => window.removeEventListener(ev, touch)); window.removeEventListener(FRAME_PREVIEW_EVENT, onPreview); window.removeEventListener(FRAME_WAKE_EVENT, touch) }
   }, [])
   // Something left open in a sheet (a half-filled form) waits for Back to Home when idle to close it;
   // a conversation with the voice assistant keeps the frame away until its panel closes.
@@ -61,11 +68,13 @@ export default function PhotoFrame({ settings, wall }: { settings: Settings; wal
   const on = manual || due
   const frame = useRef<HTMLDivElement>(null)
   useEffect(() => { showing.current = on; if (on) frame.current?.focus({ preventScroll: true }) }, [on])
-  const wake = () => { setManual(false); lastActive.current = Date.now(); setNow(new Date()) }
-  useBackClose(wake, on) // the app's Back button: like a tap
+  const wakeNow = () => { clearTimeout(fade.current); setLeaving(false); setManual(false); lastActive.current = Date.now(); setNow(new Date()) }
+  // A tap: fade out first, still catching taps, then step aside.
+  const wake = () => { if (leaving) return; setLeaving(true); fade.current = setTimeout(wakeNow, FRAME_FADE_MS) }
+  useBackClose(wakeNow, on) // the app's Back button
   if (!on) return null
   return (
-    <div ref={frame} className={`quiet-overlay photo-frame${device.frameLook === 'clock' ? ' photo-frame-clock-look' : ''}`} role="button" tabIndex={0} aria-label={t('Wake display')} onClick={wake}
+    <div ref={frame} className={`quiet-overlay photo-frame${device.frameLook === 'clock' ? ' photo-frame-clock-look' : ''}${leaving ? ' photo-frame-leaving' : ''}`} role="button" tabIndex={0} aria-label={t('Wake display')} onClick={wake}
       onKeyDown={e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); wake() } }}>
       {device.frameLook === 'clock'
         ? <IdleClock now={now} tz={clockTimeZone(settings.timezone, device)} />
