@@ -1,12 +1,15 @@
-// The Family screen's card for a category of "just one of them" chores (kidsBoard.ts groupCards):
-// "🐕 Biscuit" with feeding, water and the evening walk, once instead of on every kid's card. A tap
-// always asks which kid did it, and the points go to that kid; a done row says who did it, and a
-// tap on it asks again, to move the tick to someone else or take it back.
+// The Family screen's band for a category of "just one of them" chores (kidsBoard.ts groupCards):
+// "🐕 Biscuit" once under the kids' cards instead of on each of them. It follows the dog's day: in
+// the morning breakfast and water, in the afternoon play, in the evening the walk, as big picture
+// tiles that read from across the room, with what the rest of the day brings small beside them. A
+// tap always asks which kid did it, and the points go to that kid; a done tile turns that kid's
+// color with their face in the corner, and a tap on it asks again, to move the tick or take it back.
 import { useState } from 'react'
 import { useApp } from './AppContext.tsx'
 import { Face } from './Face'
 import Sheet from './Sheet.tsx'
-import { t, tn } from './i18n.ts'
+import { t, tm, tn } from './i18n.ts'
+import { TIME_OF_DAY_EMOJI, TIME_OF_DAY_LABEL } from './timeOfDay.ts'
 import { whoToPick } from './kidsBoard.ts'
 import type { useKidChores } from './useKidChores.ts'
 
@@ -27,6 +30,7 @@ export function GroupCard({ group, tap, reassign, points }: { group: Group; tap:
   const nameOf = (id: string | null | undefined) => members.find(m => m.id === id)?.name ?? ''
   const { emoji, label } = splitLead(group.name)
   const allDone = group.total > 0 && group.done === group.total
+  const left = group.total - group.done
   // Ticked by whoever is picked; on a done row, picking someone else moves the tick to them.
   const pick = (c: Row, id: string) => {
     setWhoFor(null)
@@ -35,37 +39,45 @@ export function GroupCard({ group, tap, reassign, points }: { group: Group; tap:
   }
   return (
     <section className="board-card fw-group" aria-label={label}>
-      <div className="kids-head">
+      <div className="fw-group-head">
         {emoji && <span className="fw-group-face" aria-hidden="true">{emoji}</span>}
-        <span className="fw-kid-who">
-          <span className="kids-name">{label}</span>
-          <span className="fw-kid-points">{allDone ? `${t('All done! Great job!')} 🎉` : t('{done} of {total} done', { done: group.done, total: group.total })}</span>
+        <span className="fw-group-who">
+          <span className="fw-group-name">{label}</span>
+          {group.part && <span className="fw-group-part"><span aria-hidden="true">{TIME_OF_DAY_EMOJI[group.part]}</span> {tm(TIME_OF_DAY_LABEL[group.part])}</span>}
+          <span className="fw-group-status">{group.total === 0 ? t('Nothing due right now.') : allDone ? `${t('All done for now!')} 🎉` : tn(left, '{n} chore left', '{n} chores left')}</span>
         </span>
       </div>
-      <ul className="kids-tiles fw-rows">
+      {group.chores.length > 0 && <ul className="fw-group-tiles">
         {group.chores.map(c => {
           const ticked = c.completed || !!c.pending
           const doer = c.completed ? members.find(m => m.id === c.completedBy) : undefined
           const by = nameOf(c.completedBy)
-          const sub = c.pending ? `⏳ ${t("waiting for a parent's OK")}` : c.completed ? (by ? t('Done by {name}', { name: by }) : t('Done!'))
-            : points && c.points ? tn(c.points, '+{n} point', '+{n} points') : ''
           return (
             <li key={c.id}>
-              <button className={`kids-tile${ticked ? ' done' : ''}`} onClick={() => setWhoFor(c)} aria-pressed={ticked} style={doer ? { ['--kid' as string]: doer.color } : undefined}
-                aria-label={[c.title, sub].filter(Boolean).join(', ')}>
-                <span className="kids-tile-emoji" aria-hidden="true">{c.emoji || '⭐'}</span>
-                <span className="fw-row-text" aria-hidden="true">
-                  <span className="kids-tile-title">{c.title}</span>
-                  {sub && <span className="kids-tile-meta">{sub}</span>}
-                </span>
+              <button className={`fw-group-tile${ticked ? ' done' : ''}`} onClick={() => setWhoFor(c)} aria-pressed={ticked} style={doer ? { ['--kid' as string]: doer.color } : undefined}
+                aria-label={[c.title, c.pending ? t("waiting for a parent's OK") : c.completed ? (by ? t('Done by {name}', { name: by }) : t('Done!')) : points && c.points ? tn(c.points, '+{n} point', '+{n} points') : ''].filter(Boolean).join(', ')}>
+                <span className="fw-group-emoji" aria-hidden="true">{c.emoji || '⭐'}</span>
+                <span className="fw-group-title" aria-hidden="true">{c.title}</span>
+                {!ticked && points && c.points > 0 && <span className="fw-group-points" aria-hidden="true">+{c.points}</span>}
                 {ticked && (doer
                   ? <Face m={doer} className="fw-group-by" aria-hidden="true" />
-                  : <span className="kids-tile-tick" aria-hidden="true">{c.pending ? '⏳' : '✓'}</span>)}
+                  : <span className="fw-group-tick" aria-hidden="true">{c.pending ? '⏳' : '✓'}</span>)}
               </button>
             </li>
           )
         })}
-      </ul>
+      </ul>}
+      {group.later.length > 0 && (
+        <div className="fw-group-later">
+          <span className="fw-group-later-title">{t('Later today')}</span>
+          {group.later.map(p => (
+            <span key={p.part} className="fw-group-later-row">
+              <span className="fw-group-later-part"><span aria-hidden="true">{TIME_OF_DAY_EMOJI[p.part]}</span> {tm(TIME_OF_DAY_LABEL[p.part])}</span>
+              <span className="fw-group-later-icons" role="img" aria-label={p.chores.map(c => c.title).join(', ')}>{p.chores.map(c => c.emoji || '⭐').join(' ')}</span>
+            </span>
+          ))}
+        </div>
+      )}
       {whoFor && (() => {
         const ticked = whoFor.completed || !!whoFor.pending
         const by = nameOf(whoFor.completedBy)

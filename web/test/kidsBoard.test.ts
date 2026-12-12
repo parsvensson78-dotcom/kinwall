@@ -135,8 +135,35 @@ test('group cards: "just one of them" chores with a category get a card of their
   const mayaAway = [{ member: { id: 'Maya' }, awayUntil: '2026-12-18' }, { member: { id: 'Leo' }, awayUntil: null }]
   const [dog2] = groupCards(chores, mayaAway, 'morning')
   assert.deepEqual(dog2.chores.map(x => [x.id, x.who]), [['water', ['Leo']], ['breakfast', ['Leo']]])
-  // Nothing for the afternoon: no card.
+  // In the afternoon only the all-day brushing is for now.
   assert.deepEqual(groupCards(chores, cols, 'afternoon').map(g => [g.name, g.chores.map(x => x.id)]), [['Dog', ['brush']]])
+})
+
+test('group cards: now with the all-day chores, and what the rest of the day brings, so the morning, the afternoon and the evening read apart', async () => {
+  const { groupCards } = await import('../src/kidsBoard.ts')
+  const kids = ['Maya', 'Leo']
+  const chores = [
+    c('breakfast', null, { category: 'Dog', eligibleMemberIds: kids, timeOfDay: 'morning', completed: true, completedBy: 'Leo', sort: 1 }),
+    c('water', null, { category: 'Dog', eligibleMemberIds: kids, timeOfDay: 'morning', sort: 2 }),
+    c('play', null, { category: 'Dog', eligibleMemberIds: kids, timeOfDay: 'afternoon', sort: 3 }),
+    c('walk', null, { category: 'Dog', eligibleMemberIds: kids, timeOfDay: 'evening', sort: 4 }),
+    c('paws', null, { category: 'Dog', eligibleMemberIds: kids, timeOfDay: 'evening', sort: 5 }),
+    c('tricks', null, { category: 'Dog', eligibleMemberIds: kids, sort: 6 }),
+  ]
+  const cols = [{ member: { id: 'Maya' }, awayUntil: null }, { member: { id: 'Leo' }, awayUntil: null }]
+  const day = (p: 'morning' | 'afternoon' | 'evening') => {
+    const [g] = groupCards(chores, cols, p)
+    return [g.part, g.chores.map(x => x.id), g.later.map(x => [x.part, x.chores.map(y => y.id)])]
+  }
+  assert.deepEqual(day('morning'), ['morning', ['water', 'tricks', 'breakfast'], [['afternoon', ['play']], ['evening', ['walk', 'paws']]]])
+  // The morning is over: its chores go, as on the kids' cards.
+  assert.deepEqual(day('afternoon'), ['afternoon', ['play', 'tricks'], [['evening', ['walk', 'paws']]]])
+  assert.deepEqual(day('evening'), ['evening', ['walk', 'paws', 'tricks'], []])
+  // Nothing now but the evening walk later: the card stays, to say what's coming.
+  const later = groupCards(chores.filter(x => x.id === 'walk'), cols, 'morning')
+  assert.deepEqual(later.map(g => [g.name, g.chores.length, g.later.map(x => x.part)]), [['Dog', 0, ['evening']]])
+  // Only the morning's, and it's evening: no card.
+  assert.equal(groupCards(chores.filter(x => x.id === 'water'), cols, 'evening').length, 0)
 })
 
 test('group cards: who to pick from, also for a done row whose doer is away now', async () => {

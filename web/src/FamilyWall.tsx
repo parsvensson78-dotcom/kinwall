@@ -1,8 +1,8 @@
 // The family wall: Home on a screen set to the Family screen layout (familyWall.ts FAMILY_WALL).
 // A big clock and today's date on top, a narrow day column on the left (today's events, what's
-// coming tomorrow and who comes home or leaves, tonight's dinner) with a card under it for each
-// category of chores the kids share (GroupCard.tsx, "🐕 Biscuit"), and a card per kid beside them with
-// their chores to tick (KidsChores.tsx KidColumn). With no kid home, the grown-ups' week instead.
+// coming tomorrow and who comes home or leaves, tonight's dinner), a card per kid beside it with
+// their chores to tick (KidsChores.tsx KidColumn), and under the kids a band for each category of
+// chores they share (GroupCard.tsx, "🐕 Biscuit"). With no kid home, the grown-ups' week instead.
 import type { ReactNode } from 'react'
 import { KidColumn, KidsBack } from './KidsChores.tsx'
 import { GroupCard } from './GroupCard.tsx'
@@ -98,7 +98,7 @@ export default function FamilyWall({ data, events, now, tz, clockTz, members, on
     <div className="fw">
       {head}
       <div className="fw-main" style={{ ['--kids' as string]: String(Math.max(1, kids.length)) }}>
-        {/* The day on top, and under it a card for each category of chores the kids share ("🐕 Biscuit"). */}
+        {/* The day beside the kids, and under the kids a band for each category of chores they share ("🐕 Biscuit"). */}
         <div className="fw-side">
         <section className="board-card fw-day" aria-label={t('Today')}>
           <h3 className="fw-h">{t('Today')}</h3>
@@ -121,11 +121,13 @@ export default function FamilyWall({ data, events, now, tz, clockTz, members, on
           <SonosChip className="fw-sonos" />
           <HueChip className="fw-sonos" />
         </section>
-        {groups.map(g => <GroupCard key={g.name} group={g} tap={tap} reassign={reassign} points={points} />)}
         </div>
         {kids.length === 0
           ? <section className="board-card fw-kid"><p className="snap-empty">{t('Add the kids in Settings → Family to see their chores here.')}</p></section>
           : wallKids.map(col => <KidColumn key={col.member.id} col={col} points={points} today={today} tap={tap} wall />)}
+        {groups.length > 0 && <div className="fw-bands">
+          {groups.map(g => <GroupCard key={g.name} group={g} tap={tap} reassign={reassign} points={points} />)}
+        </div>}
       </div>
     </div>
   )

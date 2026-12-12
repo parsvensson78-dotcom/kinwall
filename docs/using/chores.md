@@ -342,7 +342,7 @@ Categories work alongside assignments, so shared chores stay in **Anyone** and p
 chores stay with their person. Editing a linked chore changes the category for every copy.
 Clear the name in the editor to take a chore out of its category.
 
-On the [Family screen](calendar.md#family-screen), chores for [just one of them](#chores-for-several-people) that have a category get a card of their own under the day, one per category: **🐕 Biscuit** with feeding, water and the evening walk, instead of the same rows on every kid's card. Start the category's name with an emoji to give the card a picture.
+On the [Family screen](calendar.md#family-screen), chores for [just one of them](#chores-for-several-people) that have a category get a band of their own under the kids' cards, one per category: **🐕 Biscuit** with feeding, water and the evening walk, instead of the same rows on every kid's card. Give each chore its part of the day, and the band shows the morning's, the afternoon's and the evening's in turn, with the rest of the day small beside them. Start the category's name with an emoji to give the band a picture.
 
 ## Ongoing responsibilities
 

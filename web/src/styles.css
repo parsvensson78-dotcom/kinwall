@@ -3156,16 +3156,52 @@ button.board-empty-tap { display: block; width: 100%; text-align: left; backgrou
 .fw-main > .board-card { overflow-y: auto; }
 .fw-side { min-height: 0; display: flex; flex-direction: column; gap: var(--gap); }
 .fw-side > .fw-day { flex: 1 1 0; min-height: 180px; overflow: hidden; gap: 10px; }
-/* A card for chores the kids share ("🐕 Biscuit"), under the day: as tall as its rows, scrolling past 60%. */
-.fw-group { flex: 0 1 auto; max-height: 60%; min-height: 0; overflow-y: auto; gap: 12px; background: color-mix(in srgb, var(--accent) 10%, var(--card)); }
-.fw-group .kids-head { gap: 12px; }
-.fw-group-face { flex: none; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: var(--card); font-size: 1.9rem; }
-.fw-group .kids-name { font-size: 1.5rem; font-weight: 700; line-height: 1.15; }
-.fw-group .fw-rows { flex: none; }
-.fw-group .fw-rows > li { flex: none; }
-.fw-group .fw-rows .kids-tile { min-height: 56px; padding: 6px 10px; }
-.fw-group .fw-rows .kids-tile-emoji { font-size: 2rem; }
-.fw-group-by { flex: none; width: 32px; height: 32px; font-size: 1.125rem; }
+/* A band under the kids for chores they share ("🐕 Biscuit"): its picture, the part of the day and
+   what's left, then what's due now as big picture tiles that stand up as cards, and what the rest
+   of the day brings small at the end. A done tile lies flat in the color of the kid who did it, with
+   their face in the corner. */
+.fw-main:has(> .fw-bands) { grid-template-rows: minmax(0, 1fr) auto; }
+.fw-main:has(> .fw-bands) > .fw-side { grid-row: 1 / span 2; }
+.fw-bands { grid-column: 2 / -1; min-width: 0; display: flex; gap: var(--gap); }
+.fw-group { flex: 1 1 0; flex-direction: row; align-items: center; gap: 16px; padding: 12px 16px; background: color-mix(in srgb, var(--accent) 12%, var(--card)); container: fw-group / inline-size; }
+.fw-group-head { flex: none; width: 184px; display: flex; align-items: center; gap: 10px; }
+.fw-group-face { flex: none; display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: var(--card); font-size: 2.1rem; line-height: 1; }
+.fw-group-who { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.fw-group-name { font-size: 1.375rem; font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; }
+.fw-group-part { font-size: 1rem; font-weight: 600; line-height: 1.25; white-space: nowrap; }
+.fw-group-status { font-size: 0.9375rem; font-weight: 500; line-height: 1.25; color: var(--text-dim); }
+.fw-group-tiles { flex: 1; min-width: 0; list-style: none; margin: 0; padding: 2px; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(128px, 200px); gap: 10px; overflow-x: auto; }
+.fw-group-tiles > li { display: flex; }
+.fw-group-tile { position: relative; box-sizing: border-box; width: 100%; min-height: 104px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  padding: 8px 10px; border: 3px solid transparent; border-radius: var(--radius-sm); background: var(--card); color: var(--text); font: inherit; text-align: center; box-shadow: var(--shadow); }
+.fw-group-emoji { font-size: 2.5rem; line-height: 1.1; }
+.fw-group-title { font-size: 1.0625rem; font-weight: 600; line-height: 1.2; overflow-wrap: break-word; hyphens: auto; }
+.fw-group-points { position: absolute; top: 6px; right: 6px; padding: 1px 7px; border-radius: 999px; background: var(--bg-alt); font-size: 0.8125rem; font-weight: 600; }
+.fw-group-tile.done { background: color-mix(in srgb, var(--kid, var(--accent)) 26%, var(--card)); border-color: var(--kid, var(--accent)); box-shadow: none; }
+.fw-group-by { position: absolute; top: 6px; right: 6px; width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; overflow: hidden; font-size: 1.25rem; box-shadow: 0 0 0 3px var(--card); }
+.fw-group-tick { position: absolute; top: 6px; right: 6px; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--kid, var(--accent)); color: var(--kid-ink, #fff); font-size: 1rem; font-weight: 700; box-shadow: 0 0 0 3px var(--card); }
+.fw-group-later { flex: none; max-width: 230px; display: flex; flex-direction: column; gap: 4px; padding: 8px 12px; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--card) 55%, transparent); }
+.fw-group-later-title { font-size: 0.875rem; font-weight: 600; color: var(--text-dim); }
+.fw-group-later-row { display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; }
+.fw-group-later-part { font-size: 0.9375rem; font-weight: 500; white-space: nowrap; }
+.fw-group-later-icons { font-size: 1.5rem; line-height: 1.2; letter-spacing: 2px; }
+/* A tablet's narrower band: the picture over the name, and smaller tiles, so the day still fits. */
+@container fw-group (max-width: 760px) {
+  .fw-group { gap: 12px; }
+  .fw-group-head { width: 92px; flex-direction: column; gap: 2px; text-align: center; }
+  .fw-group-face { width: 44px; height: 44px; font-size: 1.6rem; }
+  .fw-group-name { font-size: 1.125rem; }
+  .fw-group-part, .fw-group-status { font-size: 0.8125rem; white-space: normal; }
+  .fw-group-tiles { grid-auto-columns: minmax(104px, 170px); gap: 8px; }
+  .fw-group-tile { min-height: 92px; padding: 6px; }
+  .fw-group-emoji { font-size: 2.1rem; }
+  .fw-group-title { font-size: 0.9375rem; }
+  .fw-group-by { top: 4px; right: 4px; width: 28px; height: 28px; font-size: 1rem; }
+  .fw-group-tick { top: 4px; right: 4px; width: 24px; height: 24px; }
+  .fw-group-later { max-width: 150px; padding: 6px 8px; }
+  .fw-group-later-icons { font-size: 1.25rem; }
+}
 /* The voice assistant's button floats bottom left, over this column: keep its cards (music, lights) clear of it. */
 body:has(.assistant-fab) .fw-side > :last-child { padding-bottom: 76px; }
 /* The other layouts end above it too, so the bottom-left card can scroll out from under it. */
@@ -3251,7 +3287,14 @@ body:has(.assistant-fab) .board { padding-bottom: calc(var(--pad) + 64px); }
   .fw-side { grid-column: 1 / -1; }
   .fw-main > .board-card, .fw-side > .board-card, .fw-day-list, .fw-daycol { overflow: visible; }
   .fw-side > .fw-day { flex: none; min-height: 0; }
-  .fw-group { max-height: none; }
+  .fw-side { order: -2; }
+  .fw-bands { order: -1; grid-column: 1 / -1; flex-direction: column; }
+  .fw-main:has(> .fw-bands) { grid-template-rows: none; }
+  .fw-main:has(> .fw-bands) > .fw-side { grid-row: auto; }
+  .fw-group { flex: none; flex-direction: column; align-items: stretch; }
+  .fw-group-head { width: auto; flex-direction: row; text-align: left; gap: 12px; }
+  .fw-group-tiles { grid-auto-flow: row; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); overflow: visible; }
+  .fw-group-later { max-width: none; }
   .fw-rows { flex: none; }
   .fw-rows > li { flex: none; }
   .fw-days { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
@@ -5013,7 +5056,7 @@ body:has(.assistant-backdrop) .sheet-backdrop { z-index: 160; }
   ):not(:disabled, :focus-visible, .active, .selected, .done, [aria-pressed="true"], [aria-current]):hover { border-color: var(--accent); }
   /* Everything else: a faint wash of the text color over its own background (darker in light, lighter in dark). */
   :where(.leaderboard-pill, a.chores-away-line, .btn-primary, .btn-danger, .swipe-delete, .icon-btn, .fab, .assistant-fab, .assistant-orb, .today-btn, .segmented button, .tab-btn, .nav-rail-btn, .who-btn,
-    .family-row, .family-pick, .board-tile, .kids-tile, .snap-row, .shop-row, .board-empty-tap, .notif-item, .member-list-item, .cal-edit-btn,
+    .family-row, .family-pick, .board-tile, .kids-tile, .fw-group-tile, .snap-row, .shop-row, .board-empty-tap, .notif-item, .member-list-item, .cal-edit-btn,
     .schedule-item, .month-cell, .list-item-row, .lists-section-head, .add-row-btn, .trk-book-main, .trk-visit-main, .trk-memory, .lib-book,
     .activity-card, .games-player, .games-pick-card, .games-sq, .cd-gift, .rw-person, .school-work-main, .school-work.compact, button.school-plan-day, .school-kid-toggle, .chore-card-edit, .list-card-edit, button.plugin-chore-chip, .recipe-step, .menu-pick, .order-tick, .order-row, .note, .more-row, .setup-chore-tap, .board-poll-btn, .board-slot-row, .board-slot-chip, a.board-slot-full, button.board-slot-full, .board-slot-head-link, .fw-chip, .fw-dinner, .catalog-row-main, .paint-btn, .trip-plan-link, .paint-brush-tile, .paint-stamp, .paint-size, .settings-acc-btn, button.profile-bonus-row, .toast-action, .outing-pile-head, .outing-pile-item, .sonos-chip-open, .sonos-play):not(:disabled, .active):hover {
     background-image: linear-gradient(color-mix(in srgb, var(--text) 8%, transparent) 0 0);
