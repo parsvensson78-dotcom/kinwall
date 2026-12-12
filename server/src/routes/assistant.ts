@@ -24,7 +24,7 @@ import { sonosState } from '../sonos.ts';
 import { hueState } from '../hue.ts';
 import { LIGHTS, runLights } from '../assistant-hue.ts';
 import { SPOTIFY, runSpotify, type HomePlay } from '../assistant-spotify.ts';
-import { TV, runTv, type HomeCast } from '../assistant-tv.ts';
+import { DEFAULT_FIREPLACE, TV, runTv, type HomeCast } from '../assistant-tv.ts';
 import { OPEN_GAME, openGame, GAMES, type OpenGame } from '../assistant-games.ts';
 import { LIVE_GREETING, liveBackend, liveSession, liveVoice, liveVoicePrompt, liveFailed, liveNoVoice, missedTaskLog, missedTaskOutput, runMissedTask, speakerNote } from '../assistant-live.ts';
 import { spotifyState } from '../spotify.ts';
@@ -55,6 +55,7 @@ export const AssistantStatusSchema = z
     voiceName: z.string().openapi({ description: 'What the family calls the talking-mode assistant (ASSISTANT_VOICE_NAME, default Göta).' }),
     voiceWakeWords: z.array(z.string()).openapi({ description: 'Phrases that start a talking-mode call on a device that listens for wake words.' }),
     speech: z.boolean().openapi({ description: "Whether answers can be read aloud in OpenAI's natural voice (POST /api/assistant/speech) instead of the browser's (the host set an OpenAI API key)." }),
+    fireplace: z.string().openapi({ description: "The fireplace video a wall screen's fireplace button puts on the TV, like \"tänd brasan på tv:n\" (ASSISTANT_FIREPLACE_URL, default a long YouTube fireplace)." }),
     voice: z.boolean().openapi({ description: "Whether talking mode is available (the host set an OpenAI API key): a live voice conversation through OpenAI's realtime voice, switched on per screen." }),
   })
   .openapi('AssistantStatus');
@@ -414,7 +415,7 @@ export function createAssistantRoutes(call: AppCaller) {
       responses: { 200: { description: 'ok', content: { 'application/json': { schema: AssistantStatusSchema } } } },
     }),
     async (c) => {
-      const who = { name: assistantName(c.env), wakeWords: wakeWords(c.env), voice: !!c.env.OPENAI_API_KEY, speech: !!c.env.OPENAI_API_KEY, voiceName: voiceName(c.env), voiceWakeWords: nameWakeWords(voiceName(c.env)) };
+      const who = { name: assistantName(c.env), wakeWords: wakeWords(c.env), voice: !!c.env.OPENAI_API_KEY, speech: !!c.env.OPENAI_API_KEY, voiceName: voiceName(c.env), voiceWakeWords: nameWakeWords(voiceName(c.env)), fireplace: c.env.ASSISTANT_FIREPLACE_URL?.trim() || DEFAULT_FIREPLACE };
       if (!c.env.ANTHROPIC_API_KEY) return c.json({ enabled: false, left: 0, ...who }, 200);
       const settings = await readSettings(c.env.DB);
       const today = todayInTz(settings.timezone ?? hostTimezone(), new Date());

@@ -13,6 +13,7 @@ export interface AppCtx {
   focusLocked: boolean // an admin set who this everyday-access device belongs to, so it can't pick its own (off when a parent lets that kid see the whole family). Whether it's a kid's own device is !parentDevice && meMemberId
   meMemberId: string | null // whose device this is (any scope), for personal defaults like "post as"; never a filter
   parentPhone: boolean // a parent device that's a phone and not a wall screen: compact by default (density.ts)
+  wall: boolean // a wall screen (wallScreen.ts isWallScreen): only these reach helpers on the home network
   parentDevice: boolean // full access (admin key): may add, edit and delete chores; wall screens and kids' devices only tick them off
   refreshTick: number
   reloadCore: () => void

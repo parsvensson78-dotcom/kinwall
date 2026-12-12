@@ -1514,7 +1514,7 @@ function AppRoutes({ urlKey }: { urlKey: string | null }) {
     <AppContext.Provider value={{
       settings, members, categories, selectedMemberId: effectiveMemberId, setSelectedMemberId: setMemberId,
       actingMemberId: wall ? effectiveMemberId : null,
-      focusMemberId: focusMember?.id ?? null, focusShowsShared: !device.focusHideShared, focusLocked: ownerLocks, meMemberId, parentDevice, parentPhone,
+      focusMemberId: focusMember?.id ?? null, focusShowsShared: !device.focusHideShared, focusLocked: ownerLocks, meMemberId, parentDevice, parentPhone, wall,
       refreshTick: pollTick + manualTick,
       reloadCore: () => setManualTick(t => t + 1),
       toast: (msg, persist = false, action) => setToastMsg({ msg, persist, action }),

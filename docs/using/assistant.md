@@ -80,7 +80,7 @@ With [Spotify connected](../integrations/spotify.md), it can play anything on Sp
 
 ## A fireplace on the TV
 
-In a call on the wall screen, "Hej Konrad, tänd brasan på tv:n" puts a crackling fireplace on the TV's Chromecast, and "släck brasan" stops it. The wall screen's computer needs the small [cast helper](../integrations/sonos.md#a-fireplace-on-the-tv); other screens say they can't reach the TV.
+In a call on the wall screen, "Hej Konrad, tänd brasan på tv:n" puts a crackling fireplace on the TV's Chromecast, and "släck brasan" stops it. The wall screen's computer needs the small [cast helper](../integrations/sonos.md#a-fireplace-on-the-tv); other screens say they can't reach the TV. That wall screen also gets a [fireplace button](../integrations/sonos.md#the-fireplace-button) for lighting it without asking.
 
 ## Buses and trains
 

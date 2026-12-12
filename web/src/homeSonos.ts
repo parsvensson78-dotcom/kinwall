@@ -4,6 +4,8 @@
 // docs/integrations/sonos.md) speaks that local protocol; the browser talks to it on localhost.
 // Chrome asks once whether this site may reach devices on the local network.
 
+import { fireplaceTv, noteFireplace, readFireplace } from './fireplace.ts'
+
 export const HOME_SONOS = 'http://localhost:5005'
 
 /** For the assistant's log when no helper answered on this computer (English, like the log). */
@@ -95,25 +97,39 @@ export function pickTv(tvs: string[], said: string): string | null {
   return tvs.find(tv => tv.split(/\s+/).some(part => { const k = letters(part); return k.length >= 4 && w.length >= 4 && (k.startsWith(w) || w.startsWith(k)) })) ?? null
 }
 
-/** Puts the video on the room's TV (or stops it). What happened, in words for the assistant, or
- *  null when this screen has no cast helper (the server's answer stands). */
-export async function castAtHome(cast: HomeCast): Promise<string | null> {
-  let tvs: string[]
+/** The TVs the cast helper finds on the home network, or null when this screen has none. */
+export async function castTvs(): Promise<string[] | null> {
   try {
     const res = await castHelper('/devices', 8000)
     if (!res.ok) return null
-    tvs = (await res.json()) as string[]
+    return (await res.json()) as string[]
   } catch { return null }
-  if (!tvs.length) return 'Error: no TV with a Chromecast answered on the home network.'
-  const tv = pickTv(tvs, cast.room)
-  if (!tv) return 'Error: which TV? The TVs are: ' + tvs.join(', ') + '.'
+}
+
+/** Puts `url` on the TV, or stops it when `url` is empty. null when it worked, else why not (English,
+ *  for the assistant). A lit or stopped fireplace is remembered for the button (fireplace.ts). */
+export async function castOnTv(tv: string, url: string): Promise<string | null> {
   try {
-    const q = '?device=' + encodeURIComponent(tv) + (cast.url ? '&url=' + encodeURIComponent(cast.url) : '')
-    const res = await castHelper((cast.url ? '/play' : '/stop') + q, 20000)
+    const q = '?device=' + encodeURIComponent(tv) + (url ? '&url=' + encodeURIComponent(url) : '')
+    const res = await castHelper((url ? '/play' : '/stop') + q, 20000)
     if (!res.ok) {
       const why = await res.json().then((j: { error?: string }) => j.error ?? '', () => '')
       return 'Error: the TV ' + tv + " didn't start it" + (why ? ' (' + String(why).slice(0, 150) + ')' : '') + '.'
     }
   } catch { return 'Error: the TV ' + tv + " didn't answer." }
+  noteFireplace(tv, !!url)
+  return null
+}
+
+/** Puts the video on the room's TV (or stops it). What happened, in words for the assistant, or
+ *  null when this screen has no cast helper (the server's answer stands). */
+export async function castAtHome(cast: HomeCast): Promise<string | null> {
+  const tvs = await castTvs()
+  if (!tvs) return null
+  if (!tvs.length) return 'Error: no TV with a Chromecast answered on the home network.'
+  const tv = pickTv(tvs, cast.room) ?? (cast.room.trim() ? null : fireplaceTv(tvs, readFireplace().tv))
+  if (!tv) return 'Error: which TV? The TVs are: ' + tvs.join(', ') + '.'
+  const failed = await castOnTv(tv, cast.url)
+  if (failed) return failed
   return cast.url ? 'The fireplace is on, on ' + tv + '.' : 'Stopped ' + tv + '.'
 }

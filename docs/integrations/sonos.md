@@ -71,6 +71,15 @@ What it needs:
 - A YouTube link opens in the TV's own YouTube app, on the account signed in there (with YouTube Premium, no ads). Other links play as a video file.
 - The TV's Chromecast on the same network. When there are several, the assistant picks the one whose name matches the room ("vardagsrummet" finds "Vardagsrum TV"); with one, it uses that.
 
+### The fireplace button
+
+A wall screen with the cast helper also shows a **Fireplace** card beside Music and Lights (on the
+Board's clock and on the Family screen). Tap the 🔥 to light the fireplace on the TV, and ⏹ to put
+it out. With more than one TV, the first tap asks which one; tap the card's name to pick another
+later. Each screen remembers its own TV, and "Hej Konrad, sätt på brasan" without a room uses it
+too. The card only shows on a wall screen whose helper answers, so phones never try to reach the
+home network. After eight hours the card offers to light it again.
+
 ## For developers
 
 The [REST API](rest-api.md#sonos) has the same controls, and on the server `server/src/sonos.ts`

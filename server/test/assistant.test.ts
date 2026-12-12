@@ -113,7 +113,7 @@ function claude(text: string, stop_reason = 'end_turn') {
 test('off without an API key: no mic, and asking says so without calling Claude', async (t) => {
   t.after(() => { mock.restoreAll(); mock.timers.reset(); });
   const { req, sent } = await setup();
-  assert.deepEqual((await req('/api/assistant')).json, { enabled: false, left: 0, name: 'Konrad', wakeWords: ['Hej Konrad'], voice: false, voiceName: 'Göta', voiceWakeWords: ['Hej Göta'], speech: false });
+  assert.deepEqual((await req('/api/assistant')).json, { enabled: false, left: 0, name: 'Konrad', wakeWords: ['Hej Konrad'], voice: false, voiceName: 'Göta', voiceWakeWords: ['Hej Göta'], speech: false, fireplace: 'https://www.youtube.com/watch?v=L_LUpnjgPso' });
   const r = await req('/api/assistant', 'POST', { question: 'Vad händer idag?' });
   assert.equal(r.status, 503);
   assert.equal(r.json.error, 'Röstassistenten är avstängd.');
@@ -133,7 +133,7 @@ test("asks Claude with the family's day and answers in plain speakable text", as
   assert.equal((await req('/api/calendars', 'POST', { kind: 'local', name: 'Familjen' })).status, 201);
   const ev = await req('/api/events', 'POST', { title: 'Luciafirande', start: '2026-12-17T13:00:00Z', end: '2026-12-17T14:00:00Z', allDay: false });
   assert.equal(ev.status, 201, JSON.stringify(ev.json));
-  assert.deepEqual((await req('/api/assistant')).json, { enabled: true, left: 100, name: 'Konrad', wakeWords: ['Hej Konrad'], voice: false, voiceName: 'Göta', voiceWakeWords: ['Hej Göta'], speech: false });
+  assert.deepEqual((await req('/api/assistant')).json, { enabled: true, left: 100, name: 'Konrad', wakeWords: ['Hej Konrad'], voice: false, voiceName: 'Göta', voiceWakeWords: ['Hej Göta'], speech: false, fireplace: 'https://www.youtube.com/watch?v=L_LUpnjgPso' });
 
   const r = await req('/api/assistant', 'POST', { question: 'Vad ska jag göra idag?', history: [{ role: 'assistant', text: 'Hej!' }, { role: 'user', text: 'Hej' }, { role: 'assistant', text: 'Hej, vad vill du veta?' }] });
   assert.equal(r.status, 200, JSON.stringify(r.json));
@@ -682,6 +682,8 @@ test('Talking mode: the TV tool tells the wall screen what to cast on the Chrome
   assert.ok((await req('/api/assistant/log')).json.some((l: any) => l.action === 'home' && /fireplace is on/.test(l.detail)));
   const own = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake', OPENAI_API_KEY: 'sk-openai-test-fake', ASSISTANT_FIREPLACE_URL: 'https://example.com/fire.mp4' });
   assert.equal((await own.req('/api/assistant/voice/tool', 'POST', { name: 'tv', input: { action: 'fireplace' } })).json.cast.url, 'https://example.com/fire.mp4');
+  // The wall screen's fireplace button lights the same video.
+  assert.equal((await own.req('/api/assistant')).json.fireplace, 'https://example.com/fire.mp4');
 });
 
 test('Talking mode: off without an OpenAI key, and calls stop at the day\'s minutes', async (t) => {

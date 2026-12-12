@@ -17,6 +17,7 @@ import { SlidersIcon } from './icons.tsx'
 import { SonosChip } from './Sonos.tsx'
 import { DeparturesCard } from './Departures.tsx'
 import { HueChip } from './Hue.tsx'
+import { FireplaceChip } from './Fireplace.tsx'
 import WeatherSheet from './WeatherSheet.tsx'
 import type { Board as BoardData, EventInstance, Member, SnapshotEvent } from './types.ts'
 
@@ -76,6 +77,7 @@ export default function FamilyWall({ data, events, now, tz, clockTz, members, on
         <KidsBack kids={kids} />
         <SonosChip className="fw-sonos" />
         <HueChip className="fw-sonos" />
+        <FireplaceChip className="fw-sonos" />
       </div>
       <div className="fw-days">
         {weekDays(data.today).map(d => {
@@ -121,9 +123,10 @@ export default function FamilyWall({ data, events, now, tz, clockTz, members, on
             <span className="fw-dinner-label">{t('Dinner tonight')}</span>
             <span className="fw-dinner-title">{dinner.title}</span>
           </a>}
-          {/* Sonos and Hue, once a grown-up connected them: under dinner, out of the clock's way. */}
+          {/* Sonos, Hue and the fireplace, once a grown-up connected them: under dinner, out of the clock's way. */}
           <SonosChip className="fw-sonos" />
           <HueChip className="fw-sonos" />
+          <FireplaceChip className="fw-sonos" />
         </section>
         </div>
         {kids.length === 0
