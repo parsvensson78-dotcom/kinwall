@@ -3281,6 +3281,12 @@ body:has(.assistant-fab) .board { padding-bottom: calc(var(--pad) + 64px); }
 .fw-kid .kids-away-title { font-size: 1.3125rem; }
 .fw-countdown { margin-top: 4px; padding: 8px 16px; border-radius: 999px; background: var(--card); color: var(--text); font-weight: 700; font-size: 1.125rem; }
 .fw-paused { font-weight: 500; font-size: 0.9375rem; }
+/* A kid's chores left open from a part of the day that's over (KidsChores.tsx): a tap opens them to tick. */
+.kids-missed { flex: none; min-height: 44px; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 8px 12px; border: 2px dashed var(--kid, var(--accent)); border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--kid, var(--accent)) 12%, var(--card)); color: var(--text); font: inherit; font-weight: 600; font-size: 1rem; line-height: 1.25; text-align: center; }
+.kids-earlier { flex: none; }
+.kids-earlier > li { flex: none; }
+.kids-earlier .kids-tile-title { font-weight: 600; }
 /* Four kids on a tablet: narrower cards, smaller pictures and words, so a chore's name still fits. */
 @container fw-kid (max-width: 230px) {
   .fw-kid .kids-face { width: 44px; height: 44px; font-size: 1.5rem; }
@@ -3302,6 +3308,7 @@ body:has(.assistant-fab) .board { padding-bottom: calc(var(--pad) + 64px); }
   .fw-rows .fw-row-text { align-items: center; }
   .fw-rows .kids-tile-title { font-size: 0.9375rem; }
   .fw-rows .kids-tile-tick { position: absolute; top: 4px; right: 4px; width: 24px; height: 24px; font-size: 0.875rem; }
+  .kids-missed { padding: 6px; font-size: 0.875rem; }
 }
 /* No kid home: who's back when, then the week, a column a day, today outlined. */
 .fw-none-head { flex: none; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 12px; }
@@ -5140,7 +5147,7 @@ body:has(.assistant-backdrop) .sheet-backdrop { z-index: 160; }
   ):not(:disabled, :focus-visible, .active, .selected, .done, [aria-pressed="true"], [aria-current]):hover { border-color: var(--accent); }
   /* Everything else: a faint wash of the text color over its own background (darker in light, lighter in dark). */
   :where(.leaderboard-pill, a.chores-away-line, .btn-primary, .btn-danger, .swipe-delete, .icon-btn, .fab, .assistant-fab, .assistant-orb, .today-btn, .segmented button, .tab-btn, .nav-rail-btn, .who-btn,
-    .family-row, .family-pick, .board-tile, .kids-tile, .fw-group-tile, .snap-row, .shop-row, .board-empty-tap, .notif-item, .member-list-item, .cal-edit-btn,
+    .family-row, .family-pick, .board-tile, .kids-tile, .fw-group-tile, .kids-missed, .snap-row, .shop-row, .board-empty-tap, .notif-item, .member-list-item, .cal-edit-btn,
     .schedule-item, .month-cell, .list-item-row, .lists-section-head, .add-row-btn, .trk-book-main, .trk-visit-main, .trk-memory, .lib-book,
     .activity-card, .games-player, .games-pick-card, .games-sq, .vt-slot, .cd-gift, .rw-person, .school-work-main, .school-work.compact, button.school-plan-day, .school-kid-toggle, .chore-card-edit, .list-card-edit, button.plugin-chore-chip, .recipe-step, .menu-pick, .order-tick, .order-row, .note, .more-row, .setup-chore-tap, .board-poll-btn, .board-slot-row, .board-slot-chip, a.board-slot-full, button.board-slot-full, .board-slot-head-link, .fw-chip, .fw-dinner, .catalog-row-main, .paint-btn, .trip-plan-link, .paint-brush-tile, .paint-stamp, .paint-size, .settings-acc-btn, button.profile-bonus-row, .toast-action, .outing-pile-head, .outing-pile-item, .sonos-chip-open, .sonos-play, button.board-weather, button.fw-weather):not(:disabled, .active):hover {
     background-image: linear-gradient(color-mix(in srgb, var(--text) 8%, transparent) 0 0);

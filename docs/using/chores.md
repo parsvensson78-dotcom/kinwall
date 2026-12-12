@@ -144,7 +144,7 @@ A chore can say when it starts and how long it takes, such as **🎹 Practice pi
 **Time of day** in the chore's sheet says when in the day it belongs: **🌅 Morning**, **☀️ Afternoon**, **🌙 Evening**, or **Any time** (the default). The [Family screen](calendar.md#family-screen) and the Board's **Kids' chores** card show a chore only in its part of the day, so a kid sees what to do now instead of the whole day at once: making the bed in the morning, the dog's evening walk in the evening. Chores for any time show all day.
 
 * Morning lasts until 11:00 AM, afternoon until 5:00 PM, and evening after that, in the family's time zone.
-* A morning chore that wasn't done leaves those screens at 11:00 AM. It's still on the Chores page, where a grown-up can tick it off, and it counts as [late](#late-chores) like any chore that wasn't done.
+* A morning chore that wasn't done leaves the kid's list at 11:00 AM. Their card then says how many are left, such as **⏰ 3 chores left from earlier today**; tap it to see the morning's chores and tick off the ones still open. They're also still on the Chores page, and a chore that's never done counts as [late](#late-chores) like any other.
 * Each card's count ("3 of 8 done") counts what it shows, so a kid who did everything for the morning sees **All done! Great job!** until the afternoon's chores come.
 * The Chores page always shows the whole day; the part of the day shows on the card ("1 pt · Daily · 🌅 Morning").
 

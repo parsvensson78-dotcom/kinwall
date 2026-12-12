@@ -174,3 +174,29 @@ test('group cards: who to pick from, also for a done row whose doer is away now'
   assert.deepEqual(whoToPick({ who: ['Leo'], pending: true, completedBy: 'Maya' }), ['Leo', 'Maya'])
   assert.deepEqual(whoToPick({ who: ['Leo'], completedBy: 'Maya' }), ['Leo']) // not ticked: only who's home
 })
+
+test('kid columns: what was left from earlier in the day, so a missed morning chore can still be ticked', async () => {
+  const kids = [m('Maya'), m('Leo')]
+  const chores = [
+    c('bed', 'Maya', { timeOfDay: 'morning' }),
+    c('teeth-am', 'Maya', { timeOfDay: 'morning', completed: true, completedBy: 'Maya' }),
+    c('blinds', 'Maya', { timeOfDay: 'morning', sort: 2 }),
+    c('lunch', 'Maya', { timeOfDay: 'afternoon' }),
+    c('teeth-pm', 'Maya', { timeOfDay: 'evening' }),
+    c('jacket', 'Maya'), // all day: on the card, never "earlier"
+    c('table', null, { timeOfDay: 'morning', eligibleMemberIds: ['Maya', 'Leo'] }), // one of them, still open
+    c('dishes', null, { timeOfDay: 'morning', eligibleMemberIds: ['Maya', 'Leo'], completed: true, completedBy: 'Leo' }), // Leo did it
+  ]
+  const at = (part: 'morning' | 'afternoon' | 'evening') => kidColumns(kids, chores, [], '2026-12-12', part)
+  assert.deepEqual(at('morning').map(k => [k.member.id, k.missed, k.earlier.length]), [['Maya', 0, 0], ['Leo', 0, 0]])
+  const [maya, leo] = at('afternoon')
+  assert.deepEqual(maya.chores.map(x => x.id), ['lunch', 'jacket'])
+  assert.deepEqual(maya.earlier.map(x => [x.id, x.completed]), [['bed', false], ['blinds', false], ['table', false], ['teeth-am', true]])
+  assert.equal(maya.missed, 3)
+  assert.deepEqual(leo.earlier.map(x => [x.id, x.memberId]), [['table', 'Leo'], ['dishes', 'Leo']])
+  assert.equal(leo.missed, 1)
+  // In the evening, the afternoon's open chore is left over too.
+  assert.deepEqual(at('evening')[0].earlier.filter(x => !x.completed).map(x => x.id), ['bed', 'blinds', 'lunch', 'table'])
+  // Without a part of the day, everything is on the card and nothing is earlier.
+  assert.equal(kidColumns(kids, chores, [], '2026-12-12')[0].missed, 0)
+})

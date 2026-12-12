@@ -2,9 +2,10 @@
 // off, their points and how far along they are. A kid who's away shows a calm card with when
 // they're back. The data and what a tap does are in useKidChores.ts (kidsBoard.ts); the family
 // wall (FamilyWall.tsx) shows the same columns, as cards of their own with the chores in rows.
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useApp } from './AppContext.tsx'
 import { Face } from './Face'
+import Sheet from './Sheet.tsx'
 import { inkFor } from './color'
 import { noKidHome } from './kidsBoard.ts'
 import { daysBetween } from './familyWall.ts'
@@ -17,10 +18,41 @@ import type { CardDensity } from './boardLayout.ts'
 const densityClass = (d: CardDensity | undefined) => d && d !== 'normal' ? ` board-density-${d}` : ''
 
 /** One kid's column. `wall`: the family wall's own card, chores as rows with their points. */
-export function KidColumn({ col, points, today, tap, wall }: { col: KidColumnData; points: boolean; today: string; tap: (c: ChoreDay) => void; wall?: boolean }) {
-  const { member: m, chores: list, done, total, awayUntil, awayLabel } = col
+type KidTileChore = KidColumnData['chores'][number]
+
+/** One chore as a big tile to tick: on the wall a row with its picture, name and what it earns. */
+function KidTile({ c, m, points, tap, wall }: { c: KidTileChore; m: { id: string }; points: boolean; tap: (c: ChoreDay) => void; wall?: boolean }) {
   const { members } = useApp()
   const nameOf = (id: string | null | undefined) => members.find(x => x.id === id)?.name ?? ''
+  const ticked = c.completed || !!c.pending
+  const state = c.pending ? t("waiting for a parent's OK") : c.completed ? t('done') : c.checklist ? t('{done} of {total}', { done: c.checklist.done, total: c.checklist.total }) : ''
+  // The row's second line on the wall: what it earns, or that it's done.
+  // A "just one of them" chore: who can do it while it's open (once done, only the kid who
+  // did it still has it).
+  const who = c.shared ? `🤝 ${new Intl.ListFormat(intlLocale(), { type: 'disjunction' }).format([m.id, ...c.shared].map(nameOf))}` : ''
+  const sub = c.pending ? `⏳ ${t("waiting for a parent's OK")}` : c.completed ? t('Done!')
+    : c.checklist ? state : who || (points && c.points ? tn(c.points, '+{n} point', '+{n} points') : '')
+  return (
+    <li>
+      <button className={`kids-tile${ticked ? ' done' : ''}`} onClick={() => void tap(c)} aria-pressed={ticked}
+        aria-label={[c.title, state].filter(Boolean).join(', ')}>
+        <span className="kids-tile-emoji" aria-hidden="true">{c.emoji || '⭐'}</span>
+        {wall ? <span className="fw-row-text" aria-hidden="true">
+          <span className="kids-tile-title">{c.title}</span>
+          {sub && <span className="kids-tile-meta">{sub}</span>}
+        </span> : <>
+          <span className="kids-tile-title" aria-hidden="true">{c.title}</span>
+          {c.checklist && !ticked && <span className="kids-tile-meta" aria-hidden="true">{state}</span>}
+        </>}
+        {ticked && <span className="kids-tile-tick" aria-hidden="true">{c.pending ? '⏳' : '✓'}</span>}
+      </button>
+    </li>
+  )
+}
+
+export function KidColumn({ col, points, today, tap, wall }: { col: KidColumnData; points: boolean; today: string; tap: (c: ChoreDay) => void; wall?: boolean }) {
+  const { member: m, chores: list, done, total, earlier, missed, awayUntil, awayLabel } = col
+  const [showEarlier, setShowEarlier] = useState(false)
   const allDone = total > 0 && done === total
   const back = awayUntil ? addDays(awayUntil, 1) : null
   const inDays = back ? daysBetween(today, back) : 0
@@ -54,35 +86,21 @@ export function KidColumn({ col, points, today, tap, wall }: { col: KidColumnDat
           <span className="board-meter" aria-hidden="true"><span style={{ width: `${done / total * 100}%`, background: m.color }} /></span>
           {!wall && <span className="kids-count">{allDone ? `${t('All done!')} 🎉` : t('{done} of {total}', { done, total })}</span>}
         </div>}
-        {total === 0 ? <p className="snap-empty">{t('No chores today.')}</p> : (
+        {/* A part of the day that's over took its chores off the card; one left open is a tap away. */}
+        {missed > 0 && <button type="button" className="kids-missed" onClick={() => setShowEarlier(true)}>
+          <span aria-hidden="true">⏰</span> {tn(missed, '{n} chore left from earlier today', '{n} chores left from earlier today')}
+        </button>}
+        {total === 0 ? (missed === 0 && <p className="snap-empty">{t('No chores today.')}</p>) : (
           <ul className={wall ? 'kids-tiles fw-rows' : 'kids-tiles'}>
-            {list.map(c => {
-              const ticked = c.completed || !!c.pending
-              const state = c.pending ? t("waiting for a parent's OK") : c.completed ? t('done') : c.checklist ? t('{done} of {total}', { done: c.checklist.done, total: c.checklist.total }) : ''
-              // The row's second line on the wall: what it earns, or that it's done.
-              // A "just one of them" chore: who can do it while it's open (once done, only the kid who
-              // did it still has it).
-              const who = c.shared ? `🤝 ${new Intl.ListFormat(intlLocale(), { type: 'disjunction' }).format([m.id, ...c.shared].map(nameOf))}` : ''
-              const sub = c.pending ? `⏳ ${t("waiting for a parent's OK")}` : c.completed ? t('Done!')
-                : c.checklist ? state : who || (points && c.points ? tn(c.points, '+{n} point', '+{n} points') : '')
-              return (
-                <li key={c.id}>
-                  <button className={`kids-tile${ticked ? ' done' : ''}`} onClick={() => void tap(c)} aria-pressed={ticked}
-                    aria-label={[c.title, state].filter(Boolean).join(', ')}>
-                    <span className="kids-tile-emoji" aria-hidden="true">{c.emoji || '⭐'}</span>
-                    {wall ? <span className="fw-row-text" aria-hidden="true">
-                      <span className="kids-tile-title">{c.title}</span>
-                      {sub && <span className="kids-tile-meta">{sub}</span>}
-                    </span> : <>
-                      <span className="kids-tile-title" aria-hidden="true">{c.title}</span>
-                      {c.checklist && !ticked && <span className="kids-tile-meta" aria-hidden="true">{state}</span>}
-                    </>}
-                    {ticked && <span className="kids-tile-tick" aria-hidden="true">{c.pending ? '⏳' : '✓'}</span>}
-                  </button>
-                </li>
-              )
-            })}
+            {list.map(c => <KidTile key={c.id} c={c} m={m} points={points} tap={tap} wall={wall} />)}
           </ul>
+        )}
+        {showEarlier && (
+          <Sheet title={`${t('Earlier today')} · ${m.name}`} onClose={() => setShowEarlier(false)}>
+            <ul className="kids-tiles fw-rows kids-earlier" style={{ ['--kid' as string]: m.color, ['--kid-ink' as string]: inkFor(m.color) }}>
+              {earlier.map(c => <KidTile key={c.id} c={c} m={m} points={points} tap={tap} wall />)}
+            </ul>
+          </Sheet>
         )}
       </>)}
     </Tag>
