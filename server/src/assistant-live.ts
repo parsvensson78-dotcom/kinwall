@@ -18,7 +18,12 @@ const LANG_VOICE: Partial<Record<Lang, string>> = {
   sv: 'A warm, friendly grandfather in his late sixties, a native speaker of Swedish born and raised in Sweden. He speaks standard Swedish (rikssvenska) with natural Swedish sentence melody and pronunciation, never an English or American accent. Mid-low pitch, relaxed and kind, a smile in the voice, an everyday conversational pace: lively, never slow or over-articulated.',
 };
 const SAMPLE: Partial<Record<Lang, string>> = {
-  sv: 'Hej på dig! Vad kan jag hjälpa till med? Idag blir det tacos till middag, och Maya har bäddat sängen. Bra jobbat! Ska jag sätta på lite musik i köket?',
+  sv: [
+    'Hej på dig! Vad kan jag hjälpa till med? Idag blir det tacos till middag, och Maya har bäddat sängen. Bra jobbat!',
+    'Ska jag sätta på lite musik i köket? Okej, jag drar igång The Beatles. Bussen går om sju minuter, så det är dags att ta på sig jackan.',
+    'I morgon är det lördag och ingen skola. Leo, glöm inte att borsta tänderna innan du går och lägger dig. Sov gott allihop, vi hörs i morgon bitti!',
+    'Vet du vad, det där var en riktigt klurig fråga. Låt mig tänka lite. Jo, en elefant kan faktiskt inte hoppa, men den kan simma väldigt bra.',
+  ].join(' '),
 };
 
 /** How the family's voice is described (also repeated in the Live instructions, as OpenAI advises). */

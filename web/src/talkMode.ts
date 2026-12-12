@@ -170,7 +170,7 @@ export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promi
     if (engine === 'live') { onLive(raw); return }
     const a = readVoiceEvent(raw)
     if (!a || over) return
-    if (a.kind === 'mood') { stillThere(); h.mood(a.mood) }
+    if (a.kind === 'mood') { if (a.mood === 'thinking') clearTimeout(quiet); else stillThere(); h.mood(a.mood) }
     else if (a.kind === 'heard') h.heard(a.text)
     else if (a.kind === 'said') h.said(a.text)
     else if (a.kind === 'tool') {
@@ -201,7 +201,11 @@ export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promi
       // No event says the voice stopped: a moment without new words means it's listening again.
       clearTimeout(calm)
       calm = setTimeout(() => { if (!over) { flush(); h.mood('listening') } }, 1500)
-    } else if (a.kind === 'mood') h.mood(a.mood)
+    } else if (a.kind === 'mood') {
+      // Thinking (a task handed to the helper model) isn't silence: the call waits for it.
+      if (a.mood === 'thinking') clearTimeout(quiet); else stillThere()
+      h.mood(a.mood)
+    }
     else if (a.kind === 'tool') {
       h.mood('thinking')
       clearTimeout(quiet) // a task underway isn't silence
