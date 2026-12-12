@@ -13,11 +13,9 @@ import type { Category, Member, Settings } from './types.ts'
 import { rewardsOn, trackerKinds } from './types.ts'
 import { BookIcon, CalendarIcon, MoreIcon, BrushIcon, HomeIcon, ChoreIcon, CloudOffIcon, GiftIcon, ListIcon, MealIcon, MoonIcon, PersonIcon, SettingsIcon, TicketIcon, WrenchIcon, SchoolIcon, LuggageIcon } from './icons.tsx'
 import CalendarView from './Calendar.tsx'
-import Chores from './Chores.tsx'
 import Contacts from './Contacts.tsx'
 import Outings from './Outings.tsx'
 import Upkeep from './Upkeep.tsx'
-import School from './School.tsx'
 import GetStuffDone from './GetStuffDone.tsx'
 import { pinnedNow } from './getStuffDone.ts'
 import Trackers from './Trackers.tsx'
@@ -81,6 +79,8 @@ const screenLoaders = {
   Medications: () => import('./Medications.tsx'),
   Trips: () => import('./Trips.tsx'),
   Away: () => import('./Away.tsx'),
+  Chores: () => import('./Chores.tsx'),
+  School: () => import('./School.tsx'),
 }
 const RoutineMode = lazy(screenLoaders.RoutineMode)
 const Trips = lazy(screenLoaders.Trips)
@@ -96,6 +96,8 @@ const Profile = lazy(screenLoaders.Profile)
 const Journal = lazy(screenLoaders.Journal)
 const Insights = lazy(screenLoaders.Insights)
 const Medications = lazy(screenLoaders.Medications)
+const Chores = lazy(screenLoaders.Chores)
+const School = lazy(screenLoaders.School)
 
 /** A translated sentence with React nodes (bold names) for its {placeholders}. */
 
