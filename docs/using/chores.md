@@ -67,6 +67,7 @@ The repeat and due date fields come right after **Assign to**; **Checklist**, **
 | **Start time (optional)** | When the chore should start, such as 4:00 PM. One time for every day it's due. It shows on the chore and on the Board's Today card. **No start time** clears it. |
 | **Timer (optional)** | How long it takes, such as 20 min. Tapping the chore starts a timer that long. See [Start time and timer](#start-time-and-timer). Not shown with an activity, which times itself. |
 | **Do an activity (optional)** | One of the family's [activities](activities.md) and **Minutes** (1–60, default 5). Playing it completes the chore. See [Activity chores](#activity-chores). Shown once an activity is installed. |
+| **Optional** | Extra points when it's done; left undone it isn't missed. See [Optional chores](#optional-chores). |
 | **Needs a parent's OK** | **Default**, **Yes** or **No**. See [Parent approval](#parent-approval). With an activity, also **Needs a parent's OK even for timed play**. |
 
 ### Chores for several people
@@ -149,6 +150,17 @@ A chore can say when it starts and how long it takes, such as **🎹 Practice pi
 * The Chores page always shows the whole day; the part of the day shows on the card ("1 pt · Daily · 🌅 Morning").
 
 **API and MCP:** `timeOfDay` (`"morning"`, `"afternoon"`, `"evening"`, or `null` for any time) on `POST/PATCH /api/chores`, and in `create_chore` and `update_chore`. A chore for several people shares it across every copy.
+
+## Optional chores
+
+Switch on **Optional** in the chore's sheet for something a kid may do for extra points but doesn't have to, such as tidying up on a day that isn't cleaning day.
+
+* Left undone, an optional chore isn't missed: it doesn't count in "3 of 8 done" or **⏰ chores left from earlier today**, never breaks a [streak](#streaks-and-grace-days), is never late on the Board, and stays out of the reminder about chores still to do.
+* Done, it counts like any chore: its points, and one more in "4 of 9 done".
+* On the [Family screen](calendar.md#family-screen) and the Kids' chores card it comes after the chores to do, marked **+1 point · optional**. The Chores page says **Optional** on the card.
+* It works with everything else: a part of the day, a parent's OK, several people.
+
+**API and MCP:** `optional` (`true` or `false`, default `false`) on `POST/PATCH /api/chores`, and in `create_chore` and `update_chore`. Exports include it.
 
 ## Activity chores
 

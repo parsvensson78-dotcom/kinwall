@@ -650,6 +650,7 @@ export const ChoreSchema = z
     libraryId: z.string().nullable().openapi({ description: 'The chore library item it was made from (see /api/chore-library), if any. Its completions count as that item\'s "last done".' }),
     timerMinutes: z.number().nullable().openapi({ description: 'Timer length in minutes ("Practice piano - 20 min"): Start on the chore runs the app\'s timer this long, and when it rings it offers to mark the chore done. null = no timer.' }),
     timeOfDay: TimeOfDaySchema.nullable().default(null).openapi({ description: 'Part of the day: "morning" (until 11:00), "afternoon" (11:00 to 17:00) or "evening" (from 17:00), household time. The Family screen and the Board\'s Kids\' chores card show it only then. null = any time of day.' }),
+    optional: z.boolean().default(false).openapi({ description: 'Optional: extra points when done. Left undone it is not missed: it never breaks a streak, is never late, stays out of reminders about chores still to do, and only counts toward a day\'s chores once done.' }),
     category: z.string().nullable().default(null),
     ongoing: z.boolean().default(false).openapi({ description: 'An optional shared responsibility that stays available after each completion. Each tick creates a separate history chore (sourceId), with its own points and approval.' }),
     sourceId: z.string().nullable().default(null).openapi({ description: 'Ongoing responsibility this completion record belongs to. Read only.' }),
@@ -677,6 +678,7 @@ export const ChoreInputSchema = z
     dueDate: z.string().nullable().optional(),
     dueTime: z.string().regex(HHMM_RE, 'Use a time like 16:00.').nullable().optional().openapi({ description: 'Start time, "HH:MM" (24-hour, household time); null for none.' }),
     timeOfDay: TimeOfDaySchema.nullable().optional().openapi({ description: 'Part of the day: "morning", "afternoon" or "evening"; null for any time.' }),
+    optional: z.boolean().optional().openapi({ description: 'Optional: extra points when done, never missed when left undone.' }),
     active: z.boolean().optional(),
     sort: z.number().optional(),
     listId: z.string().nullable().optional().openapi({ description: 'Checklist list id; null to unlink. A reusable list resets when the chore is completed.' }),
@@ -1645,7 +1647,7 @@ export const SnapshotSchema = z
     weather: WeatherSchema.nullable(), // null: no location set, or the forecast couldn't be fetched
     events: z.array(SnapshotEventSchema), // theirs + everyone's (untagged), sorted by start
     chores: z.array(
-      z.object({ id: z.string(), title: z.string(), emoji: z.string().nullable(), points: z.number(), dueTime: z.string().nullable(), date: z.string(), done: z.boolean(), pending: z.boolean(), doneBy: z.string().nullable(), shared: z.boolean() }), // pending: ticked, waiting for a parent's OK (not done). doneBy: member credited (null = nobody, or not done)
+      z.object({ id: z.string(), title: z.string(), emoji: z.string().nullable(), points: z.number(), dueTime: z.string().nullable(), date: z.string(), done: z.boolean(), pending: z.boolean(), doneBy: z.string().nullable(), shared: z.boolean(), optional: z.boolean() }), // pending: ticked, waiting for a parent's OK (not done). doneBy: member credited (null = nobody, or not done). optional: extra, never left undone
     ),
     items: z.array(SnapshotItemSchema), // assigned to them, open, due by `to` or high/urgent
     birthdays: z.array(SnapshotBirthdaySchema),

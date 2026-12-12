@@ -51,6 +51,8 @@ export function computeStreak(memberChores: ChoreRow[], completedKeys: Set<strin
 // leaderboard's rule, grace days included. A run ended by a miss starts again the day before it.
 export function streakStats(memberChores: ChoreRow[], completedKeys: Set<string>, tz: string, today: string, graceDays = 0, days = STREAK_LOOKBACK_DAYS, policy?:{memberId:string;away:AwayContext;schoolOff:(row:{id:string},date:string)=>boolean}) {
   const first = addDaysStr(today, 1 - days);
+  // An optional chore is extra: done or not, it never makes or breaks a day.
+  memberChores = memberChores.filter((c) => !c.optional);
   // Flexible goals are judged at interval end; freely chosen rest days never break a streak.
   completedKeys = new Set(completedKeys);
   // Bridge long trips without expanding every chore's recurrence through thousands of excused

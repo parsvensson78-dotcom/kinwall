@@ -536,7 +536,7 @@ const chores: Chore[] = [
   { id: 'ch3', title: 'Take out trash', emoji: '🗑️', memberId: 'm1', points: 10, rrule: 'FREQ=WEEKLY;BYDAY=MO,TH', dueDate: null, dueTime: null, active: true, sort: 2, listId: null, pluginId: null, pluginMinutes: null },
   { id: 'ch4', title: 'Water plants', emoji: '🪴', memberId: null, points: 5, rrule: null, dueDate: todayISO(), dueTime: null, active: true, sort: 3, listId: null, pluginId: null, pluginMinutes: null },
   { id: 'ch5', title: 'Vacuum living room', emoji: '🧹', memberId: 'm2', points: 15, rrule: 'FREQ=WEEKLY', dueDate: null, dueTime: null, active: true, sort: 4, listId: null, pluginId: null, pluginMinutes: null },
-  { id: 'ch6', title: 'Tidy toys', emoji: '🧸', memberId: 'm4', points: 5, rrule: 'FREQ=DAILY', dueDate: null, dueTime: null, active: true, sort: 5, listId: 'l4', pluginId: null, pluginMinutes: null },
+  { id: 'ch6', title: 'Tidy toys', emoji: '🧸', memberId: 'm4', points: 5, optional: true, rrule: 'FREQ=DAILY', dueDate: null, dueTime: null, active: true, sort: 5, listId: 'l4', pluginId: null, pluginMinutes: null },
   { id: 'ch7', title: 'Bedtime routine', emoji: '🌙', memberId: 'm4', points: 5, rrule: 'FREQ=DAILY', dueDate: null, dueTime: '20:00', timeOfDay: 'evening', active: true, sort: 7, listId: 'l6', pluginId: null, pluginMinutes: null },
   // An activity chore: tapping the card plays Spelling practice as Maya, and 10 minutes of it ticks it.
   { id: 'ch9', title: 'Practice piano', emoji: '🎹', memberId: 'm3', points: 5, rrule: 'FREQ=DAILY', dueDate: dateOnly(-7), repeatGoal: { times: 3, every: 1, unit: 'week', weekStart: 0 }, dueTime: '16:00', timerMinutes: 20, active: true, sort: 9, listId: null, pluginId: null, pluginMinutes: null },
@@ -2334,7 +2334,7 @@ function mockSnapshot(memberId: string, range: 'day' | 'week'): Snapshot {
   const mine = all.filter(e => !isBday(e) && (e.memberIds.length === 0 || e.memberIds.includes(memberId)))
   const birthdays = birthdaysOn(dates, all)
   const choreRows = (range === 'week' ? dates : [today]).flatMap(date => chores.filter(c => schoolworkVisible(c) && c.active && (c.memberId === memberId || !c.memberId) && dueOn(c, date) && (!mockGoalProgress(c, date)?.full || completions.has(`${c.id}:${date}`)))
-    .map(c => ({ id: c.id, title: c.title, emoji: c.emoji, points: c.points, dueTime: c.dueTime, date, done: completions.has(`${c.id}:${date}`), doneBy: completions.get(`${c.id}:${date}`)?.memberId ?? null, shared: !c.memberId })))
+    .map(c => ({ id: c.id, title: c.title, emoji: c.emoji, points: c.points, dueTime: c.dueTime, date, done: completions.has(`${c.id}:${date}`), doneBy: completions.get(`${c.id}:${date}`)?.memberId ?? null, shared: !c.memberId, optional: !!c.optional })))
   const open = settings.features.lists ? openItems(today, i => i.memberId === memberId) : []
   const items = open.filter(i => (i.dueDate && i.dueDate <= to) || i.priority === 'high' || i.priority === 'urgent')
   const h = new Date().getHours()

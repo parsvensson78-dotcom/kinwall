@@ -155,7 +155,7 @@ snapshotRoutes.openapi(
         .map((row) => {
           const cc = completions.get(`${row.id}:${date}`);
           // Waiting for a parent's OK is not done yet.
-          return { id: row.id, title: row.title, emoji: row.emoji, points: row.points, dueTime: row.due_time, date, done: cc?.status === 'approved', pending: cc?.status === 'pending', doneBy: cc?.member_id ?? null, shared: !row.member_id };
+          return { id: row.id, title: row.title, emoji: row.emoji, points: row.points, dueTime: row.due_time, date, done: cc?.status === 'approved', pending: cc?.status === 'pending', doneBy: cc?.member_id ?? null, shared: !row.member_id, optional: !!row.optional };
         }),
     );
 
@@ -285,7 +285,7 @@ snapshotRoutes.openapi(
     const since = addDays(today, -DISPLAY_DAYS_BACK), yesterday = addDays(today, -1);
     // Schoolwork is left out: an unfinished lesson isn't a late chore (School shows it).
     const lastDue = !settings.features.chores ? [] : (choresRes.results as unknown as ChoreRow[]).flatMap((r) => {
-      if (r.school_kind) return [];
+      if (r.school_kind || r.optional) return []; // an optional chore left undone isn't late
       const date = r.repeat_goal ? null : [...dueDates(r, since, yesterday, tz)].filter(d=>!away.duty(r,d).excused).sort().pop(); // ongoing chores have none
       return date && date >= since && date < today ? [{ r:effectiveChore(r,date,away), date }] : [];
     });

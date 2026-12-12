@@ -801,7 +801,8 @@ async function runChoreNudge(env: Env, db: KinwallDb, now: Date, tz: string, sub
   const goalStates = await goalProgressFor(db, chores, today);
   const noSchool = await schoolworkOff(db, today, today, chores);
   const away=await loadAway(db,today,today);
-  const dueToday = chores.filter((c) => dueOnDate(c, today, tz) && !done.has(c.id) && !goalStates.get(c.id)?.full && !noSchool(c, today)).map(r=>effectiveChore(r,today,away));
+  // Optional chores are extra, so the reminder about what's still to do leaves them out.
+  const dueToday = chores.filter((c) => !c.optional && dueOnDate(c, today, tz) && !done.has(c.id) && !goalStates.get(c.id)?.full && !noSchool(c, today)).map(r=>effectiveChore(r,today,away));
   const fam = await familyLang(db);
 
   for (const sub of targets) {

@@ -481,6 +481,7 @@ export interface Chore {
   dueDate: string | null
   dueTime: string | null // start time, "HH:MM"
   timeOfDay?: TimeOfDay | null // shows on the Family screen only then (timeOfDay.ts); null = any time
+  optional?: boolean // extra points when done; left undone it's never missed, late or a broken streak
   active: boolean
   sort: number
   listId: string | null // checklist: a list that must be fully ticked before the chore can be completed
@@ -1127,7 +1128,7 @@ export interface Weather {
 export type SnapshotEvent = EventInstance & { date: string } // the household-local day it's listed under
 export type SnapshotItem = ListItem & { listName: string; listEmoji: string | null; overdue: boolean }
 export interface SnapshotBirthday { memberId: string | null; eventId: string | null; name: string; avatar: string | null; date: string; age: number | null }
-export interface SnapshotChore { id: string; title: string; emoji: string | null; points: number; dueTime: string | null; date: string; done: boolean; pending?: boolean; doneBy: string | null; shared: boolean }
+export interface SnapshotChore { id: string; title: string; emoji: string | null; points: number; dueTime: string | null; date: string; done: boolean; pending?: boolean; doneBy: string | null; shared: boolean; optional?: boolean }
 /** GET /api/snapshot - one member's day or next 7 days. */
 export interface Snapshot {
   greeting: string

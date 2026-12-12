@@ -5,7 +5,7 @@ import { choreOrder } from './choreDay.ts'
 import type { AwayPeriod } from './trip-types.ts'
 import type { TimeOfDay } from './types.ts'
 
-type KidChore = { id: string; memberId: string | null; dueTime: string | null; completed: boolean; pending?: boolean; completedBy?: string | null; sort?: number; ongoing?: boolean; checklist: { total: number; done: number } | null; eligibleMemberIds?: string[] | null; timeOfDay?: TimeOfDay | null; category?: string | null }
+type KidChore = { id: string; memberId: string | null; dueTime: string | null; completed: boolean; pending?: boolean; completedBy?: string | null; sort?: number; ongoing?: boolean; checklist: { total: number; done: number } | null; eligibleMemberIds?: string[] | null; timeOfDay?: TimeOfDay | null; category?: string | null; optional?: boolean }
 
 /** Kids (not grown-ups) in family order, each with their own chores for `date`, how many are
  * ticked (waiting for a parent's OK counts) and, when away, their last away day and the away
@@ -19,7 +19,9 @@ type KidChore = { id: string; memberId: string | null; dueTime: string | null; c
  * A "just one of them" chore (walk the dog: Maya or Leo) is listed under each kid who can do it,
  * as theirs so a tap ticks it as them, with `shared` naming the others; once one of them does it
  * (or a grown-up ticks it), it stays only on the card of the kid who did it, ticked, and leaves
- * the others' cards: there's nothing left there for them to do. */
+ * the others' cards: there's nothing left there for them to do.
+ * An optional chore (extra points, never missed) comes after the ones to do, and only counts
+ * toward `done` and `total` once it's ticked: left open, it isn't left to do or `missed`. */
 export function kidColumns<M extends { id: string; sort?: number; grownUp?: boolean }, C extends KidChore>(members: M[], chores: C[], away: Pick<AwayPeriod, 'people' | 'label'>[], date: string, part?: TimeOfDay) {
   const now = part ? chores.filter(c => !c.timeOfDay || c.timeOfDay === part) : chores
   // The parts of the day that are over: their chores are off the card, but one left open can still be done.
@@ -27,6 +29,8 @@ export function kidColumns<M extends { id: string; sort?: number; grownUp?: bool
   const before = chores.filter(c => !!c.timeOfDay && over.includes(c.timeOfDay))
   const inDayOrder = <T extends KidChore>(list: T[]) => list.map((c, i) => ({ c, i })).sort((a, b) => over.indexOf(a.c.timeOfDay!) - over.indexOf(b.c.timeOfDay!) || a.i - b.i).map(x => x.c)
   const ticked = (c: KidChore) => c.completed || !!c.pending
+  const todo = (c: KidChore) => !ticked(c) && !c.optional
+  const extra = (c: KidChore) => !ticked(c) && !!c.optional
   const forKid = (list: C[], id: string) => {
     const mine = choreOrder(list.flatMap(c => c.memberId === id ? [{ ...c, shared: null as string[] | null }] : []))
     const theirs = choreOrder(list.flatMap(c => !c.memberId && c.eligibleMemberIds?.includes(id) && (!(c.completed || c.pending) || c.completedBy === id) ? [{ ...c, memberId: id, shared: c.eligibleMemberIds.filter(x => x !== id) as string[] | null }] : []))
@@ -34,10 +38,10 @@ export function kidColumns<M extends { id: string; sort?: number; grownUp?: bool
   }
   return members.filter(m => !m.grownUp).map((m, i) => ({ m, i })).sort((a, b) => (a.m.sort ?? 0) - (b.m.sort ?? 0) || a.i - b.i).map(({ m: member }) => {
     const { mine, theirs } = forKid(now, member.id)
-    const own = [...mine.filter(c => !ticked(c)), ...theirs.filter(c => !ticked(c)), ...mine.filter(ticked), ...theirs.filter(ticked)]
+    const own = [...mine.filter(todo), ...theirs.filter(todo), ...mine.filter(extra), ...theirs.filter(extra), ...mine.filter(ticked), ...theirs.filter(ticked)]
     const was = forKid(before, member.id)
-    const earlier = [...inDayOrder(was.mine.filter(c => !ticked(c))), ...inDayOrder(was.theirs.filter(c => !ticked(c))), ...was.mine.filter(ticked), ...was.theirs.filter(ticked)]
-    return { member, chores: own, done: own.filter(ticked).length, total: own.length, earlier, missed: earlier.filter(c => !ticked(c)).length, awayUntil: awayUntil(away, member.id, date), awayLabel: away.find(p => awayOn([p], member.id, date))?.label || null }
+    const earlier = [...inDayOrder(was.mine.filter(todo)), ...inDayOrder(was.theirs.filter(todo)), ...inDayOrder(was.mine.filter(extra)), ...inDayOrder(was.theirs.filter(extra)), ...was.mine.filter(ticked), ...was.theirs.filter(ticked)]
+    return { member, chores: own, done: own.filter(ticked).length, total: own.filter(c => !extra(c)).length, earlier, missed: earlier.filter(todo).length, awayUntil: awayUntil(away, member.id, date), awayLabel: away.find(p => awayOn([p], member.id, date))?.label || null }
   })
 }
 
@@ -53,18 +57,19 @@ const DAY_PARTS: TimeOfDay[] = ['morning', 'afternoon', 'evening'] // timeOfDay.
  * and, after them, what the rest of the day brings (`later`, a part at a time), so the dog's
  * breakfast, afternoon play and evening walk each show when they're due. A part that's over goes,
  * as on the kids' cards. `who` of the kids at home can do each; a chore nobody at home can do
- * waits, unless it's done. Without `part`, it's the whole day at once. */
+ * waits, unless it's done. Without `part`, it's the whole day at once. An optional chore left open
+ * comes after the ones to do and isn't counted as left (`total` holds the rest). */
 export function groupCards<C extends KidChore>(chores: C[], kids: { member: { id: string }; awayUntil: string | null }[], part?: TimeOfDay) {
   const home = new Set(kids.filter(k => !k.awayUntil).map(k => k.member.id))
   const shared = chores.filter(inGroupCard)
   const names = [...new Set(shared.map(c => c.category!.trim()))]
-  const openFirst = <T extends KidChore>(list: T[]) => [...list.filter(c => !isTicked(c)), ...list.filter(isTicked)]
+  const openFirst = <T extends KidChore>(list: T[]) => [...list.filter(c => !isTicked(c) && !c.optional), ...list.filter(c => !isTicked(c) && c.optional), ...list.filter(isTicked)]
   return names.map(name => {
     const list = choreOrder(shared.filter(c => c.category!.trim() === name).map(c => ({ ...c, who: c.eligibleMemberIds!.filter(id => home.has(id)) })).filter(c => c.who.length > 0 || isTicked(c)))
     const now = openFirst(list.filter(c => !part || !c.timeOfDay || c.timeOfDay === part))
     const later = part ? DAY_PARTS.slice(DAY_PARTS.indexOf(part) + 1).map(p => ({ part: p, chores: list.filter(c => c.timeOfDay === p) })).filter(x => x.chores.length > 0) : []
-    return { name, part: part ?? null, chores: now, later, done: now.filter(isTicked).length, total: now.length }
-  }).filter(g => g.total > 0 || g.later.length > 0)
+    return { name, part: part ?? null, chores: now, later, done: now.filter(isTicked).length, total: now.filter(c => isTicked(c) || !c.optional).length }
+  }).filter(g => g.chores.length > 0 || g.later.length > 0)
 }
 
 /** Who the Family screen's "Who did it?" offers for a group card's row: the kids at home who can do

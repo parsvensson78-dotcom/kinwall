@@ -210,7 +210,7 @@ function ChoreCard({ chore, editing, late, onToggle, onEdit, onNotDone }: { chor
       <div className="chore-info">
         <SchoolworkBadge kind={chore.schoolKind} />
         <div className={`chore-title ${chore.completed ? 'done' : ''}`}>{chore.title}</div>
-        <div className="chore-pts">{[startsAt, handoff, by && t('Done by {name}', { name: by }), oneOf, t('{n} pts', { n: chore.points }), schedule, part, checklist].filter(Boolean).join(' · ')}{notDoneLink && <> · {notDoneLink}</>}</div>
+        <div className="chore-pts">{[startsAt, handoff, by && t('Done by {name}', { name: by }), oneOf, t('{n} pts', { n: chore.points }), chore.optional && t('Optional'), schedule, part, checklist].filter(Boolean).join(' · ')}{notDoneLink && <> · {notDoneLink}</>}</div>
         {goalText && <div className="chore-pts">{goalText}</div>}
         {goalBlocked && <div className="chore-waiting">{goalProgress!.done >= goalProgress!.target ? t('Goal reached') : t('Waiting for OK')}</div>}
         {goalProgress && goalProgress.pending > 0 && <div className="chore-waiting">{t('{n} waiting for OK this interval', { n: goalProgress.pending })}</div>}
@@ -267,7 +267,7 @@ function ChoreCard({ chore, editing, late, onToggle, onEdit, onNotDone }: { chor
   return (
     <>
       <div className={`chore-card ${chore.completed ? 'done' : ''}`} role="checkbox" aria-checked={pending ? 'mixed' : chore.completed} tabIndex={0}
-        aria-label={[chore.title, startsAt && t('starts at {time}', { time: startsAt }), by && t('done by {name}', { name: by }), tn(chore.points, '{n} point', '{n} points'), schedule, goalText, checklist && t('checklist {name} {done} of {total} done', { name: cl!.name, done: cl!.done, total: cl!.total }), actLabel, ...said].filter(Boolean).join(', ')}
+        aria-label={[chore.title, startsAt && t('starts at {time}', { time: startsAt }), by && t('done by {name}', { name: by }), tn(chore.points, '{n} point', '{n} points'), chore.optional && t('optional'), schedule, goalText, checklist && t('checklist {name} {done} of {total} done', { name: cl!.name, done: cl!.done, total: cl!.total }), actLabel, ...said].filter(Boolean).join(', ')}
         onKeyDown={toggleByKey} onContextMenu={editOnRightClick} onClick={handleClick}>
         {info}
         {check}
@@ -751,7 +751,8 @@ export default function Chores() {
             const columnChores = chores.filter(c => inCategory(c) && (col.id === '__anyone' ? inAnyone(c) : c.memberId === col.id))
             const list = editing ? [...columnChores].sort((a, b) => a.sort - b.sort) : choreOrder(columnChores)
             const groups = schoolworkGroups(list)
-            const required = list.filter(c => !c.ongoing)
+            // Optional chores only count once done: left undone, they aren't left to do.
+            const required = list.filter(c => !c.ongoing && (!c.optional || c.completed || c.goalProgress?.full))
             const done = required.filter(c => c.completed || c.goalProgress?.full).length
             const pct = required.length ? done / required.length : 0
             return (
@@ -911,6 +912,7 @@ function ChoreEditSheet({ chore, draft, resetTime, onClose, onSaved }: { chore: 
   const [timerMinutes, setTimerMinutes] = useState<number | null>(chore?.timerMinutes ?? null)
   const [startTime, setStartTime] = useState(chore?.dueTime && /^\d{2}:\d{2}$/.test(chore.dueTime) ? chore.dueTime : '') // an older free-text one isn't kept
   const [timeOfDay, setTimeOfDay] = useState<TimeOfDay | null>(chore?.timeOfDay ?? null)
+  const [optional, setOptional] = useState(!!chore?.optional)
   const [plugins, setPlugins] = useState<Plugin[]>([])
   useEffect(() => { api.getPlugins().then(setPlugins).catch(() => { /* no activities to offer */ }) }, [])
   // The family's activities that are on, plus the linked one even if it's off (so saving keeps it).
@@ -930,7 +932,7 @@ function ChoreEditSheet({ chore, draft, resetTime, onClose, onSaved }: { chore: 
   const submit = async () => {
     if (!title.trim() || !isSingleEmoji(emoji) || !scheduleValid || !groupLoaded) return
     const schedule = scheduleBody({ rrule: storedRrule, dueDate: chore?.dueDate ?? draft?.date ?? today }, sched, schedTouched || (!chore && !draft), dueDate)
-    const body = { title: title.trim(), emoji, points, memberIds: ongoing ? [] : memberIds, oneOf: !ongoing && oneOf && memberIds.length > 1, ...schedule, ...(ongoing ? { rrule: null, dueDate: dueDate || today } : {}), ongoing, category: category.trim() || null, repeatGoal: ongoing ? null : repeatGoal, listId, pluginId: ongoing ? null : pluginId, ...(!ongoing && pluginId ? { pluginMinutes: Math.min(60, Math.max(1, minutes)) } : {}), needsApproval, approveTimedPlay: !!pluginId && approveTimedPlay, timerMinutes: pluginId ? null : timerMinutes, dueTime: startTime || null, timeOfDay: ongoing ? null : timeOfDay, ...(from ? { libraryId: from.id } : {}) }
+    const body = { title: title.trim(), emoji, points, memberIds: ongoing ? [] : memberIds, oneOf: !ongoing && oneOf && memberIds.length > 1, ...schedule, ...(ongoing ? { rrule: null, dueDate: dueDate || today } : {}), ongoing, category: category.trim() || null, repeatGoal: ongoing ? null : repeatGoal, listId, pluginId: ongoing ? null : pluginId, ...(!ongoing && pluginId ? { pluginMinutes: Math.min(60, Math.max(1, minutes)) } : {}), needsApproval, approveTimedPlay: !!pluginId && approveTimedPlay, timerMinutes: pluginId ? null : timerMinutes, dueTime: startTime || null, timeOfDay: ongoing ? null : timeOfDay, optional: !ongoing && optional, ...(from ? { libraryId: from.id } : {}) }
     try {
       if (chore) await api.updateChore(chore.id, body)
       else await api.createChore(body)
@@ -1015,6 +1017,10 @@ function ChoreEditSheet({ chore, draft, resetTime, onClose, onSaved }: { chore: 
         <Choose hideLabel label={t('Time of day')} id="chore-time-of-day" value={timeOfDay ?? ''} onChange={next => setTimeOfDay(next || null)} aria-describedby="chore-time-of-day-hint"
           options={[{ value: '', label: t('Any time') }, ...TIMES_OF_DAY.map(p => ({ value: p, label: tm(TIME_OF_DAY_LABEL[p]), emoji: TIME_OF_DAY_EMOJI[p] }))]} />
         <p className="field-hint" id="chore-time-of-day-hint">{t('The Family screen shows it only then. Mornings last until {morning} and afternoons until {afternoon}.', { morning: formatTime(MORNING_END_TIME), afternoon: formatTime(AFTERNOON_END_TIME) })}</p>
+      </div>}
+      {!ongoing && <div className="field">
+        <Switch checked={optional} onChange={() => setOptional(v => !v)} id="chore-optional" label={t('Optional')}
+          hint={t("Extra points when it's done. Left undone, it isn't missed and never breaks a streak.")} />
       </div>}
       <details className="settings-disclosure" open={!!chore && !!(listId || pluginId || startTime || timerMinutes || needsApproval !== null) || undefined}>
         <summary>{t('More options')}</summary>

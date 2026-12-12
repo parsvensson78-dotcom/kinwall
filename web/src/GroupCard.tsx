@@ -29,7 +29,7 @@ export function GroupCard({ group, tap, reassign, points }: { group: Group; tap:
   const [whoFor, setWhoFor] = useState<Row | null>(null)
   const nameOf = (id: string | null | undefined) => members.find(m => m.id === id)?.name ?? ''
   const { emoji, label } = splitLead(group.name)
-  const allDone = group.total > 0 && group.done === group.total
+  const allDone = group.done === group.total // an optional chore left open isn't left to do
   const left = group.total - group.done
   // Ticked by whoever is picked; on a done row, picking someone else moves the tick to them.
   const pick = (c: Row, id: string) => {
@@ -44,7 +44,7 @@ export function GroupCard({ group, tap, reassign, points }: { group: Group; tap:
         <span className="fw-group-who">
           <span className="fw-group-name">{label}</span>
           {group.part && <span className="fw-group-part"><span aria-hidden="true">{TIME_OF_DAY_EMOJI[group.part]}</span> {tm(TIME_OF_DAY_LABEL[group.part])}</span>}
-          <span className="fw-group-status">{group.total === 0 ? t('Nothing due right now.') : allDone ? `${t('All done for now!')} 🎉` : tn(left, '{n} chore left', '{n} chores left')}</span>
+          <span className="fw-group-status">{group.chores.length === 0 ? t('Nothing due right now.') : allDone ? `${t('All done for now!')} 🎉` : tn(left, '{n} chore left', '{n} chores left')}</span>
         </span>
       </div>
       {group.chores.length > 0 && <ul className="fw-group-tiles">

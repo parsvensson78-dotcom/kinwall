@@ -367,11 +367,11 @@ function ChoreRow({ c, onToggle }: { c: SnapshotChore; onToggle: (c: SnapshotCho
   return (
     <li>
       <button className={`snap-row snap-chore ${c.done ? 'done' : ''}`} role="checkbox" aria-checked={c.pending ? 'mixed' : c.done} onClick={() => onToggle(c)}
-        aria-label={[c.title, c.dueTime && t('starts at {time}', { time: formatTime(c.dueTime) }), c.shared && t('anyone'), by && t('done by {name}', { name: by }), c.points > 0 && t('{n} points', { n: c.points }), c.pending && t("waiting for a parent's OK")].filter(Boolean).join(', ')}>
+        aria-label={[c.title, c.dueTime && t('starts at {time}', { time: formatTime(c.dueTime) }), c.shared && t('anyone'), by && t('done by {name}', { name: by }), c.points > 0 && t('{n} points', { n: c.points }), c.optional && t('optional'), c.pending && t("waiting for a parent's OK")].filter(Boolean).join(', ')}>
         <span className="snap-time snap-emoji" aria-hidden="true">{c.emoji || '⭐'}</span>
         <span className="snap-main" aria-hidden="true">
           <span className="snap-title">{c.title}</span>
-          <span className="snap-meta">{[c.dueTime && formatTime(c.dueTime), c.shared && t('Anyone'), by && t('Done by {name}', { name: by }), c.points > 0 && t('{n} pts', { n: c.points }), c.pending && t('Waiting for OK')].filter(Boolean).join(' · ')}</span>
+          <span className="snap-meta">{[c.dueTime && formatTime(c.dueTime), c.shared && t('Anyone'), by && t('Done by {name}', { name: by }), c.points > 0 && t('{n} pts', { n: c.points }), c.optional && t('Optional'), c.pending && t('Waiting for OK')].filter(Boolean).join(' · ')}</span>
         </span>
         <span className={`chore-check ${c.done ? 'done' : c.pending ? 'pending' : ''}`} aria-hidden="true">{c.done ? <CheckIcon width={18} height={18} /> : c.pending && '⏳'}</span>
       </button>
@@ -425,7 +425,7 @@ function DayView({ snap, tz, close, onToggle, books }: { snap: Snapshot; tz: str
     features.meals && next.meals.length > 0 && `🍽 ${byMealTime(next.meals, mealTimes).map(m => `${tm(SLOT_LABEL[m.slot])}: ${m.title}`).join(', ')}`,
   ].filter(Boolean) as string[] : []
   const meals = !features.meals ? [] : byMealTime(snap.meals.filter(m => m.date === today), mealTimes) // by time: a 3:30 snack before a 6:00 dinner
-  const openChores = snap.chores.filter(c => !c.done).length
+  const openChores = snap.chores.filter(c => !c.done && !c.optional).length // an optional chore left undone isn't left
   return (
     <>
       <WeatherStrip snap={snap} />

@@ -239,8 +239,8 @@ export async function batteryFor(env: Env, memberId: string, tz: string, now = n
     for (const row of chores.results as ChoreRow[]) for (const d of dueDates(row, from, to, tz)) {
       if(!row.member_id||!away.forMember(row,d,memberId)||noSchool(row,d))continue;
       const day = days.get(d)!;
-      // Flexible goals are optional on individual days: only actual work adds daily effort.
-      if (readChoreGoal(row.repeat_goal) && !doneKeys.has(`${row.id}:${d}`)) continue;
+      // Flexible goals are optional on individual days, and optional chores on every day: only actual work adds daily effort.
+      if ((readChoreGoal(row.repeat_goal) || row.optional) && !doneKeys.has(`${row.id}:${d}`)) continue;
       day.chores++;
       if (!doneKeys.has(`${row.id}:${d}`)) day.choreDue += row.points;
     }

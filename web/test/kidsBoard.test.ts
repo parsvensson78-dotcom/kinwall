@@ -200,3 +200,23 @@ test('kid columns: what was left from earlier in the day, so a missed morning ch
   // Without a part of the day, everything is on the card and nothing is earlier.
   assert.equal(kidColumns(kids, chores, [], '2026-12-12')[0].missed, 0)
 })
+
+test('kid columns: an optional chore comes after the ones to do and only counts once done', async () => {
+  const chores = [c('tidy', 'Leo', { optional: true }), c('bed', 'Leo'), c('teeth', 'Leo', { completed: true }), c('read', 'Leo', { optional: true, completed: true })]
+  const [leo] = kidColumns([m('Leo')], chores, [], '2026-12-12')
+  assert.deepEqual(leo.chores.map(x => x.id), ['bed', 'tidy', 'teeth', 'read'])
+  assert.deepEqual([leo.done, leo.total], [2, 3]) // the open optional one isn't left to do
+  const evening = [c('tidy', 'Leo', { optional: true, timeOfDay: 'morning' }), c('bed', 'Leo', { timeOfDay: 'morning' }), c('teeth', 'Leo', { timeOfDay: 'evening' })]
+  const [later] = kidColumns([m('Leo')], evening, [], '2026-12-12', 'evening')
+  assert.equal(later.missed, 1) // the bed, not the optional tidy-up
+  assert.deepEqual(later.earlier.map(x => x.id), ['bed', 'tidy'])
+  const [allOptional] = kidColumns([m('Leo')], [c('tidy', 'Leo', { optional: true })], [], '2026-12-12')
+  assert.deepEqual([allOptional.done, allOptional.total, allOptional.chores.length], [0, 0, 1])
+})
+
+test('group cards: an optional row left open is not counted as left', async () => {
+  const { groupCards } = await import('../src/kidsBoard.ts')
+  const dog = (id: string, extra = {}) => c(id, null, { eligibleMemberIds: ['Leo'], category: '🐕 Dog', ...extra })
+  const [card] = groupCards([dog('walk'), dog('brush', { optional: true })], [{ member: { id: 'Leo' }, awayUntil: null }])
+  assert.deepEqual([card.done, card.total, card.chores.map(x => x.id)], [0, 1, ['walk', 'brush']])
+})

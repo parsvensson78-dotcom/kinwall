@@ -25,17 +25,19 @@ function KidTile({ c, m, points, tap, wall }: { c: KidTileChore; m: { id: string
   const { members } = useApp()
   const nameOf = (id: string | null | undefined) => members.find(x => x.id === id)?.name ?? ''
   const ticked = c.completed || !!c.pending
+  const extra = !!c.optional && !ticked // an optional chore: extra points, never missed
   const state = c.pending ? t("waiting for a parent's OK") : c.completed ? t('done') : c.checklist ? t('{done} of {total}', { done: c.checklist.done, total: c.checklist.total }) : ''
   // The row's second line on the wall: what it earns, or that it's done.
   // A "just one of them" chore: who can do it while it's open (once done, only the kid who
   // did it still has it).
   const who = c.shared ? `🤝 ${new Intl.ListFormat(intlLocale(), { type: 'disjunction' }).format([m.id, ...c.shared].map(nameOf))}` : ''
+  const earns = points && c.points ? (extra ? tn(c.points, '+{n} point · optional', '+{n} points · optional') : tn(c.points, '+{n} point', '+{n} points')) : extra ? t('Optional') : ''
   const sub = c.pending ? `⏳ ${t("waiting for a parent's OK")}` : c.completed ? t('Done!')
-    : c.checklist ? state : who || (points && c.points ? tn(c.points, '+{n} point', '+{n} points') : '')
+    : c.checklist ? state : who || earns
   return (
     <li>
       <button className={`kids-tile${ticked ? ' done' : ''}`} onClick={() => void tap(c)} aria-pressed={ticked}
-        aria-label={[c.title, state].filter(Boolean).join(', ')}>
+        aria-label={[c.title, extra && t('optional'), state].filter(Boolean).join(', ')}>
         <span className="kids-tile-emoji" aria-hidden="true">{c.emoji || '⭐'}</span>
         {wall ? <span className="fw-row-text" aria-hidden="true">
           <span className="kids-tile-title">{c.title}</span>
@@ -90,7 +92,7 @@ export function KidColumn({ col, points, today, tap, wall }: { col: KidColumnDat
         {missed > 0 && <button type="button" className="kids-missed" onClick={() => setShowEarlier(true)}>
           <span aria-hidden="true">⏰</span> {tn(missed, '{n} chore left from earlier today', '{n} chores left from earlier today')}
         </button>}
-        {total === 0 ? (missed === 0 && <p className="snap-empty">{t('No chores today.')}</p>) : (
+        {list.length === 0 ? (missed === 0 && <p className="snap-empty">{t('No chores today.')}</p>) : (
           <ul className={wall ? 'kids-tiles fw-rows' : 'kids-tiles'}>
             {list.map(c => <KidTile key={c.id} c={c} m={m} points={points} tap={tap} wall={wall} />)}
           </ul>

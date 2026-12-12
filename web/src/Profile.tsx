@@ -186,7 +186,7 @@ function ChoresCard({ member, s }: { member: Member; s: MemberStats }) {
   if (s.period === 'today') {
     return (
       <section className="board-card profile-card profile-wide" aria-labelledby="pf-chores">
-        <h3 id="pf-chores" className="snap-heading">{t("Today's chores")} {today && <span>{t('{done} of {total}', { done: today.filter(c => c.completed).length, total: today.length })}</span>}</h3>
+        <h3 id="pf-chores" className="snap-heading">{t("Today's chores")} {today && <span>{t('{done} of {total}', { done: today.filter(c => c.completed).length, total: today.filter(c => c.completed || !c.optional).length })}</span>}</h3>
         {today && today.length === 0 && <p className="profile-note">{t('Nothing due today.')}</p>}
         <ul className="profile-today">
           {today?.map(c => (
