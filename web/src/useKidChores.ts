@@ -77,7 +77,26 @@ export function useKidChores() {
     }
   }
 
-  return { today, kids, wallKids, groups, away, tap, points: rewardsOn(settings) }
+  // A done chore picked again for someone else: the tick (and its points) moves to them, as the
+  // server's re-tick does. The chore stays done throughout.
+  const reassign = async (c: ChoreDay, memberId: string) => {
+    if (!parentDevice && meMemberId && memberId !== meMemberId) {
+      toast(t('This device can only do that for {name}.', { name: members.find(m => m.id === meMemberId)?.name ?? '' }), true)
+      return
+    }
+    const original = chores.find(x => x.id === c.id) ?? c
+    setChores(list => list.map(x => x.id === c.id ? { ...x, completedBy: memberId } : x)) // optimistic
+    announce(t('Done by {name}', { name: members.find(m => m.id === memberId)?.name ?? '' }))
+    try {
+      await api.queueCompleteChore(c.id, today, memberId)
+      reloadCore()
+    } catch (e) {
+      setChores(list => list.map(x => x.id === c.id ? original : x)) // revert
+      toast(e instanceof ApiError ? e.message : t('Could not update chore'), true)
+    }
+  }
+
+  return { today, kids, wallKids, groups, away, tap, reassign, points: rewardsOn(settings) }
 }
 
 export type KidColumnData = ReturnType<typeof useKidChores>['kids'][number]

@@ -33,7 +33,7 @@ export default function FamilyWall({ data, events, now, tz, clockTz, members, on
   todayRows: ReactNode // today's birthdays and events, as on the Board's Today card
   eventRows: (list: SnapshotEvent[]) => ReactNode // tomorrow's events, the same way
 }) {
-  const { today, kids, wallKids, groups, away, tap, points } = useKidChores()
+  const { today, kids, wallKids, groups, away, tap, reassign, points } = useKidChores()
   const p = zonedParts(now.toISOString(), tz)
   const w = data.weather, wToday = w?.days.find(d => d.date === data.today)
   const tomorrow = addDays(data.today, 1)
@@ -121,7 +121,7 @@ export default function FamilyWall({ data, events, now, tz, clockTz, members, on
           <SonosChip className="fw-sonos" />
           <HueChip className="fw-sonos" />
         </section>
-        {groups.map(g => <GroupCard key={g.name} group={g} tap={tap} points={points} />)}
+        {groups.map(g => <GroupCard key={g.name} group={g} tap={tap} reassign={reassign} points={points} />)}
         </div>
         {kids.length === 0
           ? <section className="board-card fw-kid"><p className="snap-empty">{t('Add the kids in Settings → Family to see their chores here.')}</p></section>

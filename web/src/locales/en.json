@@ -673,6 +673,7 @@
   "{times} every {n} months": "{times} every {n} months",
   "{times} every {n} weeks": "{times} every {n} weeks",
   "{title} · {n} pts go to whoever you pick.": "{title} · {n} pts go to whoever you pick.",
+  "{title} · Done by {name}. Pick someone else to give them the points instead.": "{title} · Done by {name}. Pick someone else to give them the points instead.",
   "{title} by {author}": "{title} by {author}",
   "{title} dismissed as not done. No points awarded.": "{title} dismissed as not done. No points awarded.",
   "{title} done": "{title} done",

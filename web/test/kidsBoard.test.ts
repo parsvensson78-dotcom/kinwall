@@ -138,3 +138,12 @@ test('group cards: "just one of them" chores with a category get a card of their
   // Nothing for the afternoon: no card.
   assert.deepEqual(groupCards(chores, cols, 'afternoon').map(g => [g.name, g.chores.map(x => x.id)]), [['Dog', ['brush']]])
 })
+
+test('group cards: who to pick from, also for a done row whose doer is away now', async () => {
+  const { whoToPick } = await import('../src/kidsBoard.ts')
+  assert.deepEqual(whoToPick({ who: ['Leo'] }), ['Leo']) // one of them home: still picked, not guessed
+  assert.deepEqual(whoToPick({ who: ['Maya', 'Leo'], completed: true, completedBy: 'Leo' }), ['Maya', 'Leo'])
+  assert.deepEqual(whoToPick({ who: ['Leo'], completed: true, completedBy: 'Maya' }), ['Leo', 'Maya'])
+  assert.deepEqual(whoToPick({ who: ['Leo'], pending: true, completedBy: 'Maya' }), ['Leo', 'Maya'])
+  assert.deepEqual(whoToPick({ who: ['Leo'], completedBy: 'Maya' }), ['Leo']) // not ticked: only who's home
+})

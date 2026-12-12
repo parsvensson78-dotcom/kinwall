@@ -673,6 +673,7 @@
   "{times} every {n} months": "{times} var {n}:e månad",
   "{times} every {n} weeks": "{times} var {n}:e vecka",
   "{title} · {n} pts go to whoever you pick.": "{title} · {n} p går till den du väljer.",
+  "{title} · Done by {name}. Pick someone else to give them the points instead.": "{title} · Gjord av {name}. Välj någon annan för att ge poängen till den i stället.",
   "{title} by {author}": "{title} av {author}",
   "{title} dismissed as not done. No points awarded.": "{title} avfärdad som inte gjord. Inga poäng ges.",
   "{title} done": "{title} klar",

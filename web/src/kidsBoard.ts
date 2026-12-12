@@ -49,6 +49,13 @@ export function groupCards<C extends KidChore>(chores: C[], kids: { member: { id
   }).filter(g => g.total > 0)
 }
 
+/** Who the Family screen's "Who did it?" offers for a group card's row: the kids at home who can do
+ * it, and on a done row also whoever did it, so a wrong pick can be moved to the right kid. */
+export function whoToPick(c: { who: string[]; completed?: boolean; pending?: boolean; completedBy?: string | null }): string[] {
+  const doer = (c.completed || c.pending) ? c.completedBy : null
+  return doer && !c.who.includes(doer) ? [...c.who, doer] : c.who
+}
+
 /** What a tap on a tile does: tick it, take the tick back, or open the Chores page for what needs
  * more than a tap (a checklist still open, an ongoing chore, a chore anyone can do). */
 export function tapAction(c: KidChore): 'complete' | 'undo' | 'open' {
