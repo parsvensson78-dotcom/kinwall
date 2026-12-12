@@ -6,17 +6,22 @@ import type { AwayPeriod } from './trip-types.ts'
 
 type KidChore = { id: string; memberId: string | null; dueTime: string | null; completed: boolean; pending?: boolean; completedBy?: string | null; sort?: number; ongoing?: boolean; checklist: { total: number; done: number } | null; eligibleMemberIds?: string[] | null }
 
-/** Kids (not grown-ups) in family order, each with their own chores for `date`, open ones first,
- * how many are ticked (waiting for a parent's OK counts) and, when away, their last away day and
- * the away period's name ("At Dad's"). A "just one of them" chore (walk the dog: Maya or Leo) is
- * listed under each kid who can do it, as theirs so a tap ticks it as them, with `shared` naming the
- * others; once one of them does it (or a grown-up ticks it), it stays only on the card of the kid
- * who did it, ticked, and leaves the others' cards: there's nothing left there for them to do. */
+/** Kids (not grown-ups) in family order, each with their own chores for `date`, how many are
+ * ticked (waiting for a parent's OK counts) and, when away, their last away day and the away
+ * period's name ("At Dad's"). Open chores come first; among open and among ticked ones, the kid's
+ * own chores come before the shared ones, each in its order on the Chores page, so every card
+ * lists them the same way (the two are ordered separately, so their sort numbers overlap).
+ * A "just one of them" chore (walk the dog: Maya or Leo) is listed under each kid who can do it,
+ * as theirs so a tap ticks it as them, with `shared` naming the others; once one of them does it
+ * (or a grown-up ticks it), it stays only on the card of the kid who did it, ticked, and leaves
+ * the others' cards: there's nothing left there for them to do. */
 export function kidColumns<M extends { id: string; sort?: number; grownUp?: boolean }, C extends KidChore>(members: M[], chores: C[], away: Pick<AwayPeriod, 'people' | 'label'>[], date: string) {
   return members.filter(m => !m.grownUp).map((m, i) => ({ m, i })).sort((a, b) => (a.m.sort ?? 0) - (b.m.sort ?? 0) || a.i - b.i).map(({ m: member }) => {
-    const own = choreOrder(chores.flatMap(c => c.memberId === member.id ? [{ ...c, shared: null as string[] | null }]
-      : !c.memberId && c.eligibleMemberIds?.includes(member.id) && (!(c.completed || c.pending) || c.completedBy === member.id) ? [{ ...c, memberId: member.id, shared: c.eligibleMemberIds.filter(id => id !== member.id) }] : []))
-    return { member, chores: own, done: own.filter(c => c.completed || c.pending).length, total: own.length, awayUntil: awayUntil(away, member.id, date), awayLabel: away.find(p => awayOn([p], member.id, date))?.label || null }
+    const mine = choreOrder(chores.flatMap(c => c.memberId === member.id ? [{ ...c, shared: null as string[] | null }] : []))
+    const theirs = choreOrder(chores.flatMap(c => !c.memberId && c.eligibleMemberIds?.includes(member.id) && (!(c.completed || c.pending) || c.completedBy === member.id) ? [{ ...c, memberId: member.id, shared: c.eligibleMemberIds.filter(id => id !== member.id) as string[] | null }] : []))
+    const ticked = (c: KidChore) => c.completed || !!c.pending
+    const own = [...mine.filter(c => !ticked(c)), ...theirs.filter(c => !ticked(c)), ...mine.filter(ticked), ...theirs.filter(ticked)]
+    return { member, chores: own, done: own.filter(ticked).length, total: own.length, awayUntil: awayUntil(away, member.id, date), awayLabel: away.find(p => awayOn([p], member.id, date))?.label || null }
   })
 }
 

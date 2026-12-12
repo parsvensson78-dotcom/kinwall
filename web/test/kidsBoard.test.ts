@@ -63,3 +63,23 @@ test('kid columns: a "just one of them" chore shows for each kid who can do it, 
   const byNobody = kidColumns([m('Maya'), m('Leo')], [{ ...walk, completed: true, completedBy: null }], [], '2026-12-11')
   assert.deepEqual(byNobody.map(k => k.chores.length), [0, 0])
 })
+
+test('kid columns: own chores come before the ones any of them can do, in the same order on every card', () => {
+  // Own chores and "just one of them" chores are ordered separately (each kid's section and the
+  // shared section on the Chores page), so their sort numbers overlap; mixing them by number would
+  // put "Feed the dog" first on one card and third on another.
+  const both = ['Maya', 'Leo']
+  const chores = [
+    c('maya-bed', 'Maya', { sort: 1 }), c('maya-teeth', 'Maya', { sort: 2 }),
+    c('leo-sleep', 'Leo', { sort: 1 }), c('leo-bed', 'Leo', { sort: 2 }), c('leo-teeth', 'Leo', { sort: 3 }),
+    c('dog', null, { sort: 1, eligibleMemberIds: both }), c('table', null, { sort: 2, eligibleMemberIds: both }),
+  ]
+  const [maya, leo] = kidColumns([m('Maya'), m('Leo')], chores, [], '2026-12-12')
+  assert.deepEqual(maya.chores.map(x => x.id), ['maya-bed', 'maya-teeth', 'dog', 'table'])
+  assert.deepEqual(leo.chores.map(x => x.id), ['leo-sleep', 'leo-bed', 'leo-teeth', 'dog', 'table'])
+  // Ticked ones still go to the end, own before shared there too.
+  const done = chores.map(x => x.id === 'maya-bed' || x.id === 'dog' ? { ...x, completed: true, completedBy: 'Maya' } : x)
+  const [maya2, leo2] = kidColumns([m('Maya'), m('Leo')], done, [], '2026-12-12')
+  assert.deepEqual(maya2.chores.map(x => x.id), ['maya-teeth', 'table', 'maya-bed', 'dog'])
+  assert.deepEqual(leo2.chores.map(x => x.id), ['leo-sleep', 'leo-bed', 'leo-teeth', 'table'])
+})
