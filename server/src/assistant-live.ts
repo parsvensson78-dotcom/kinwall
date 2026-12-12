@@ -1,6 +1,6 @@
 // GPT-Live for the assistant's live call (routes/assistant.ts, POST /api/assistant/voice with
 // engine 'live'): OpenAI's newer voice model, which can speak in a voice made from a description.
-// The family's voice ("a Swedish grandpa") is made once and kept in settings. The Live model talks;
+// The family's voice is made once and kept in settings (or pinned with ASSISTANT_LIVE_VOICE_ID). The Live model talks;
 // anything that needs doing goes to a Responses model with the assistant's tools, whose function
 // calls the browser runs through POST /api/assistant/voice/tool like in the realtime call.
 // Model-facing text here is English.
@@ -39,24 +39,30 @@ export let lastVoiceError = '';
 // Without the name: a named voice description reads like copying a real person's voice.
 const voiceDescription = (lang: Lang, name: string) => liveVoicePrompt(lang, name).replace(/ His name is .*$/, '');
 
-/** The family's Live voice if a call has made it, without making it (reading a line aloud, assistant-speech.ts). */
-export async function savedLiveVoice(env: Env, lang: Lang, name: string): Promise<string | null> {
+type SavedVoice = { id?: string; prompt?: string; failed?: number; why?: string; older?: string[] };
+const readSaved = async (env: Env): Promise<SavedVoice | null> => {
   const row = await env.DB.prepare('SELECT value FROM settings WHERE key = ?').bind(VOICE_KEY).first<{ value: string }>();
-  try {
-    const saved = row ? (JSON.parse(row.value) as { id?: string; prompt?: string }) : null;
-    return saved?.id && saved.prompt === voiceDescription(lang, name) ? saved.id : null;
-  } catch { return null; }
+  try { return row ? (JSON.parse(row.value) as SavedVoice) : null; } catch { return null; }
+};
+
+/** The family's Live voice if one is set or a call has made it, without making it (reading a line
+ *  aloud, assistant-speech.ts). ASSISTANT_LIVE_VOICE_ID always wins; otherwise the saved voice,
+ *  whatever language the request came in and however the description reads now: the family likes the
+ *  one it has (12 Dec 2026), and a voice once made is never replaced by a new one. */
+export async function savedLiveVoice(env: Env, _lang?: Lang, _name?: string): Promise<string | null> {
+  const pinned = env.ASSISTANT_LIVE_VOICE_ID?.trim();
+  if (pinned) return pinned;
+  return (await readSaved(env))?.id || null;
 }
 
-/** The family's Live voice, made from the description the first time. The family likes the one it
- *  has (12 Dec 2026): a changed description makes a new, different voice, so leave LANG_VOICE as it is. */
+/** The family's Live voice, made from the description the first time only (see savedLiveVoice). */
 export async function liveVoice(env: Env, lang: Lang, name: string): Promise<string | null> {
+  const pinned = env.ASSISTANT_LIVE_VOICE_ID?.trim();
+  if (pinned) return pinned;
   const prompt = voiceDescription(lang, name);
-  const saved = await savedLiveVoice(env, lang, name);
-  if (saved) return saved;
-  const row = await env.DB.prepare('SELECT value FROM settings WHERE key = ?').bind(VOICE_KEY).first<{ value: string }>();
+  const failed = await readSaved(env);
+  if (failed?.id) return failed.id;
   // OpenAI said no to this description lately: don't ask again on every call (it slows each start).
-  const failed = (() => { try { return row ? (JSON.parse(row.value) as { failed?: number; prompt?: string; why?: string }) : null } catch { return null } })();
   if (failed?.failed && failed.prompt === prompt && Date.now() - failed.failed < VOICE_RETRY_MS) {
     lastVoiceError = failed.why ?? 'refused earlier';
     return null;
@@ -71,16 +77,17 @@ export async function liveVoice(env: Env, lang: Lang, name: string): Promise<str
     lastVoiceError = res ? res.status + ': ' + (await res.text().catch(() => '')).slice(0, 200) : 'no answer';
     console.error('assistant live: making the voice failed with ' + lastVoiceError);
     await env.DB.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value')
-      .bind(VOICE_KEY, JSON.stringify({ failed: Date.now(), prompt, why: lastVoiceError.slice(0, 120) }))
+      .bind(VOICE_KEY, JSON.stringify({ failed: Date.now(), prompt, why: lastVoiceError.slice(0, 120), ...(failed?.older ? { older: failed.older } : {}) }))
       .run();
     return null;
   }
   const id = ((await res.json().catch(() => null)) as { id?: string } | null)?.id;
   if (!id) return null;
-  await env.DB.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value')
+  // Only ever written where no voice was saved (a voice is never written over).
+  await env.DB.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value WHERE json_extract(settings.value, \'$.id\') IS NULL')
     .bind(VOICE_KEY, JSON.stringify({ id, prompt }))
     .run();
-  return id;
+  return (await readSaved(env))?.id ?? id;
 }
 
 /** Woken without a question: only a hello, then wait (no news about the day). */
@@ -126,7 +133,8 @@ export function liveSession(opts: {
         instructions: opts.backend,
         tools: opts.tools.map((x) => ({ type: 'function', name: x.name, description: x.description ?? '', parameters: x.input_schema, strict: false })),
         parallel_tool_calls: true,
-        reasoning: { effort: 'low' },
+        // No pondering: the family hears every second of it as "Jag tänker" (gpt-5.4-mini allows none).
+        reasoning: { effort: 'none' },
         text: { verbosity: 'low' },
       },
     },
@@ -174,7 +182,7 @@ export async function runMissedTask(opts: {
         tools,
         tool_choice: 'auto',
         parallel_tool_calls: true,
-        reasoning: { effort: 'low' },
+        reasoning: { effort: 'none' },
         max_output_tokens: 800,
         ...(previous ? { previous_response_id: previous } : {}),
       }),

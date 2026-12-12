@@ -21,6 +21,7 @@ export type Env = NativePushEnv & FcmEnv & {
   ASSISTANT_FIREPLACE_URL?: string; // what "tänd brasan på tv:n" casts (default a long YouTube fireplace)
   ASSISTANT_LIVE_MODEL?: string; // the GPT-Live model when a screen picks it (default gpt-live-1.1)
   ASSISTANT_LIVE_BACKEND?: string; // the Responses model that does GPT-Live's tasks (default gpt-5.4-mini)
+  ASSISTANT_LIVE_VOICE_ID?: string; // pins the assistant's GPT-Live voice (an OpenAI voice id); else the one made on the first call, kept in settings
   ASSISTANT_MEMORY?: string; // 'off': the assistant remembers nothing between talks (assistant-memory.ts)
   ASSISTANT_VOICE_MODEL?: string; // the realtime model for talking mode (default gpt-realtime-2.1-mini)
   ASSISTANT_VOICE?: string; // its voice (default marin)

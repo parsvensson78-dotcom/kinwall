@@ -118,7 +118,7 @@ function claude(text: string, stop_reason = 'end_turn') {
 test('off without an API key: no mic, and asking says so without calling Claude', async (t) => {
   t.after(() => { mock.restoreAll(); mock.timers.reset(); });
   const { req, sent } = await setup();
-  assert.deepEqual((await req('/api/assistant')).json, { enabled: false, left: 0, name: 'Konrad', wakeWords: ['Hej Konrad'], voice: false, voiceName: 'Göta', voiceWakeWords: ['Hej Göta'], speech: false, fireplace: 'https://www.youtube.com/watch?v=L_LUpnjgPso' });
+  assert.deepEqual((await req('/api/assistant')).json, { enabled: false, ask: false, left: 0, name: 'Konrad', wakeWords: ['Hej Konrad'], voice: false, voiceName: 'Göta', voiceWakeWords: ['Hej Göta'], speech: false, fireplace: 'https://www.youtube.com/watch?v=L_LUpnjgPso' });
   const r = await req('/api/assistant', 'POST', { question: 'Vad händer idag?' });
   assert.equal(r.status, 503);
   assert.equal(r.json.error, 'Röstassistenten är avstängd.');
@@ -138,7 +138,7 @@ test("asks Claude with the family's day and answers in plain speakable text", as
   assert.equal((await req('/api/calendars', 'POST', { kind: 'local', name: 'Familjen' })).status, 201);
   const ev = await req('/api/events', 'POST', { title: 'Luciafirande', start: '2026-12-17T13:00:00Z', end: '2026-12-17T14:00:00Z', allDay: false });
   assert.equal(ev.status, 201, JSON.stringify(ev.json));
-  assert.deepEqual((await req('/api/assistant')).json, { enabled: true, left: 100, name: 'Konrad', wakeWords: ['Hej Konrad'], voice: false, voiceName: 'Göta', voiceWakeWords: ['Hej Göta'], speech: false, fireplace: 'https://www.youtube.com/watch?v=L_LUpnjgPso' });
+  assert.deepEqual((await req('/api/assistant')).json, { enabled: true, ask: true, left: 100, name: 'Konrad', wakeWords: ['Hej Konrad'], voice: false, voiceName: 'Göta', voiceWakeWords: ['Hej Göta'], speech: false, fireplace: 'https://www.youtube.com/watch?v=L_LUpnjgPso' });
 
   const r = await req('/api/assistant', 'POST', { question: 'Vad ska jag göra idag?', history: [{ role: 'assistant', text: 'Hej!' }, { role: 'user', text: 'Hej' }, { role: 'assistant', text: 'Hej, vad vill du veta?' }] });
   assert.equal(r.status, 200, JSON.stringify(r.json));
@@ -901,6 +901,8 @@ test('GPT-Live: Konrad talks in his own Swedish voice, made once, and hands task
   assert.equal(s.delegation.type, 'responses');
   assert.ok(s.delegation.responses.tools.some((x: any) => x.type === 'function' && x.name === 'complete_chore'));
   assert.match(s.delegation.responses.instructions, /<family_information>/);
+  // The helper model doesn't ponder: every second of it is "Jag tänker" on the wall.
+  assert.deepEqual(s.delegation.responses.reasoning, { effort: 'none' });
   assert.deepEqual(s.input, [{ type: 'message', role: 'user', content: [{ type: 'input_text', text: 'sätt igång The Beatles i köket' }] }]);
   // The voice is made once and kept; woken without a question, he only says hello.
   assert.equal((await req('/api/assistant/voice', 'POST', { sdp: 'v=0\r\no=- offer', as: 'main', engine: 'live' })).status, 200);
@@ -914,6 +916,31 @@ test('GPT-Live: Konrad talks in his own Swedish voice, made once, and hands task
   assert.equal(openai.length, 1);
   const why = (await req('/api/assistant/log')).json.find((l: any) => l.action === 'voice');
   assert.match(why.detail, /GPT-Live did not start \(OpenAI answered 403: model not available\)/);
+});
+
+test("GPT-Live: Konrad's voice is never replaced, and a pinned voice id always wins", async (t) => {
+  t.after(() => { mock.restoreAll(); mock.timers.reset(); openai.length = 0; live.length = 0; });
+  // A voice made from an older description (or another language) is still his voice: no new one is made.
+  const { req, env } = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake', OPENAI_API_KEY: 'sk-openai-test-fake' });
+  await env.DB.prepare('INSERT INTO settings (key, value) VALUES (?, ?)').bind('assistant_live_voice', JSON.stringify({ id: 'voice_family_likes', prompt: 'an older description' })).run();
+  assert.equal((await req('/api/assistant/voice', 'POST', { sdp: 'v=0\r\no=- offer', as: 'main', engine: 'live' })).status, 200);
+  assert.equal(live.filter((x) => x.url.endsWith('/voices')).length, 0);
+  assert.deepEqual(live.at(-1)!.body.session.audio.output.voice, { id: 'voice_family_likes' });
+  live.length = 0;
+  // ASSISTANT_LIVE_VOICE_ID pins it, whatever is saved.
+  const pinned = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake', OPENAI_API_KEY: 'sk-openai-test-fake', ASSISTANT_LIVE_VOICE_ID: 'voice_pinned' });
+  assert.equal((await pinned.req('/api/assistant/voice', 'POST', { sdp: 'v=0\r\no=- offer', as: 'main', engine: 'live' })).status, 200);
+  assert.equal(live.filter((x) => x.url.endsWith('/voices')).length, 0);
+  assert.deepEqual(live.at(-1)!.body.session.audio.output.voice, { id: 'voice_pinned' });
+});
+
+test('the assistant shows with only an OpenAI key: calls run on OpenAI, questions one at a time need Claude', async (t) => {
+  t.after(() => { mock.restoreAll(); mock.timers.reset(); });
+  const { req } = await setup({ OPENAI_API_KEY: 'sk-openai-test-fake' });
+  const s = (await req('/api/assistant')).json;
+  assert.equal(s.enabled, true);
+  assert.equal(s.ask, false);
+  assert.equal(s.voice, true);
 });
 
 test('GPT-Live said "jag tänder brasan" but handed nothing over: the screen has the helper model do it, and the log says only that', async (t) => {
