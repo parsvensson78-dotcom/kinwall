@@ -54,8 +54,6 @@ export function readVoiceEvent(raw: unknown): VoiceAction | null {
   }
 }
 
-/** GPT-Live's events (engine 'live'): transcripts come in pieces, and the tasks it hands off come
- *  back as a Responses model's function calls, wrapped in response.event. */
 /** Music or a TV video that started, a game it opened or a timer: the assistant said what it's doing as it
  *  asked, so it stays quiet after. Anything else, or a failure, gets an answer. */
 export function quietAfter(tool: string, output: string): boolean {
@@ -64,6 +62,8 @@ export function quietAfter(tool: string, output: string): boolean {
   return ['spotify', 'sonos', 'tv'].includes(tool) && /^(Playing|The fireplace is on|Stopped)\b/.test(output)
 }
 
+/** GPT-Live's events (engine 'live'): transcripts come in pieces, and the tasks it hands off come
+ *  back as a Responses model's function calls, wrapped in response.event. */
 export function readLiveEvent(raw: unknown): VoiceAction | { kind: 'saidPiece'; text: string } | null {
   const ev = raw as Record<string, unknown> | null
   if (!ev || typeof ev.type !== 'string') return null
@@ -163,9 +163,6 @@ export function warmTalk(): void {
 /** The microphone warmTalk() is getting ready, if any. */
 export const warmMic = (): Promise<MediaStream> | null => warm?.mic ?? null
 
-/** Starts a call. `connect` hands the offer to the server; `first` is something already said
- *  (after the wake word), else the assistant says hello. Throws when the microphone or the
- *  connection fails. */
 /** The microphone through a delay (catchUp.ts): what's said while the call connects is kept and
  *  reaches the call once it's there, and the delay drops to zero in the first pause. null: no Web
  *  Audio, or it isn't allowed to run yet; the call then gets the microphone as it is. */
@@ -199,6 +196,9 @@ async function delayLine(mic: MediaStream, startedAt: number) {
   } catch { return null }
 }
 
+/** Starts a call. `connect` hands the offer to the server; `first` is something already said
+ *  (after the wake word), else the assistant says hello. Throws when the microphone or the
+ *  connection fails. */
 export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promise<{ sdp: string; maxSeconds: number; engine?: 'realtime' | 'live' }>, first?: string): Promise<TalkCall> {
   const startedAt = performance.now()
   const ready = warm

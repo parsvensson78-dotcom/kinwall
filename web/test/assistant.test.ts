@@ -1,7 +1,11 @@
 // The voice assistant's wake word and speech pieces (src/assistant.ts).
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { waitAfterWake, wakeish, wakeHow, nextHistory, speechChunks, wakeHeard, wakeMatch, wakeNames, interruptedBy, sentenceSplitter, speakable } from '../src/assistant.ts'
+import { waitAfterWake, wakeish, wakeHow, nextHistory, speechChunks, wakeNames, interruptedBy, sentenceSplitter, speakable } from '../src/assistant.ts'
+
+// What the wake word was followed by, and the greeting said with it (wakeHow, without the hello flag).
+const wakeHeard = (heard: string, words: string[]) => { const w = wakeHow(heard, words); return w && { rest: w.rest, greeting: w.greeting } }
+const wakeMatch = (heard: string, words: string[]) => wakeHow(heard, words)?.rest ?? null
 
 const WAKE = ['Hej Konrad']
 
@@ -126,16 +130,6 @@ test('wakeMatch: "Hej Göta" wakes the one you call, not Konrad', () => {
   assert.equal(wakeMatch('Hej Göta!', ['Hej Göta']), '')
   assert.equal(wakeMatch('hej göta', WAKE), null)
   assert.equal(wakeMatch('hej konrad', ['Hej Göta']), null)
-})
-
-test('voicePieces: the first sentence alone, so the voice starts sooner, then bigger pieces', async () => {
-  const { voicePieces } = await import('../src/assistant.ts')
-  assert.deepEqual(voicePieces('Hej Maya! Idag blir det tacos. Sen ska du till simningen klockan fyra. Glöm inte handduken!'),
-    ['Hej Maya!', 'Idag blir det tacos. Sen ska du till simningen klockan fyra. Glöm inte handduken!'])
-  assert.deepEqual(voicePieces('Bara en mening.'), ['Bara en mening.'])
-  assert.deepEqual(voicePieces(''), [])
-  const long = 'Ett. ' + 'Ord '.repeat(200) + '.'
-  assert.ok(voicePieces(long).every(p => p.length <= 400))
 })
 
 test('sentenceSplitter: whole sentences as soon as they are complete, short ones joined, markdown out', () => {

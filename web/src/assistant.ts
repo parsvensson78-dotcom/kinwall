@@ -29,16 +29,11 @@ const SOCIAL = ['god morgon', 'godmorgon', 'morgon', 'god kväll', 'godkväll', 
 // Words that make the name something talked about rather than someone talked to.
 const ABOUT = ['till', 'med', 'hos', 'åt', 'om', 'på', 'för', 'av', 'från', 'och', 'att', 'heter', 'to', 'with', 'about', 'and']
 
-/** What woke it: the question that followed, and a greeting said in its own right (or ''). Also
- *  wakes on the name alone at the start ("Konrad, vad blir det för mat?") or at the end of something
- *  short ("du är bäst Konrad"), since kids often skip the hello. Null when it wasn't woken. */
-export function wakeHeard(heard: string, wakeWords: string[]): { rest: string; greeting: string } | null {
-  const w = wakeHow(heard, wakeWords)
-  return w && { rest: w.rest, greeting: w.greeting }
-}
-
-/** wakeHeard, and whether it came with a hello ("Hej Konrad"), which a TV or talk across the room
- *  rarely says: then it needs no confidence from the browser, which is often unsure of a child. */
+/** What woke it: the question that followed, a greeting said in its own right (or ''), and whether it
+ *  came with a hello ("Hej Konrad"), which a TV or talk across the room rarely says: then it needs no
+ *  confidence from the browser, which is often unsure of a child. Also wakes on the name alone at the
+ *  start ("Konrad, vad blir det för mat?") or at the end of something short ("du är bäst Konrad"),
+ *  since kids often skip the hello. Null when it wasn't woken. */
 export function wakeHow(heard: string, wakeWords: string[]): { rest: string; greeting: string; hello: boolean } | null {
   const names = wakeNames(wakeWords)
   const isName = (w: string | undefined) => !!w && names.some(n => sameName(w, n))
@@ -69,11 +64,6 @@ export function wakeHow(heard: string, wakeWords: string[]): { rest: string; gre
  *  it doesn't stop to say hello first. Once words follow, it waits for a pause a little longer than a
  *  breath; anything said after that is still heard by the call itself. */
 export const waitAfterWake = (onlyHello: boolean) => onlyHello ? 900 : 1300
-
-/** Whether `heard` holds a wake phrase, and what was said after it (see wakeHeard). */
-export function wakeMatch(heard: string, wakeWords: string[]): string | null {
-  return wakeHeard(heard, wakeWords)?.rest ?? null
-}
 
 /** "konrad" heard as "konrads", "conrad", "kunrad" or "kondrad", "göta" as "jöta" or "göte": same
  *  first sound, close enough. */
@@ -171,14 +161,6 @@ export function interruptedBy(heard: string, saying: string, wakeWords: string[]
   const own = new Set(normalizeSpeech(saying).split(' ').filter(Boolean))
   const names = wakeNames(wakeWords)
   return words.some(w => !own.has(w) && (STOP_WORDS.has(w) || names.some(n => sameName(w, n))))
-}
-
-/** An answer cut up for the assistant's own voice: the first sentence alone, so it starts talking
- *  sooner, then pieces of up to `max` characters, fetched while the one before plays. */
-export function voicePieces(text: string, max = 400): string[] {
-  const [first, ...rest] = speechChunks(text, 220).flatMap(c => c.match(/[^.!?]+[.!?]*\s*/g) ?? [c]).map(s => s.trim()).filter(Boolean)
-  if (!first) return []
-  return [first, ...speechChunks(rest.join(' '), max)]
 }
 
 /** Markdown and links taken out, so the answer reads aloud and shows cleanly (as the server does). */
