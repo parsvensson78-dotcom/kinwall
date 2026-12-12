@@ -591,7 +591,7 @@ export interface LeaderboardEntry {
   rank: number
 }
 
-export interface RewardLimit { count: number; period: 'day' | 'week' }
+export interface RewardLimit { count: number; period: 'day' | 'week' | 'month' }
 /** Something a parent set up that a member spends points on (server: routes/rewards.ts). */
 export interface Reward {
   id: string

@@ -1430,11 +1430,11 @@ export const PointAwardSchema = z
   .object({ id: z.string(), memberId: z.string(), points: z.number(), note: z.string().nullable(), date: z.string(), at: z.string() })
   .openapi('PointAward');
 
-export const REWARD_PERIODS = ['day', 'week'] as const;
+export const REWARD_PERIODS = ['day', 'week', 'month'] as const;
 export const RewardLimitSchema = z
   .object({ count: z.number().int().min(1).max(20), period: z.enum(REWARD_PERIODS) })
   .nullable()
-  .openapi('RewardLimit', { description: "Up to `count` per member per household day or week (declined ones don't count); null = no limit." });
+  .openapi('RewardLimit', { description: "Up to `count` per member per household day, week or month (declined ones don't count); null = no limit." });
 export const REDEMPTION_STATUSES = ['pending', 'approved', 'declined', 'given'] as const;
 
 export const RewardSchema = z

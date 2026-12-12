@@ -48,14 +48,14 @@ On a parent's device, open Rewards and tap the **✏️** button in the corner, 
 | **Points** | What it costs: **−** and **+** (5 at a time), or type a whole number, 1 or more. |
 | **For** | **Everyone**, or just the people you pick. Others don't see it. |
 | **Needs a parent's OK** | **Yes** (the default) or **No**, the same menu as a chore's. With **Yes**, redeeming on a wall screen or kid's device waits for a parent (see below). With **No**, it's approved as soon as it's redeemed. |
-| **Limit** | **No limit**, or **Up to** a number (1 to 20) **a day** or **a week**, for each person. "📺 15 min screen time, up to 3 a day." |
+| **Limit** | **No limit**, or **Up to** a number (1 to 20) **a day**, **a week** or **a month**, for each person. "📺 15 min screen time, up to 3 a day." "🎮 Game money, up to 1 a month." |
 
 **How many** sets a stock for the whole family, for things you only have so many of, like gifts you
 bought: leave it on **No limit**, or pick **This many** and a number. Each one a kid gets takes one,
 and a request waiting for your OK holds one, so two kids can't both get the last one. Saying not this
 time, or a kid taking their request back, puts it back. Cards show "3 left"; at 0 a reward shows
 **All gone for now** and can't be gotten until you add more. It works alongside **Limit** (per person,
-per day or week). API: `stock` on a reward (`null` = no limit); getting one at 0 is `409`. MCP:
+per day, week or month). API: `stock` on a reward (`null` = no limit); getting one at 0 is `409`. MCP:
 `stock` on `create_reward` and `update_reward`. Exports include it.
 
 **In the shop** schedules a drop: **Now** (the default), or **Drops later** with a date and time.
@@ -76,7 +76,7 @@ Each reward card shows its cost and, for a limited one, how much is used ("1 of 
 * **Get it** asks first: "Spend 50 points on 🍦 Ice cream trip? Leo will have 20 left." When they're saving for something else, it says how far that goal will be ("Saving for 🍿 Movie night pick will be 80 points away"), and when they've promised points to someone's split that's still waiting, that the spend leaves too few for it.
 * The points come off right away. If the reward needs a parent's OK, they're set aside while it waits, and come back if a parent says not this time.
 * Short of points, the card shows a progress bar and how many more points it needs instead.
-* Once a limit is used up, the card says "That's all for today" (or "this week") until the next day or week starts. Days and weeks follow the family's timezone and first day of the week. Requests a parent said no to don't count.
+* Once a limit is used up, the card says "That's all for today" (or "this week", "this month") until the next day, week or month starts. A month starts on the 1st. Days, weeks and months follow the family's timezone and first day of the week. Requests a parent said no to don't count.
 * A redeem from a parent's device is approved straight away.
 * A device that belongs to one person can only redeem for that person. A shared wall screen can redeem for anyone.
 

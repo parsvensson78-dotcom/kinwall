@@ -668,6 +668,7 @@
   "error|That time hasn't happened yet": "Cette heure n’est pas encore arrivée",
   "error|That's {n} new polls this hour, so this one wasn't started. Try again in a while.": "Il y a déjà {n} nouveaux sondages cette heure-ci, celui-ci n’a donc pas été lancé. Réessaie plus tard.",
   "error|That's all for this week": "C’est tout pour cette semaine",
+  "error|That's all for this month": "C’est tout pour ce mois-ci",
   "error|That's all for today": "C’est tout pour aujourd’hui",
   "error|That’s already been sorted.": "C’est déjà trié.",
   "error|That’s already in the inbox, or it went somewhere.": "C’est déjà dans la boîte de réception, ou ça a été rangé ailleurs.",

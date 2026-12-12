@@ -276,6 +276,20 @@ test("rewards: a member's own device only redeems for them; limits per day and w
     t.db.prepare("UPDATE reward_redemptions SET date = '2000-01-01' WHERE reward_id = ?").bind(w.id).run();
     assert.equal((await t.redeem(w.id, t.leo.id)).status, 201);
 
+    // Once a month: the API keeps the period, the list shows what's used, a second one waits a month.
+    const mo = await t.reward({ cost: 10, limit: { count: 1, period: 'month' } });
+    assert.deepEqual(mo.limit, { count: 1, period: 'month' });
+    assert.equal((await t.redeem(mo.id, t.leo.id)).status, 201);
+    const listed = (await t.req(`/api/rewards?memberId=${t.leo.id}`)).json.find((x: { id: string }) => x.id === mo.id);
+    assert.equal(listed.used, 1);
+    const again = await t.redeem(mo.id, t.leo.id);
+    assert.deepEqual([again.status, again.json.error], [409, "That's all for this month"]);
+    // Earlier this month still counts (the 1st); last month's doesn't.
+    t.db.prepare("UPDATE reward_redemptions SET date = substr(date, 1, 8) || '01' WHERE reward_id = ?").bind(mo.id).run();
+    assert.equal((await t.redeem(mo.id, t.leo.id)).status, 409);
+    t.db.prepare("UPDATE reward_redemptions SET date = date(date, '-1 day') WHERE reward_id = ?").bind(mo.id).run();
+    assert.equal((await t.redeem(mo.id, t.leo.id)).status, 201);
+
     // Not for Maya; unknown; archived.
     const leoOnly = await t.reward({ cost: 1, memberIds: [t.leo.id] });
     assert.equal((await t.redeem(leoOnly.id, t.maya.id, ADMIN)).status, 403);

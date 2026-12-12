@@ -515,6 +515,7 @@
   "error|That sticker isn't in a pack this member has unlocked": "Esa pegatina no pertenece a un paquete que este miembro haya desbloqueado",
   "error|That time hasn't happened yet": "Esa hora aún no ha llegado",
   "error|That's all for this week": "Eso es todo por esta semana",
+  "error|That's all for this month": "Eso es todo por este mes",
   "error|That's all for today": "Eso es todo por hoy",
   "error|That's before the dose's day started": "Eso es anterior al inicio del día de esa dosis",
   "error|That's {n} new polls this hour, so this one wasn't started. Try again in a while.": "Ya hay {n} encuestas nuevas esta hora, así que esta no se inició. Inténtalo más tarde.",

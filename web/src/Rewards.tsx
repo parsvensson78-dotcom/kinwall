@@ -213,7 +213,7 @@ function RewardsPanel({ member }: { member: Member }) {
         <span className="reward-meta">
           {tn(r.cost, '{n} point', '{n} points')}
           {r.stock != null && r.stock > 0 && <> · {tn(r.stock, '{n} left', '{n} left')}</>}
-          {r.limit && !usedUp(r) && <> · {r.limit.period === 'day' ? t('{used} of {n} today', { used: r.used ?? 0, n: r.limit.count }) : t('{used} of {n} this week', { used: r.used ?? 0, n: r.limit.count })}</>}
+          {r.limit && !usedUp(r) && <> · {r.limit.period === 'day' ? t('{used} of {n} today', { used: r.used ?? 0, n: r.limit.count }) : r.limit.period === 'month' ? t('{used} of {n} this month', { used: r.used ?? 0, n: r.limit.count }) : t('{used} of {n} this week', { used: r.used ?? 0, n: r.limit.count })}</>}
         </span>
         {short > 0 && !usedUp(r) && <Meter have={balance} need={r.cost} color={member.color} />}
         <button className={`reward-goal-btn ${isGoal ? 'on' : ''}`} aria-pressed={isGoal} onClick={() => setGoal(r)}>
@@ -222,7 +222,7 @@ function RewardsPanel({ member }: { member: Member }) {
         {isComing(r)
           ? <span className="reward-state reward-coming">{t('Coming {when}', { when: dropText(r.dropsAt!) })}</span>
           : usedUp(r)
-          ? <span className="reward-state">{allGone(r) ? t('All gone for now') : r.limit!.period === 'day' ? t("That's all for today") : t("That's all for this week")}</span>
+          ? <span className="reward-state">{allGone(r) ? t('All gone for now') : r.limit!.period === 'day' ? t("That's all for today") : r.limit!.period === 'month' ? t("That's all for this month") : t("That's all for this week")}</span>
           : short > 0
             ? <span className="reward-state">{tn(short, '{n} more point', '{n} more points')}</span>
             : <button className="btn btn-primary" onClick={() => redeem(r)} aria-label={t('Get {title} for {points}', { title: r.title, points: tn(r.cost, '{n} point', '{n} points') })}>{t('Get it')}</button>}
@@ -470,7 +470,7 @@ function RewardsManageSheet({ onClose }: { onClose: () => void }) {
   }
   useEffect(load, [refreshTick]) // eslint-disable-line react-hooks/exhaustive-deps
   const forWho = (r: Reward) => r.memberIds.length ? r.memberIds.map(id => members.find(m => m.id === id)?.name).filter(Boolean).join(', ') : t('Everyone')
-  const limitText = (r: Reward) => !r.limit ? '' : r.limit.period === 'day' ? t('up to {n} a day', { n: r.limit.count }) : t('up to {n} a week', { n: r.limit.count })
+  const limitText = (r: Reward) => !r.limit ? '' : r.limit.period === 'day' ? t('up to {n} a day', { n: r.limit.count }) : r.limit.period === 'month' ? t('up to {n} a month', { n: r.limit.count }) : t('up to {n} a week', { n: r.limit.count })
   return (
     <>
       <Sheet title={t('Rewards')} onClose={onClose} actions={<button className="btn btn-primary" onClick={() => setEditing('new')}>{t('Add reward')}</button>}>
@@ -607,7 +607,7 @@ function RewardEditSheet({ reward, onClose, onSaved }: { reward: Reward | null; 
             {rich(tc('reward-limit', 'Up to {count} a {period}'), {
               count: <input aria-label={t('How many')} type="number" inputMode="numeric" min={1} max={20} value={count}
                 onChange={e => setCount(Math.min(20, Number(e.target.value.replace(/\D/g, '')) || 0))} onBlur={() => setCount(c => Math.max(1, c))} />,
-              period: <Segmented label={t('Per')} value={period} onChange={setPeriod} options={[{ key: 'day', label: tc('reward-limit', 'day') }, { key: 'week', label: tc('reward-limit', 'week') }]} />,
+              period: <Segmented label={t('Per')} value={period} onChange={setPeriod} options={[{ key: 'day', label: tc('reward-limit', 'day') }, { key: 'week', label: tc('reward-limit', 'week') }, { key: 'month', label: tc('reward-limit', 'month') }]} />,
             })}
           </div>
         )}

@@ -691,6 +691,7 @@
   "error|That time hasn't happened yet": "Den tiden har inte inträffat än",
   "error|That's {n} new polls this hour, so this one wasn't started. Try again in a while.": "Det är {n} nya omröstningar den här timmen, så den här startades inte. Försök igen om en stund.",
   "error|That's all for this week": "Det var allt för den här veckan",
+  "error|That's all for this month": "Det var allt för den här månaden",
   "error|That's all for today": "Det var allt för idag",
   "error|That’s already been sorted.": "Det är redan sorterat.",
   "error|That’s already in the inbox, or it went somewhere.": "Det finns redan i inkorgen, eller så har det hamnat någonstans.",

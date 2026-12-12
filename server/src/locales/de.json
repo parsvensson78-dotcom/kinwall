@@ -448,6 +448,7 @@
   "error|That sticker isn't in a pack this member has unlocked": "Dieser Sticker ist in keinem Paket, das dieses Mitglied freigeschaltet hat",
   "error|That time hasn't happened yet": "Diese Uhrzeit ist noch nicht erreicht",
   "error|That's all for this week": "Das war’s für diese Woche",
+  "error|That's all for this month": "Das war’s für diesen Monat",
   "error|That's all for today": "Das war’s für heute",
   "error|That's before the dose's day started": "Das ist vor dem Beginn des Tages dieser Dosis",
   "error|That's {n} new polls this hour, so this one wasn't started. Try again in a while.": "Das sind schon {n} neue Umfragen in dieser Stunde, darum wurde diese nicht gestartet. Versuch es später noch einmal.",

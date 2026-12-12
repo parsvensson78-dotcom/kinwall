@@ -693,6 +693,7 @@
   "error|That time hasn't happened yet": "That time hasn't happened yet",
   "error|That's {n} new polls this hour, so this one wasn't started. Try again in a while.": "That's {n} new polls this hour, so this one wasn't started. Try again in a while.",
   "error|That's all for this week": "That's all for this week",
+  "error|That's all for this month": "That's all for this month",
   "error|That's all for today": "That's all for today",
   "error|That’s already been sorted.": "That’s already been sorted.",
   "error|That’s already in the inbox, or it went somewhere.": "That’s already in the inbox, or it went somewhere.",

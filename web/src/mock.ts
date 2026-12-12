@@ -324,7 +324,7 @@ const goalOf = (memberId: string) => {
   return r ? { rewardId: r.id, title: r.title, emoji: r.emoji, cost: r.cost } : null
 }
 const usedOf = (r: Reward, memberId: string) => {
-  const from = new Date(); from.setDate(from.getDate() - (r.limit?.period === 'week' ? (from.getDay() - settings.weekStart + 7) % 7 : 0))
+  const from = new Date(); from.setDate(r.limit?.period === 'month' ? 1 : from.getDate() - (r.limit?.period === 'week' ? (from.getDay() - settings.weekStart + 7) % 7 : 0))
   return redemptions.filter(x => x.rewardId === r.id && x.memberId === memberId && x.status !== 'declined' && x.date >= dateKey(from)).length
 }
 
@@ -1764,7 +1764,7 @@ export const mock = {
     const pay = shares ?? [{ memberId, points: r.cost }]
     const now = waits && shares ? pay.filter(s => s.memberId === memberId) : pay
     if (now.some(s => members.find(x => x.id === s.memberId)!.balance < s.points)) throw new Error('Not enough points')
-    if (r.limit && usedOf(r, memberId) >= r.limit.count) throw new Error(`That's all for ${r.limit.period === 'day' ? 'today' : 'this week'}`)
+    if (r.limit && usedOf(r, memberId) >= r.limit.count) throw new Error(`That's all for ${r.limit.period === 'day' ? 'today' : r.limit.period === 'month' ? 'this month' : 'this week'}`)
     if (r.dropsAt && Date.parse(r.dropsAt) > Date.now()) throw new Error("It isn't in the shop yet.")
     if (r.stock === 0) throw new Error('All gone. A grown-up can add more.')
     if (r.stock != null) r.stock -= 1

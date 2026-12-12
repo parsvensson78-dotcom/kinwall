@@ -20,7 +20,7 @@ import { household, todayInTz, weekStartDate } from './members.ts';
 import { readSettings, rewardsOn } from './settings.ts';
 import { parseMemberIds } from '../calendar-members.ts';
 import { holidayShop } from './countdown.ts';
-import { ErrorSchema, RedemptionSchema, RewardInputSchema, RewardSchema, RewardShareSchema, REDEMPTION_STATUSES } from '../schemas.ts';
+import { ErrorSchema, RedemptionSchema, RewardInputSchema, RewardSchema, RewardShareSchema, REDEMPTION_STATUSES, REWARD_PERIODS } from '../schemas.ts';
 
 export const rewardsRoutes = createRouter();
 
@@ -35,9 +35,12 @@ export type RedemptionRow = {
 type Share = z.infer<typeof RewardShareSchema>;
 type Status = z.infer<typeof RedemptionSchema>['status'];
 
+type Period = (typeof REWARD_PERIODS)[number];
+const isPeriod = (p: string | null): p is Period => (REWARD_PERIODS as readonly (string | null)[]).includes(p);
+
 export const toRewardApi = (r: RewardRow): z.infer<typeof RewardSchema> => ({
   id: r.id, title: r.title, emoji: r.emoji, cost: r.cost, memberIds: parseMemberIds(r.member_ids), needsApproval: !!r.needs_approval,
-  limit: r.limit_period === 'day' || r.limit_period === 'week' ? { count: r.limit_count ?? 1, period: r.limit_period } : null,
+  limit: isPeriod(r.limit_period) ? { count: r.limit_count ?? 1, period: r.limit_period } : null,
   active: !!r.active, holiday: !!r.holiday, stock: r.stock ?? null, dropsAt: r.drops_at ?? null, sort: r.sort, createdAt: r.created_at,
 });
 export const toRedemptionApi = (r: RedemptionRow): z.infer<typeof RedemptionSchema> => ({
@@ -97,15 +100,15 @@ rewardsRoutes.openapi(
     const parent = (await requestKey(c))?.scope === 'admin';
     const shopOpen = (!memberId && parent) || !results.some((r) => r.holiday) || (await holidayShop(c.env.DB)).open;
     if (!memberId) return c.json(results.filter((r) => shopOpen || !r.holiday).map(toRewardApi), 200);
-    // For one member: how much of each limit they've used this day / week (for "2 of 3 today").
+    // For one member: how much of each limit they've used this day / week / month (for "2 of 3 today").
     const h = await household(c.env.DB);
-    const [day, week] = [periodStart('day', h)!, periodStart('week', h)!];
+    const [day, week, month] = [periodStart('day', h)!, periodStart('week', h)!, periodStart('month', h)!];
     const { results: counts } = await c.env.DB.prepare(
-      "SELECT reward_id, SUM(date >= ?) AS day, SUM(date >= ?) AS week FROM reward_redemptions WHERE member_id = ? AND status <> 'declined' AND date >= ? GROUP BY reward_id",
-    ).bind(day, week, memberId, day < week ? day : week).all<{ reward_id: string; day: number; week: number }>();
+      "SELECT reward_id, SUM(date >= ?) AS day, SUM(date >= ?) AS week, SUM(date >= ?) AS month FROM reward_redemptions WHERE member_id = ? AND status <> 'declined' AND date >= ? GROUP BY reward_id",
+    ).bind(day, week, month, memberId, [day, week, month].sort()[0]).all<{ reward_id: string } & Record<Period, number>>();
     const used = new Map(counts.map((r) => [r.reward_id, r]));
     return c.json(
-      results.filter((r) => forMember(r, memberId) && (shopOpen || !r.holiday)).map((r) => ({ ...toRewardApi(r), used: r.limit_period === 'day' || r.limit_period === 'week' ? Number(used.get(r.id)?.[r.limit_period] ?? 0) : 0 })),
+      results.filter((r) => forMember(r, memberId) && (shopOpen || !r.holiday)).map((r) => ({ ...toRewardApi(r), used: isPeriod(r.limit_period) ? Number(used.get(r.id)?.[r.limit_period] ?? 0) : 0 })),
       200,
     );
   },
@@ -213,7 +216,7 @@ rewardsRoutes.openapi(
 
 /** The first household day of the reward's current limit period, or null when it has no limit. */
 const periodStart = (period: string | null, h: { tz: string; weekStart: 0 | 1 }): string | null =>
-  period === 'day' ? todayInTz(h.tz) : period === 'week' ? weekStartDate(h.tz, h.weekStart) : null;
+  period === 'day' ? todayInTz(h.tz) : period === 'week' ? weekStartDate(h.tz, h.weekStart) : period === 'month' ? `${todayInTz(h.tz).slice(0, 8)}01` : null;
 
 // Redemptions of this reward by this member since `from` that still count toward its limit.
 const USED_SQL = "SELECT COUNT(*) AS n FROM reward_redemptions WHERE reward_id = ? AND member_id = ? AND status <> 'declined' AND date >= ?";
@@ -290,7 +293,7 @@ rewardsRoutes.openapi(
     const h = await household(db);
     const from = periodStart(reward.limit_period, h);
     const max = reward.limit_count ?? 1;
-    const usedMsg = reward.limit_period === 'day' ? stored('error', "That's all for today") : stored('error', "That's all for this week");
+    const usedMsg = reward.limit_period === 'day' ? stored('error', "That's all for today") : reward.limit_period === 'month' ? stored('error', "That's all for this month") : stored('error', "That's all for this week");
     const used = async () => !!from && Number((await db.prepare(USED_SQL).bind(id, memberId, from).first<{ n: number }>())?.n) >= max;
     if (await used()) return c.json({ error: usedMsg }, 409);
     // The asker's share first.
