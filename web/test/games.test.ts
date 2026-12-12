@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Chess } from 'chess.js'
 import { startBoard, legalMoves, play, botMove, winner, target, count, type Board, type Piece } from '../src/checkers.ts'
-import { chessBotMove } from '../src/chessBot.ts'
+import { chessBotMove, styleFor } from '../src/chessBot.ts'
 
 const empty = (): Board => Array.from({ length: 64 }, () => null)
 const P = (king = false): Piece => ({ side: 'p', king })
@@ -64,19 +64,26 @@ test('checkers: the bot takes a free piece and stays legal at every level', () =
 test('chess bot: mates in one when it can, at every level', () => {
   // Black to move, Qh4# is there (fool's mate).
   const fen = 'rnbqkbnr/pppp1ppp/8/4p3/6P1/5P2/PPPPP2P/RNBQKBNR b KQkq - 0 2'
-  for (const level of ['easy', 'medium', 'hard'] as const) assert.equal(chessBotMove(fen, level, () => 0.5)?.san, 'Qh4#')
+  for (const elo of [400, 1000, 1800]) assert.equal(chessBotMove(fen, elo, () => 0.5)?.san, 'Qh4#')
 })
 
-test('chess bot: medium and hard take a hanging queen', () => {
+test('chess bot: from 1000 up it takes a hanging queen', () => {
   const fen = 'rnb1kbnr/pppp1ppp/8/4p3/4P2q/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3' // Nf3xh4
-  for (const level of ['medium', 'hard'] as const) assert.equal(chessBotMove(fen, level, () => 0)?.to, 'h4')
+  for (const elo of [1000, 1400, 1800]) assert.equal(chessBotMove(fen, elo, () => 0.99)?.to, 'h4')
 })
 
 test('chess bot: a move from the opening is legal and quick at the hardest level', () => {
   const game = new Chess()
   game.move('e4')
   const t0 = Date.now()
-  const m = chessBotMove(game.fen(), 'hard')!
+  const m = chessBotMove(game.fen(), 1800)!
   assert.ok(Date.now() - t0 < 4000, `took ${Date.now() - t0} ms`)
   assert.ok(game.moves().includes(m.san))
+})
+
+test('chess bot: a rating picks the nearest step, and higher looks further ahead', () => {
+  assert.equal(styleFor(1000).depth, 2)
+  assert.deepEqual(styleFor(1090), styleFor(1000))
+  assert.ok(styleFor(1800).depth > styleFor(400).depth)
+  assert.equal(styleFor(5000).slack, 0)
 })

@@ -13,12 +13,17 @@ Play chess or checkers against the [voice assistant](assistant.md) on the wall. 
 * **Tap a piece, then a dot** to move it. A ring around a piece means it can be taken there. The last move is shown in yellow.
 * **Chess**: you're white and start. A pawn that reaches the far side becomes a queen.
 * **Checkers**: you're red and start. A piece steps one square diagonally forward and takes the assistant's piece by jumping over it, and keeps jumping while it can. Taking is a must: when you can, the pieces that can take pulse in yellow. A piece that reaches the far side becomes a king (👑) and goes both ways. Whoever can't move has lost.
-* **How hard**: **Easy**, **Medium** or **Hard**. Easy checkers is for small children (it often makes silly moves); medium chess is a fair game for a beginner, hard looks a few moves ahead. Each person's choice is remembered for each game on this screen.
-* **Take back** undoes your last move (and the assistant's answer). **New game** starts over. **Other game** goes back to choosing.
+* **How strong** (chess): the assistant plays at a rough chess rating (Elo), from about 400 (just learned the moves) to about 1800, in steps of 200; 1000 to start. It's an estimate to find an opponent near your level, not a measured rating.
+* **How hard** (checkers): **Easy**, **Medium** or **Hard**. Easy is for small children (it often makes silly moves).
+* **Speed game**: **No clock**, or **3**, **5** or **10 minutes each**. Each side's time runs on its own move, starting with your first move, and whoever runs out loses. A new choice starts at once before anyone has moved, otherwise from the next new game. **Take back** is off in a speed game.
+* **Take back** undoes your last move (and the assistant's answer). **New game** starts over.
+* **Pause and leave** goes back to choosing. Each person's game is kept on this screen (the clock stops too), and the game's card shows **▶ Carry on with your game** next time that person is picked. Leaving another way, such as tapping Home, keeps it as well.
+
+Each person's choices are remembered for each game on this screen.
 
 The assistant cheers, jokes and grumbles a little when you take its pieces, in short spoken lines with the player's name, shown in its speech bubble too. **Sound off** keeps it quiet on this screen.
 
-Everything runs on the screen itself, so a game doesn't count toward the assistant's daily questions or talking minutes. With an OpenAI key (`OPENAI_API_KEY`), the lines are read in the assistant's own voice, a fraction of a cent each; otherwise in the browser's voice. A game in progress is kept on the screen, so it carries on after a reload.
+Everything runs on the screen itself, so a game doesn't count toward the assistant's daily questions or talking minutes. With an OpenAI key (`OPENAI_API_KEY`), the lines are read in the assistant's own voice, a fraction of a cent each; otherwise in the browser's voice. Games in progress carry on after a reload too.
 
 ## Paint
 

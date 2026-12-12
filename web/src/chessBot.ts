@@ -1,9 +1,8 @@
 // The chess bot for the Games activity: a small alpha-beta search over chess.js on this screen, so
-// a game costs nothing per move. Three levels, from one that blunders often enough to beat, to one
-// that looks a few moves ahead and makes a 12-year-old think.
+// a game costs nothing per move. Its strength is set as a rough chess rating (ELO_STEPS), from one
+// that blunders often enough for a beginner to beat, to one that looks four moves ahead.
 import { Chess, type Move, type PieceSymbol, type Color } from 'chess.js'
 
-export type ChessLevel = 'easy' | 'medium' | 'hard'
 
 export const VALUE: Record<PieceSymbol, number> = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 0 }
 
@@ -87,12 +86,29 @@ function quiet(game: Chess, alpha: number, beta: number, side: Color, depth: num
   return alpha
 }
 
-const DEPTH: Record<ChessLevel, number> = { easy: 1, medium: 2, hard: 4 }
-// How far from the best a move may be and still be picked, in centipawns: easy gives away pieces now and then.
-const SLACK: Record<ChessLevel, number> = { easy: 250, medium: 40, hard: 0 }
+/** How the bot plays at a rating: how many moves ahead it looks, how far from its best move it may
+ * pick (centipawns), and how often it just plays any move. A rough match to chess ratings (Elo), for
+ * picking an opponent near your own level, not a measured one. Above ~1600 it simply plays its best. */
+export const ELO_STEPS = [400, 600, 800, 1000, 1200, 1400, 1600, 1800] as const
+const STYLE: Record<number, { depth: number; slack: number; wild: number }> = {
+  400: { depth: 1, slack: 400, wild: 0.35 },
+  600: { depth: 1, slack: 200, wild: 0.15 },
+  800: { depth: 2, slack: 120, wild: 0.08 },
+  1000: { depth: 2, slack: 60, wild: 0.04 },
+  1200: { depth: 3, slack: 35, wild: 0.02 },
+  1400: { depth: 3, slack: 10, wild: 0 },
+  1600: { depth: 4, slack: 5, wild: 0 },
+  1800: { depth: 4, slack: 0, wild: 0 },
+}
+/** The nearest step's style for any rating. */
+export function styleFor(elo: number) {
+  const step = ELO_STEPS.reduce((best, e) => (Math.abs(e - elo) < Math.abs(best - elo) ? e : best), ELO_STEPS[0])
+  return STYLE[step]
+}
 
 /** The bot's move for the side to move in `fen`, or null when the game is over. `rand` is for tests. */
-export function chessBotMove(fen: string, level: ChessLevel, rand: () => number = Math.random): Move | null {
+export function chessBotMove(fen: string, elo: number, rand: () => number = Math.random): Move | null {
+  const { depth, slack, wild } = styleFor(elo)
   const game = new Chess(fen)
   const f = fast(game)
   const side = game.turn()
@@ -103,15 +119,15 @@ export function chessBotMove(fen: string, level: ChessLevel, rand: () => number 
   let best = -Infinity
   for (const m of moves) {
     f._makeMove(m)
-    const floor = best - SLACK[level] - 1
+    const floor = best - slack - 1
     const mated = !f._moves({ legal: true }).length && f._isKingAttacked(f._turn)
-    const s = mated ? MATE + 100 : -negamax(game, DEPTH[level] - 1, -Infinity, -floor, flip(side))
+    const s = mated ? MATE + 100 : -negamax(game, depth - 1, -Infinity, -floor, flip(side))
     f._undoMove()
     scored.push({ m, s })
     if (s > best) best = s
   }
-  // Never pass up a mate, at any level.
-  const pool = best >= MATE ? scored.filter(x => x.s === best) : scored.filter(x => x.s >= best - SLACK[level])
+  // Never pass up a mate, at any level; now and then (low ratings) any move at all.
+  const pool = best >= MATE ? scored.filter(x => x.s === best) : rand() < wild ? scored : scored.filter(x => x.s >= best - slack)
   const pick = pool[Math.floor(rand() * pool.length)].m
   return game.moves({ verbose: true }).find(m => m.from === square(pick.from) && m.to === square(pick.to) && (m.promotion ?? null) === (pick.promotion ?? null)) ?? null
 }

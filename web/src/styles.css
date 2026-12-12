@@ -5061,6 +5061,12 @@ body:has(.assistant-backdrop) .sheet-backdrop { z-index: 160; }
 @keyframes games-pulse { 50% { outline-offset: 6px; } }
 @media (prefers-reduced-motion: reduce) { .games-must .ck-piece { animation: none; } }
 
+.games-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.games-clock { flex: none; padding: 2px 12px; border-radius: 10px; background: var(--card); box-shadow: var(--shadow); font-size: 1.5rem; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--text-dim); }
+.games-clock-on { background: var(--accent); color: #fff; }
+.games-clock-low.games-clock-on { background: #c92a2a; }
+.games-continue { padding: 6px 14px; border-radius: 999px; background: var(--accent); color: #fff; font-weight: 800; }
+.games-buttons .games-leave { grid-column: 1 / -1; }
 .games-side { flex: none; width: 320px; max-height: 100%; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
 .games-bot { display: flex; align-items: flex-start; gap: 10px; }
 .games-bot .panda { flex: none; }

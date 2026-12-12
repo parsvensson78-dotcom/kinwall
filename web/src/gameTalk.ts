@@ -6,7 +6,7 @@ import { msg, tm } from './i18n.ts'
 import { api } from './api.ts'
 import { speak, stopSpeaking } from './pluginSpeech.ts'
 
-export type TalkEvent = 'startChess' | 'startCheckers' | 'yourTurnHelp' | 'niceTake' | 'bigTake' | 'check' | 'iTake' | 'iCheck' | 'crowned' | 'iCrowned' | 'thinking' | 'cheer' | 'undo' | 'youWin' | 'iWin' | 'draw'
+export type TalkEvent = 'startChess' | 'startCheckers' | 'yourTurnHelp' | 'niceTake' | 'bigTake' | 'check' | 'iTake' | 'iCheck' | 'crowned' | 'iCrowned' | 'thinking' | 'cheer' | 'undo' | 'youWin' | 'iWin' | 'draw' | 'timeYou' | 'timeMe'
 
 const LINES: Record<TalkEvent, string[]> = {
   startChess: [msg('Ready, {name}? I’ve been practicing. You’re white, so you start!'), msg("Chess, {name}! You're white, so you start."), msg("Let's play chess, {name}. White goes first, and that's you.")],
@@ -24,6 +24,8 @@ const LINES: Record<TalkEvent, string[]> = {
   undo: [msg('Sure, take it back. Try another move.'), msg('No problem, let’s try that again.')],
   youWin: [msg('You won, {name}! Hooray! Rematch?'), msg('You beat me, {name}! That was a great game.')],
   iWin: [msg('I won this time, but that was close. Again, {name}?'), msg('My win! You’ll get me next time, {name}.')],
+  timeYou: [msg('Your time ran out, {name}! That clock is tough. Again?'), msg('Beep beep, time’s up! I win on time this round, {name}.')],
+  timeMe: [msg('Oh no, my time ran out! You win, {name}!'), msg('I thought too long and my clock ran out. Your win, {name}!')],
   draw: [msg('A draw! We’re just as good, {name}.'), msg('Nobody won. Shall we play again?')],
 }
 

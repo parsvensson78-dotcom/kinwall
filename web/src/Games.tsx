@@ -10,9 +10,10 @@ import { api } from './api.ts'
 import { Panda } from './Panda.tsx'
 import { Face } from './Face.tsx'
 import { Segmented } from './a11y.tsx'
+import { Choose } from './PickField.tsx'
 import { Confetti } from './Confetti.tsx'
 import { lang, msg, t, tm } from './i18n.ts'
-import { chessBotMove, VALUE } from './chessBot.ts'
+import { chessBotMove, ELO_STEPS, VALUE } from './chessBot.ts'
 import * as ck from './checkers.ts'
 import { line, say, hush, type TalkEvent } from './gameTalk.ts'
 import type { Member } from './types.ts'
@@ -24,16 +25,30 @@ const LEVELS: { key: Level; label: string }[] = [{ key: 'easy', label: msg('Easy
 const SPEECH_LANG: Record<string, string> = { sv: 'sv-SE', en: 'en-US', de: 'de-DE', fr: 'fr-FR', es: 'es-ES' }
 const BOT_PAUSE = 500 // ms before the bot moves, so the player sees their own move land first
 
-const KEY = 'kinwall.games' // this device: who plays, sound, each player's level per game, the games in progress
-type Saved = { player?: string | null; muted?: boolean; levels?: Record<string, Level>; chess?: string; checkers?: ck.Board[] }
+const KEY = 'kinwall.games' // this device: who plays, sound, each player's level and clock per game, their games in progress
+/** A chess clock: the minutes each side started with, and what's left of each side's time, in ms. */
+export type Clock = { minutes: number; you: number; bot: number }
+/** One player's game, kept until they start another: chess as PGN, checkers as the boards so far. */
+type SavedGame = { pgn?: string; boards?: ck.Board[]; clock?: Clock | null; over?: Over }
+type Saved = { player?: string | null; muted?: boolean; levels?: Record<string, Level>; elo?: Record<string, number>; clocks?: Record<string, number>; games?: Record<string, SavedGame> }
 const load = (): Saved => { try { return JSON.parse(localStorage.getItem(KEY) ?? '{}') as Saved } catch { return {} } }
 const store = (patch: Partial<Saved>) => { try { localStorage.setItem(KEY, JSON.stringify({ ...load(), ...patch })) } catch { /* storage blocked */ } }
+const gameKey = (player: string | null, game: Game) => `${player ?? ''}:${game}`
+const loadGame = (key: string): SavedGame => load().games?.[key] ?? {}
+const saveGame = (key: string, patch: Partial<SavedGame>) => store({ games: { ...load().games, [key]: { ...loadGame(key), ...patch } } })
+/** Whether this player has a game of this kind to carry on with: started and not over. */
+const inProgress = (key: string) => { const g = loadGame(key); return !g.over && (!!g.pgn?.trim() || (g.boards?.length ?? 0) > 1) }
 
-/** The level to start at: the last one this player picked for this game, else easy checkers and medium chess. */
-const levelFor = (player: string | null, game: Game): Level => load().levels?.[`${player ?? ''}:${game}`] ?? (game === 'chess' ? 'medium' : 'easy')
+/** Checkers' level to start at: the last one this player picked, else easy. */
+const levelFor = (key: string): Level => load().levels?.[key] ?? 'easy'
+/** Chess strength as a rough rating (Elo); 1000 to start, a beginner who plays now and then. */
+const eloFor = (key: string): number => load().elo?.[key] ?? 1000
+const ELO_HINT: Record<number, string> = { 400: msg('Just learned the moves'), 600: msg('Knows the moves'), 800: msg('Beginner'), 1000: msg('Plays now and then'), 1200: msg('Plays often'), 1400: msg('Club player'), 1600: msg('Strong'), 1800: msg('Very strong') }
+const CLOCKS = [0, 3, 5, 10] // minutes each; 0 = no clock
+const newClock = (minutes: number): Clock | null => (minutes ? { minutes, you: minutes * 60_000, bot: minutes * 60_000 } : null)
 
 type Talk = (event: TalkEvent, chance?: number) => void
-type Shared = { level: Level; talk: Talk; setThinking: (v: boolean) => void; setOver: (v: Over) => void; over: Over; side: (actions: ReactNode) => ReactNode }
+type Shared = { saveKey: string; level: Level; elo: number; clockMinutes: number; talk: Talk; setThinking: (v: boolean) => void; setOver: (v: Over) => void; over: Over; side: (actions: ReactNode, clock: Clock | null, fresh: boolean) => ReactNode }
 
 export default function Games() {
   const { members } = useApp()
@@ -50,6 +65,7 @@ export default function Games() {
   const toggleMute = () => { const next = !muted; setMuted(next); store({ muted: next }); if (next) hush() }
 
   if (!game) {
+    const going = (g: Game) => inProgress(gameKey(who?.id ?? null, g))
     return (
       <div className="games scroll-y">
         <h2 className="games-heading">{t('Who is playing?')}</h2>
@@ -65,27 +81,33 @@ export default function Games() {
           <button type="button" className="games-pick-card" onClick={() => setGame('chess')}>
             <span className="games-pick-art" aria-hidden="true"><span className="chess-piece chess-w">{GLYPH.n}</span><span className="chess-piece chess-b">{GLYPH.q}</span></span>
             <span className="games-pick-title">{t('Chess')}</span>
+            {going('chess') && <span className="games-continue">▶ {t('Carry on with your game')}</span>}
           </button>
           <button type="button" className="games-pick-card" onClick={() => setGame('checkers')}>
             <span className="games-pick-art" aria-hidden="true"><span className="ck-piece ck-p" /><span className="ck-piece ck-k ck-king">♛</span></span>
             <span className="games-pick-title">{t('Checkers')}</span>
+            {going('checkers') && <span className="games-continue">▶ {t('Carry on with your game')}</span>}
           </button>
         </div>
       </div>
     )
   }
-  return <Match key={`${game}:${player ?? ''}`} game={game} who={who} bot={bot} muted={muted} onMute={toggleMute} onBack={() => { hush(); setGame(null) }} />
+  return <Match key={gameKey(player, game)} game={game} who={who} bot={bot} muted={muted} onMute={toggleMute} onBack={() => { hush(); setGame(null) }} />
 }
 
 function Match({ game, who, bot, muted, onMute, onBack }: { game: Game; who: Member | null; bot: { name: string; speech: boolean }; muted: boolean; onMute: () => void; onBack: () => void }) {
-  const [level, setLevel] = useState<Level>(() => levelFor(who?.id ?? null, game))
+  const saveKey = gameKey(who?.id ?? null, game)
+  const [level, setLevel] = useState<Level>(() => levelFor(saveKey))
+  const [elo, setElo] = useState(() => eloFor(saveKey))
+  const [clockMinutes, setClockMinutes] = useState(() => load().clocks?.[saveKey] ?? 0)
   const [bubble, setBubble] = useState('')
   const [thinking, setThinking] = useState(false)
   const [talking, setTalking] = useState(false)
-  const [over, setOver] = useState<Over>(null)
+  const [over, setOverState] = useState<Over>(() => loadGame(saveKey).over ?? null)
   const name = who?.name ?? t('buddy')
   const mutedRef = useRef(muted)
   useEffect(() => { mutedRef.current = muted }, [muted])
+  const setOver = (o: Over) => { setOverState(o); saveGame(saveKey, { over: o }) }
 
   const talk: Talk = (event, chance = 1) => {
     if (Math.random() > chance) return
@@ -95,27 +117,36 @@ function Match({ game, who, bot, muted, onMute, onBack }: { game: Game; who: Mem
     setTalking(true)
     void say(text, SPEECH_LANG[lang()] ?? 'en-US', bot.speech).finally(() => setTalking(false))
   }
-  const pickLevel = (l: Level) => { setLevel(l); store({ levels: { ...load().levels, [`${who?.id ?? ''}:${game}`]: l } }) }
+  const pickLevel = (l: Level) => { setLevel(l); store({ levels: { ...load().levels, [saveKey]: l } }) }
+  const pickElo = (e: number) => { setElo(e); store({ elo: { ...load().elo, [saveKey]: e } }) }
+  const pickClock = (m: number) => { setClockMinutes(m); store({ clocks: { ...load().clocks, [saveKey]: m } }) }
 
-  const side = (actions: ReactNode) => (
+  const side = (actions: ReactNode, clock: Clock | null, fresh: boolean) => (
     <aside className="games-side">
       <div className="games-bot">
         <Panda mood={thinking ? 'thinking' : talking ? 'speaking' : 'ready'} size={88} />
         <p className="games-bubble" role="status" aria-live="polite">
           {bot.name && <strong>{bot.name}</strong>}
-          <span>{bubble || (thinking ? t('Let me think…') : ' ')}</span>
+          <span>{bubble || (thinking ? t('Let me think…') : '\u00a0')}</span>
         </p>
       </div>
       {over && <p className="games-over">{over === 'you' ? `🏆 ${t('You won!')}` : over === 'bot' ? `🐼 ${t('I won this time')}` : `🤝 ${t('A draw')}`}{over === 'you' && <Confetti />}</p>}
-      <Segmented label={t('How hard')} value={level} onChange={pickLevel} options={LEVELS.map(l => ({ key: l.key, label: tm(l.label) }))} />
+      {game === 'chess'
+        ? <Choose label={t('How strong I play (rating)')} value={elo} onChange={pickElo} options={ELO_STEPS.map(e => ({ value: e, label: t('About {n}', { n: e }), detail: tm(ELO_HINT[e]) }))} />
+        : <Segmented label={t('How hard')} value={level} onChange={pickLevel} options={LEVELS.map(l => ({ key: l.key, label: tm(l.label) }))} />}
+      <div>
+        <Choose label={t('Speed game')} value={clockMinutes} onChange={pickClock}
+          options={CLOCKS.map(m => ({ value: m, label: m ? t('{n} minutes each', { n: m }) : t('No clock'), emoji: m ? '⏱️' : '♾️' }))} />
+        {!fresh && (clock?.minutes ?? 0) !== clockMinutes && <p className="field-hint">{t('From the next new game.')}</p>}
+      </div>
       <div className="games-buttons">
         {actions}
         <button type="button" className="btn btn-secondary" aria-pressed={!muted} onClick={onMute}>{muted ? `🔇 ${t('Sound off')}` : `🔊 ${t('Sound on')}`}</button>
-        <button type="button" className="btn btn-secondary" onClick={onBack}>‹ {t('Other game')}</button>
+        <button type="button" className="btn btn-primary games-leave" onClick={onBack}>⏸️ {t('Pause and leave')}</button>
       </div>
     </aside>
   )
-  const shared: Shared = { level, talk, setThinking, setOver, over, side }
+  const shared: Shared = { saveKey, level, elo, clockMinutes, talk, setThinking, setOver, over, side }
   return <div className="games-match">{game === 'chess' ? <ChessGame {...shared} /> : <CheckersGame {...shared} />}</div>
 }
 
@@ -127,6 +158,48 @@ function useBotTurn() {
     later(fn: () => void) { clearTimeout(timer.current); timer.current = setTimeout(fn, BOT_PAUSE) },
     cancel() { clearTimeout(timer.current) },
   }
+}
+
+/** A speed game's clock: the side to move loses time while this game is on screen (never while
+ * it's paused, left, or the screen is hidden); `onFlag` runs once when a side's time is up. Kept with
+ * the player's game, so it carries on where it stopped. */
+function useClock(saveKey: string, turn: 'you' | 'bot' | null, onFlag: (side: 'you' | 'bot') => void) {
+  const [clock, setClock] = useState<Clock | null>(() => loadGame(saveKey).clock ?? null)
+  const flag = useRef(onFlag)
+  useEffect(() => { flag.current = onFlag })
+  useEffect(() => {
+    if (!clock || !turn) return
+    let last = Date.now()
+    const tick = setInterval(() => {
+      const now = Date.now()
+      const spent = document.hidden ? 0 : now - last
+      last = now
+      if (!spent) return
+      setClock(c => {
+        if (!c) return c
+        const left = Math.max(0, c[turn] - spent)
+        const next = { ...c, [turn]: left }
+        if (left === 0) setTimeout(() => flag.current(turn))
+        return next
+      })
+    }, 250)
+    return () => clearInterval(tick)
+  }, [turn, clock !== null && clock[turn ?? 'you'] > 0]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Saved now and then (and on leaving), not on every tick.
+  const latest = useRef(clock)
+  useEffect(() => { latest.current = clock })
+  useEffect(() => {
+    const save = () => saveGame(saveKey, { clock: latest.current })
+    const every = setInterval(save, 3000)
+    return () => { clearInterval(every); save() }
+  }, [saveKey])
+  return { clock, reset(minutes: number) { const c = newClock(minutes); setClock(c); latest.current = c; saveGame(saveKey, { clock: c }) } }
+}
+
+const clockText = (ms: number) => { const s = Math.ceil(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` }
+/** One side's time, lit while it's that side's move, red in the last 10 seconds. */
+function ClockFace({ ms, running, who }: { ms: number; running: boolean; who: string }) {
+  return <span className={`games-clock${running ? ' games-clock-on' : ''}${ms <= 10_000 ? ' games-clock-low' : ''}`} role="timer" aria-label={t('{who}: {time} left', { who, time: clockText(ms) })}>⏱️ {clockText(ms)}</span>
 }
 
 // ---------- Chess ----------
@@ -145,8 +218,8 @@ function chessOver(g: Chess): Over {
   return g.isDraw() || g.isStalemate() ? 'draw' : null
 }
 
-function ChessGame({ level, talk, setThinking, setOver, over, side }: Shared) {
-  const [pgn, setPgn] = useState(() => load().chess ?? '')
+function ChessGame({ saveKey, elo, clockMinutes, talk, setThinking, setOver, over, side }: Shared) {
+  const [pgn, setPgn] = useState(() => loadGame(saveKey).pgn ?? '')
   const g = useMemo(() => chessFrom(pgn), [pgn])
   const [picked, setPicked] = useState<Square | null>(null)
   const [busy, setBusy] = useState(false)
@@ -154,15 +227,27 @@ function ChessGame({ level, talk, setThinking, setOver, over, side }: Shared) {
   const history = g.history({ verbose: true })
   const last = history[history.length - 1]
   const targets = picked ? g.moves({ square: picked, verbose: true }) : []
-  const levelRef = useRef(level)
-  useEffect(() => { levelRef.current = level }, [level])
+  const eloRef = useRef(elo)
+  useEffect(() => { eloRef.current = elo }, [elo])
 
-  const keep = (next: Chess) => { const p = next.pgn(); setPgn(p); store({ chess: p }) }
+  const keep = (next: Chess) => { const p = next.pgn(); setPgn(p); saveGame(saveKey, { pgn: p }) }
+  const fresh = !history.length
+  const overRef = useRef(over)
+  useEffect(() => { overRef.current = over }, [over])
+  const { clock, reset } = useClock(saveKey, over || fresh ? null : g.turn() === 'w' ? 'you' : 'bot', flagged => {
+    overRef.current = flagged === 'you' ? 'bot' : 'you'
+    botTurn.cancel(); setBusy(false); setThinking(false); setPicked(null)
+    setOver(overRef.current)
+    talk(flagged === 'you' ? 'timeYou' : 'timeMe')
+  })
+  // A new clock choice starts at once while nobody has moved yet.
+  useEffect(() => { if (fresh && (clock?.minutes ?? 0) !== clockMinutes) reset(clockMinutes) }, [clockMinutes, fresh]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const botMoves = (from: Chess) => {
     setBusy(true); setThinking(true)
     botTurn.later(() => {
-      const m = chessBotMove(from.fen(), levelRef.current)
+      if (overRef.current) return
+      const m = chessBotMove(from.fen(), eloRef.current)
       setThinking(false); setBusy(false)
       if (!m) return
       const next = chessFrom(from.pgn())
@@ -178,9 +263,9 @@ function ChessGame({ level, talk, setThinking, setOver, over, side }: Shared) {
 
   // On opening: greet, or carry on (the bot's turn if a reload came in the middle of it).
   useEffect(() => {
-    setOver(chessOver(g))
+    if (chessOver(g)) setOver(chessOver(g))
     if (!g.history().length) talk('startChess')
-    else if (g.turn() === 'b' && !chessOver(g)) botMoves(g)
+    else if (g.turn() === 'b' && !over) botMoves(g)
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const tap = (sq: Square) => {
@@ -214,7 +299,7 @@ function ChessGame({ level, talk, setThinking, setOver, over, side }: Shared) {
   }
   const restart = () => {
     botTurn.cancel(); setBusy(false); setThinking(false)
-    setPicked(null); setOver(null); keep(new Chess())
+    setPicked(null); setOver(null); keep(new Chess()); reset(clockMinutes)
     talk('startChess')
   }
 
@@ -224,7 +309,10 @@ function ChessGame({ level, talk, setThinking, setOver, over, side }: Shared) {
   return (
     <>
       <div className="games-board-wrap">
-        <div className="games-taken" aria-label={t('Pieces the assistant has taken')}>{taken('b').map((p, i) => <span key={i} className="chess-piece chess-w">{GLYPH[p]}</span>)}</div>
+        <div className="games-row">
+          <div className="games-taken" aria-label={t('Pieces the assistant has taken')}>{taken('b').map((p, i) => <span key={i} className="chess-piece chess-w">{GLYPH[p]}</span>)}</div>
+          {clock && <ClockFace ms={clock.bot} running={!over && !fresh && g.turn() === 'b'} who={t('The assistant')} />}
+        </div>
         <div className="games-board chess-board" role="grid" aria-label={t('Chess board')}>
           {rows.map((row, r) => row.map((cell, c) => {
             const sq = `${FILES[c]}${8 - r}` as Square
@@ -238,20 +326,23 @@ function ChessGame({ level, talk, setThinking, setOver, over, side }: Shared) {
             )
           }))}
         </div>
-        <div className="games-taken" aria-label={t('Pieces you have taken')}>{taken('w').map((p, i) => <span key={i} className="chess-piece chess-b">{GLYPH[p]}</span>)}</div>
+        <div className="games-row">
+          <div className="games-taken" aria-label={t('Pieces you have taken')}>{taken('w').map((p, i) => <span key={i} className="chess-piece chess-b">{GLYPH[p]}</span>)}</div>
+          {clock && <ClockFace ms={clock.you} running={!over && !fresh && g.turn() === 'w'} who={t('You')} />}
+        </div>
       </div>
       {side(<>
-        <button type="button" className="btn btn-secondary" onClick={undo} disabled={!history.length}>↩ {t('Take back')}</button>
+        <button type="button" className="btn btn-secondary" onClick={undo} disabled={!history.length || !!clock}>↩ {t('Take back')}</button>
         <button type="button" className="btn btn-secondary" onClick={restart}>✨ {t('New game')}</button>
-      </>)}
+      </>, clock, fresh)}
     </>
   )
 }
 
 // ---------- Checkers ----------
 
-function CheckersGame({ level, talk, setThinking, setOver, over, side }: Shared) {
-  const [boards, setBoards] = useState<ck.Board[]>(() => { const b = load().checkers; return b?.length ? b : [ck.startBoard()] })
+function CheckersGame({ saveKey, level, clockMinutes, talk, setThinking, setOver, over, side }: Shared) {
+  const [boards, setBoards] = useState<ck.Board[]>(() => { const b = loadGame(saveKey).boards; return b?.length ? b : [ck.startBoard()] })
   const [picked, setPicked] = useState<number | null>(null)
   const [lastMove, setLastMove] = useState<ck.Move | null>(null)
   const [busy, setBusy] = useState(false)
@@ -266,10 +357,22 @@ function CheckersGame({ level, talk, setThinking, setOver, over, side }: Shared)
   const targets = picked === null ? [] : moves.filter(m => m.from === picked)
   const mustTake = moves.some(m => m.taken.length)
 
-  const keep = (next: ck.Board[]) => { setBoards(next); store({ checkers: next }) }
+  const keep = (next: ck.Board[]) => { setBoards(next); saveGame(saveKey, { boards: next }) }
+  const fresh = boards.length === 1
+  const overRef = useRef(over)
+  useEffect(() => { overRef.current = over }, [over])
+  const { clock, reset } = useClock(saveKey, over || fresh ? null : playerTurn ? 'you' : 'bot', flagged => {
+    overRef.current = flagged === 'you' ? 'bot' : 'you'
+    botTurn.cancel(); setBusy(false); setThinking(false); setPicked(null)
+    setOver(overRef.current)
+    talk(flagged === 'you' ? 'timeYou' : 'timeMe')
+  })
+  useEffect(() => { if (fresh && (clock?.minutes ?? 0) !== clockMinutes) reset(clockMinutes) }, [clockMinutes, fresh]) // eslint-disable-line react-hooks/exhaustive-deps
+
   const botMoves = (stack: ck.Board[]) => {
     setBusy(true); setThinking(true)
     botTurn.later(() => {
+      if (overRef.current) return
       const now = stack[stack.length - 1]
       const m = ck.botMove(now, levelRef.current)
       setThinking(false); setBusy(false)
@@ -285,6 +388,7 @@ function CheckersGame({ level, talk, setThinking, setOver, over, side }: Shared)
 
   useEffect(() => {
     if (boards.length === 1) talk('startCheckers')
+    else if (over) return
     else if (!playerTurn) botMoves(boards)
     else if (ck.winner(board, 'p') === 'k') setOver('bot')
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
@@ -322,7 +426,7 @@ function CheckersGame({ level, talk, setThinking, setOver, over, side }: Shared)
   }
   const restart = () => {
     botTurn.cancel(); setBusy(false); setThinking(false)
-    keep([ck.startBoard()]); setPicked(null); setLastMove(null); setOver(null)
+    keep([ck.startBoard()]); setPicked(null); setLastMove(null); setOver(null); reset(clockMinutes)
     talk('startCheckers')
   }
 
@@ -331,24 +435,30 @@ function CheckersGame({ level, talk, setThinking, setOver, over, side }: Shared)
   return (
     <>
       <div className="games-board-wrap">
-        <div className="games-score" aria-hidden="true"><span className="ck-piece ck-k ck-mini" /> {n.k}</div>
+        <div className="games-row">
+          <div className="games-score" aria-hidden="true"><span className="ck-piece ck-k ck-mini" /> {n.k}</div>
+          {clock && <ClockFace ms={clock.bot} running={!over && !fresh && !playerTurn} who={t('The assistant')} />}
+        </div>
         <div className="games-board ck-board" role="grid" aria-label={t('Checkers board')}>
           {board.map((p, i) => {
             const dark = ck.isDark(i)
             const target = targets.some(m => ck.target(m) === i)
-            const cls = ['games-sq', dark ? 'games-dark' : 'games-light', picked === i && 'games-picked', trail.has(i) && 'games-last', target && 'games-target', !picked && movable.has(i) && 'games-movable', mustTake && movable.has(i) && 'games-must'].filter(Boolean).join(' ')
+            const cls = ['games-sq', dark ? 'games-dark' : 'games-light', picked === i && 'games-picked', trail.has(i) && 'games-last', target && 'games-target', picked === null && movable.has(i) && 'games-movable', mustTake && movable.has(i) && 'games-must'].filter(Boolean).join(' ')
             const label = p ? (p.side === 'p' ? (p.king ? t('Your king') : t('Your piece')) : (p.king ? t('My king') : t('My piece'))) : target ? t('Move here') : ''
             return dark
               ? <button key={i} type="button" className={cls} aria-label={label || t('Empty')} onClick={() => tap(i)}>{p && <span className={`ck-piece ck-${p.side}${p.king ? ' ck-king' : ''}`}>{p.king ? '♛' : ''}</span>}</button>
               : <span key={i} className={cls} aria-hidden="true" />
           })}
         </div>
-        <div className="games-score" aria-hidden="true"><span className="ck-piece ck-p ck-mini" /> {n.p}</div>
+        <div className="games-row">
+          <div className="games-score" aria-hidden="true"><span className="ck-piece ck-p ck-mini" /> {n.p}</div>
+          {clock && <ClockFace ms={clock.you} running={!over && !fresh && playerTurn} who={t('You')} />}
+        </div>
       </div>
       {side(<>
-        <button type="button" className="btn btn-secondary" onClick={undo} disabled={boards.length < 2}>↩ {t('Take back')}</button>
+        <button type="button" className="btn btn-secondary" onClick={undo} disabled={boards.length < 2 || !!clock}>↩ {t('Take back')}</button>
         <button type="button" className="btn btn-secondary" onClick={restart}>✨ {t('New game')}</button>
-      </>)}
+      </>, clock, fresh)}
     </>
   )
 }
