@@ -19,7 +19,7 @@ import * as ck from './checkers.ts'
 import * as vt from './vandtia.ts'
 import * as ttt from './tictactoe.ts'
 import { BOT, GUEST, seatsFor, seatsKey, type GameKind as Game } from './gameSeats.ts'
-import { line, say, hush, type TalkEvent } from './gameTalk.ts'
+import { line, say, hush, prepareLines, type TalkEvent } from './gameTalk.ts'
 import { readGameLink } from './gameLink.ts'
 import { hashPath } from './hashQuery.ts'
 import type { Member } from './types.ts'
@@ -176,6 +176,9 @@ function Match({ game, players, bot, muted, onMute, onBack }: { game: Game; play
   const firstHuman = players.find(p => !p.bot)?.name ?? t('buddy')
   const mutedRef = useRef(muted)
   useEffect(() => { mutedRef.current = muted }, [muted])
+  // The match's lines in the assistant's voice, fetched ahead so each comes at once (gameTalk.ts).
+  const humanNames = players.filter(p => !p.bot).map(p => p.name).join('\n')
+  useEffect(() => (bot.speech && !muted ? prepareLines(game, humanNames.split('\n'), !hasBot) : undefined), [game, humanNames, hasBot, bot.speech, muted])
   const setOver = (o: Over) => { setOverState(o); saveGame(saveKey, { over: o }) }
 
   const talk: Talk = (event, chance = 1, name = firstHuman, other = '') => {

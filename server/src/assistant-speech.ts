@@ -22,9 +22,10 @@ const TAIL_MS = 250;
 export const SILENCE_CHUNK_MS = 100;
 /** In real time: sent faster (3x was tried on 12 Dec 2026), GPT-Live drops most of the line's audio. */
 export const SILENCE_PACE = 1;
-/** A line never takes longer than this; past it, what came so far is used, or nothing. Speech is
- *  made as fast as it's said, so a longer line gets longer. */
-export const speechTimeout = (text: string) => Math.min(6_000 + text.length * 80, 20_000);
+/** A line never takes longer than this; past it, what came so far is used, or nothing (and then
+ *  text-to-speech, another voice). A new session takes 5-8 seconds before a short line is in, so even
+ *  a short line gets 12; speech is made as fast as it's said, so a longer line gets longer. */
+export const speechTimeout = (text: string) => Math.min(12_000 + text.length * 60, 22_000);
 
 /** The Live session's instructions: read the line, word for word, and nothing else. */
 export const readAloudInstructions = (voicePrompt: string) =>

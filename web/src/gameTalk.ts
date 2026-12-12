@@ -3,7 +3,6 @@
 // assistant's own voice when the host has one (one short clip per line, kept for the game), else in
 // the browser's. The lines are marked with msg() and shown with tm(), with {name} for the player.
 import { msg, tm } from './i18n.ts'
-import { api } from './api.ts'
 import { speak, stopSpeaking } from './pluginSpeech.ts'
 
 export type TalkEvent = 'startChess' | 'startCheckers' | 'yourTurnHelp' | 'niceTake' | 'bigTake' | 'check' | 'iTake' | 'iCheck' | 'crowned' | 'iCrowned' | 'thinking' | 'cheer' | 'undo' | 'youWin' | 'iWin' | 'draw' | 'timeYou' | 'timeMe' | 'startCards' | 'youBurn' | 'iBurn' | 'youPickUp' | 'iPickUp' | 'blindMiss' | 'two' | 'duelChess' | 'duelCheckers' | 'duelCards' | 'duelTake' | 'duelCheck' | 'duelWin' | 'duelTime' | 'handOver' | 'startTtt' | 'duelTtt' | 'iBlock' | 'youBlock'
@@ -59,17 +58,62 @@ const clips = new Map<string, Promise<Blob | null>>()
 let playing: HTMLAudioElement | null = null
 let run = 0
 
+/** One line in the assistant's voice, asked once per screen session; a failed one is asked again next time. */
+function clipOf(text: string): Promise<Blob | null> {
+  let clip = clips.get(text)
+  if (!clip) {
+    // api.ts is loaded when a line is first said, so node tests can load the lines without the app.
+    clip = import('./api.ts').then(m => m.api.assistantSpeech(text)).catch(() => null)
+    clips.set(text, clip)
+    void clip.then(c => { if (!c && clips.get(text) === clip) clips.delete(text) })
+  }
+  return clip
+}
+
+/** What each game says (Games.tsx), most likely first: against the assistant, and two people playing. */
+const GAME_TALK: Record<string, { bot: TalkEvent[]; duel: TalkEvent[] }> = {
+  chess: { bot: ['startChess', 'iTake', 'niceTake', 'check', 'iCheck', 'bigTake', 'cheer', 'undo', 'youWin', 'iWin', 'draw', 'timeYou', 'timeMe'], duel: ['duelChess', 'duelTake', 'duelCheck', 'crowned', 'undo', 'duelWin', 'draw', 'duelTime'] },
+  checkers: { bot: ['startCheckers', 'iTake', 'niceTake', 'crowned', 'iCrowned', 'yourTurnHelp', 'bigTake', 'cheer', 'undo', 'youWin', 'iWin', 'draw', 'timeYou', 'timeMe'], duel: ['duelCheckers', 'duelTake', 'crowned', 'yourTurnHelp', 'undo', 'duelWin', 'draw', 'duelTime'] },
+  cards: { bot: ['startCards', 'iTake', 'iBurn', 'iPickUp', 'youBurn', 'youPickUp', 'blindMiss', 'two', 'cheer', 'youWin', 'iWin'], duel: ['duelCards', 'handOver', 'youBurn', 'youPickUp', 'blindMiss', 'two', 'cheer', 'youWin', 'iWin'] },
+  ttt: { bot: ['startTtt', 'iBlock', 'youBlock', 'youWin', 'iWin', 'draw'], duel: ['duelTtt', 'duelWin', 'draw'] },
+}
+
+/** Every line a match of `game` can say with these players, most likely first. */
+export function linesFor(game: string, names: string[], duel: boolean): string[] {
+  const talk = GAME_TALK[game]
+  if (!talk) return []
+  const pairs = names.flatMap(a => names.filter(b => b !== a).map(b => [a, b] as const))
+  const out = new Set<string>()
+  for (const event of duel ? talk.duel : talk.bot) {
+    for (const template of LINES[event]) {
+      if (template.includes('{other}')) for (const [name, other] of pairs) out.add(tm(template, { name, other }))
+      else if (template.includes('{name}')) for (const name of names) out.add(tm(template, { name }))
+      else out.add(tm(template))
+    }
+  }
+  return [...out]
+}
+
+/** Fetches a match's lines in the assistant's voice one at a time while it's being played, so each
+ *  comes at once when it's said (a new line takes seconds to make; then the screen keeps it). Returns
+ *  a stop for when the match ends. */
+export function prepareLines(game: string, names: string[], duel: boolean): () => void {
+  let stopped = false
+  void (async () => {
+    for (const text of linesFor(game, names, duel)) {
+      if (stopped) return
+      await clipOf(text)
+    }
+  })()
+  return () => { stopped = true }
+}
+
 /** Says `text` in the assistant's voice when `natural` (the host has one), else or failing that in
  * the browser's; a newer line cuts off the one before. */
 export async function say(text: string, lang: string, natural: boolean): Promise<void> {
   hush()
   const mine = run
-  let clip = natural ? clips.get(text) : Promise.resolve(null)
-  if (!clip) {
-    clip = api.assistantSpeech(text).catch(() => null)
-    clips.set(text, clip)
-  }
-  const audio = await clip
+  const audio = await (natural ? clipOf(text) : Promise.resolve(null))
   if (mine !== run) return
   if (audio) {
     const url = URL.createObjectURL(audio)

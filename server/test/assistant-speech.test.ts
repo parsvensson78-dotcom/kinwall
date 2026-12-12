@@ -70,9 +70,9 @@ test('silence only is no line (the route falls back to text-to-speech)', () => {
 });
 
 test('a longer line may take longer, within limits', () => {
-  assert.equal(speechTimeout('Hej'), 6_240);
+  assert.equal(speechTimeout('Hej'), 12_180, 'a new session takes seconds before even a short line is in');
   assert.ok(speechTimeout('x'.repeat(100)) > speechTimeout('x'.repeat(10)));
-  assert.equal(speechTimeout('x'.repeat(1_000)), 20_000, 'with time left for text-to-speech before the screen gives up');
+  assert.equal(speechTimeout('x'.repeat(1_000)), 22_000, 'with time left for text-to-speech before the screen gives up');
 });
 
 test('the session reads the line in the family voice and says nothing else', () => {
