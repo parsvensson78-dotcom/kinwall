@@ -120,6 +120,19 @@ export async function spotifyDevices(env: SpotifyEnv): Promise<SpotifyDevice[]> 
   return (j.devices ?? []).filter((d) => d.id && !d.is_restricted).map((d) => ({ id: d.id!, name: d.name, type: d.type, active: d.is_active, volume: d.volume_percent }));
 }
 
+/** Words any speaker's name might have, which say nothing about which one it is. */
+const PLAIN_WORDS = new Set(['rum', 'rummet', 'hogtalare', 'hogtalaren', 'hogtalarn', 'hogtalarna', 'room', 'speaker', 'speakers', 'google', 'nest', 'home', 'mini', 'hub', 'audio', 'max', 'the', 'pa', 'i', 'in']);
+const nameWords = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w.length >= 3 && !PLAIN_WORDS.has(w));
+
+/** "Leos rum" for a speaker Google calls "Leos högtalare": the one device sharing a telling word
+ *  with what was said (a name, give or take its s). Two that fit: none, rather than a guess. */
+function byOwner(devices: SpotifyDevice[], said: string): SpotifyDevice | null {
+  const want = nameWords(said);
+  if (!want.length) return null;
+  const fits = devices.filter((d) => nameWords(d.name).some((n) => want.some((w) => n.startsWith(w) || w.startsWith(n))));
+  return fits.length === 1 ? fits[0] : null;
+}
+
 /** The device whose name matches what was said ("köket" finds "Kök + 1"), else the playing one, else the only one. */
 export function pickDevice(devices: SpotifyDevice[], room?: string): SpotifyDevice | null {
   const want = roomKey(room ?? '');
@@ -129,7 +142,7 @@ export function pickDevice(devices: SpotifyDevice[], room?: string): SpotifyDevi
     return devices.find((d) => keys(d) === want)
       ?? devices.find((d) => keys(d).startsWith(want) || want.startsWith(keys(d)))
       ?? devices.find((d) => { const k = letters(keys(d)); const w = letters(want); return k.length >= 3 && w.length >= 3 && (k.startsWith(w) || w.startsWith(k)); })
-      ?? null;
+      ?? byOwner(devices, room ?? '');
   }
   return devices.find((d) => d.active) ?? (devices.length === 1 ? devices[0] : null);
 }

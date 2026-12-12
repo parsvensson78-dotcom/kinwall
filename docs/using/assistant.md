@@ -72,7 +72,7 @@ On a parent's device, **What Konrad has done** at the bottom of its panel lists 
 
 With [Sonos connected](../integrations/rest-api.md#sonos), it can play, pause and skip, change the volume and play a Sonos favorite: "Hej Konrad, spela Barnlåtar i köket", "lite högre", "pausa musiken". Without a room it uses the only room, or the one that's playing. By voice the volume goes up to 60 at most, so a shouted "max!" stays bearable; the Sonos app and the Music card go higher. It goes through the same limits as the Music card. "Spela The Beatles" in a Sonos room plays the Sonos favorite closest to it, so save the artists and playlists you want as favorites in the Sonos app.
 
-With [Spotify connected](../integrations/spotify.md), it can play anything on Spotify too: "spela The Beatles i köket", "spela Frost-låtarna", "lugn jazz till middagen". It finds the artist, album, playlist or song and starts it on that room's speaker.
+With [Spotify connected](../integrations/spotify.md), it can play anything on Spotify too: "spela The Beatles i köket", "spela Frost-låtarna", "lugn jazz till middagen". It finds the artist, album, playlist or song and starts it on that room's speaker. A Google or Nest speaker shows up for Spotify only while something already plays on it, so start Spotify on it once from a phone; then Konrad can change the music there. He finds it by whose it is, too: "Leos rum" finds a speaker named "Leos högtalare".
 
 ## Games
 

@@ -55,7 +55,12 @@ export async function runSpotify(env: Env, input: unknown, wake?: (room: string)
         const music = await homePlayable(env, err.found).catch(() => err.found!);
         onHome({ room: room ?? '', uri: music.uri, kind: music.kind, name: music.name, by: music.by });
       }
-      if (err.status === 404 && err.reason.startsWith('no such speaker')) return 'Error: Spotify can\'t reach that speaker (Spotify sees: ' + (err.reason.replace('no such speaker; speakers: ', '') || 'none') + '). Spotify doesn\'t let apps start music on Sonos speakers. If the sonos tool is there, call it now with action favorite and the favorite closest to what they asked (use status to see the favorites); if none fits, name a few favorites and say a grown-up can add more by tapping the heart on music in the Sonos app.';
+      if (err.status === 404 && err.reason.startsWith('no such speaker')) {
+        const seen = err.reason.replace('no such speaker; speakers: ', '') || 'none';
+        return 'Error: Spotify can\'t reach that speaker (Spotify sees: ' + seen + '). If they meant one of those, call play again with its name as room. ' +
+          'A Google or Nest speaker shows up for Spotify only while something already plays on it: if that is the one, say someone starts Spotify on it once from a phone, and then you can take over. ' +
+          'Spotify doesn\'t let apps start music on Sonos speakers: for a Sonos room, if the sonos tool is there, call it now with action favorite and the favorite closest to what they asked (use status to see the favorites); if none fits, name a few favorites and say a grown-up can add more by tapping the heart on music in the Sonos app.';
+      }
       if (err.status === 403) return 'Error: Spotify said no. Playing on speakers needs Spotify Premium.';
       if (err.status === 404) return "Error: Spotify can't reach that speaker. Ask them to start it once from the Spotify app.";
       return "Error: Spotify didn't answer just now. Try again in a moment.";

@@ -165,6 +165,18 @@ test('speakers are found the way people say them', () => {
   assert.equal(pickDevice(devices)?.name, 'Sovrum', 'no room: the one playing');
 });
 
+test('a Google speaker is found by whose it is: "Leos rum" finds "Leos högtalare"', () => {
+  const d = (name: string): SpotifyDevice => ({ id: name, name, type: 'CastAudio', active: false, volume: 30 });
+  const devices = [d('EZPZ'), d('Leos högtalare'), d('Kök + 1')];
+  assert.equal(pickDevice(devices, 'Leos rum')?.name, 'Leos högtalare');
+  assert.equal(pickDevice(devices, 'Leos')?.name, 'Leos högtalare');
+  assert.equal(pickDevice(devices, 'högtalaren i Leos rum')?.name, 'Leos högtalare');
+  assert.equal(pickDevice(devices, 'Leo')?.name, 'Leos högtalare');
+  assert.equal(pickDevice(devices, 'rummet'), null, 'a word every speaker could have finds none');
+  assert.equal(pickDevice(devices, 'Mayas rum'), null);
+  assert.equal(pickDevice([...devices, d('Leos Nest Mini')], 'Leos rum'), null, 'two of them: not a guess');
+});
+
 test('"Spela The Beatles i köket": Konrad finds the artist and starts it on the kitchen speaker', async () => {
   const t = makeApp();
   const fake = fakeSpotify();
