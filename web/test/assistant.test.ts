@@ -1,7 +1,7 @@
 // The voice assistant's wake word and speech pieces (src/assistant.ts).
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { nextHistory, speechChunks, wakeMatch, wakeNames, interruptedBy, sentenceSplitter, speakable } from '../src/assistant.ts'
+import { nextHistory, speechChunks, wakeHeard, wakeMatch, wakeNames, interruptedBy, sentenceSplitter, speakable } from '../src/assistant.ts'
 
 const WAKE = ['Hej Bengt', 'Hej Bengan']
 
@@ -26,6 +26,16 @@ test('wakeMatch: how speech recognition mishears it still counts', () => {
 
 test('wakeMatch: ordinary talk in the hallway does not wake it', () => {
   for (const heard of ['hej mamma', 'bengt', 'hej', 'hej bert', 'vi ska till Bengts', 'hejsan hoppsan', 'hej ben']) assert.equal(wakeMatch(heard, WAKE), null, heard)
+})
+
+test('wakeHeard: hellos and goodbyes wake it and are answered in kind; the name alone wakes it with a question', () => {
+  assert.deepEqual(wakeHeard('God morgon Bengt!', WAKE), { rest: '', greeting: 'god morgon' })
+  assert.deepEqual(wakeHeard('tjena bengt läget', WAKE), { rest: 'läget', greeting: 'tjena' })
+  assert.deepEqual(wakeHeard('hej då Bengt', WAKE), { rest: '', greeting: 'hej då' })
+  assert.deepEqual(wakeHeard('Hej Bengt', WAKE), { rest: '', greeting: '' })
+  assert.deepEqual(wakeHeard('Bengt, vad blir det för mat?', WAKE), { rest: 'vad blir det för mat', greeting: '' })
+  assert.equal(wakeHeard('bengt kom', WAKE), null)
+  assert.equal(wakeHeard('god morgon mamma', WAKE), null)
 })
 
 test('speechChunks: whole sentences, none too long', () => {

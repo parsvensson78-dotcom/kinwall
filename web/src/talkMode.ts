@@ -105,11 +105,26 @@ const QUIET_MS = 5_000 // nobody talking and nothing said for this long: the cal
 export const canTalk = () =>
   typeof window !== 'undefined' && typeof RTCPeerConnection !== 'undefined' && !!navigator.mediaDevices?.getUserMedia
 
+const MIC = { audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }
+let warm: { mic: Promise<MediaStream>; drop: ReturnType<typeof setTimeout> } | null = null
+
+/** Gets the microphone ready for a call that's about to start (the wake word was heard), so the call
+ *  connects sooner. Let go again if no call takes it within a few seconds. */
+export function warmTalk(): void {
+  if (warm || !canTalk()) return
+  const mic = navigator.mediaDevices.getUserMedia(MIC)
+  mic.catch(() => {})
+  warm = { mic, drop: setTimeout(() => { const w = warm; warm = null; void w?.mic.then(m => m.getTracks().forEach(t => t.stop()), () => {}) }, 8000) }
+}
+
 /** Starts a call. `connect` hands the offer to the server; `first` is something already said
  *  (after the wake word), else the assistant says hello. Throws when the microphone or the
  *  connection fails. */
 export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promise<{ sdp: string; maxSeconds: number; engine?: 'realtime' | 'live' }>, first?: string): Promise<TalkCall> {
-  const mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } })
+  const ready = warm
+  warm = null
+  if (ready) clearTimeout(ready.drop)
+  const mic = await (ready?.mic.catch(() => navigator.mediaDevices.getUserMedia(MIC)) ?? navigator.mediaDevices.getUserMedia(MIC))
   const pc = new RTCPeerConnection()
   // In the page (hidden), and started by hand: some browsers won't play a detached element's stream.
   const speaker = document.createElement('audio')

@@ -14,9 +14,9 @@ import { Segmented, Switch } from './a11y.tsx'
 import { Choose } from './PickField.tsx'
 import { speak, stopSpeaking } from './pluginSpeech.ts'
 import { FRAME_WAKE_EVENT } from './PhotoFrame.tsx'
-import { canTalk, startTalk, type TalkCall } from './talkMode.ts'
+import { canTalk, startTalk, warmTalk, type TalkCall } from './talkMode.ts'
 import { NO_HELPER, castAtHome, homeRooms, playAtHome } from './homeSonos.ts'
-import { PITCHES, nextHistory, pickVoice, speechChunks, voicesFor, wakeMatch, interruptedBy, sentenceSplitter, speakable, type Pitch, type Turn, type VoiceInfo } from './assistant.ts'
+import { PITCHES, nextHistory, pickVoice, speechChunks, voicesFor, wakeHeard, interruptedBy, sentenceSplitter, speakable, type Pitch, type Turn, type VoiceInfo } from './assistant.ts'
 
 // The browser's speech recognition (Chrome and Edge, on Windows and Android). Not in TypeScript's DOM types.
 type Recognition = {
@@ -451,6 +451,8 @@ export default function Assistant() {
     let wakeAt = -1
     let parts: string[] = []
     let asCall = false
+    let greeted = false // a hello or goodbye said in its own right, answered as said
+    let finished = false // the wake phrase alone ended: no need to wait for a pause
     const heardSince = () => parts.filter(Boolean).join(' ').trim()
     const go = () => {
       stopped = true
@@ -459,7 +461,7 @@ export default function Assistant() {
       wakeRec.current = null
       if (r) { r.onend = null; try { r.abort() } catch { /* already stopped */ } }
       const said = heardSince()
-      openPanel(said.split(' ').length >= 2 ? said : undefined, asCall ? 'voice' : 'bengt')
+      openPanel(greeted || said.split(' ').length >= 2 ? said : undefined, asCall ? 'voice' : 'bengt')
       setWoke(false)
     }
     const begin = () => {
@@ -467,6 +469,8 @@ export default function Assistant() {
       const r = new Ctor()
       wakeAt = -1 // result numbers start again with each listening session
       parts = []
+      greeted = false
+      finished = false
       r.lang = speechLang()
       r.continuous = true
       r.interimResults = true
@@ -476,9 +480,9 @@ export default function Assistant() {
         for (let i = e.resultIndex; i < e.results.length; i++) {
           const res = e.results[i]
           if (wakeAt < 0 || i === wakeAt) {
-            const forCall = status.voice && canTalk() && !onlyCall ? wakeMatch(res[0].transcript, status.voiceWakeWords ?? []) : null
-            const rest = forCall ?? wakeMatch(res[0].transcript, status.wakeWords) // with only one assistant, its own wake word starts the call
-            if (rest === null) continue
+            const forCall = status.voice && canTalk() && !onlyCall ? wakeHeard(res[0].transcript, status.voiceWakeWords ?? []) : null
+            const woken = forCall ?? wakeHeard(res[0].transcript, status.wakeWords) // with only one assistant, its own wake word starts the call
+            if (woken === null) continue
             if (!wakeClear(res[0], hearingRef.current)) { // a TV or someone across the room
               if (res.isFinal && wakeAt >= 0) { wakeAt = -1; parts = []; clearTimeout(giveUp); setHeard(''); setWoke(false) }
               continue
@@ -487,16 +491,23 @@ export default function Assistant() {
               // Heard the name: show the panel at once, with the words as they come, so it's clear
               // it's listening.
               wakeAt = i
+              if (canTalk() && (onlyCall || forCall)) warmTalk() // the microphone gets ready while they finish
               window.dispatchEvent(new Event(FRAME_WAKE_EVENT))
               setPhase('listening')
               setWoke(true)
             }
             asCall = forCall !== null
-            parts[0] = rest
+            // "God morgon Bengt!" goes to him as said, so he answers in kind.
+            const name = (asCall ? status.voiceName : status.name) || status.name
+            greeted = !!woken.greeting
+            parts[0] = woken.greeting ? woken.greeting[0].toUpperCase() + woken.greeting.slice(1) + ' ' + name + (woken.rest ? ', ' + woken.rest : '!') : woken.rest
+            // Only the name or a hello, and the browser says the sentence ended: start at once.
+            if (res.isFinal && (!woken.rest || woken.greeting) && !e.results[i + 1]) { finished = true }
           } else if (i > wakeAt) parts[i - wakeAt] = res[0].transcript.trim()
         }
         if (wakeAt < 0) return
         setHeard(heardSince())
+        if (finished) { finished = false; go(); return }
         // It starts after a pause of about two seconds, so "Hej Bengt, … vad blir det för mat?" is one question.
         clearTimeout(giveUp)
         giveUp = setTimeout(() => { if (!stopped) go() }, WAKE_PAUSE_MS)

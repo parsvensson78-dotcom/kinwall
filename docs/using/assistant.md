@@ -87,7 +87,7 @@ With [Philips Hue connected](../integrations/hue.md), it turns the lights on and
 
 ## The wake word
 
-On a wall screen, open the assistant and turn on **Wake me with "Hej Bengt" on this screen**. While the screen is awake, it listens for "Hej Bengt" or "Hej Bengan", then for the question; "Hej Bengt, vad blir det för mat?" asks straight away. The setting belongs to that screen only. It also listens while the [picture frame](../settings/this-display.md#picture-frame) shows: the wake word puts the frame away like a tap, and the frame stays away until the conversation is over.
+On a wall screen, open the assistant and turn on **Wake me with "Hej Bengt" on this screen**. While the screen is awake, it listens for "Hej Bengt" or "Hej Bengan", then for the question; "Hej Bengt, vad blir det för mat?" asks straight away, once you pause for about two seconds. The name first also works when it's followed by a question ("Bengt, vad blir det för mat?"), and a hello or goodbye wakes it and gets a short, friendly answer back: "God morgon Bengt", "Tjena Bengt", "God natt Bengt", "Hej då Bengt". The setting belongs to that screen only. It also listens while the [picture frame](../settings/this-display.md#picture-frame) shows: the wake word puts the frame away like a tap, and the frame stays away until the conversation is over.
 
 While the wake word is on, the microphone stays on and the browser's speech service (Google's, in Chrome and Edge) hears what's said near the screen. Leave it off where that isn't OK; the button always works.
 

@@ -22,17 +22,31 @@ export function wakeNames(wakeWords: string[]): string[] {
   return [...names]
 }
 
-/** Whether `heard` starts with (or contains) a greeting followed by one of the names, and what was
- *  said after it: "hej bengt vad blir det för mat" -> "vad blir det för mat". null: not woken. */
-export function wakeMatch(heard: string, wakeWords: string[]): string | null {
+// Greetings that are a hello or goodbye of their own: Bengt answers them in kind ("God morgon Bengt!").
+// One or two words each, as speech recognition writes them.
+const SOCIAL = ['god morgon', 'godmorgon', 'morgon', 'god kväll', 'godkväll', 'god natt', 'godnatt', 'natti natti', 'hej då', 'hejdå', 'adjö', 'vi ses', 'tjena', 'tjenare', 'tja', 'tjabba', 'tjenixen', 'morsning', 'halloj', 'hallå där', 'good morning', 'good night', 'bye']
+
+/** What woke it: the question that followed, and a greeting said in its own right (or ''). Also
+ *  wakes on the name alone at the start ("Bengt, vad blir det för mat?"), since kids often skip the
+ *  hello. Null when it wasn't woken. */
+export function wakeHeard(heard: string, wakeWords: string[]): { rest: string; greeting: string } | null {
   const words = normalizeSpeech(heard).split(' ').filter(Boolean)
   const names = wakeNames(wakeWords)
+  const isName = (w: string | undefined) => !!w && names.some(n => sameName(w, n))
   for (let i = 0; i < words.length - 1; i++) {
-    if (!GREETINGS.includes(words[i])) continue
-    const next = words[i + 1]
-    if (names.some(n => sameName(next, n))) return words.slice(i + 2).join(' ')
+    const two = words[i] + ' ' + words[i + 1]
+    if (SOCIAL.includes(two) && isName(words[i + 2])) return { rest: words.slice(i + 3).join(' '), greeting: two }
+    if (SOCIAL.includes(words[i]) && isName(words[i + 1])) return { rest: words.slice(i + 2).join(' '), greeting: words[i] }
+    if (GREETINGS.includes(words[i]) && isName(words[i + 1])) return { rest: words.slice(i + 2).join(' '), greeting: '' }
   }
+  // The name alone only with a question of at least two words after it, so a name in passing doesn't wake it.
+  if (isName(words[0]) && words.length >= 3) return { rest: words.slice(1).join(' '), greeting: '' }
   return null
+}
+
+/** Whether `heard` holds a wake phrase, and what was said after it (see wakeHeard). */
+export function wakeMatch(heard: string, wakeWords: string[]): string | null {
+  return wakeHeard(heard, wakeWords)?.rest ?? null
 }
 
 /** "bengt" heard as "bengt", "bengts", "bengtan", "bengan", "bänkt", "bent", "göta" as "jöta" or "göte":
