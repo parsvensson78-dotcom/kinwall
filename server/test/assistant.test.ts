@@ -1088,3 +1088,20 @@ test('a February 29 birthday is celebrated on February 28 in other years', () =>
   assert.equal(birthdayToday('02-29', '2028-02-29'), true);
   assert.equal(birthdayToday('10-03', '2026-10-03'), true);
 });
+
+test('a wall screen reports once an hour how its wake word went: counts only, never words', async (t) => {
+  t.after(() => { mock.restoreAll(); mock.timers.reset(); });
+  const { req } = await setup({ OPENAI_API_KEY: 'sk-openai-test-fake' });
+  const r = await req('/api/assistant/wake-report', 'POST', { woke: 5, unclear: 2, missed: 3, listened: 0.92, firstSoundMs: [2100, 1800, 3400] });
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  const line = (await req('/api/assistant/log')).json.find((l: any) => l.action === 'wake');
+  assert.equal(line.detail, 'Last hour: woke 5, too unclear 2, name not heard 3. Listened 92 % of the time. First sound 2.1 s after the wake word (middle of 3 calls).');
+  // Nothing happened and nothing to say about listening: no line.
+  assert.equal((await req('/api/assistant/wake-report', 'POST', { woke: 0, unclear: 0, missed: 0, listened: null, firstSoundMs: [] })).status, 200);
+  assert.equal((await req('/api/assistant/log')).json.filter((l: any) => l.action === 'wake').length, 1);
+  assert.equal((await req('/api/assistant/wake-report', 'POST', { woke: 1, unclear: 0, missed: 0, listened: 2, firstSoundMs: [] })).status, 400);
+  // A wall screen (a display key) may send it, and may have a task done that the voice never handed over.
+  const wall = (await req('/api/keys', 'POST', { name: 'Köket', scope: 'display' })).json.key;
+  assert.equal((await req('/api/assistant/wake-report', 'POST', { woke: 1, unclear: 0, missed: 0, listened: null, firstSoundMs: [] }, wall)).status, 200);
+  assert.notEqual((await req('/api/assistant/voice/task', 'POST', { request: 'tänd brasan' }, wall)).status, 403);
+});

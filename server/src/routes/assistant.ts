@@ -115,6 +115,28 @@ export const MemoryNoteSchema = z
 export const VoiceHomeSchema = z
   .object({ detail: z.string().min(1).max(300).openapi({ description: 'How playing or casting through the helper on the screen\'s computer went, as told to the assistant.' }) })
   .openapi('AssistantVoiceHome');
+export const WakeReportSchema = z
+  .object({
+    woke: z.number().int().min(0).max(10_000),
+    unclear: z.number().int().min(0).max(10_000).openapi({ description: 'The name was heard, but too unclearly for how far away this screen listens.' }),
+    missed: z.number().int().min(0).max(10_000).openapi({ description: 'Something like a greeting or the name was heard, but not the wake word.' }),
+    listened: z.number().min(0).max(1).nullable().openapi({ description: 'The share of the time it meant to listen that it really was (Chrome stops and starts listening every few seconds); null when it did not mean to.' }),
+    firstSoundMs: z.array(z.number().int().min(0).max(120_000)).max(200).default([]).openapi({ description: "For each call started by the wake word: how long from the wake word until the assistant's voice was heard." }),
+  })
+  .openapi('AssistantWakeReport');
+
+/** The log's line for a wake report, or null when there's nothing to say. Model-free, English. */
+export function wakeReportLine(r: z.infer<typeof WakeReportSchema>): string | null {
+  if (!r.woke && !r.unclear && !r.missed && r.listened === null && !r.firstSoundMs.length) return null;
+  const parts = [`Last hour: woke ${r.woke}, too unclear ${r.unclear}, name not heard ${r.missed}.`];
+  if (r.listened !== null) parts.push(`Listened ${Math.round(r.listened * 100)} % of the time.`);
+  if (r.firstSoundMs.length) {
+    const sorted = [...r.firstSoundMs].sort((a, b) => a - b);
+    const mid = sorted[Math.floor(sorted.length / 2)];
+    parts.push(`First sound ${(mid / 1000).toFixed(1)} s after the wake word (middle of ${sorted.length} call${sorted.length === 1 ? '' : 's'}).`);
+  }
+  return parts.join(' ');
+}
 export const VoiceToolSchema = z
   .object({ name: z.string().min(1).max(64), input: z.record(z.string(), z.unknown()).default({}) })
   .openapi('AssistantVoiceTool');
@@ -811,6 +833,27 @@ export function createAssistantRoutes(call: AppCaller) {
       const me = await call(c.env, c.req.header('Authorization') ?? '', 'en', 'GET', '/api/me').catch(() => null);
       const device = me?.status === 200 && typeof me.json?.keyName === 'string' ? (me.json.keyName as string) : null;
       await writeLog(c.env.DB, device, [{ action: 'home', detail }]);
+      return c.json({ ok: true }, 200);
+    },
+  );
+  routes.openapi(
+    createRoute({
+      method: 'post',
+      path: '/api/assistant/wake-report',
+      tags: ['Assistant'],
+      summary: "A wall screen's hourly count of how its wake word went, for the assistant's log: how often it woke, heard the name too unclearly or heard a greeting without the name, how much of the time it was really listening, and how long a call took to answer. Counts only, never what was said.",
+      security: [{ Bearer: [] }],
+      request: { body: { content: { 'application/json': { schema: WakeReportSchema } }, required: true } },
+      responses: { 200: { description: 'ok', content: { 'application/json': { schema: z.object({ ok: z.boolean() }) } } } },
+    }),
+    async (c) => {
+      const report = c.req.valid('json');
+      const detail = wakeReportLine(report);
+      if (detail) {
+        const me = await call(c.env, c.req.header('Authorization') ?? '', 'en', 'GET', '/api/me').catch(() => null);
+        const device = me?.status === 200 && typeof me.json?.keyName === 'string' ? (me.json.keyName as string) : null;
+        await writeLog(c.env.DB, device, [{ action: 'wake', detail }]);
+      }
       return c.json({ ok: true }, 200);
     },
   );

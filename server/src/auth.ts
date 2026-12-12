@@ -397,6 +397,10 @@ const DISPLAY_ALLOWED: { method: string; pattern: RegExp }[] = [
   { method: 'POST', pattern: /^\/api\/assistant\/voice\/tool$/ },
   { method: 'POST', pattern: /^\/api\/assistant\/voice\/end$/ },
   { method: 'POST', pattern: /^\/api\/assistant\/voice\/home$/ },
+  // The screen doing a task the call's voice said it would do but never handed over, and its hourly
+  // wake-word count (missing until 12 Dec 2026: a wall screen's rescue was refused).
+  { method: 'POST', pattern: /^\/api\/assistant\/voice\/task$/ },
+  { method: 'POST', pattern: /^\/api\/assistant\/wake-report$/ },
   // Departures from the family's stops (routes/departures.ts): every screen reads them; picking stops is for parents.
   { method: 'GET', pattern: /^\/api\/departures$/ },
   // Hue: every screen sees which rooms have the lights on, turns them on and off, dims them and starts
