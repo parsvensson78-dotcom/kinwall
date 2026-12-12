@@ -4,13 +4,11 @@
 // compared with the voiceprints, and the assistant is told who is probably talking. It only listens
 // once the wake word was heard, on the call's own microphone, so it never competes with the browser
 // listening for the wake word. Nothing about voices leaves this screen: the speaker-recognition model
-// (WavLM, from Hugging Face) is downloaded once and runs in the browser.
+// (WavLM, from Hugging Face) is downloaded once and runs in the browser, in a worker of its own
+// (voiceWorker.ts) so it never holds up the page.
 
 import { MIC } from './talkMode.ts'
 
-/** The model library, pinned, loaded only when this is used (it's large). */
-const LIBRARY = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2/dist/transformers.min.js'
-const MODEL = 'Xenova/wavlm-base-plus-sv'
 const KEY = 'kinwall.voiceprints'
 const RATE = 16_000 // the model hears 16 kHz sound
 /** How alike two voiceprints must be to count as the same person. The model suggests 0.86 for clean
@@ -101,32 +99,39 @@ export function resample(input: Float32Array, from: number, to = RATE): Float32A
   return out
 }
 
-type Library = {
-  env: { allowLocalModels: boolean; useWasmCache?: boolean; backends: { onnx: { wasm?: { numThreads?: number } } } }
-  AutoProcessor: { from_pretrained(m: string): Promise<(audio: Float32Array) => Promise<unknown>> }
-  AutoModel: { from_pretrained(m: string, o?: unknown): Promise<(inputs: unknown) => Promise<{ embeddings: { data: Float32Array } }>> }
+// The model runs in a worker (voiceWorker.ts), so working out a voice never holds up the page or a call.
+let worker: Worker | null = null
+let asked = 0
+const waiting = new Map<number, { resolve: (v: number[]) => void; reject: (e: Error) => void }>()
+function ask(audio?: Float32Array): Promise<number[]> {
+  if (!worker) {
+    const w = new Worker(new URL('./voiceWorker.ts', import.meta.url), { type: 'module' })
+    w.onmessage = (e: MessageEvent<{ id: number; vec?: number[]; error?: string }>) => {
+      const p = waiting.get(e.data.id)
+      waiting.delete(e.data.id)
+      if (e.data.error !== undefined || !e.data.vec) p?.reject(new Error(e.data.error ?? 'no voiceprint'))
+      else p?.resolve(e.data.vec)
+    }
+    // A worker that fails to start or breaks: every question waiting gets an answer, and the next
+    // one starts a fresh worker.
+    w.onerror = () => { for (const p of waiting.values()) p.reject(new Error('voice worker failed')); waiting.clear(); worker = null; w.terminate() }
+    worker = w
+  }
+  const id = ++asked
+  return new Promise((resolve, reject) => {
+    waiting.set(id, { resolve, reject })
+    worker!.postMessage({ id, ...(audio ? { audio } : { load: true }) })
+  })
 }
-let loading: Promise<{ processor: (a: Float32Array) => Promise<unknown>; model: (i: unknown) => Promise<{ embeddings: { data: Float32Array } }> }> | null = null
 
 /** Loads the model (the first time it downloads about 100 MB; after that it comes from the browser's cache). */
-export function loadVoiceModel() {
-  loading ??= (async () => {
-    const lib = (await import(/* @vite-ignore */ LIBRARY)) as Library
-    lib.env.allowLocalModels = false
-    lib.env.useWasmCache = false // no blob: scripts, which the CSP doesn't allow
-    if (lib.env.backends.onnx.wasm) lib.env.backends.onnx.wasm.numThreads = 1 // no worker threads without cross-origin isolation
-    const [processor, model] = await Promise.all([lib.AutoProcessor.from_pretrained(MODEL), lib.AutoModel.from_pretrained(MODEL, { dtype: 'q8' })])
-    return { processor, model }
-  })()
-  loading.catch(() => { loading = null })
-  return loading
+export function loadVoiceModel(): Promise<void> {
+  return ask().then(() => {})
 }
 
 /** A voiceprint of 16 kHz sound. */
-export async function voiceVector(audio: Float32Array): Promise<number[]> {
-  const { processor, model } = await loadVoiceModel()
-  const out = await model(await processor(audio))
-  return Array.from(out.embeddings.data)
+export function voiceVector(audio: Float32Array): Promise<number[]> {
+  return ask(audio)
 }
 
 /** Records `ms` of sound from the microphone, as 16 kHz samples. */
