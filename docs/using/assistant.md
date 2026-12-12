@@ -24,7 +24,7 @@ It thinks of itself as part of the family: a helper who knows everyone by name a
 
 ## Ticking off chores by voice
 
-"Hej Bengt, det är Signe, jag har bäddat sängen" ticks Signe's "Bädda sängen" off for today, just like a tap: a chore that needs a parent's OK waits for one, a chore with a checklist still needs its steps ticked on the screen, and a kid's own phone can only tick off that kid's chores. If it isn't sure who is speaking or which chore they mean, it asks first.
+"Hej Bengt, det är Maya, jag har bäddat sängen" ticks Maya's "Bädda sängen" off for today, just like a tap: a chore that needs a parent's OK waits for one, a chore with a checklist still needs its steps ticked on the screen, and a kid's own phone can only tick off that kid's chores. If it isn't sure who is speaking or which chore they mean, it asks first.
 
 ## School grades
 
@@ -40,7 +40,7 @@ An F gives no points and nothing is saved or shown on the wall. Instead it's kin
 
 ## Reward wishes
 
-Kids can tell it what they'd like to earn: "Hej Bengt, det är Signe, jag önskar mig en ridlektion". It goes on a to-do list called **Reward wishes** ("Signe: En ridlektion", for Signe), made the first time, which grown-ups see in Lists; the same wish twice is one item. It never promises anything. Ask it as a grown-up ("vad kan vi ha för belöningar?") and it suggests some that fit each kid's age (from their birthday in their profile) and the reward ladder, starting from the kids' own wishes. Tick a wish off or delete it once you've decided.
+Kids can tell it what they'd like to earn: "Hej Bengt, det är Maya, jag önskar mig en ridlektion". It goes on a to-do list called **Reward wishes** ("Maya: En ridlektion", for Maya), made the first time, which grown-ups see in Lists; the same wish twice is one item. It never promises anything. Ask it as a grown-up ("vad kan vi ha för belöningar?") and it suggests some that fit each kid's age (from their birthday in their profile) and the reward ladder, starting from the kids' own wishes. Tick a wish off or delete it once you've decided.
 
 ## Wishes for the app
 

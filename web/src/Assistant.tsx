@@ -1,6 +1,6 @@
 // The voice assistant (docs/using/assistant.md): a microphone button on every screen while the
 // server has a Claude key. Tap it, or say the wake word on a screen that listens for it, ask out
-// loud, and the answer is shown and read aloud. "It's Signe, I made my bed" ticks the chore off.
+// loud, and the answer is shown and read aloud. "It's Maya, I made my bed" ticks the chore off.
 // Logic in assistant.ts; the server side is server/src/routes/assistant.ts.
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { api, type AssistantLogEntry, type AssistantStatus } from './api.ts'

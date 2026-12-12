@@ -54,6 +54,6 @@ test('quietAfter: music or the TV that started needs no more words; failures and
 test('quietFor: after a question it waits longer for an answer, a child takes a while', () => {
   assert.equal(quietFor('Vad vill du höra?'), 12_000)
   assert.equal(quietFor('Vill du det?” '), 12_000)
-  assert.equal(quietFor('God morgon, Signe!'), 6_000)
+  assert.equal(quietFor('God morgon, Maya!'), 6_000)
   assert.equal(quietFor(''), 6_000)
 })

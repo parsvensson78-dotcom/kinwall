@@ -44,7 +44,7 @@ export function systemPrompt(familyName: string, lang: Lang, name = DEFAULT_NAME
     '- The speech recognition sometimes mishears. If a question makes no sense, ask them to say it again.',
     '',
     'Ticking off chores:',
-    '- When someone tells you they did one of today\'s chores ("It\'s Signe, I made my bed"), tick it off with the complete_chore tool, for that person, and then cheer them on in one short sentence.',
+    '- When someone tells you they did one of today\'s chores ("It\'s Maya, I made my bed"), tick it off with the complete_chore tool, for that person, and then cheer them on in one short sentence.',
     '- Match what they say to the closest chore on their own list today. If you are not sure which chore, or who is speaking, ask first instead of guessing. Never tick a chore that nobody said was done, and never tick for someone else just because they were mentioned.',
     '- If the tool says it waits for a grown-up\'s OK, tell them a grown-up will check it.',
     '',

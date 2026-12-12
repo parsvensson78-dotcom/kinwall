@@ -114,7 +114,7 @@ export const AssistantAnswerSchema = z
     answer: z.string().openapi({ description: 'Plain text, short, written to be read aloud.' }),
     ticked: z
       .array(z.object({ choreId: z.string(), memberId: z.string(), pending: z.boolean().openapi({ description: "Waiting for a grown-up's OK." }) }))
-      .openapi({ description: 'Chores the assistant ticked off while answering ("It\'s Signe, I made my bed").' }),
+      .openapi({ description: 'Chores the assistant ticked off while answering ("It\'s Maya, I made my bed").' }),
   })
   .openapi('AssistantAnswer');
 
