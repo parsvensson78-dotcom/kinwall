@@ -17,7 +17,7 @@ const LINES: Record<TalkEvent, string[]> = {
   check: [msg('Check! I have to watch my king.'), msg('Check! You’re making me sweat, {name}.')],
   iTake: [msg('Thank you very much, I’ll take that one.'), msg('Yum, a piece for me.'), msg('Ha! Got one.')],
   iCheck: [msg('Check! Look after your king.'), msg('Check! Where will your king go?')],
-  crowned: [msg('A king! Now it can go both ways, {name}.'), msg('Crowned! That piece is a king now.')],
+  crowned: [msg('A king! Now it can fly far across the board, {name}.'), msg('Crowned! That piece is a king now.')],
   iCrowned: [msg('Hooray, I got a king too!'), msg('My piece is a king now. Watch out!')],
   thinking: [msg('Hmm, let me think…'), msg('Tricky one…'), msg('Let me see…')],
   cheer: [msg('You’re playing well, {name}!'), msg('Good move.'), msg('Clever, {name}.'), msg('I like how you think.')],

@@ -29,17 +29,40 @@ test('checkers: taking is a must, and a jump goes on while it can', () => {
   assert.equal(winner(after, 'k'), 'p')
 })
 
-test('checkers: men only move and take forward; reaching the far row crowns, and a king goes both ways', () => {
+test('checkers: plain pieces step forward but take backward too; ending on the far row makes a dam', () => {
   const b = empty()
-  b[sq(1, 2)] = P(); b[sq(2, 3)] = K() // a bot piece behind the player's: can't be taken backward
+  b[sq(1, 2)] = P(); b[sq(2, 3)] = K() // a bot piece behind the player's: taken backward
   const moves = legalMoves(b, 'p')
-  assert.ok(moves.every(m => m.taken.length === 0))
-  const crown = moves.find(m => target(m) === sq(0, 1))!
-  assert.ok(crown.crowned)
-  const kinged = play(b, crown)
-  assert.equal(kinged[sq(0, 1)]?.king, true)
-  const king = empty(); king[sq(3, 3)] = P(true)
-  assert.equal(legalMoves(king, 'p').length, 4)
+  assert.equal(moves.length, 1)
+  assert.deepEqual(moves[0].taken, [sq(2, 3)])
+  assert.equal(target(moves[0]), sq(3, 4))
+  assert.equal(moves[0].crowned, false)
+  const step = empty(); step[sq(1, 2)] = P()
+  const crown = legalMoves(step, 'p')
+  assert.equal(crown.length, 2) // forward only when not taking
+  assert.ok(crown.every(m => m.crowned))
+  assert.equal(play(step, crown[0])[target(crown[0])]?.king, true)
+})
+
+test('checkers: a dam flies any number of empty squares and takes from a distance', () => {
+  const king = empty(); king[sq(7, 0)] = P(true)
+  assert.equal(legalMoves(king, 'p').length, 7) // the whole long diagonal
+  const b = empty(); b[sq(7, 0)] = P(true); b[sq(4, 3)] = K()
+  const takes = legalMoves(b, 'p')
+  assert.deepEqual(takes.map(target).sort((x, y) => x - y), [sq(0, 7), sq(1, 6), sq(2, 5), sq(3, 4)])
+  assert.ok(takes.every(m => m.taken[0] === sq(4, 3)))
+})
+
+test('checkers: you must take the most pieces, and a piece can only be jumped once', () => {
+  const b = empty()
+  b[sq(7, 0)] = P(); b[sq(6, 1)] = K() // can't take: nowhere to land
+  b[sq(6, 5)] = P(); b[sq(5, 4)] = K(); b[sq(3, 4)] = K() // takes two
+  b[sq(6, 7)] = P(); b[sq(5, 6)] = K(); b[sq(4, 5)] = null
+  const moves = legalMoves(b, 'p')
+  assert.ok(moves.length > 0 && moves.every(m => m.taken.length === 2))
+  // A dam circling a single piece can't take it twice.
+  const ring = empty(); ring[sq(4, 3)] = P(true); ring[sq(3, 2)] = K()
+  assert.ok(legalMoves(ring, 'p').every(m => m.taken.length === 1))
 })
 
 test('checkers: the bot takes a free piece and stays legal at every level', () => {
