@@ -3,7 +3,9 @@
 // a new GPT-Live session. Only short lines in the call voice are kept (a text-to-speech stand-in
 // isn't), up to KEEP of them, oldest out first. Browser Cache Storage, this device only.
 
-const STORE = 'kinwall-voice-v1'
+// v1 kept silent recordings (12 Dec 2026: GPT-Live talks only while it hears a room), so it goes.
+const STORE = 'kinwall-voice-v2'
+const OLD_STORES = ['kinwall-voice-v1']
 const KEEP = 400
 /** Longer than this is an answer, not a line that comes back. */
 const LONGEST = 300
@@ -16,7 +18,15 @@ async function keyFor(text: string, language: string) {
   return new Request(`${location.origin}/voice-line/${hex}`)
 }
 
-const open = () => ('caches' in window ? caches.open(STORE) : Promise.reject(new Error('no cache storage')))
+let cleared = false
+const open = () => {
+  if (!('caches' in window)) return Promise.reject(new Error('no cache storage'))
+  if (!cleared) {
+    cleared = true
+    for (const old of OLD_STORES) void caches.delete(old).catch(() => false)
+  }
+  return caches.open(STORE)
+}
 
 /** The kept recording of `text`, or null. */
 export async function keptLine(text: string, language: string): Promise<Blob | null> {

@@ -397,7 +397,7 @@ async function speechLine(text: string): Promise<Blob> {
   if (kept) return kept
   let res: Response
   try {
-    res = await fetch(apiUrl('api/assistant/speech'), { method: 'POST', headers: { Authorization: 'Bearer ' + (getKey() ?? ''), 'Content-Type': 'application/json', 'Accept-Language': lang() }, body: JSON.stringify({ text }), signal: AbortSignal.timeout(25_000) })
+    res = await fetch(apiUrl('api/assistant/speech'), { method: 'POST', headers: { Authorization: 'Bearer ' + (getKey() ?? ''), 'Content-Type': 'application/json', 'Accept-Language': lang() }, body: JSON.stringify({ text }), signal: AbortSignal.timeout(30_000) })
   } catch { throw new ApiError(0, tm(OFFLINE_MESSAGE)) }
   if (!res.ok) throw new ApiError(res.status, failureMessage(res.status, res.statusText))
   const audio = await res.blob()

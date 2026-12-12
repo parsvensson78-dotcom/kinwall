@@ -7,12 +7,22 @@ import type { Env } from './env.ts';
 import { DEFAULT_LIVE_MODEL } from './assistant-live.ts';
 
 const RATE = 24_000; // GPT-Live's default output: 16-bit mono PCM at 24 kHz
-/** No new audio for this long after it started: the line is said. */
+/** GPT-Live keeps sending audio while it listens, silent then: a chunk is talking when a sample
+ *  reaches this (of 32767). */
+const TALKING_PEAK = 500;
+/** This much quiet audio after talking: the line is said. */
 const DONE_QUIET_MS = 900;
-/** Past the line's last word, keep this much (the word's tail). */
+/** Once every word of the line is in the transcript, this much quiet is enough. */
+const SAID_QUIET_MS = 500;
+/** Kept before the first and after the last talking chunk. */
+const LEAD_MS = 60;
 const TAIL_MS = 250;
-/** A line never takes longer than this; past it, what came so far is used, or nothing. */
-export const SPEECH_TIMEOUT_MS = 20_000;
+/** GPT-Live runs on the clock of the audio it hears, so a line session sends silence as it would a
+ *  quiet room: this much, this often, from session.started on. */
+export const SILENCE_CHUNK_MS = 100;
+/** A line never takes longer than this; past it, what came so far is used, or nothing. Speech is
+ *  made as fast as it's said, so a longer line gets longer. */
+export const speechTimeout = (text: string) => Math.min(6_000 + text.length * 80, 20_000);
 
 /** The Live session's instructions: read the line, word for word, and nothing else. */
 export const readAloudInstructions = (voicePrompt: string) =>
@@ -38,28 +48,33 @@ function fromBase64(s: string): Uint8Array {
 const words = (s: string) => s.toLocaleLowerCase().normalize('NFC').split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 
 /** Gathers a Live session's audio for one line and says when the line is done. Pure (the clock is
- *  passed in), so server/test/assistant-speech.test.ts covers it. */
+ *  passed in), so server/test/assistant-speech.test.ts covers it. GPT-Live sends silent audio while
+ *  it isn't talking, so the line is the talking part: from the first loud chunk to the last. */
 export class LineCollector {
   private chunks: Uint8Array[] = [];
   private bytes = 0;
   private heard: string[] = [];
   private lastAudio = 0;
-  private endMs: number | null = null; // where the line's last word ends in the audio, when the transcript says
+  private firstTalk = -1; // byte where the talking starts
+  private lastTalk = -1; // byte where the last talking chunk ends
   readonly said: string[] = [];
   private readonly want: string[];
   constructor(text: string) { this.want = words(text); }
 
   /** One server event; true once the whole line is in. */
-  event(ev: { type?: string; delta?: unknown; end_ms?: unknown }, now: number): boolean {
+  event(ev: { type?: string; delta?: unknown }, now: number): boolean {
     if (ev.type === 'session.output_audio.delta' && typeof ev.delta === 'string') {
       const b = fromBase64(ev.delta);
+      if (talking(b)) {
+        if (this.firstTalk < 0) this.firstTalk = this.bytes;
+        this.lastTalk = this.bytes + b.length;
+      }
       this.chunks.push(b);
       this.bytes += b.length;
       this.lastAudio = now;
     } else if (ev.type === 'session.output_transcript.delta' && typeof ev.delta === 'string') {
       this.said.push(ev.delta);
       this.heard.push(...words(ev.delta));
-      if (this.endMs === null && typeof ev.end_ms === 'number' && this.covers()) this.endMs = ev.end_ms;
     }
     return this.done(now);
   }
@@ -71,21 +86,21 @@ export class LineCollector {
     return i >= this.want.length;
   }
 
-  /** The line is in: its last word's audio has come, or the voice has gone quiet after talking. */
+  /** The line is in: quiet after talking (shorter once the transcript has every word), or no audio at all for a while. */
   done(now: number): boolean {
-    if (!this.bytes) return false;
-    if (this.endMs !== null && this.ms() >= this.endMs + TAIL_MS) return true;
+    if (this.firstTalk < 0) return false;
+    const quiet = ms(this.bytes - this.lastTalk);
+    if (quiet >= (this.covers() ? SAID_QUIET_MS : DONE_QUIET_MS)) return true;
     return now - this.lastAudio >= DONE_QUIET_MS;
   }
 
-  private ms() { return (this.bytes / 2 / RATE) * 1000; }
-
-  /** The line as a WAV, cut after its last word when the transcript says where that is. null: no audio. */
+  /** The talking part as a WAV, with a little before and after. null: it never talked. */
   wav(): Uint8Array | null {
-    if (!this.bytes) return null;
-    let size = this.bytes;
-    if (this.endMs !== null) size = Math.min(size, Math.ceil(((this.endMs + TAIL_MS) / 1000) * RATE) * 2);
-    size -= size % 2;
+    if (this.firstTalk < 0) return null;
+    const even = (n: number) => n - (n % 2);
+    const from = even(Math.max(0, this.firstTalk - bytesFor(LEAD_MS)));
+    const to = even(Math.min(this.bytes, this.lastTalk + bytesFor(TAIL_MS)));
+    const size = to - from;
     const out = new Uint8Array(44 + size);
     const v = new DataView(out.buffer);
     const text = (at: number, s: string) => { for (let i = 0; i < s.length; i++) out[at + i] = s.charCodeAt(i); };
@@ -93,16 +108,33 @@ export class LineCollector {
     text(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
     v.setUint32(24, RATE, true); v.setUint32(28, RATE * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
     text(36, 'data'); v.setUint32(40, size, true);
-    let at = 44;
+    let pos = 0; // byte of the whole stream where this chunk starts
     for (const c of this.chunks) {
-      if (at >= out.length) break;
-      const part = c.subarray(0, out.length - at);
-      out.set(part, at);
-      at += part.length;
+      const a = Math.max(from, pos), b = Math.min(to, pos + c.length);
+      if (b > a) out.set(c.subarray(a - pos, b - pos), 44 + a - from);
+      pos += c.length;
+      if (pos >= to) break;
     }
     return out;
   }
 }
+
+const ms = (bytes: number) => (bytes / 2 / RATE) * 1000;
+const bytesFor = (milliseconds: number) => Math.round((milliseconds / 1000) * RATE) * 2;
+
+/** A chunk of 16-bit PCM with talking in it (not the silence GPT-Live sends while it listens). */
+function talking(b: Uint8Array): boolean {
+  const v = new DataView(b.buffer, b.byteOffset, b.byteLength - (b.byteLength % 2));
+  for (let i = 0; i < v.byteLength; i += 2) if (Math.abs(v.getInt16(i, true)) >= TALKING_PEAK) return true;
+  return false;
+}
+
+/** SILENCE_CHUNK_MS of silence, base64, for session.input_audio.append. */
+const SILENCE = (() => {
+  let bin = '';
+  for (let i = 0; i < bytesFor(SILENCE_CHUNK_MS); i++) bin += '\0';
+  return btoa(bin);
+})();
 
 /** A WebSocket the Worker opened (or a test's stand-in). */
 export type LineSocket = { send(data: string): void; close(): void; addEventListener(type: 'message' | 'close' | 'error', fn: (e: { data?: unknown }) => void): void };
@@ -131,23 +163,31 @@ export async function liveLine(env: Env, voice: string, voicePrompt: string, tex
   const line = new LineCollector(text);
   return new Promise((resolve) => {
     let over = false;
+    let room: ReturnType<typeof setInterval> | undefined;
     const finish = () => {
       if (over) return;
       over = true;
       clearTimeout(limit);
       clearInterval(watch);
+      clearInterval(room);
       try { ws.send(JSON.stringify({ type: 'session.close' })); ws.close(); } catch { /* already closed */ }
       const wav = line.wav();
       resolve(wav ? { wav, said: line.said.join('').trim() } : null);
     };
-    const limit = setTimeout(finish, SPEECH_TIMEOUT_MS);
+    const limit = setTimeout(finish, speechTimeout(text));
     // No event says the voice is done: a moment without new audio is checked here too.
     const watch = setInterval(() => { if (line.done(now())) finish(); }, 200);
     ws.addEventListener('message', (e) => {
       if (over || typeof e.data !== 'string') return;
-      let ev: { type?: string; delta?: unknown; end_ms?: unknown; error?: { message?: string } };
+      let ev: { type?: string; delta?: unknown; error?: { message?: string } };
       try { ev = JSON.parse(e.data); } catch { return; }
       if (ev.type === 'error') { console.error('assistant speech: GPT-Live said ' + (ev.error?.message ?? 'error').slice(0, 200)); finish(); return; }
+      if (ev.type === 'session.started' && !room) {
+        // It talks on the clock of what it hears: a quiet room, in real time, like a microphone would.
+        const hush = () => { if (!over) try { ws.send(JSON.stringify({ type: 'session.input_audio.append', audio: SILENCE })); } catch { finish(); } };
+        hush();
+        room = setInterval(hush, SILENCE_CHUNK_MS);
+      }
       if (line.event(ev, now())) finish();
     });
     ws.addEventListener('close', finish);

@@ -808,25 +808,37 @@ test("Konrad's own voice: once a call has made his voice, lines are read in that
   assert.equal(opened, 0);
   await env.DB.prepare('INSERT INTO settings (key, value) VALUES (?, ?)').bind('assistant_live_voice', JSON.stringify({ id: 'voice_fake_konrad', prompt: liveVoicePrompt('sv', 'Konrad').replace(/ His name is .*$/, '') })).run();
   // The call voice reads the line: one GPT-Live session, the line in its instructions, a WAV back.
-  const sent: any[] = [];
-  liveSocket.open = async () => {
+  // GPT-Live sends silence while it listens, then the line, then silence again.
+  const pcm = (ms: number, level: number) => {
+    const b = Buffer.alloc(Math.round((ms / 1000) * 24_000) * 2);
+    for (let i = 0; i < b.length; i += 2) b.writeInt16LE(level, i);
+    return JSON.stringify({ type: 'session.output_audio.delta', delta: b.toString('base64') });
+  };
+  let sent: any[] = [];
+  const fakeLive = (talks: boolean) => async () => {
     opened++;
+    sent = [];
     const fns: Record<string, ((e: { data?: unknown }) => void)[]> = {};
     const emit = (type: string, data?: unknown) => (fns[type] ?? []).forEach((f) => f({ data }));
     return {
-      addEventListener: (type, fn) => { (fns[type] ??= []).push(fn); },
+      addEventListener: (type: 'message' | 'close' | 'error', fn: (e: { data?: unknown }) => void) => { (fns[type] ??= []).push(fn); },
       close: () => emit('close'),
       send: (data: string) => {
         sent.push(JSON.parse(data));
         if (sent.length !== 1) return;
         setTimeout(() => {
           emit('message', JSON.stringify({ type: 'session.started' }));
-          emit('message', JSON.stringify({ type: 'session.output_transcript.delta', delta: 'Säg: jag heter Maya.', end_ms: 1_000 }));
-          emit('message', JSON.stringify({ type: 'session.output_audio.delta', delta: Buffer.alloc(24_000 * 2 * 2, 1).toString('base64') }));
+          emit('message', pcm(500, 0));
+          if (talks) {
+            emit('message', JSON.stringify({ type: 'session.output_transcript.delta', delta: 'Säg: jag heter Maya.' }));
+            emit('message', pcm(1_000, 3_000));
+          }
+          emit('message', pcm(600, 0));
         }, 5);
       },
     };
   };
+  liveSocket.open = fakeLive(true);
   const r = await rawSpeech(env, 'Säg: jag heter Maya.');
   assert.equal(r.status, 200);
   assert.equal(r.headers.get('x-voice'), 'live');
@@ -836,7 +848,12 @@ test("Konrad's own voice: once a call has made his voice, lines are read in that
   assert.equal(sent[0].type, 'session.start');
   assert.deepEqual(sent[0].session.audio.output.voice, { id: 'voice_fake_konrad' });
   assert.match(sent[0].session.input[0].content[0].text, /Säg: jag heter Maya\.$/);
+  assert.equal(sent[1].type, 'session.input_audio.append', 'it hears a quiet room, so its clock runs');
   assert.equal(sent.at(-1).type, 'session.close');
+  assert.equal(new DataView(wav.buffer).getUint32(40, true), Math.round(0.06 * 24_000) * 2 + 24_000 * 2 + Math.round(0.25 * 24_000) * 2, 'the talking, not the silence around it');
+  // It stays silent: text-to-speech reads it after all.
+  liveSocket.open = fakeLive(false);
+  assert.equal((await rawSpeech(env, 'Säg: jag heter Maya.')).headers.get('x-voice'), 'tts');
   // GPT-Live doesn't answer: text-to-speech reads it after all.
   liveSocket.open = async () => null;
   assert.equal((await rawSpeech(env, 'Bra jobbat!')).headers.get('x-voice'), 'tts');
