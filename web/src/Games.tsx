@@ -14,7 +14,8 @@ import { Segmented } from './a11y.tsx'
 import { Choose } from './PickField.tsx'
 import { Confetti } from './Confetti.tsx'
 import { intlLocale, lang, msg, t, tm, tn } from './i18n.ts'
-import { chessBotMove, ELO_STEPS, VALUE } from './chessBot.ts'
+import { ELO_STEPS, VALUE } from './chessBot.ts'
+import { thinkAside } from './botAside.ts'
 import * as ck from './checkers.ts'
 import * as vt from './vandtia.ts'
 import * as ttt from './tictactoe.ts'
@@ -229,13 +230,20 @@ function Match({ game, players, bot, muted, onMute, onBack }: { game: Game; play
   return <div className="games-match">{game === 'chess' ? <ChessGame {...shared} /> : game === 'checkers' ? <CheckersGame {...shared} /> : game === 'ttt' ? <TttGame {...shared} /> : <CardsGame {...shared} />}</div>
 }
 
-/** Runs the bot's turn a moment after the last move, unless the game changed meanwhile. */
+/** Runs the bot's turn a moment after the last move, unless the game changed meanwhile. `fn` gets
+ *  `current()`: still this turn, for a move worked out in a worker (botAside.ts) that comes back
+ *  after an undo, a new game or leaving. */
 function useBotTurn() {
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
-  useEffect(() => () => clearTimeout(timer.current), [])
+  const turn = useRef(0)
+  useEffect(() => () => { clearTimeout(timer.current); turn.current++ }, [])
   return {
-    later(fn: () => void) { clearTimeout(timer.current); timer.current = setTimeout(fn, BOT_PAUSE) },
-    cancel() { clearTimeout(timer.current) },
+    later(fn: (current: () => boolean) => void) {
+      clearTimeout(timer.current)
+      const mine = ++turn.current
+      timer.current = setTimeout(() => fn(() => mine === turn.current), BOT_PAUSE)
+    },
+    cancel() { clearTimeout(timer.current); turn.current++ },
   }
 }
 
@@ -378,13 +386,15 @@ function ChessGame({ saveKey, players, elo, clockMinutes, talk, setThinking, set
   }
   const botMoves = (from: Chess) => {
     setBusy(true); setThinking(true)
-    botTurn.later(() => {
+    botTurn.later(current => {
       if (overRef.current !== null) return
-      const m = chessBotMove(from.fen(), eloRef.current)
-      setThinking(false); setBusy(false)
-      if (!m) return
-      const next = chessFrom(from.pgn())
-      after(next, next.move(m))
+      void thinkAside({ game: 'chess', fen: from.fen(), elo: eloRef.current }).then(m => {
+        if (!current() || overRef.current !== null) return
+        setThinking(false); setBusy(false)
+        if (!m) return
+        const next = chessFrom(from.pgn())
+        after(next, next.move(m))
+      })
     })
   }
 
@@ -508,13 +518,15 @@ function CheckersGame({ saveKey, players, level, clockMinutes, talk, setThinking
   }
   const botMoves = (stack: ck.Board[]) => {
     setBusy(true); setThinking(true)
-    botTurn.later(() => {
+    botTurn.later(current => {
       if (overRef.current !== null) return
       const now = stack[stack.length - 1]
-      const m = ck.botMove(now, levelRef.current)
-      setThinking(false); setBusy(false)
-      if (!m) { setOver(0); endTalk(talk, players, 0); return }
-      after([...stack, ck.play(now, m)], m, 'k')
+      void thinkAside({ game: 'checkers', board: now, level: levelRef.current }).then(m => {
+        if (!current() || overRef.current !== null) return
+        setThinking(false); setBusy(false)
+        if (!m) { setOver(0); endTalk(talk, players, 0); return }
+        after([...stack, ck.play(now, m)], m, 'k')
+      })
     })
   }
 
