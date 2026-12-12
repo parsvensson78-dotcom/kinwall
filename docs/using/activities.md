@@ -8,7 +8,7 @@ An admin can turn off **Paint** or **Photos** in **Settings → General** (tap *
 
 ## Games
 
-Play chess, checkers, vändtia or tic-tac-toe on the wall, against the [voice assistant](assistant.md) or each other. Tap **Activities → Games**, tap everyone who is playing (their faces, and the panda for the assistant), then **Chess**, **Checkers**, **Vändtia** or **Tic-tac-toe**. Each game's card says who plays whom.
+Play chess, checkers, vändtia or tic-tac-toe on the wall, against the [voice assistant](assistant.md) or each other. Tap **Activities → Games**, then pick how you play: **Against Konrad** (the assistant, by its name) or **Against each other**. Then tap who is playing: one face against the assistant, or two or more against each other (up to four in vändtia; the first one tapped starts). Then tap **Chess**, **Checkers**, **Vändtia** or **Tic-tac-toe**; each game's card says who plays whom. In a game, **Change players** goes back to choosing (the game is kept).
 
 * **Chess, checkers and tic-tac-toe** are for two: two people picked play each other (the first one tapped starts, with white or red); one person plays the assistant.
 * **Vändtia** takes two to four: the people picked, and the assistant when its panda is picked or only one person plays.

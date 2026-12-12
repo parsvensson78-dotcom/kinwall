@@ -5057,6 +5057,11 @@ body:has(.assistant-backdrop) .sheet-backdrop { z-index: 160; }
 .games-players { display: flex; flex-wrap: wrap; gap: 10px; }
 .games-player { flex: none; display: flex; align-items: center; gap: 8px; min-height: 56px; padding: 6px 16px 6px 6px; border-radius: 999px; border: 3px solid transparent; background: var(--card); box-shadow: var(--shadow); color: var(--text); font: inherit; font-weight: 700; }
 .games-player .member-avatar { width: 44px; height: 44px; }
+.games-mode { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; max-width: 640px; }
+.games-mode-btn { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 72px; padding: 8px 16px; border-radius: var(--radius); border: 3px solid transparent; background: var(--card); box-shadow: var(--shadow); color: var(--text); font: inherit; font-size: 1.15rem; font-weight: 800; cursor: pointer; }
+.games-mode-btn[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.games-mode-icon { font-size: 36px; line-height: 1; }
+.games-pick-card:disabled { opacity: 0.45; cursor: default; }
 .games-player[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
 .games-pick { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--gap); }
 .games-pick-card { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 28px 16px; border-radius: var(--radius); border: 3px solid transparent; background: var(--card); box-shadow: var(--shadow); color: var(--text); font: inherit; }
@@ -5197,7 +5202,7 @@ body:has(.assistant-backdrop) .sheet-backdrop { z-index: 160; }
   :where(.leaderboard-pill, a.chores-away-line, .btn-primary, .btn-danger, .swipe-delete, .icon-btn, .fab, .assistant-fab, .assistant-orb, .today-btn, .segmented button, .tab-btn, .nav-rail-btn, .who-btn,
     .family-row, .family-pick, .board-tile, .kids-tile, .fw-group-tile, .kids-missed, .snap-row, .shop-row, .board-empty-tap, .notif-item, .member-list-item, .cal-edit-btn,
     .schedule-item, .month-cell, .list-item-row, .lists-section-head, .add-row-btn, .trk-book-main, .trk-visit-main, .trk-memory, .lib-book,
-    .activity-card, .games-player, .games-pick-card, .games-sq, .vt-slot, .cd-gift, .rw-person, .school-work-main, .school-work.compact, button.school-plan-day, .school-kid-toggle, .chore-card-edit, .list-card-edit, button.plugin-chore-chip, .recipe-step, .menu-pick, .order-tick, .order-row, .note, .more-row, .setup-chore-tap, .board-poll-btn, .board-slot-row, .board-slot-chip, a.board-slot-full, button.board-slot-full, .board-slot-head-link, .fw-chip, .fw-dinner, .catalog-row-main, .paint-btn, .trip-plan-link, .paint-brush-tile, .paint-stamp, .paint-size, .settings-acc-btn, button.profile-bonus-row, .toast-action, .outing-pile-head, .outing-pile-item, .sonos-chip-open, .sonos-play, button.board-weather, button.fw-weather):not(:disabled, .active):hover {
+    .activity-card, .games-player, .games-mode-btn, .games-pick-card, .games-sq, .vt-slot, .cd-gift, .rw-person, .school-work-main, .school-work.compact, button.school-plan-day, .school-kid-toggle, .chore-card-edit, .list-card-edit, button.plugin-chore-chip, .recipe-step, .menu-pick, .order-tick, .order-row, .note, .more-row, .setup-chore-tap, .board-poll-btn, .board-slot-row, .board-slot-chip, a.board-slot-full, button.board-slot-full, .board-slot-head-link, .fw-chip, .fw-dinner, .catalog-row-main, .paint-btn, .trip-plan-link, .paint-brush-tile, .paint-stamp, .paint-size, .settings-acc-btn, button.profile-bonus-row, .toast-action, .outing-pile-head, .outing-pile-item, .sonos-chip-open, .sonos-play, button.board-weather, button.fw-weather):not(:disabled, .active):hover {
     background-image: linear-gradient(color-mix(in srgb, var(--text) 8%, transparent) 0 0);
   }
   /* Switches: a soft accent ring (the "off" track keeps its own inset ring). */

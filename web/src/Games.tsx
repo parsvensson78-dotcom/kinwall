@@ -75,8 +75,12 @@ export default function Games() {
   // Kids first: they play the most.
   const people = useMemo(() => [...members].sort((a, b) => Number(!!a.grownUp) - Number(!!b.grownUp) || a.sort - b.sort), [members])
   const choose = (next: string[], bot = withBot) => { setPicked(next); setWithBot(bot); store({ players: next, player: next[0] ?? null, withBot: bot }) }
-  // Tapping a face adds them (in that order: the first moves first) or takes them out again.
-  const togglePerson = (id: string) => choose(picked.includes(id) ? picked.filter(p => p !== id) : picked.length < MAX_PEOPLE ? [...picked, id] : picked)
+  // Against the assistant one face is picked at a time; against each other a tap adds them (in
+  // that order: the first moves first) or takes them out again.
+  const togglePerson = (id: string) => withBot
+    ? choose(picked[0] === id && picked.length === 1 ? [] : [id])
+    : choose(picked.includes(id) ? picked.filter(p => p !== id) : picked.length < MAX_PEOPLE ? [...picked, id] : picked)
+  const pickMode = (bot: boolean) => choose(bot ? picked.slice(0, 1) : picked, bot)
   const toggleMute = () => { const next = !muted; setMuted(next); store({ muted: next }); if (next) hush() }
   // The voice assistant opens a game for whoever asked (gameLink.ts); without a player, they pick themselves.
   useEffect(() => {
@@ -100,7 +104,7 @@ export default function Games() {
     const m = people.find(p => p.id === key) ?? null
     return { key, name: m?.name ?? t('buddy'), bot: false, member: m }
   }
-  const lineUp = (g: Game) => seatsFor(g, picked.filter(id => people.some(p => p.id === id)), withBot)
+  const lineUp = (g: Game) => { const here = picked.filter(id => people.some(p => p.id === id)); return seatsFor(g, withBot ? here.slice(0, 1) : here, withBot) }
   /** Who plays whom, said plainly on the game's card. */
   const matchup = (g: Game) => {
     const named = lineUp(g).map(playerOf).map(p => (p.key === GUEST ? t('You') : p.name))
@@ -109,8 +113,10 @@ export default function Games() {
 
   if (!game) {
     const going = (g: Game) => inProgress(seatsKey(g, lineUp(g)))
+    const chosen = picked.filter(id => people.some(p => p.id === id))
+    const ready = withBot || chosen.length >= 2
     const card = (g: Game, title: string, art: ReactNode) => (
-      <button type="button" className="games-pick-card" onClick={() => setGame(g)}>
+      <button type="button" className="games-pick-card" disabled={!ready} onClick={() => setGame(g)}>
         <span className="games-pick-art" aria-hidden="true">{art}</span>
         <span className="games-pick-title">{title}</span>
         <span className="games-pick-who">{matchup(g)}</span>
@@ -119,6 +125,15 @@ export default function Games() {
     )
     return (
       <div className="games scroll-y">
+        <h2 className="games-heading">{t('How do you want to play?')}</h2>
+        <div className="games-mode" role="group" aria-label={t('How do you want to play?')}>
+          <button type="button" className="games-mode-btn" aria-pressed={withBot} onClick={() => pickMode(true)}>
+            <Panda size={44} /><span>{t('Against {name}', { name: botName })}</span>
+          </button>
+          <button type="button" className="games-mode-btn" aria-pressed={!withBot} onClick={() => pickMode(false)}>
+            <span className="games-mode-icon" aria-hidden="true">👥</span><span>{t('Against each other')}</span>
+          </button>
+        </div>
         <h2 className="games-heading">{t('Who is playing?')}</h2>
         <div className="games-players" role="group" aria-label={t('Who is playing?')}>
           {people.map(m => {
@@ -131,12 +146,10 @@ export default function Games() {
               </button>
             )
           })}
-          <button type="button" className="games-player" aria-pressed={withBot} onClick={() => choose(picked, !withBot)}>
-            <span className="games-player-panda"><Panda size={44} /></span>
-            <span>{botName}</span>
-          </button>
         </div>
-        <p className="field-hint games-hint">{t('Tap everyone who plays. Two people play chess, checkers and tic-tac-toe against each other; vändtia takes up to four.')}</p>
+        <p className="field-hint games-hint">{withBot
+          ? t('Tap who plays against {name}.', { name: botName })
+          : chosen.length < 2 ? t('Tap two people. Vändtia takes up to four.') : t('The first one tapped starts. Vändtia takes up to four.')}</p>
         <div className="games-pick">
           {card('chess', t('Chess'), <><span className="chess-piece chess-w">{GLYPH.n}</span><span className="chess-piece chess-b">{GLYPH.q}</span></>)}
           {card('checkers', t('Checkers'), <><span className="ck-piece ck-p" /><span className="ck-piece ck-k ck-king">♛</span></>)}
@@ -204,6 +217,7 @@ function Match({ game, players, bot, muted, onMute, onBack }: { game: Game; play
       <div className="games-buttons">
         {actions}
         <button type="button" className="btn btn-secondary" aria-pressed={!muted} onClick={onMute}>{muted ? `🔇 ${t('Sound off')}` : `🔊 ${t('Sound on')}`}</button>
+        <button type="button" className="btn btn-secondary" onClick={onBack}>👥 {t('Change players')}</button>
         <button type="button" className="btn btn-primary games-leave" onClick={onBack}>⏸️ {t('Pause and leave')}</button>
       </div>
     </aside>
