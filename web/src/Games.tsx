@@ -644,8 +644,9 @@ function CardsGame({ saveKey, players, level, talk, setThinking, setOver, over, 
     if (!myTurn || over !== null || from !== src || viewer === null) return
     if (from === 'down') return act(vt.playBlind(game, viewer, game.seats[viewer].down.findIndex(x => sameCard(x, c))))
     if (!vt.fits(c.r, game.pile)) return
-    if (picked.some(x => sameCard(x, c))) return act(vt.play(game, viewer, picked)) // a second tap plays them
-    setPicked(game.seats[viewer][from].filter(x => x.r === c.r))
+    // One tap picks a card, more cards of the same rank join it, and tapping a picked one plays them.
+    if (picked.some(x => sameCard(x, c))) return act(vt.play(game, viewer, picked))
+    setPicked(picked.length && picked[0].r === c.r ? [...picked, c] : [c])
   }
   const restart = () => {
     botTurn.cancel(); setBusy(false); setThinking(false)
