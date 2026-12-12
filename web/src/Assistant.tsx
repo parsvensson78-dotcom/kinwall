@@ -312,6 +312,8 @@ export default function Assistant() {
     setPhase('thinking')
     setInCall(true)
     const add = (role: Turn['role'], text: string) => setTurns(ts => [...ts, { role, text }].slice(-12))
+    // What was said with the wake word goes to the call as text, so it never comes back as heard speech.
+    if (first?.trim()) add('user', first.trim())
     try {
       const call = await startTalk({
         mood: m => { if (openRef.current) setPhase(m === 'ready' ? 'listening' : m) },
@@ -473,6 +475,7 @@ export default function Assistant() {
             // say a sentence ended, so after a pause it starts with what it has.
             if (!wakeClear(res[0], hearingRef.current)) continue
             if (!shown) { shown = true; window.dispatchEvent(new Event(FRAME_WAKE_EVENT)); setPhase('listening'); setWoke(true) }
+            setHeard(res[0].transcript.trim()) // shows the words as they come, so it's clear it's listening
             clearTimeout(giveUp)
             const asCall = forCall !== null
             giveUp = setTimeout(() => { if (!stopped) go(rest, asCall) }, 1200)
