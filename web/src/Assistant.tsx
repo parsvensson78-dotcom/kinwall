@@ -55,7 +55,7 @@ const MIN_CONFIDENCE: Record<Hearing, number> = { near: 0.8, normal: 0.6, room: 
 const clearEnough = (alt: { confidence?: number }, hearing: Hearing) => !alt.confidence || alt.confidence >= MIN_CONFIDENCE[hearing]
 // The wake word needs a greeting and a name, which a TV rarely says, and a short name like "Göta" is
 // heard with low confidence even close by: so it asks for less than "stopp" does.
-const WAKE_CONFIDENCE: Record<Hearing, number> = { near: 0.4, normal: 0.25, room: 0 }
+const WAKE_CONFIDENCE: Record<Hearing, number> = { near: 0.2, normal: 0.1, room: 0 } // low: Chrome is less sure of children's voices
 const wakeClear = (alt: { confidence?: number }, hearing: Hearing) => !alt.confidence || alt.confidence >= WAKE_CONFIDENCE[hearing]
 const VOICE_KEY = 'kinwall.assistantVoice' // this device's voice for it: { name, pitch }
 type VoicePick = { name: string | null; pitch: Pitch }

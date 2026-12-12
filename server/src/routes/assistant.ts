@@ -130,7 +130,8 @@ export const DEFAULT_VOICE_MODEL = 'gpt-realtime-2.1-mini';
 const FALLBACK_VOICE_MODEL = 'gpt-realtime-mini';
 export const DEFAULT_SPEECH_VOICE = 'cedar';
 /** How loud speech must be to count, per screen setting (OpenAI's server VAD, 0–1; its default is 0.5). */
-export const HEARING_THRESHOLD = { near: 0.8, normal: 0.65, room: 0.5 } as const;
+// Children speak softer and higher than grown-ups: these let a child at the screen through, not the TV.
+export const HEARING_THRESHOLD = { near: 0.6, normal: 0.5, room: 0.4 } as const;
 const CALL_SECONDS = 300; // one talking-mode call: then the browser hangs up, and a new one can start
 const voiceMinutes = (env: Env) => {
   const n = Number(env.ASSISTANT_VOICE_MINUTES);
