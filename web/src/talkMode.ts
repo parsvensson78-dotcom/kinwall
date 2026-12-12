@@ -5,7 +5,8 @@
 // What the model sends on the data channel is read by `readVoiceEvent`, pure and tested
 // (test/talkMode.test.ts).
 import type { PandaMood } from './Panda.tsx'
-import { GREETING_NOTE } from './talkPrompts.ts'
+import { GREETING_NOTE, TASK_ALREADY_DONE, TASK_DONE_QUIET, taskDoneNote } from './talkPrompts.ts'
+import { claimsAction } from './assistant.ts'
 
 export type VoiceAction =
   | { kind: 'mood'; mood: PandaMood }
@@ -91,8 +92,12 @@ export type TalkHandlers = {
   said: (text: string) => void
   /** Runs a tool on the server and says how it went, for the model. */
   tool: (name: string, input: unknown) => Promise<string>
-  /** The call ended: 'quiet' (nobody talked for a while), 'time' (the call's minutes are up), 'error'. */
-  ended: (why: 'quiet' | 'time' | 'error') => void
+  /** GPT-Live said it's doing something but handed nothing over: the screen has it done instead.
+   *  `quiet`: music or the TV started, so nothing more needs saying; `done`: the tools that ran. */
+  task?: (request: string) => Promise<{ output: string; quiet: boolean; done: string[] }>
+  /** The call ended: 'quiet' (nobody talked for a while), 'silent' (the assistant never said a word),
+   *  'time' (the call's minutes are up), 'error'. `detail` for 'silent': OpenAI's last error, if any. */
+  ended: (why: 'quiet' | 'silent' | 'time' | 'error', detail?: string) => void
   /** However it ended: how many seconds the call was connected, for the day's talking minutes. */
   lasted?: (seconds: number) => void
   /** The call's microphone, once it's open (to tell whose voice it is). */
@@ -106,6 +111,15 @@ export type TalkCall = { hangUp: () => void; tell: (text: string) => void }
 // and the panel closes. Children take a while to answer, so after a question it waits longer.
 const QUIET_MS = 6_000
 const QUIET_AFTER_QUESTION_MS = 12_000
+// Before its first word: the voice can take a few seconds to start, so the call waits longer, and a
+// call that ends without a word from it says so instead of closing in silence.
+const FIRST_WORDS_MS = 12_000
+// A task handed over ("thinking") isn't silence, but one that never comes back mustn't hold the call open.
+const LONGEST_TASK_MS = 30_000
+// After it says it's doing something, how long a hand-over may take before the screen does it itself.
+const HAND_OVER_MS = 1_500
+// After the screen did a task, the same tool from a late hand-over isn't run again for this long.
+const DONE_RECENTLY_MS = 30_000
 /** How long the call waits in silence after the assistant said `last`. */
 export const quietFor = (last: string) => /\?["”»)]?\s*$/.test(last) ? QUIET_AFTER_QUESTION_MS : QUIET_MS
 const VOICE_LEVEL = 0.01 // the assistant's voice is playing above this level (0 to 1)
@@ -171,11 +185,15 @@ export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promi
     saidText = ''
   }
   const send = (ev: unknown) => { if (dc.readyState === 'open') dc.send(JSON.stringify(ev)) }
+  let spoke = false // the assistant has said something in this call
+  let lastError = '' // OpenAI's last error on the call, for a call that ends without a word
   const end = (why?: 'quiet' | 'time' | 'error') => {
     if (over) return
     over = true
     clearTimeout(timer)
     clearTimeout(quiet)
+    clearTimeout(holding)
+    clearTimeout(handOver)
     clearInterval(voiceWatch)
     clearTimeout(calm)
     if (engine === 'live') { flush(); send({ type: 'session.close' }) }
@@ -185,19 +203,21 @@ export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promi
     for (const t of mic.getTracks()) t.stop()
     speaker.srcObject = null
     speaker.remove()
-    if (why) h.ended(why)
+    if (why === 'quiet' && !spoke) h.ended('silent', lastError || undefined)
+    else if (why) h.ended(why)
   }
   // The quiet count starts again whenever someone talks. `waiting`: a task is underway, so no count.
   let waiting = false
+  let holding: ReturnType<typeof setTimeout> | undefined
   let lastSaid = '' // what it said last, if nobody has talked since: after a question, it waits longer
-  const stillThere = () => { waiting = false; clearTimeout(quiet); quiet = setTimeout(() => end('quiet'), quietFor(lastSaid)) }
-  const hold = () => { waiting = true; clearTimeout(quiet) }
+  const stillThere = () => { waiting = false; clearTimeout(holding); clearTimeout(quiet); quiet = setTimeout(() => end('quiet'), spoke ? quietFor(lastSaid) : FIRST_WORDS_MS) }
+  const hold = () => { waiting = true; clearTimeout(quiet); clearTimeout(holding); holding = setTimeout(() => { if (!over) stillThere() }, LONGEST_TASK_MS) }
   // Its words arrive before its voice has said them, so the quiet count only starts once the voice
   // itself has gone quiet: a child gets the whole pause to answer, not what's left of it.
   const voiceWatch = setInterval(() => {
     if (over || waiting) return
     void pc.getStats().then(stats => stats.forEach((r: { type?: string; kind?: string; audioLevel?: number }) => {
-      if (!over && !waiting && r.type === 'inbound-rtp' && r.kind === 'audio' && (r.audioLevel ?? 0) > VOICE_LEVEL) stillThere()
+      if (!over && !waiting && r.type === 'inbound-rtp' && r.kind === 'audio' && (r.audioLevel ?? 0) > VOICE_LEVEL) { spoke = true; stillThere() }
     }), () => {})
   }, 250)
 
@@ -217,7 +237,7 @@ export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promi
     if (!a || over) return
     if (a.kind === 'mood') { if (a.mood === 'thinking') hold(); else stillThere(); h.mood(a.mood) }
     else if (a.kind === 'heard') { lastSaid = ''; h.heard(a.text) }
-    else if (a.kind === 'said') { lastSaid = a.text; h.said(a.text) }
+    else if (a.kind === 'said') { spoke = true; lastSaid = a.text; h.said(a.text) }
     else if (a.kind === 'tool') {
       h.mood('thinking')
       hold() // a task underway isn't silence
@@ -228,7 +248,29 @@ export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promi
       const all = pending.splice(0)
       // Music or the TV that started: it already said what it's putting on, so it doesn't talk over it.
       void Promise.all(all).then(quiet => { if (!over && !quiet.every(Boolean)) send({ type: 'response.create' }) })
-    } else if (a.kind === 'error') console.warn('talking mode:', a.message)
+    } else if (a.kind === 'error') { lastError = a.message; console.warn('talking mode:', a.message) }
+  }
+  // GPT-Live: what was asked last (the words with the wake word, then each thing heard), and whether a
+  // task was handed over since. It sometimes says "jag tänder brasan" and hands nothing over; then the
+  // screen has the task done (h.task) and tells it how it went.
+  let asked = first?.trim() ?? ''
+  let handedOver = false
+  let rescued = false
+  let handOver: ReturnType<typeof setTimeout> | undefined
+  let doneRecently: { at: number; tools: string[]; output: string } | null = null
+  const rescue = () => {
+    if (over || handedOver || rescued || !asked || !h.task) return
+    rescued = true
+    hold()
+    h.mood('thinking')
+    void h.task(asked).then(r => {
+      if (over) return
+      doneRecently = { at: Date.now(), tools: r.done, output: r.output }
+      stillThere()
+      h.mood('listening')
+      if (r.quiet) send({ type: 'session.thinking.append', delegation_id: null, content: TASK_DONE_QUIET(r.output) })
+      else send({ type: 'session.instructions.append', delegation_id: null, content: taskDoneNote(r.output) })
+    }, () => { if (!over) { stillThere(); h.mood('listening') } })
   }
   const onLive = (raw: unknown) => {
     const a = readLiveEvent(raw)
@@ -237,9 +279,12 @@ export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promi
       lastSaid = ''
       stillThere()
       if (saidText) { h.said(saidText.trim()); saidText = '' }
+      if (!heardText) { handedOver = false; rescued = false; clearTimeout(handOver) } // something new is asked
       heardText += a.text
+      asked = heardText.trim()
       h.mood('listening')
     } else if (a.kind === 'saidPiece') {
+      spoke = true
       stillThere()
       if (heardText) { h.heard(heardText.trim()); heardText = '' }
       saidText += a.text
@@ -247,15 +292,30 @@ export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promi
       h.mood('speaking')
       // No event says the voice stopped: a moment without new words means it's listening again.
       clearTimeout(calm)
-      calm = setTimeout(() => { if (!over) { flush(); h.mood('listening') } }, 1500)
+      calm = setTimeout(() => {
+        if (over) return
+        const said = saidText
+        flush()
+        h.mood('listening')
+        // It said it's doing something: a hand-over should be on its way. If none comes, the screen does it.
+        if (!handedOver && !rescued && claimsAction(said)) { clearTimeout(handOver); handOver = setTimeout(rescue, HAND_OVER_MS) }
+      }, 1500)
     } else if (a.kind === 'mood') {
       // Thinking (a task handed to the helper model) isn't silence: the call waits for it.
-      if (a.mood === 'thinking') hold(); else stillThere()
+      if (a.mood === 'thinking') { handedOver = true; clearTimeout(handOver); hold() } else stillThere()
       h.mood(a.mood)
     }
     else if (a.kind === 'tool') {
+      handedOver = true
+      clearTimeout(handOver)
       h.mood('thinking')
       hold() // a task underway isn't silence
+      // A late hand-over of what the screen just did: not done twice.
+      const already = doneRecently && Date.now() - doneRecently.at < DONE_RECENTLY_MS && doneRecently.tools.includes(a.name) ? doneRecently.output : null
+      if (already !== null) {
+        pending.push(Promise.resolve(TASK_ALREADY_DONE(already)).then(output => { stillThere(); send({ type: 'response.item.create', item: { type: 'function_call_output', call_id: a.callId, output } }); return true }))
+        return
+      }
       pending.push(h.tool(a.name, a.input)
         .catch(() => 'Error: that did not work.')
         .then(output => { stillThere(); send({ type: 'response.item.create', item: { type: 'function_call_output', call_id: a.callId, output } }); return quietAfter(a.name, output) }))
@@ -265,7 +325,7 @@ export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promi
       // GPT-Live's helper model waits for the go-ahead to finish its task, or the call stops listening;
       // its instructions keep it quiet after music starts.
       void Promise.all(all).then(() => { if (!over) send({ type: 'response.create' }) })
-    } else if (a.kind === 'error') console.warn('talking mode (live):', a.message)
+    } else if (a.kind === 'error') { lastError = a.message; console.warn('talking mode (live):', a.message) }
   }
   pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed') end('error') }
 

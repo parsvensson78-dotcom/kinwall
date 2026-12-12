@@ -2,6 +2,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { quietAfter, quietFor, readVoiceEvent, readLiveEvent } from '../src/talkMode.ts'
+import { claimsAction } from '../src/assistant.ts'
 
 test('readVoiceEvent: the panda follows the conversation', () => {
   assert.deepEqual(readVoiceEvent({ type: 'input_audio_buffer.speech_started' }), { kind: 'mood', mood: 'listening' })
@@ -56,4 +57,26 @@ test('quietFor: after a question it waits longer for an answer, a child takes a 
   assert.equal(quietFor('Vill du det?” '), 12_000)
   assert.equal(quietFor('God morgon, Maya!'), 6_000)
   assert.equal(quietFor(''), 6_000)
+})
+
+test('claimsAction: it said it is doing something, so a hand-over should follow', () => {
+  for (const said of [
+    'Okej, jag tänder brasan i vardagsrummet.',
+    'Då sätter jag på lite musik i köket.',
+    'Jag drar igång The Beatles i köket!',
+    'Nu släcker jag lamporna.',
+    'Jag ska tända brasan åt dig.',
+    'Jag har bockat av bäddningen, bra jobbat!',
+    'Det är fixat.',
+    "Sure, I'll put on some music.",
+    'Turning off the lights.',
+  ]) assert.equal(claimsAction(said), true, said)
+  for (const said of [
+    'Ska jag tända brasan?',
+    'Vill du att jag sätter på musik?',
+    'God morgon, Maya!',
+    'Det blir tacos till middag.',
+    'Haha, vilken rolig fråga.',
+    '',
+  ]) assert.equal(claimsAction(said), false, said)
 })

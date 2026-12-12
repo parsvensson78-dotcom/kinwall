@@ -76,6 +76,22 @@ export async function liveVoice(env: Env, lang: Lang, name: string): Promise<str
 /** Woken without a question: only a hello, then wait (no news about the day). */
 export const LIVE_GREETING = 'The call just started. Say only a short hello and ask what they want help with, in one short sentence. Nothing about the day, the calendar or the weather. Then wait.';
 
+/** First in the Live instructions: when to hand a task over. OpenAI's prompting guide asks for concrete
+ *  triggers and the helper's abilities, short and before the rest; the Live model otherwise sometimes
+ *  says "I'm turning it on" and hands nothing over. */
+export const LIVE_DELEGATION = [
+  '# Delegation policy (most important)',
+  'You cannot do anything yourself: nothing happens in the home unless you delegate it to the backend.',
+  'Backend tools: chores and points, lists, the calendar, music (Spotify, Sonos), lights (Hue), the TV (the fireplace video "brasan", YouTube), departures, school grades, wishes, settings.',
+  'Delegate to the backend when: someone asks you to start, stop, play, pause, turn on or off, light or put out, change, add, remove, tick off or book something, or asks for something your notes do not have.',
+  'Do not delegate when: it is chat, a joke, a hello, or a question your notes already answer.',
+  'Delegate in the same turn as you say what you will do. Never say you are doing it, or that it is done, without delegating it.',
+].join('\n');
+
+/** The helper model's instructions: the assistant's own, and that it does what the voice hands it. */
+export const liveBackend = (prompt: string, context: string) =>
+  prompt + '\n\nYou do the tasks the voice assistant hands you, with your tools, and reply in one short sentence saying what happened.\n\n<family_information>\n' + context + '\n</family_information>';
+
 /** The Live session: the Live model talks with `instructions`; tasks go to a Responses model with the tools. */
 export function liveSession(opts: {
   env: Env;
@@ -90,7 +106,7 @@ export function liveSession(opts: {
   const { env } = opts;
   return {
     model: env.ASSISTANT_LIVE_MODEL || DEFAULT_LIVE_MODEL,
-    instructions: (opts.voice ? `# Voice\n${opts.voicePrompt}\n\n` : '') + opts.instructions +
+    instructions: (opts.voice ? `# Voice\n${opts.voicePrompt}\n\n` : '') + LIVE_DELEGATION + '\n\n' + opts.instructions +
       '\n\n# Doing things\nWhen something needs doing or looking up with a tool (chores, lists, the calendar, music, lights, grades, wishes, departures, settings), delegate it, then tell them briefly how it went. Never say something is done before the result says so. Music or the TV: don\'t ask first, and ALWAYS delegate it (saying it does nothing by itself); say one short sentence of what you are putting on as you delegate it ("Okej, jag drar igång The Beatles i köket."), and once it plays say nothing more. "Brasan" (tänd/släck brasan) is the fireplace video on the TV, never a real fire: delegate it, with no safety warnings.',
     audio: { output: { voice: opts.voice ? { id: opts.voice } : LIVE_FALLBACK_VOICE } },
     delegation: {
@@ -120,3 +136,69 @@ export const liveNoVoice = () => "GPT-Live couldn't make the assistant's own voi
 /** Who is probably talking, recognized by voice on the screen (web/src/voiceId.ts). */
 export const speakerNote = (name: string) =>
   'The person talking is probably ' + name + ' (recognized by their voice on this screen). Use it when it matters, such as ticking off their chores, without remarking on it. If they say they are someone else, believe them.';
+
+/** A task the Live model said it would do but never handed over (it happens: the voice agrees and
+ *  nothing follows). The screen notices and asks the same helper model directly, which calls the tools
+ *  (`run`, with the assistant's rules and log) for up to three rounds. */
+export async function runMissedTask(opts: {
+  env: Env;
+  instructions: string;
+  tools: Anthropic.Beta.BetaTool[];
+  request: string;
+  run: (name: string, input: unknown) => Promise<string>;
+}): Promise<MissedTask> {
+  const { env } = opts;
+  const tools = opts.tools.map((x) => ({ type: 'function', name: x.name, description: x.description ?? '', parameters: x.input_schema, strict: false }));
+  const done: { name: string; output: string }[] = [];
+  let text = '';
+  let previous: string | undefined;
+  let input: unknown = [{ role: 'user', content: opts.request }];
+  for (let round = 0; round < 3; round++) {
+    const res = await fetch('https://api.openai.com/v1/responses', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + env.OPENAI_API_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: env.ASSISTANT_LIVE_BACKEND || DEFAULT_LIVE_BACKEND,
+        instructions: opts.instructions + '\n\nThe voice assistant told them it would do this, but never handed it to you. Do what they asked now, with your tools. If nothing needs doing, call no tool.',
+        input,
+        tools,
+        tool_choice: 'auto',
+        parallel_tool_calls: true,
+        reasoning: { effort: 'low' },
+        max_output_tokens: 800,
+        ...(previous ? { previous_response_id: previous } : {}),
+      }),
+      signal: AbortSignal.timeout(20_000),
+    }).catch(() => null);
+    if (!res?.ok) return { done, text, failed: res ? 'OpenAI answered ' + res.status : 'no answer' };
+    const data = (await res.json().catch(() => ({}))) as { id?: string; output?: { type: string; name?: string; call_id?: string; arguments?: string; content?: { type: string; text?: string }[] }[] };
+    previous = data.id;
+    const out = data.output ?? [];
+    const said = out.filter((o) => o.type === 'message').flatMap((o) => o.content ?? []).filter((c) => c.type === 'output_text').map((c) => c.text ?? '').join(' ').trim();
+    if (said) text = said;
+    const calls = out.filter((o) => o.type === 'function_call' && o.name && o.call_id);
+    if (!calls.length || !previous) break;
+    const results = [];
+    for (const f of calls) {
+      let args: unknown = {};
+      try { args = JSON.parse(f.arguments || '{}'); } catch { args = {}; }
+      const output = opts.tools.some((x) => x.name === f.name) ? await opts.run(f.name!, args) : 'Error: unknown tool.';
+      done.push({ name: f.name!, output });
+      results.push({ type: 'function_call_output', call_id: f.call_id, output });
+    }
+    input = results;
+  }
+  return { done, text };
+}
+
+type MissedTask = { done: { name: string; output: string }[]; text: string; failed?: string };
+
+/** The assistant log's line for a task the screen did: only that it stepped in and what ran. */
+export const missedTaskLog = (r: MissedTask) =>
+  r.failed
+    ? "The voice didn't hand a task over, and the helper model couldn't do it (" + r.failed + ').'
+    : "The voice didn't hand a task over; the screen did it" + (r.done.length ? ': ' + r.done.map((d) => d.name).join(', ') : ' (nothing needed doing)') + '.';
+
+/** How the task went, for the voice model to pass on. */
+export const missedTaskOutput = (r: MissedTask) =>
+  r.failed ? 'Error: that did not work.' : r.done.map((d) => d.output).join(' ') || r.text || 'Nothing needed doing.';

@@ -25,7 +25,7 @@ import { hueState } from '../hue.ts';
 import { LIGHTS, runLights } from '../assistant-hue.ts';
 import { SPOTIFY, runSpotify, type HomePlay } from '../assistant-spotify.ts';
 import { TV, runTv, type HomeCast } from '../assistant-tv.ts';
-import { LIVE_GREETING, liveSession, liveVoice, liveVoicePrompt, liveFailed, liveNoVoice, speakerNote } from '../assistant-live.ts';
+import { LIVE_GREETING, liveBackend, liveSession, liveVoice, liveVoicePrompt, liveFailed, liveNoVoice, missedTaskLog, missedTaskOutput, runMissedTask, speakerNote } from '../assistant-live.ts';
 import { spotifyState } from '../spotify.ts';
 import { loadAway } from '../away.ts';
 import type { Milestone } from '../milestones.ts';
@@ -109,6 +109,12 @@ export const VoiceToolResultSchema = z
       .openapi({ description: "What to put on a TV's Chromecast (url empty: stop): a screen with the cast helper on its computer (localhost:5006) does it, and output then no longer applies." }),
   })
   .openapi('AssistantVoiceToolResult');
+export const VoiceTaskSchema = z
+  .object({ request: z.string().min(1).max(500).openapi({ description: 'What the person asked for, as the call wrote it out.' }) })
+  .openapi('AssistantVoiceTask');
+export const VoiceTaskResultSchema = VoiceToolResultSchema.extend({
+  done: z.array(z.string()).openapi({ description: 'The tools that ran.' }),
+}).openapi('AssistantVoiceTaskResult');
 export const AssistantAnswerSchema = z
   .object({
     answer: z.string().openapi({ description: 'Plain text, short, written to be read aloud.' }),
@@ -525,7 +531,7 @@ export function createAssistantRoutes(call: AppCaller) {
           const live = liveSession({
             env,
             instructions: session.instructions,
-            backend: systemPrompt(settings.familyName || 'Kinwall', lang, callName, env.ASSISTANT_ABOUT_FAMILY ?? '') + '\n\nYou do the tasks the voice assistant hands you, with your tools, and reply in one short sentence saying what happened.\n\n<family_information>\n' + turn.context + '\n</family_information>',
+            backend: liveBackend(systemPrompt(settings.familyName || 'Kinwall', lang, callName, env.ASSISTANT_ABOUT_FAMILY ?? ''), turn.context),
             tools: turn.tools,
             voice: voiceId,
             voicePrompt: liveVoicePrompt(lang, callName),
@@ -606,6 +612,48 @@ export function createAssistantRoutes(call: AppCaller) {
       const home = turn.home();
       const cast = turn.cast();
       return c.json({ output, ticked: turn.ticked, ...(home ? { home } : {}), ...(cast ? { cast } : {}) }, 200);
+    },
+  );
+  routes.openapi(
+    createRoute({
+      method: 'post',
+      path: '/api/assistant/voice/task',
+      tags: ['Assistant'],
+      summary: "Do a task the GPT-Live voice said it would do but never handed over: the screen notices and sends what was asked here, and the same helper model does it with the assistant's tools, rules and log. Counts as a question.",
+      security: [{ Bearer: [] }],
+      request: { body: { content: { 'application/json': { schema: VoiceTaskSchema } }, required: true } },
+      responses: {
+        200: { description: 'ok', content: { 'application/json': { schema: VoiceTaskResultSchema } } },
+        429: { description: 'too many at once, or the day\'s questions are used up', content: { 'application/json': { schema: ErrorSchema } } },
+        503: { description: 'talking mode is off (no OpenAI key)', content: { 'application/json': { schema: ErrorSchema } } },
+      },
+    }),
+    async (c) => {
+      const lang = await requestLang(c);
+      const { t } = words(lang);
+      const env = c.env;
+      if (!env.OPENAI_API_KEY) return c.json({ error: t('Talking mode is off.') }, 503);
+      const settings = await readSettings(env.DB);
+      const now = new Date();
+      const today = todayInTz(settings.timezone ?? hostTimezone(), now);
+      if (!(await checkRate(env.DB, 'assistant-voice-tool', 30, 60_000))) return c.json({ error: t('Lots of questions right now. Try again in a minute.') }, 429);
+      if (!(await checkRate(env.DB, `assistant-day:${today}`, dailyLimit(env), 24 * 60 * 60 * 1000))) return c.json({ error: t("That's all the questions for today. Try again tomorrow!") }, 429);
+      const { request } = c.req.valid('json');
+      const turn = await prepareTurn(call, env, c.req.header('Authorization') ?? '', lang, settings, now);
+      const name = assistantName(env);
+      const r = await runMissedTask({
+        env,
+        instructions: liveBackend(systemPrompt(settings.familyName || 'Kinwall', lang, name, env.ASSISTANT_ABOUT_FAMILY ?? ''), turn.context),
+        tools: turn.tools,
+        request,
+        run: (tool, input) => turn.run(tool, input),
+      });
+      await turn.flushLog();
+      // Never what was said: only that the screen stepped in, and what ran.
+      await writeLog(env.DB, null, [{ action: 'voice', detail: missedTaskLog(r) }]);
+      const home = turn.home();
+      const cast = turn.cast();
+      return c.json({ output: missedTaskOutput(r), done: r.done.map((d) => d.name), ticked: turn.ticked, ...(home ? { home } : {}), ...(cast ? { cast } : {}) }, 200);
     },
   );
   routes.openapi(

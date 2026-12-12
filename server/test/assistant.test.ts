@@ -25,6 +25,9 @@ const speech: { headers: Headers; body: any }[] = [];
 /** GPT-Live calls: the voice made and the sessions started, in order. */
 const live: { url: string; body: any }[] = [];
 let liveAnswer: () => Response = () => Response.json({ transport: { type: 'webrtc', sdp: 'v=0\r\no=- live answer' } }, { status: 201 });
+/** Requests to the helper model (Responses API), and its answer to the nth one. */
+const responses: any[] = [];
+let responsesAnswer: (n: number) => Response = () => Response.json({ id: 'resp_x', output: [] });
 
 async function setup(extra: Partial<Env> = {}, reply: (sent: Sent) => Response = () => claude('Idag ska **Maya** till simningen klockan fyra.')) {
   mock.timers.reset();
@@ -52,6 +55,10 @@ async function setup(extra: Partial<Env> = {}, reply: (sent: Sent) => Response =
       if (req.url.endsWith('/v1/live/sessions')) {
         live.push({ url: req.url, body: await req.json() });
         return liveAnswer();
+      }
+      if (req.url.endsWith('/v1/responses')) {
+        responses.push(await req.json());
+        return responsesAnswer(responses.length);
       }
       openai.push({ url: req.url, headers: req.headers, form: await req.formData() });
       return openaiCall(openai.length);
@@ -750,6 +757,9 @@ test('GPT-Live: Bengt talks in his own Swedish voice, made once, and hands tasks
   assert.equal(s.model, 'gpt-live-1.1');
   assert.deepEqual(s.audio.output.voice, { id: 'voice_fake_bengt' });
   assert.match(s.instructions, /^# Voice\nA warm, friendly grandfather/);
+  // When to hand a task over comes first, before the family's week.
+  assert.ok(s.instructions.indexOf('# Delegation policy') > 0 && s.instructions.indexOf('# Delegation policy') < s.instructions.indexOf('<family_information>'));
+  assert.match(s.instructions, /Never say you are doing it, or that it is done, without delegating it/);
   assert.match(s.instructions, /Your name is Bengt/);
   assert.equal(s.delegation.type, 'responses');
   assert.ok(s.delegation.responses.tools.some((x: any) => x.type === 'function' && x.name === 'complete_chore'));
@@ -767,6 +777,38 @@ test('GPT-Live: Bengt talks in his own Swedish voice, made once, and hands tasks
   assert.equal(openai.length, 1);
   const why = (await req('/api/assistant/log')).json.find((l: any) => l.action === 'voice');
   assert.match(why.detail, /GPT-Live did not start \(OpenAI answered 403: model not available\)/);
+});
+
+test('GPT-Live said "jag tänder brasan" but handed nothing over: the screen has the helper model do it, and the log says only that', async (t) => {
+  t.after(() => { mock.restoreAll(); mock.timers.reset(); responses.length = 0; responsesAnswer = () => Response.json({ id: 'resp_x', output: [] }); });
+  const { req } = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake', OPENAI_API_KEY: 'sk-openai-test-fake' });
+  responsesAnswer = (n) => n === 1
+    ? Response.json({ id: 'resp_1', output: [{ type: 'function_call', call_id: 'call_1', name: 'tv', arguments: JSON.stringify({ action: 'fireplace', room: 'vardagsrummet' }) }] })
+    : Response.json({ id: 'resp_2', output: [{ type: 'message', content: [{ type: 'output_text', text: 'Brasan är tänd.' }] }] });
+  const r = await req('/api/assistant/voice/task', 'POST', { request: 'Konrad, sätt på brasan i vardagsrummet' });
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  assert.deepEqual(r.json.done, ['tv']);
+  assert.equal(r.json.cast.room, 'vardagsrummet'); // the screen puts it on the TV, as in a call
+  const [first, second] = responses;
+  assert.equal(first.model, 'gpt-5.4-mini');
+  assert.deepEqual(first.input, [{ role: 'user', content: 'Konrad, sätt på brasan i vardagsrummet' }]);
+  assert.ok(first.tools.some((x: any) => x.type === 'function' && x.name === 'tv'));
+  assert.match(first.instructions, /never handed it to you/);
+  assert.match(first.instructions, /<family_information>/);
+  // The tool's result goes back to the same answer, which then says how it went.
+  assert.equal(second.previous_response_id, 'resp_1');
+  assert.deepEqual(second.input.map((x: any) => [x.type, x.call_id]), [['function_call_output', 'call_1']]);
+  const line = (await req('/api/assistant/log')).json.find((l: any) => l.action === 'voice');
+  assert.match(line.detail, /the screen did it: tv/);
+  assert.doesNotMatch(line.detail, /brasan/i); // never what was said
+  // The helper model can't be reached: it says so, and nothing ran.
+  responsesAnswer = () => new Response('no', { status: 500 });
+  const bad = await req('/api/assistant/voice/task', 'POST', { request: 'tänd brasan' });
+  assert.equal(bad.json.output, 'Error: that did not work.');
+  assert.deepEqual(bad.json.done, []);
+  // Off without an OpenAI key.
+  const off = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake' });
+  assert.equal((await off.req('/api/assistant/voice/task', 'POST', { request: 'tänd brasan' })).status, 503);
 });
 
 test('Talking minutes count the time actually talked, not five minutes a call', async (t) => {

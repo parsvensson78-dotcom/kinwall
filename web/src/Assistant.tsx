@@ -14,7 +14,7 @@ import { Segmented, Switch } from './a11y.tsx'
 import { Choose } from './PickField.tsx'
 import { speak, stopSpeaking } from './pluginSpeech.ts'
 import { FRAME_WAKE_EVENT } from './PhotoFrame.tsx'
-import { canTalk, warmMic, startTalk, warmTalk, type TalkCall } from './talkMode.ts'
+import { canTalk, quietAfter, warmMic, startTalk, warmTalk, type TalkCall } from './talkMode.ts'
 import { NO_HELPER, castAtHome, homeRooms, playAtHome } from './homeSonos.ts'
 import VoiceLearn from './VoiceLearn.tsx'
 import { speakerNote } from './talkPrompts.ts'
@@ -366,7 +366,18 @@ export default function Assistant() {
           void api.voiceHome(done ?? NO_HELPER).catch(() => {})
           return done ?? r.output
         },
-        ended: why => {
+        // The voice said it's doing something and handed nothing over: this screen has it done.
+        task: async request => {
+          const r = await api.voiceTask(request)
+          let output = r.output
+          if (r.home || r.cast) {
+            const done = r.home ? await playAtHome(r.home) : await castAtHome(r.cast!)
+            void api.voiceHome(done ?? NO_HELPER).catch(() => {})
+            output = done ?? r.output
+          }
+          return { output, done: r.done, quiet: r.done.length > 0 && r.done.every(name => quietAfter(name, output)) }
+        },
+        ended: (why, detail) => {
           callEar?.stop()
           callEar = null
           // The only assistant: a call that went quiet closes the panel at once, so "Hej Bengt" is heard again.
@@ -377,6 +388,12 @@ export default function Assistant() {
           setLastUse(Date.now())
           if (why === 'time') setNote(t('That call is over. Tap me to talk again.'))
           else if (why === 'error') setNote(t("I can't reach the internet right now. Try again soon."))
+          else if (why === 'silent') {
+            // Never just gone: it says, in the browser's own voice, that the answer didn't come.
+            const sorry = t("Sorry, I heard you but my voice didn't answer. Say it again, or tap me.")
+            setNote(detail ? `${sorry} (${detail})` : sorry)
+            void speak(sorry, 1, speechLang(), voiceRef.current).catch(() => {})
+          }
         },
       }, async sdp => {
         // Whose voice it was, if this screen knows voices and can tell in time; else told mid-call.
