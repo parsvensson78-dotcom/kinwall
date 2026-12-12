@@ -24,9 +24,7 @@ export type Env = NativePushEnv & FcmEnv & {
   ASSISTANT_LIVE_VOICE_ID?: string; // pins the assistant's GPT-Live voice (an OpenAI voice id); else the one made on the first call, kept in settings
   ASSISTANT_MEMORY?: string; // 'off': the assistant remembers nothing between talks (assistant-memory.ts)
   ASSISTANT_VOICE_MODEL?: string; // the realtime model for talking mode (default gpt-realtime-2.1-mini)
-  ASSISTANT_VOICE?: string; // its voice (default marin)
   ASSISTANT_SPEECH_VOICE?: string; // the usual assistant's own voice when OpenAI reads its answers (default cedar)
-  ASSISTANT_VOICE_NAME?: string; // what the family calls the talking-mode assistant (default Göta; wake word "Hej <name>")
   ASSISTANT_VOICE_MINUTES?: string; // talking-mode minutes per household day (default 60)
   ASSISTANT_CALL_MINUTES?: string; // longest single talking-mode call, in minutes (default 5, at most 60)
   ASSISTANT_ABOUT_FAMILY?: string; // free text the assistant should know about the family (pets, who is who)

@@ -385,7 +385,7 @@ const routinePath = (id: string) => ['api', 'routine-mode', U(id)].join('/')
 
 const recipeTagsPath = 'api/recipe-tags'
 
-export type AssistantStatus = { enabled: boolean; ask?: boolean; left: number; name: string; wakeWords: string[]; voice?: boolean; voiceName?: string; voiceWakeWords?: string[]; speech?: boolean; fireplace?: string }
+export type AssistantStatus = { enabled: boolean; ask?: boolean; left: number; name: string; wakeWords: string[]; voice?: boolean; speech?: boolean; fireplace?: string }
 export type AssistantLogEntry = { at: string; device: string | null; action: string; detail: string }
 /** Something the assistant noted from a talk, to remember next time (GET /api/assistant/memory). */
 export type AssistantNote = { id: string; at: string; about: string | null; note: string; until: string | null }
@@ -471,7 +471,7 @@ export const api = {
     return asked
   },
   /** Talking mode: hands the browser's WebRTC offer to the server, which connects it to OpenAI. */
-  startVoiceCall: (sdp: string, hearing: 'near' | 'normal' | 'room' = 'near', as: 'call' | 'main' = 'call', voice?: string, engine: 'realtime' | 'live' = 'realtime', first?: string, speaker?: string) => req<{ sdp: string; maxSeconds: number; engine: 'realtime' | 'live' }>('api/assistant/voice', { method: 'POST', body: JSON.stringify({ sdp, hearing, as, engine, ...(voice ? { voice } : {}), ...(first?.trim() ? { first: first.trim().slice(0, 500) } : {}), ...(speaker ? { speaker: speaker.slice(0, 60) } : {}) }), quiet: true }),
+  startVoiceCall: (sdp: string, hearing: 'near' | 'normal' | 'room' = 'near', voice?: string, engine: 'realtime' | 'live' = 'realtime', first?: string, speaker?: string) => req<{ sdp: string; maxSeconds: number; engine: 'realtime' | 'live' }>('api/assistant/voice', { method: 'POST', body: JSON.stringify({ sdp, hearing, engine, ...(voice ? { voice } : {}), ...(first?.trim() ? { first: first.trim().slice(0, 500) } : {}), ...(speaker ? { speaker: speaker.slice(0, 60) } : {}) }), quiet: true }),
   /** How long a call lasted, and what was said in it for the assistant to note what's worth remembering. */
   voiceEnd: (seconds: number, talk?: TalkLine[], speaker?: string) => req<{ ok: boolean }>('api/assistant/voice/end', { method: 'POST', body: JSON.stringify({ seconds, ...(talk?.length ? { talk: talk.slice(-80).map(l => ({ role: l.role, text: l.text.slice(0, 1000) })) } : {}), ...(speaker ? { speaker } : {}) }), quiet: true }),
   voiceTask: (request: string) => req<{ output: string; done: string[]; ticked: AssistantAnswer['ticked']; home?: import('./homeSonos.ts').HomeMusic; cast?: import('./homeSonos.ts').HomeCast; open?: AssistantAnswer['open']; timer?: AssistantAnswer['timer'] }>('api/assistant/voice/task', { method: 'POST', body: JSON.stringify({ request: request.slice(0, 500) }), quiet: true }),

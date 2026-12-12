@@ -15,11 +15,9 @@ Kinwall is configured with environment variables. On Docker and Node they're pro
 | `ASSISTANT_MODEL` | `claude-sonnet-5-5` | The Claude model the assistant asks. `claude-haiku-5-5` is much cheaper and faster. |
 | `ASSISTANT_DAILY_LIMIT` | `100` | Questions per day for the whole family; after that it says to try again tomorrow. |
 | `ASSISTANT_NAME` | `Konrad` | What the assistant is called. |
-| `OPENAI_API_KEY` | — | Optional, a secret: turns on [talking mode](../using/assistant.md#talking-mode-göta), a live voice call with the assistant through OpenAI's realtime voice. |
+| `OPENAI_API_KEY` | — | Optional, a secret: turns on [talking mode](../using/assistant.md#talking-with-konrad), a live voice call with the assistant through OpenAI's realtime voice. |
 | `ASSISTANT_VOICE_MODEL` | `gpt-realtime-2.1-mini` | The realtime model talking mode uses. |
-| `ASSISTANT_VOICE_NAME` | `Göta` | What the talking-mode assistant is called; its wake word is `Hej <name>`. |
 | `ASSISTANT_SPEECH_VOICE` | `cedar` | With `OPENAI_API_KEY`: the voice Konrad reads his answers in (OpenAI text-to-speech). |
-| `ASSISTANT_VOICE` | `marin` | Its voice, one of OpenAI's realtime voices. |
 | `ASSISTANT_LIVE_MODEL` | `gpt-live-1.1` | The GPT-Live model for a screen's "Swedish voice (GPT-Live)" calls. |
 | `ASSISTANT_LIVE_BACKEND` | `gpt-5.4-mini` | The OpenAI model that does GPT-Live's tasks with the assistant's tools. |
 | `ASSISTANT_LIVE_VOICE_ID` | – | Pins the assistant's GPT-Live voice to this OpenAI voice id. Without it the voice made on the first call is kept and never replaced. |

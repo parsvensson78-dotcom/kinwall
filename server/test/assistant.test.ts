@@ -118,7 +118,7 @@ function claude(text: string, stop_reason = 'end_turn') {
 test('off without an API key: no mic, and asking says so without calling Claude', async (t) => {
   t.after(() => { mock.restoreAll(); mock.timers.reset(); });
   const { req, sent } = await setup();
-  assert.deepEqual((await req('/api/assistant')).json, { enabled: false, ask: false, left: 0, name: 'Konrad', wakeWords: ['Hej Konrad'], voice: false, voiceName: 'Göta', voiceWakeWords: ['Hej Göta'], speech: false, fireplace: 'https://www.youtube.com/watch?v=L_LUpnjgPso' });
+  assert.deepEqual((await req('/api/assistant')).json, { enabled: false, ask: false, left: 0, name: 'Konrad', wakeWords: ['Hej Konrad'], voice: false, speech: false, fireplace: 'https://www.youtube.com/watch?v=L_LUpnjgPso' });
   const r = await req('/api/assistant', 'POST', { question: 'Vad händer idag?' });
   assert.equal(r.status, 503);
   assert.equal(r.json.error, 'Röstassistenten är avstängd.');
@@ -138,7 +138,7 @@ test("asks Claude with the family's day and answers in plain speakable text", as
   assert.equal((await req('/api/calendars', 'POST', { kind: 'local', name: 'Familjen' })).status, 201);
   const ev = await req('/api/events', 'POST', { title: 'Luciafirande', start: '2026-12-17T13:00:00Z', end: '2026-12-17T14:00:00Z', allDay: false });
   assert.equal(ev.status, 201, JSON.stringify(ev.json));
-  assert.deepEqual((await req('/api/assistant')).json, { enabled: true, ask: true, left: 100, name: 'Konrad', wakeWords: ['Hej Konrad'], voice: false, voiceName: 'Göta', voiceWakeWords: ['Hej Göta'], speech: false, fireplace: 'https://www.youtube.com/watch?v=L_LUpnjgPso' });
+  assert.deepEqual((await req('/api/assistant')).json, { enabled: true, ask: true, left: 100, name: 'Konrad', wakeWords: ['Hej Konrad'], voice: false, speech: false, fireplace: 'https://www.youtube.com/watch?v=L_LUpnjgPso' });
 
   const r = await req('/api/assistant', 'POST', { question: 'Vad ska jag göra idag?', history: [{ role: 'assistant', text: 'Hej!' }, { role: 'user', text: 'Hej' }, { role: 'assistant', text: 'Hej, vad vill du veta?' }] });
   assert.equal(r.status, 200, JSON.stringify(r.json));
@@ -576,7 +576,6 @@ test('Talking mode: Kinwall connects the call to OpenAI with Konrad, the family\
   assert.equal((await req('/api/chores', 'POST', { title: 'Bädda sängen', emoji: '🛏️', memberId: maya.id, dueDate: '2026-12-11' })).status, 201);
   const status = (await req('/api/assistant')).json;
   assert.equal(status.voice, true);
-  assert.deepEqual(status.voiceWakeWords, ['Hej Göta']);
   const r = await req('/api/assistant/voice', 'POST', { sdp: 'v=0\r\no=- offer' });
   assert.equal(r.status, 200, JSON.stringify(r.json));
   assert.equal(r.json.sdp, 'v=0\r\no=- answer');
@@ -590,13 +589,13 @@ test('Talking mode: Kinwall connects the call to OpenAI with Konrad, the family\
   const session = JSON.parse(form.get('session') as string);
   assert.equal(session.type, 'realtime');
   assert.equal(session.model, 'gpt-realtime-2.1-mini');
-  assert.equal(session.audio.output.voice, 'marin');
+  assert.equal(session.audio.output.voice, 'cedar');
   assert.equal(session.audio.input.transcription.language, 'sv');
-  assert.match(session.instructions, /Your name is Göta/);
-  assert.match(session.instructions, /You and Konrad are the family's two helpers/);
-  assert.match(session.instructions, /warm, wise older lady/);
+  // One assistant: Konrad, whatever an older screen asks for.
+  assert.match(session.instructions, /Your name is Konrad/);
+  assert.doesNotMatch(session.instructions, /two helpers|Göta|grandmother|older lady/);
   // A native Swedish accent: told so in English and in Swedish, and heard in Swedish.
-  assert.match(session.instructions, /You are a Swedish grandmother from Sweden/);
+  assert.match(session.instructions, /You are a Swedish grandfather from Sweden/);
   assert.match(session.instructions, /Speak only Swedish, with that country.s standard pronunciation/);
   assert.match(session.instructions, /som en infödd svensk/);
   assert.equal(session.audio.input.transcription.language, 'sv');
@@ -762,7 +761,7 @@ test('talking mode: ASSISTANT_CALL_MINUTES lets one call last longer, and counts
   assert.equal((await req('/api/assistant/voice', 'POST', { sdp: 'v=0' })).status, 429);
 });
 
-test('Göta: a model the account cannot use falls back to the plain realtime mini, and a refusal says why', async (t) => {
+test('Talking mode: a model the account cannot use falls back to the plain realtime mini, and a refusal says why', async (t) => {
   const reset = () => { openai.length = 0; openaiCall = () => new Response('v=0\r\no=- answer', { status: 201, headers: { 'Content-Type': 'application/sdp' } }); };
   t.after(() => { mock.restoreAll(); mock.timers.reset(); reset(); });
   const { req } = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake', OPENAI_API_KEY: 'sk-openai-test-fake' });

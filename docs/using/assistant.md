@@ -1,14 +1,14 @@
 # Voice assistant
 
-Kinwall can have a voice assistant on every screen: a round button with a panda's face, bottom left. Tap it (or say the wake word on a screen that listens for it), ask a question out loud, and the answer is shown and read aloud.
+Kinwall can have a voice assistant on every screen: a round button with a panda's face, bottom left. Tap it (or say the wake word on a screen that listens for it) and you're talking with it live, like a phone call: it hears you as you talk and answers in its own voice within a second or so.
 
-The panda is the assistant's face. Tap it to talk. It blinks while it waits, perks up its ears while it listens, looks up with little thinking dots while it thinks, and moves its mouth while it talks. On a device set to reduce motion it holds still. It's called **Konrad** unless the host names it something else.
+The panda is the assistant's face. Tap it to talk. It blinks while it waits, perks up its ears while it listens, looks up with little thinking dots while it thinks, and moves its mouth while it talks; after half a minute without a touch it rests, so a wall screen that's on all day isn't redrawn for nobody. On a device set to reduce motion it holds still. It's called **Konrad** unless the host names it something else.
 
-It runs on [Claude](https://www.anthropic.com/claude) from Anthropic, and it's **off until the host adds an Anthropic API key** (see [Turning it on](#turning-it-on)). The family pays Anthropic for each question; there's a daily cap so it can't run away.
+The live call runs on OpenAI's voice models, and it's **off until the host adds an OpenAI API key** (see [Turning it on](#turning-it-on)). With an Anthropic API key too, a screen can instead ask [Claude](https://www.anthropic.com/claude) one question at a time. The family pays per use; there are daily caps so it can't run away.
 
 ## What it knows
 
-Each question goes to Claude with what the wall knows for today and the next seven days, so "what are we doing on Thursday?" works too:
+Each call (or question) starts with what the wall knows for today and the next seven days, so "what are we doing on Thursday?" works too:
 
 * who's in the family, and who is home or away (including [every-other-week](away.md) schedules),
 * the calendar's events (title, time, who and where; never an event's notes),
@@ -103,11 +103,11 @@ With [Philips Hue connected](../integrations/hue.md), it turns the lights on and
 
 ## The wake word
 
-On a wall screen, open the assistant and turn on **Wake me with "Hej Konrad" on this screen**. While the screen is awake, it listens for "Hej Konrad", then for the question; "Hej Konrad, vad blir det för mat?" goes to it whole once you pause for a little over a second, so it answers the question instead of saying hello first. "Hej Konrad" alone waits just under a second for a question, then says a short hello. The name first also works when it's followed by a question ("Konrad, vad blir det för mat?"), and a hello or goodbye wakes it and gets a short, friendly answer back: "God morgon Konrad", "Tjena Konrad", "God natt Konrad", "Hej då Konrad". The setting belongs to that screen only. It also listens while the [picture frame](../settings/this-display.md#picture-frame) shows: the wake word puts the frame away like a tap, and the frame stays away until the conversation is over.
+On a wall screen, open the assistant's ⚙ settings and turn on **Wake me with "Hej Konrad" on this screen**. **How far away I wake up** sets how sure the browser must be that it heard the name: **Close by** (the default) only wakes for someone at the screen, not a TV or people talking across the room. While the screen is awake, it listens for "Hej Konrad", then for the question; "Hej Konrad, vad blir det för mat?" goes to it whole once you pause for a little over a second, so it answers the question instead of saying hello first. "Hej Konrad" alone waits just under a second for a question, then says a short hello. The name first also works when it's followed by a question ("Konrad, vad blir det för mat?"), and a hello or goodbye wakes it and gets a short, friendly answer back: "God morgon Konrad", "Tjena Konrad", "God natt Konrad", "Hej då Konrad". The setting belongs to that screen only. It also listens while the [picture frame](../settings/this-display.md#picture-frame) shows: the wake word puts the frame away like a tap, and the frame stays away until the conversation is over.
 
 A hello with the name ("Hej Konrad") wakes it even when the browser isn't sure what it heard, as it often isn't with children, and it also looks at the browser's second and third guesses. Kids often skip the hello and say the name last, so that wakes it too when it's said to the assistant in a few words ("Du är bäst Konrad", "Tack Konrad"), but not when it's about the assistant ("vi ska till Konrads"). After it answers, the conversation stays open for six seconds counted from when its voice stops, and twelve when it asked something, so a child has time to answer back.
 
-When someone isn't heard, open the assistant's ⚙ settings: **What I heard just now** lists the last few things that sounded like a hello or the name, with whether each one woke it, wasn't clear enough, or didn't sound like its name. It also says how much of the last 15 minutes it was really listening: the browser stops listening every few seconds of quiet and the screen starts it again at once, so this should be close to 100 %. The list is kept on that screen for 15 minutes and never sent anywhere. Only one page in a browser listens for the wake word at a time (the one on screen), since two would keep cutting each other off; when that page is hidden, another one in view takes over.
+When someone isn't heard, open the assistant's ⚙ settings → **More settings**: **What I heard just now** lists the last few things that sounded like a hello or the name, with whether each one woke it, wasn't clear enough, or didn't sound like its name. It also says how much of the last 15 minutes it was really listening: the browser stops listening every few seconds of quiet and the screen starts it again at once, so this should be close to 100 %. The list is kept on that screen for 15 minutes and never sent anywhere. Only one page in a browser listens for the wake word at a time (the one on screen), since two would keep cutting each other off; when that page is hidden, another one in view takes over.
 
 Once an hour, the screen that listens also writes a line in [What Konrad has done](#what-it-has-done): how often it woke, heard its name too unclearly or didn't hear its name, how much of the hour it was really listening, and how many seconds a call took from "Hej Konrad" to his first word. Only counts, never what was said.
 
@@ -135,25 +135,23 @@ After that, when someone wakes the assistant on that screen, it compares the voi
 
 A voice is kept as a voiceprint (a list of numbers, not a recording) on that screen only. It never leaves the screen, and **Forget** deletes it.
 
-## Talking mode: Göta
+## Talking with Konrad
 
-With an OpenAI API key, talking mode is the fastest way to talk with the assistant, so it's how Konrad works on every screen: tap the panda or say "Hej Konrad" and a live call starts, with Konrad's own voice and manner. The switch **Two helpers: Konrad and Göta** in the panel's ⚙ settings brings back the slower ask-one-question Konrad alongside a second helper you call, described below. It's set per screen. Konrad listens from the moment the panel opens: what you say while the call is still connecting shows straight away, and the call hears it as soon as it's there (a second or two late, then live again at your first pause), so you never have to wait for him before you start talking. When a call goes quiet the panel closes at once, so "Hej Konrad" is heard again right away, and whatever you say after it is the first question: "Hej Konrad, sätt igång The Beatles i köket". **Voice** in ⚙ picks Konrad's voice for this screen from OpenAI's voices (Ash unless you pick another).
+Tap the panda or say "Hej Konrad" and a live call starts, with Konrad's own voice and manner. He listens from the moment the panel opens: what you say while the call is still connecting shows straight away, and the call hears it as soon as it's there (a second or two late, then live again at your first pause), so you never have to wait for him before you start talking. Whatever you say after "Hej Konrad" is the first question: "Hej Konrad, sätt igång The Beatles i köket". You can talk over him like on the phone.
 
-**Swedish voice (GPT-Live)**, on by default, uses OpenAI's newer GPT-Live model instead: Kinwall describes Konrad's voice to OpenAI once (native, standard Swedish pronunciation) and he talks in that voice from then on. GPT-Live talks; anything that needs doing (chores, music, lights and the rest) it hands to a second OpenAI model with Konrad's tools, run by the screen like any call. If GPT-Live can't start, the call uses the older voices. Talking minutes count the time a call actually lasted, a minute at least.
+A call ends after five minutes (`ASSISTANT_CALL_MINUTES`), when it goes quiet for a few seconds (longer after he asked something), or when you tap **End call**. When a call goes quiet the panel closes at once, so "Hej Konrad" is heard again right away. Each call counts as a question toward the day's cap, and `ASSISTANT_VOICE_MINUTES` (60 unless set) caps the day's talking; minutes count the time a call actually lasted.
 
-GPT-Live sometimes says it's doing something ("Okej, jag tänder brasan") without handing the task over. The screen notices: when Konrad says he's doing something and nothing is handed over within a couple of seconds, the screen sends what was asked straight to the second model, which does it, and Konrad is told how it went. The log shows these as "the screen did it". A call never just disappears: if Konrad doesn't say a word, the screen says so in its own voice ("Förlåt, jag hörde dig, men min röst svarade inte…") and the panel stays open.
+Konrad talks through OpenAI's GPT-Live model, in a Swedish voice made for him once and kept for good: it's never replaced by a new one, and the host can pin it with `ASSISTANT_LIVE_VOICE_ID`. The voice only talks; anything that needs doing (chores, music, lights, the TV, timers, games and the rest) it hands to a second OpenAI model that has Konrad's tools and rules. If GPT-Live can't start, the call uses OpenAI's older realtime voice instead. Under ⚙ → **More settings**, **Swedish voice (GPT-Live)** off picks the older voice on that screen, and **Voice** picks which one.
 
-With an OpenAI API key (`OPENAI_API_KEY`) the family gets a second helper, **Göta**, a warm, wise older lady, for real conversations. Konrad stays the one you ask by default; Göta is the one you call. Say "Hej Göta" on a screen that listens for wake words (the switch reads **Wake us with “Hej Konrad” or “Hej Göta”**), or tap **📞 Call Göta** in Konrad's panel. Göta's panda wears glasses, a bow and pearls, so you can see who's listening.
+Now and then the voice says it's doing something ("Okej, jag tänder brasan") without handing the task over. The screen notices: when you asked for something to be done, or Konrad said he's doing it, and nothing is handed over within a couple of seconds, the screen sends what was asked straight to the second model, which does it, and Konrad is told how it went. The log shows these as "the screen did it".
 
-A call is live: Göta hears you as you talk, answers in a natural voice within a second or so, and you can talk over her like on the phone. A call ends after five minutes (`ASSISTANT_CALL_MINUTES`), when it goes quiet for a few seconds (longer after a question), or when you tap **End call**; **Back to Konrad** goes back to asking Konrad.
+A call never just disappears. If Konrad doesn't say a word within a few seconds he's nudged once, then the call is started again once with the same question; if he still says nothing, the screen says so in its own voice ("Förlåt, jag hörde dig, men min röst svarade inte…") and the panel stays open. A call whose connection drops ends with a message instead of hanging, and if the browser won't play his voice the panel says to tap the screen.
 
-Göta has her own warm voice and manner, Konrad's rules, knows the family's week, and can do the same things (chores, lists, the calendar, music, lights, grades and the rest), each logged with Konrad's under **What Konrad and Göta have done**. She never gives points either. Only her voice and listening come from OpenAI's realtime voice (`gpt-realtime-2.1-mini` unless the host picks another). `ASSISTANT_VOICE_NAME` renames her.
-
-She costs more per use than a question to Konrad: roughly a few cents a minute of talking, paid to OpenAI. Each call also counts as a question toward the day's cap, and `ASSISTANT_VOICE_MINUTES` (60 unless set) caps the day's talking.
+**One question at a time (Claude)**, under ⚙ → **More settings** when the host has an Anthropic key, makes that screen ask Claude one question at a time instead of calling: slower, with a box to type in, and the switches for reading answers aloud described under [Its voice](#its-voice).
 
 ## The panel
 
-The panda sits beside the conversation on a tablet or wall screen, and above it on a phone. Only the latest question and answer show; **Show earlier messages** brings back the rest. What it hears is written out while you talk, in a call too, so you can always see whether it heard you and what it understood. The answer appears and is read aloud while it is still being written, so the first sentence starts right away. This screen's settings (the wake word, stopping by voice, the voice itself and what Konrad has done) are behind the ⚙ button at the top.
+The panda sits beside the conversation on a tablet or wall screen, and above it on a phone. Only the latest question and answer show; **Show earlier messages** brings back the rest. What it hears is written out while you talk, in a call too, so you can always see whether it heard you and what it understood. The answer appears and is read aloud while it is still being written, so the first sentence starts right away. This screen's settings are behind the ⚙ button at the top: the wake word, how far away he wakes up, **Hear children better (test)** and learning voices first, and everything else (what he has done and remembers, what he heard just now, the voice, finding speakers) under **More settings**.
 
 ## Its voice
 
@@ -169,12 +167,14 @@ Which voices there are depends on the device:
 
 ## Turning it on
 
-1. Make an account at [platform.claude.com](https://platform.claude.com), add some credit under **Billing**, and set a monthly spend limit there.
-2. Create an API key under **API keys**.
-3. Give it to the server as the secret `ANTHROPIC_API_KEY` (on Cloudflare: **Workers → kinwall → Settings → Variables and secrets → Add → Secret**). The microphone button shows on every screen after a reload.
+1. Make an account at [platform.openai.com](https://platform.openai.com), add some credit, set a monthly limit, and create an API key.
+2. Give it to the server as the secret `OPENAI_API_KEY` (on Cloudflare: **Workers → kinwall → Settings → Variables and secrets → Add → Secret**). The panda shows on every screen after a reload.
+3. Optional: for asking Claude one question at a time on a screen, make an account at [platform.claude.com](https://platform.claude.com), create a key and add it as the secret `ANTHROPIC_API_KEY`.
 
-[Configuration](../self-hosting/configuration.md#server-variables) lists the other settings: the model (`ASSISTANT_MODEL`), the daily cap (`ASSISTANT_DAILY_LIMIT`, 100 by default), the name and the wake words.
+[Configuration](../self-hosting/configuration.md#server-variables) lists the other settings: the models, the daily caps (`ASSISTANT_DAILY_LIMIT`, 100 by default; `ASSISTANT_VOICE_MINUTES`), the name and the wake words.
 
 ## What it costs
 
-With the default model, Claude Sonnet 5.5, a question costs roughly one US cent (about 10 öre), a little more when it ticks off a chore. 30 questions a day is around 9 dollars a month; the daily cap of 100 keeps it under about 30 dollars. `ASSISTANT_MODEL=claude-haiku-5-5` costs about a twentieth of that and answers faster, a little less cleverly. Remembering between talks adds one small OpenAI request when a talk ends, a fraction of a cent.
+A live call costs a few cents a minute of talking, paid to OpenAI, plus a fraction of a cent for each thing Konrad does. Ten minutes a day comes to roughly ten dollars a month; `ASSISTANT_VOICE_MINUTES` caps the day. Remembering between talks adds one small OpenAI request when a talk ends.
+
+Asking Claude one question at a time (with an Anthropic key) costs roughly one US cent a question with the default model, Claude Sonnet 5.5; `ASSISTANT_MODEL=claude-haiku-5-5` costs about a twentieth of that.

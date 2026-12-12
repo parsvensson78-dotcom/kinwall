@@ -1,9 +1,10 @@
-// Voice assistant (docs/using/assistant.md): a question asked out loud on the wall or a phone goes
-// to Claude with what the family's day looks like, and the answer comes back to be read aloud.
-// Off until the host sets ANTHROPIC_API_KEY; the family pays Anthropic per question, so there is a
-// daily cap (ASSISTANT_DAILY_LIMIT, default 100) and a per-minute one.
+// Voice assistant (docs/using/assistant.md): on the wall or a phone, a live call through OpenAI
+// (POST /api/assistant/voice: GPT-Live talks, a helper model with the tools does what's asked), or
+// on a screen that asks for it, one question at a time to Claude (POST /api/assistant). Off until the
+// host sets OPENAI_API_KEY or ANTHROPIC_API_KEY; the family pays per use, so there are daily caps
+// (ASSISTANT_DAILY_LIMIT, default 100 questions; ASSISTANT_VOICE_MINUTES) and a per-minute one.
 //
-// What Claude sees: the household's first names, who is home today and the week ahead, the week's
+// What the models see: the household's first names, who is home today and the week ahead, the week's
 // events (title, time, who, place; never notes), chores, meals, birthdays, open to-dos
 // due soon and the weather - the same things the Board shows on the wall. Never health data,
 // medications, journals, contacts or anything else. Questions and answers are not stored or logged;
@@ -56,8 +57,6 @@ export const AssistantStatusSchema = z
     left: z.number().int().openapi({ description: 'Questions left today before the daily cap.' }),
     name: z.string().openapi({ description: 'What the family calls it (ASSISTANT_NAME, default Konrad).' }),
     wakeWords: z.array(z.string()).openapi({ description: 'Phrases that wake it on a device that listens for them (ASSISTANT_WAKE_WORDS, comma-separated; default "Hej Konrad").' }),
-    voiceName: z.string().openapi({ description: 'What the family calls the talking-mode assistant (ASSISTANT_VOICE_NAME, default Göta).' }),
-    voiceWakeWords: z.array(z.string()).openapi({ description: 'Phrases that start a talking-mode call on a device that listens for wake words.' }),
     speech: z.boolean().openapi({ description: "Whether answers can be read aloud in OpenAI's natural voice (POST /api/assistant/speech) instead of the browser's (the host set an OpenAI API key)." }),
     fireplace: z.string().openapi({ description: "The fireplace video a wall screen's fireplace button puts on the TV, like \"tänd brasan på tv:n\" (ASSISTANT_FIREPLACE_URL, default a long YouTube fireplace)." }),
     voice: z.boolean().openapi({ description: "Whether talking mode is available (the host set an OpenAI API key): a live voice conversation through OpenAI's realtime voice, switched on per screen." }),
@@ -82,7 +81,7 @@ export const VoiceCallSchema = z
     engine: z.enum(['realtime', 'live']).default('realtime').openapi({ description: "realtime: OpenAI's realtime voice. live: GPT-Live, which speaks in a voice made from a description of the assistant (made once and kept); if it can't start, the call uses realtime." }),
     speaker: z.string().trim().max(60).optional().openapi({ description: "Who is probably talking, recognized by voice on the screen itself (the voice never leaves it); the assistant is told, and believes the person if they say otherwise." }),
     first: z.string().trim().max(500).optional().openapi({ description: 'What was said after the wake word, as the first question (GPT-Live; the realtime call gets it from the browser).' }),
-    as: z.enum(['call', 'main']).default('call').openapi({ description: "call: the second helper the family calls (ASSISTANT_VOICE_NAME, voice ASSISTANT_VOICE). main: talking mode is the family's only assistant, with the usual name and wake word (ASSISTANT_NAME) and the usual voice (ASSISTANT_SPEECH_VOICE)." }),
+    as: z.enum(['call', 'main']).default('main').openapi({ description: "Ignored: there is one assistant (ASSISTANT_NAME, voice ASSISTANT_SPEECH_VOICE). Kept so older screens still connect." }),
   })
   .openapi('AssistantVoiceCall');
 export const VoiceAnswerSchema = z
@@ -184,8 +183,6 @@ export const AssistantAnswerSchema = z
   .openapi('AssistantAnswer');
 
 const assistantName = (env: Env) => env.ASSISTANT_NAME?.trim() || DEFAULT_NAME;
-export const DEFAULT_VOICE_NAME = 'Göta';
-const voiceName = (env: Env) => env.ASSISTANT_VOICE_NAME?.trim() || DEFAULT_VOICE_NAME;
 const wakeWords = (env: Env) => {
   const set = (env.ASSISTANT_WAKE_WORDS ?? '').split(',').map((w) => w.trim()).filter(Boolean).slice(0, 10);
   if (set.length) return set;
@@ -472,7 +469,7 @@ export function createAssistantRoutes(call: AppCaller) {
       responses: { 200: { description: 'ok', content: { 'application/json': { schema: AssistantStatusSchema } } } },
     }),
     async (c) => {
-      const who = { ask: !!c.env.ANTHROPIC_API_KEY, name: assistantName(c.env), wakeWords: wakeWords(c.env), voice: !!c.env.OPENAI_API_KEY, speech: !!c.env.OPENAI_API_KEY, voiceName: voiceName(c.env), voiceWakeWords: nameWakeWords(voiceName(c.env)), fireplace: c.env.ASSISTANT_FIREPLACE_URL?.trim() || DEFAULT_FIREPLACE };
+      const who = { ask: !!c.env.ANTHROPIC_API_KEY, name: assistantName(c.env), wakeWords: wakeWords(c.env), voice: !!c.env.OPENAI_API_KEY, speech: !!c.env.OPENAI_API_KEY, fireplace: c.env.ASSISTANT_FIREPLACE_URL?.trim() || DEFAULT_FIREPLACE };
       // On with either key: the calls run on OpenAI, so a missing or spent Anthropic key mustn't hide the panda.
       if (!c.env.ANTHROPIC_API_KEY && !c.env.OPENAI_API_KEY) return c.json({ enabled: false, left: 0, ...who }, 200);
       const settings = await readSettings(c.env.DB);
@@ -565,9 +562,8 @@ export function createAssistantRoutes(call: AppCaller) {
       const now = new Date();
       const settings = await readSettings(db);
       const today = todayInTz(settings.timezone ?? hostTimezone(), now);
-      const { sdp, hearing, as, voice, engine, first, speaker } = c.req.valid('json');
-      const alone = as === 'main';
-      const callName = alone ? assistantName(env) : voiceName(env);
+      const { sdp, hearing, voice, engine, first, speaker } = c.req.valid('json');
+      const callName = assistantName(env);
       // Everything the call needs is looked up at once rather than in turn: the family hears every
       // step as a slower start. Counted in minutes: one when a call starts, the rest when the browser
       // says how long it lasted.
@@ -575,8 +571,8 @@ export function createAssistantRoutes(call: AppCaller) {
         checkRate(db, `assistant-voice:${today}`, voiceMinutes(env), 24 * 60 * 60 * 1000),
         checkRate(db, `assistant-day:${today}`, dailyLimit(env), 24 * 60 * 60 * 1000),
         prepareTurn(call, env, c.req.header('Authorization') ?? '', lang, settings, now),
-        // What it remembers from earlier talks (the main assistant only: a second helper is someone else).
-        alone && memoryOn(env) ? memories(db, today, MEMORY_IN_TALK).then((m) => memoryPrompt(m, today), () => '') : Promise.resolve(''),
+        // What it remembers from earlier talks.
+        memoryOn(env) ? memories(db, today, MEMORY_IN_TALK).then((m) => memoryPrompt(m, today), () => '') : Promise.resolve(''),
         engine === 'live' ? liveVoice(env, lang, callName).catch(() => null) : Promise.resolve(null),
       ]);
       if (!talkOk || !dayOk) {
@@ -589,7 +585,7 @@ export function createAssistantRoutes(call: AppCaller) {
       const session = {
         type: 'realtime',
         model: env.ASSISTANT_VOICE_MODEL || DEFAULT_VOICE_MODEL,
-        instructions: `${dayNote(now, settings.timezone ?? hostTimezone())}\n\n${voiceNotes(assistantName(env), lang, alone).trim()}\n\n${systemPrompt(settings.familyName || 'Kinwall', lang, callName, env.ASSISTANT_ABOUT_FAMILY ?? '')}\n\n<family_information>\n${turn.context}\n</family_information>${remembered ? '\n\n' + remembered : ''}${speaker ? '\n\n' + speakerNote(speaker) : ''}`,
+        instructions: `${dayNote(now, settings.timezone ?? hostTimezone())}\n\n${voiceNotes(lang).trim()}\n\n${systemPrompt(settings.familyName || 'Kinwall', lang, callName, env.ASSISTANT_ABOUT_FAMILY ?? '')}\n\n<family_information>\n${turn.context}\n</family_information>${remembered ? '\n\n' + remembered : ''}${speaker ? '\n\n' + speakerNote(speaker) : ''}`,
         tools: turn.tools.map((x) => ({ type: 'function', name: x.name, description: x.description ?? '', parameters: x.input_schema })),
         tool_choice: 'auto',
         max_output_tokens: 1024,
@@ -601,7 +597,7 @@ export function createAssistantRoutes(call: AppCaller) {
             noise_reduction: { type: 'far_field' },
             turn_detection: { type: 'server_vad', threshold: HEARING_THRESHOLD[hearing], prefix_padding_ms: 300, silence_duration_ms: 700, create_response: true, interrupt_response: true },
           },
-          output: { voice: voice ?? (alone ? env.ASSISTANT_SPEECH_VOICE || DEFAULT_SPEECH_VOICE : env.ASSISTANT_VOICE || 'marin') },
+          output: { voice: voice ?? (env.ASSISTANT_SPEECH_VOICE || DEFAULT_SPEECH_VOICE) },
         },
       };
       if (engine === 'live') {
@@ -612,7 +608,7 @@ export function createAssistantRoutes(call: AppCaller) {
           // it doesn't have (those go to the helper model that has them).
           const live = liveSession({
             env,
-            instructions: `${dayNote(now, settings.timezone ?? hostTimezone())}\n\n${voiceNotes(assistantName(env), lang, alone, true).trim()}\n\n${livePrompt(settings.familyName || 'Kinwall', lang, callName, env.ASSISTANT_ABOUT_FAMILY ?? '')}\n\n<family_information>\n${turn.context}\n</family_information>${remembered ? '\n\n' + remembered : ''}${speaker ? '\n\n' + speakerNote(speaker) : ''}`,
+            instructions: `${dayNote(now, settings.timezone ?? hostTimezone())}\n\n${voiceNotes(lang, true).trim()}\n\n${livePrompt(settings.familyName || 'Kinwall', lang, callName, env.ASSISTANT_ABOUT_FAMILY ?? '')}\n\n<family_information>\n${turn.context}\n</family_information>${remembered ? '\n\n' + remembered : ''}${speaker ? '\n\n' + speakerNote(speaker) : ''}`,
             backend: liveBackend(systemPrompt(settings.familyName || 'Kinwall', lang, callName, env.ASSISTANT_ABOUT_FAMILY ?? ''), turn.context),
             tools: turn.tools,
             voice: voiceId,
