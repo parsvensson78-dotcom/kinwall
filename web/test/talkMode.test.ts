@@ -1,7 +1,7 @@
 // Talking mode: what the model's events mean for the panel (src/talkMode.ts).
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { quietAfter, readVoiceEvent, readLiveEvent } from '../src/talkMode.ts'
+import { quietAfter, quietFor, readVoiceEvent, readLiveEvent } from '../src/talkMode.ts'
 
 test('readVoiceEvent: the panda follows the conversation', () => {
   assert.deepEqual(readVoiceEvent({ type: 'input_audio_buffer.speech_started' }), { kind: 'mood', mood: 'listening' })
@@ -49,4 +49,11 @@ test('quietAfter: music or the TV that started needs no more words; failures and
   assert.equal(quietAfter('spotify', "Error: Spotify can't reach that speaker."), false)
   assert.equal(quietAfter('sonos', 'Favorites: Barnlåtar, Jazz.'), false)
   assert.equal(quietAfter('complete_chore', 'Playing'), false)
+})
+
+test('quietFor: after a question it waits longer for an answer, a child takes a while', () => {
+  assert.equal(quietFor('Vad vill du höra?'), 12_000)
+  assert.equal(quietFor('Vill du det?” '), 12_000)
+  assert.equal(quietFor('God morgon, Signe!'), 6_000)
+  assert.equal(quietFor(''), 6_000)
 })

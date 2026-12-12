@@ -102,7 +102,12 @@ export type TalkHandlers = {
 /** `tell`: quiet context for the assistant mid-call (who is talking), not something to answer. */
 export type TalkCall = { hangUp: () => void; tell: (text: string) => void }
 
-const QUIET_MS = 5_000 // nobody talking and nothing said for this long: the call ends and the panel closes
+// Nobody talking and nothing said for this long (counted from when its voice stops): the call ends
+// and the panel closes. Children take a while to answer, so after a question it waits longer.
+const QUIET_MS = 6_000
+const QUIET_AFTER_QUESTION_MS = 12_000
+/** How long the call waits in silence after the assistant said `last`. */
+export const quietFor = (last: string) => /\?["”»)]?\s*$/.test(last) ? QUIET_AFTER_QUESTION_MS : QUIET_MS
 const VOICE_LEVEL = 0.01 // the assistant's voice is playing above this level (0 to 1)
 
 /** Whether this browser can hold a talking-mode call. */
@@ -180,7 +185,8 @@ export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promi
   }
   // The quiet count starts again whenever someone talks. `waiting`: a task is underway, so no count.
   let waiting = false
-  const stillThere = () => { waiting = false; clearTimeout(quiet); quiet = setTimeout(() => end('quiet'), QUIET_MS) }
+  let lastSaid = '' // what it said last, if nobody has talked since: after a question, it waits longer
+  const stillThere = () => { waiting = false; clearTimeout(quiet); quiet = setTimeout(() => end('quiet'), quietFor(lastSaid)) }
   const hold = () => { waiting = true; clearTimeout(quiet) }
   // Its words arrive before its voice has said them, so the quiet count only starts once the voice
   // itself has gone quiet: a child gets the whole pause to answer, not what's left of it.
@@ -206,8 +212,8 @@ export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promi
     const a = readVoiceEvent(raw)
     if (!a || over) return
     if (a.kind === 'mood') { if (a.mood === 'thinking') hold(); else stillThere(); h.mood(a.mood) }
-    else if (a.kind === 'heard') h.heard(a.text)
-    else if (a.kind === 'said') h.said(a.text)
+    else if (a.kind === 'heard') { lastSaid = ''; h.heard(a.text) }
+    else if (a.kind === 'said') { lastSaid = a.text; h.said(a.text) }
     else if (a.kind === 'tool') {
       h.mood('thinking')
       hold() // a task underway isn't silence
@@ -224,6 +230,7 @@ export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promi
     const a = readLiveEvent(raw)
     if (!a || over) return
     if (a.kind === 'heardPiece') {
+      lastSaid = ''
       stillThere()
       if (saidText) { h.said(saidText.trim()); saidText = '' }
       heardText += a.text
@@ -232,6 +239,7 @@ export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promi
       stillThere()
       if (heardText) { h.heard(heardText.trim()); heardText = '' }
       saidText += a.text
+      lastSaid = saidText
       h.mood('speaking')
       // No event says the voice stopped: a moment without new words means it's listening again.
       clearTimeout(calm)
