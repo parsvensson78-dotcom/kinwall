@@ -394,13 +394,13 @@ export type AssistantAnswer = { answer: string; ticked: { choreId: string; membe
 const sonosRoom = (roomId: string, what: string) => 'api/sonos/rooms/' + encodeURIComponent(roomId) + '/' + what
 
 const linesUnderway = new Map<string, Promise<Blob>>()
-async function speechLine(text: string): Promise<Blob> {
+async function speechLine(text: string, again: boolean): Promise<Blob> {
   if (MOCK) throw new ApiError(503, '')
   const kept = await keptLine(text, lang())
   if (kept) return kept
   let res: Response
   try {
-    res = await fetch(apiUrl('api/assistant/speech'), { method: 'POST', headers: { Authorization: 'Bearer ' + (getKey() ?? ''), 'Content-Type': 'application/json', 'Accept-Language': lang() }, body: JSON.stringify({ text }), signal: AbortSignal.timeout(30_000) })
+    res = await fetch(apiUrl('api/assistant/speech'), { method: 'POST', headers: { Authorization: 'Bearer ' + (getKey() ?? ''), 'Content-Type': 'application/json', 'Accept-Language': lang() }, body: JSON.stringify(again ? { text, again } : { text }), signal: AbortSignal.timeout(30_000) })
   } catch { throw new ApiError(0, tm(OFFLINE_MESSAGE)) }
   if (!res.ok) throw new ApiError(res.status, failureMessage(res.status, res.statusText))
   const audio = await res.blob()
@@ -462,11 +462,13 @@ export const api = {
   },
   /** The assistant's answer read aloud in its own voice (MP3), when the server has an OpenAI key. */
   /** A line in the assistant's own voice: the call voice when the server has it (kept on this device
-   *  for next time, voiceCache.ts), else text-to-speech. A new line in the call voice takes a few seconds. */
-  assistantSpeech: (text: string): Promise<Blob> => {
+   *  for next time, voiceCache.ts), else text-to-speech. A new line in the call voice takes a few seconds.
+   *  `again`: a line that comes back (a game line, a voice-learning sentence), kept on the server too,
+   *  so every screen gets it at once once one has made it. Never an answer. */
+  assistantSpeech: (text: string, again = false): Promise<Blob> => {
     // The same line asked twice at once (fetched ahead, then said) is one request.
     const key = lang() + '\n' + text
-    const asked = linesUnderway.get(key) ?? speechLine(text).finally(() => linesUnderway.delete(key))
+    const asked = linesUnderway.get(key) ?? speechLine(text, again).finally(() => linesUnderway.delete(key))
     linesUnderway.set(key, asked)
     return asked
   },

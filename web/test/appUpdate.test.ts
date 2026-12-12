@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { cameBackQuietly, reloadsItself, retryBoot, shellIsNewer, updateCheckEvery } from '../src/appUpdate.ts'
+import { cameBackQuietly, dropsOnReload, reloadsItself, retryBoot, shellIsNewer, updateCheckEvery } from '../src/appUpdate.ts'
+import { VOICE_STORE } from '../src/voiceCache.ts'
 
 const shell = (name: string) => `<!doctype html><script type="module" crossorigin src="./assets/${name}"></script>`
 
@@ -49,4 +50,10 @@ test('after reloading itself the picture frame comes straight back, but only rig
   assert.equal(cameBackQuietly(store, 1_020_000), false) // asked once
   m.set('kinwall.quietReload', '1000000')
   assert.equal(cameBackQuietly(store, 1_200_000), false)
+})
+
+test("Reload empties the stored files but keeps the assistant's recorded lines (each took seconds to make)", () => {
+  assert.equal(dropsOnReload('workbox-precache-v2'), true)
+  assert.equal(dropsOnReload('kinwall-voice-v2'), true, 'an old recording store goes')
+  assert.equal(dropsOnReload(VOICE_STORE), false)
 })

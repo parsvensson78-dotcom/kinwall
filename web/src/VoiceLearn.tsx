@@ -16,7 +16,7 @@ const TAKE_MS = 5000 // a child may start a moment late; the quiet is left out (
 /** Says a line in the assistant's own voice (the one from its calls), or the browser's when that isn't there. */
 async function say(text: string): Promise<void> {
   try {
-    const url = URL.createObjectURL(await api.assistantSpeech(text))
+    const url = URL.createObjectURL(await api.assistantSpeech(text, true))
     try {
       const audio = new Audio(url)
       await new Promise<void>((resolve, reject) => { audio.onended = () => resolve(); audio.onerror = () => reject(new Error('audio')); audio.play().catch(reject) })
@@ -105,7 +105,7 @@ function LearnSheet({ member, assistant, onClose }: { member: Member; assistant:
   ]
   // Fetched ahead in the assistant's own voice while they get ready, so each sentence comes at once.
   const ahead = lines.map(line => t('Say after me: {line}', { line })).join('\n')
-  useEffect(() => { for (const text of ahead.split('\n')) void api.assistantSpeech(text).catch(() => {}) }, [ahead])
+  useEffect(() => { for (const text of ahead.split('\n')) void api.assistantSpeech(text, true).catch(() => {}) }, [ahead])
   const [step, setStep] = useState(-1) // -1: not started; lines.length: learning
   const [phase, setPhase] = useState<'idle' | 'listen' | 'speak' | 'learn' | 'done' | 'failed'>('idle')
   const [error, setError] = useState('')

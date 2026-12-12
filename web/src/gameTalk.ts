@@ -67,7 +67,7 @@ function clipOf(text: string): Promise<Blob | null> {
   let clip = clips.get(text)
   if (!clip) {
     // api.ts is loaded when a line is first said, so node tests can load the lines without the app.
-    clip = import('./api.ts').then(m => m.api.assistantSpeech(text)).catch(() => null)
+    clip = import('./api.ts').then(m => m.api.assistantSpeech(text, true)).catch(() => null)
     clips.set(text, clip)
     void clip.then(c => {
       if (c && inCallVoice(c)) callVoiceSeen = true

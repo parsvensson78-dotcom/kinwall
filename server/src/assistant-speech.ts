@@ -4,6 +4,7 @@
 // the game lines, a timer's "klar!" and answers read aloud. When it can't (no voice of its own, or
 // GPT-Live doesn't answer in time), the route falls back to text-to-speech. Model-facing text is English.
 import type { Env } from './env.ts';
+import type { KinwallDb } from './db.ts';
 import { DEFAULT_LIVE_MODEL } from './assistant-live.ts';
 
 const RATE = 24_000; // GPT-Live's default output: 16-bit mono PCM at 24 kHz
@@ -158,6 +159,37 @@ export const liveSocket = {
     return ws as unknown as LineSocket;
   },
 };
+
+/** How many lines that come back are kept (about 100 KB each). */
+export const LINES_KEPT = 500;
+/** Longer than this (about ten seconds of sound) isn't a line that comes back, and isn't kept. */
+const LONGEST_KEPT = 1_000_000;
+
+/** A kept line's key: a hash of the voice, the language and the words, so the words aren't stored. */
+export async function lineKey(voice: string, lang: string, text: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${voice}\n${lang}\n${text.trim()}`));
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+const asBytes = (v: unknown): Uint8Array | null =>
+  v instanceof Uint8Array ? v : v instanceof ArrayBuffer ? new Uint8Array(v) : Array.isArray(v) ? Uint8Array.from(v as number[]) : null;
+
+/** A kept line's sound, marked as just played; null when it isn't kept. */
+export async function spokenLine(db: KinwallDb, key: string, now: Date): Promise<Uint8Array | null> {
+  const row = await db.prepare('SELECT data FROM assistant_lines WHERE key = ?').bind(key).first<{ data: unknown }>();
+  if (!row) return null;
+  await db.prepare('UPDATE assistant_lines SET used = ? WHERE key = ?').bind(now.toISOString(), key).run();
+  return asBytes(row.data);
+}
+
+/** Keeps a line's sound; past `keep` lines, the least recently played go. */
+export async function keepSpokenLine(db: KinwallDb, key: string, wav: Uint8Array, now: Date, keep = LINES_KEPT): Promise<void> {
+  if (wav.byteLength > LONGEST_KEPT) return;
+  await db.batch([
+    db.prepare('INSERT INTO assistant_lines (key, used, data) VALUES (?, ?, ?) ON CONFLICT (key) DO UPDATE SET used = excluded.used, data = excluded.data').bind(key, now.toISOString(), wav),
+    db.prepare('DELETE FROM assistant_lines WHERE key NOT IN (SELECT key FROM assistant_lines ORDER BY used DESC LIMIT ?)').bind(keep),
+  ]);
+}
 
 /** Says `text` in the family's own Live voice. null: it couldn't (the route then uses text-to-speech). */
 export async function liveLine(env: Env, voice: string, voicePrompt: string, text: string, now: () => number = Date.now): Promise<{ wav: Uint8Array; said: string } | null> {

@@ -7,7 +7,7 @@ import path from 'node:path';
 import { createApp } from '../src/app.ts';
 import { openDb, applyMigrations } from '../src/d1-sqlite.ts';
 import { birthdayToday, spokenText } from '../src/assistant-prompt.ts';
-import { liveSocket } from '../src/assistant-speech.ts';
+import { keepSpokenLine, liveSocket, spokenLine } from '../src/assistant-speech.ts';
 import { liveVoicePrompt } from '../src/assistant-live.ts';
 import type { Env } from '../src/env.ts';
 
@@ -32,7 +32,7 @@ const responses: any[] = [];
 let responsesAnswer: (n: number) => Response = () => Response.json({ id: 'resp_x', output: [] });
 
 /** POST /api/assistant/speech, as the raw response (audio, and the X-Voice header). */
-const rawSpeech = (env: Env, text: string) => createApp().request('/api/assistant/speech', { method: 'POST', body: JSON.stringify({ text }), headers: { Authorization: `Bearer ${ADMIN}`, 'Content-Type': 'application/json', 'Accept-Language': 'sv' } }, env);
+const rawSpeech = (env: Env, text: string, again?: boolean) => createApp().request('/api/assistant/speech', { method: 'POST', body: JSON.stringify({ text, again }), headers: { Authorization: `Bearer ${ADMIN}`, 'Content-Type': 'application/json', 'Accept-Language': 'sv' } }, env);
 
 async function setup(extra: Partial<Env> = {}, reply: (sent: Sent) => Response = () => claude('Idag ska **Maya** till simningen klockan fyra.')) {
   mock.timers.reset();
@@ -857,6 +857,76 @@ test("Konrad's own voice: once a call has made his voice, lines are read in that
   // GPT-Live doesn't answer: text-to-speech reads it after all.
   liveSocket.open = async () => null;
   assert.equal((await rawSpeech(env, 'Bra jobbat!')).headers.get('x-voice'), 'tts');
+});
+
+test('A line that comes back is kept on the server: the next screen says it at once, without a new session', async (t) => {
+  t.after(() => { mock.restoreAll(); mock.timers.reset(); speech.length = 0; liveSocket.open = realOpen; });
+  const realOpen = liveSocket.open;
+  const { env } = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake', OPENAI_API_KEY: 'sk-openai-test-fake' });
+  const setVoice = (id: string) => env.DB.prepare("INSERT INTO settings (key, value) VALUES ('assistant_live_voice', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value").bind(JSON.stringify({ id, prompt: 'A warm grandfather.' })).run();
+  await setVoice('voice_fake_konrad');
+  let opened = 0;
+  liveSocket.open = async () => {
+    opened++;
+    const fns: Record<string, ((e: { data?: unknown }) => void)[]> = {};
+    const emit = (type: string, data?: unknown) => (fns[type] ?? []).forEach((f) => f({ data }));
+    let first = true;
+    return {
+      addEventListener: (type: 'message' | 'close' | 'error', fn: (e: { data?: unknown }) => void) => { (fns[type] ??= []).push(fn); },
+      close: () => emit('close'),
+      send: () => {
+        if (!first) return;
+        first = false;
+        setTimeout(() => {
+          const b = Buffer.alloc(24_000 * 2);
+          for (let i = 0; i < b.length; i += 2) b.writeInt16LE(3_000 + opened, i);
+          emit('message', JSON.stringify({ type: 'session.started' }));
+          emit('message', JSON.stringify({ type: 'session.output_audio.delta', delta: b.toString('base64') }));
+          emit('message', JSON.stringify({ type: 'session.output_audio.delta', delta: Buffer.alloc(24_000 * 2).toString('base64') }));
+        }, 5);
+      },
+    };
+  };
+  const bytes = async (r: Response) => new Uint8Array(await r.arrayBuffer());
+  // A game line: made once, then every screen gets the same recording without a new session.
+  const first = await rawSpeech(env, 'Bra drag, Maya!', true);
+  assert.equal(first.headers.get('x-voice'), 'live');
+  assert.equal(opened, 1);
+  const again = await rawSpeech(env, 'Bra drag, Maya!', true);
+  assert.equal(again.status, 200);
+  assert.equal(again.headers.get('x-voice'), 'live');
+  assert.equal(again.headers.get('content-type'), 'audio/wav');
+  assert.equal(opened, 1, 'no new session');
+  assert.deepEqual(await bytes(again), await bytes(await rawSpeech(env, 'Bra drag, Maya!', true)));
+  // Only the sound is kept, under a hash: never the words.
+  const kept = await env.DB.prepare('SELECT * FROM assistant_lines').all<Record<string, unknown>>();
+  assert.equal(kept.results.length, 1);
+  assert.ok(!JSON.stringify(Object.values(kept.results[0]).filter((v) => typeof v === 'string')).includes('Maya'));
+  // An answer read aloud (not a line that comes back) is never kept.
+  await rawSpeech(env, 'Idag blir det tacos!');
+  await rawSpeech(env, 'Idag blir det tacos!');
+  assert.equal(opened, 3);
+  assert.equal((await env.DB.prepare('SELECT COUNT(*) AS n FROM assistant_lines').first<{ n: number }>())?.n, 1);
+  // A new voice: the kept line is in the old one, so it's said again in the new voice.
+  await setVoice('voice_fake_new');
+  assert.equal((await rawSpeech(env, 'Bra drag, Maya!', true)).headers.get('x-voice'), 'live');
+  assert.equal(opened, 4);
+});
+
+test('Kept lines: the least recently played go first once there are too many', async () => {
+  const { env } = await setup();
+  const wav = new Uint8Array([1, 2, 3]);
+  const at = (minute: number) => new Date(Date.UTC(2026, 11, 12, 10, minute));
+  const left = async () => (await env.DB.prepare('SELECT key FROM assistant_lines ORDER BY key').all<{ key: string }>()).results.map((r) => r.key);
+  for (let i = 0; i < 3; i++) await keepSpokenLine(env.DB, 'line' + i, wav, at(i), 3);
+  // line0 is played again, so it stays; line1 is now the least recently played and goes first.
+  assert.ok(await spokenLine(env.DB, 'line0', at(10)));
+  await keepSpokenLine(env.DB, 'line3', wav, at(11), 3);
+  assert.deepEqual(await left(), ['line0', 'line2', 'line3']);
+  await keepSpokenLine(env.DB, 'line4', wav, at(12), 3);
+  assert.deepEqual(await left(), ['line0', 'line3', 'line4']);
+  assert.deepEqual(await spokenLine(env.DB, 'line4', at(13)), wav);
+  assert.equal(await spokenLine(env.DB, 'line1', at(13)), null);
 });
 
 test('Talking mode as the only assistant: the call is Konrad himself, a grandpa with his own voice', async (t) => {

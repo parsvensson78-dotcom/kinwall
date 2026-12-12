@@ -1,3 +1,5 @@
+import { VOICE_STORE } from './voiceCache.ts'
+
 /** Is a freshly fetched app shell a newer build than the page showing? Only when it is Kinwall's
  * shell (it loads a script from /assets/) and that script isn't `mine`. Anything else, like Home
  * Assistant's own page answering a wrong path, says nothing about Kinwall. */
@@ -41,13 +43,18 @@ export function screenBusy(): boolean {
   return !!document.querySelector('.sheet, .assistant-panel, .cook-mode, .shop-mode')
 }
 
+/** Cache Storage that Reload empties: everything but the assistant's recorded lines (voiceCache.ts),
+ * which aren't part of the build and each took seconds to make. */
+export const dropsOnReload = (name: string) => name !== VOICE_STORE
+
 /** Loads the latest build now, also on a device stuck on an old one: iOS can keep the page alive in
- * memory, and a plain reload may be served from HTTP cache. Drops Cache Storage, re-checks the
- * service worker (kept: push notifications run through it), re-fetches the page bypassing the cache,
- * then loads it under a fresh URL. Keeps the stored key and preferences. */
+ * memory, and a plain reload may be served from HTTP cache. Drops Cache Storage (all but the recorded
+ * lines, dropsOnReload), re-checks the service worker (kept: push notifications run through it),
+ * re-fetches the page bypassing the cache, then loads it under a fresh URL. Keeps the stored key and
+ * preferences. */
 export async function hardReload(): Promise<void> {
   try {
-    if ('caches' in window) await Promise.all((await caches.keys()).map(k => caches.delete(k)))
+    if ('caches' in window) await Promise.all((await caches.keys()).filter(dropsOnReload).map(k => caches.delete(k)))
     if ('serviceWorker' in navigator) await Promise.all((await navigator.serviceWorker.getRegistrations()).map(r => r.update().catch(() => {})))
     await fetch(location.pathname, { cache: 'reload' })
   } catch { /* best effort - reload regardless */ }

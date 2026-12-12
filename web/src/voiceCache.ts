@@ -5,7 +5,7 @@
 
 // v1 kept silent recordings (12 Dec 2026: GPT-Live talks only while it hears a room), and v2 lines
 // cut short for a few minutes (a faster room clock), so both go.
-const STORE = 'kinwall-voice-v3'
+export const VOICE_STORE = 'kinwall-voice-v3'
 const OLD_STORES = ['kinwall-voice-v1', 'kinwall-voice-v2']
 const KEEP = 400
 /** Longer than this is an answer, not a line that comes back. */
@@ -26,7 +26,7 @@ const open = () => {
     cleared = true
     for (const old of OLD_STORES) void caches.delete(old).catch(() => false)
   }
-  return caches.open(STORE)
+  return caches.open(VOICE_STORE)
 }
 
 /** The kept recording of `text`, or null. */

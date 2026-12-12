@@ -28,7 +28,7 @@ import { SPOTIFY, runSpotify, type HomePlay } from '../assistant-spotify.ts';
 import { DEFAULT_FIREPLACE, TV, runTv, type HomeCast } from '../assistant-tv.ts';
 import { OPEN_GAME, openGame, GAMES, type OpenGame } from '../assistant-games.ts';
 import { TIMER, runTimer, type TimerCommand } from '../assistant-timer.ts';
-import { liveLine } from '../assistant-speech.ts';
+import { keepSpokenLine, lineKey, liveLine, spokenLine } from '../assistant-speech.ts';
 import { MEMORY_IN_TALK, memories, memoryOn, memoryPrompt, rememberTalk } from '../assistant-memory.ts';
 import { LIVE_GREETING, liveBackend, liveSession, liveVoice, liveVoicePrompt, liveFailed, liveNoVoice, missedTaskLog, missedTaskOutput, runMissedTask, speakerNote, savedLiveVoice } from '../assistant-live.ts';
 import { spotifyState } from '../spotify.ts';
@@ -70,7 +70,12 @@ export const AssistantAskSchema = z
     history: z.array(TurnSchema).max(20).default([]).openapi({ description: 'Earlier turns of this conversation, oldest first. Only the last few are used.' }),
   })
   .openapi('AssistantAsk');
-export const SpeechSchema = z.object({ text: z.string().trim().min(1).max(2000) }).openapi('AssistantSpeech');
+export const SpeechSchema = z
+  .object({
+    text: z.string().trim().min(1).max(2000),
+    again: z.boolean().optional().openapi({ description: 'A line that comes back (a game line, a voice-learning sentence): once said in the call voice it is kept on the server, so every screen gets it at once. Answers are never kept.' }),
+  })
+  .openapi('AssistantSpeech');
 /** OpenAI's realtime voices; the masculine ones first. */
 export const REALTIME_VOICES = ['ash', 'ballad', 'cedar', 'echo', 'verse', 'alloy', 'coral', 'marin', 'sage', 'shimmer'] as const;
 export const VoiceCallSchema = z
@@ -836,7 +841,7 @@ export function createAssistantRoutes(call: AppCaller) {
       method: 'post',
       path: '/api/assistant/speech',
       tags: ['Assistant'],
-      summary: "Read a line aloud in the assistant's own voice: the family's GPT-Live voice from its calls once a call has made it (a short GPT-Live session reads the line word for word; WAV, X-Voice: live), else OpenAI text-to-speech (gpt-4o-mini-tts, ASSISTANT_SPEECH_VOICE, default cedar; MP3, X-Voice: tts). The text isn't stored.",
+      summary: "Read a line aloud in the assistant's own voice: the family's GPT-Live voice from its calls once a call has made it (a short GPT-Live session reads the line word for word; WAV, X-Voice: live), else OpenAI text-to-speech (gpt-4o-mini-tts, ASSISTANT_SPEECH_VOICE, default cedar; MP3, X-Voice: tts). The text isn't stored; a line marked `again` keeps its sound in the call voice, under a hash of its words (the least recently played go past 500).",
       security: [{ Bearer: [] }],
       request: { body: { content: { 'application/json': { schema: SpeechSchema } }, required: true } },
       responses: {
@@ -851,14 +856,22 @@ export function createAssistantRoutes(call: AppCaller) {
       const { t } = words(lang);
       const env = c.env;
       if (!env.OPENAI_API_KEY) return c.json({ error: t('The voice assistant is off.') }, 503);
-      if (!(await checkRate(env.DB, 'assistant-speech', 30, 60_000))) return c.json({ error: t('Lots of questions right now. Try again in a minute.') }, 429);
-      const { text } = c.req.valid('json');
+      const { text, again } = c.req.valid('json');
       // The same voice as in a call (the family's own GPT-Live voice), once a call has made it.
       const name = assistantName(env);
       const voice = await savedLiveVoice(env, lang, name);
+      const wavOf = (wav: Uint8Array) => c.body(wav.slice().buffer as ArrayBuffer, 200, { 'Content-Type': 'audio/wav', 'Cache-Control': 'no-store', 'X-Voice': 'live' });
+      // A line that comes back and was made before: at once, and it costs nothing, so no rate limit.
+      const key = voice && again ? await lineKey(voice, lang, text) : null;
+      const kept = key ? await spokenLine(env.DB, key, new Date()).catch(() => null) : null;
+      if (kept) return wavOf(kept);
+      if (!(await checkRate(env.DB, 'assistant-speech', 30, 60_000))) return c.json({ error: t('Lots of questions right now. Try again in a minute.') }, 429);
       if (voice) {
         const line = await liveLine(env, voice, liveVoicePrompt(lang, name), text).catch(() => null);
-        if (line) return c.body(line.wav.buffer as ArrayBuffer, 200, { 'Content-Type': 'audio/wav', 'Cache-Control': 'no-store', 'X-Voice': 'live' });
+        if (line) {
+          if (key) await keepSpokenLine(env.DB, key, line.wav, new Date()).catch((err) => console.error('assistant speech: could not keep the line', err instanceof Error ? err.name : 'error'));
+          return wavOf(line.wav);
+        }
         console.error('assistant speech: the call voice did not read the line; text-to-speech reads it');
       }
       try {
