@@ -2313,6 +2313,15 @@ a.chores-away-line { display: block; min-height: 44px; padding-block: 12px; text
 .idle-clock-kid { white-space: nowrap; }
 .idle-clock-kid-points { color: #8a847c; }
 .idle-clock-kid-done { color: #55514c; font-size: 0.85em; }
+/* The kids' leaderboard under the date: place, who, points in all, then today's points and chores. */
+.idle-clock-board { list-style: none; margin: clamp(16px, 4vh, 40px) 0 0; padding: 0 0 0 0.3em; display: grid; grid-template-columns: auto auto auto 1fr; gap: clamp(6px, 1.2vh, 12px) clamp(12px, 2vw, 28px); align-items: baseline; font-size: clamp(0.95rem, 1.7vw, 1.45rem); font-weight: 300; color: #6a655f; }
+.idle-clock-alone .idle-clock-board { justify-content: center; padding-left: 0; text-align: left; }
+.idle-clock-board-row { display: contents; }
+.idle-clock-place { color: #4f4b46; font-variant-numeric: tabular-nums; }
+.idle-clock-who { white-space: nowrap; }
+.idle-clock-total { color: #8a847c; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.idle-clock-today { color: #55514c; font-size: 0.8em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.idle-clock-away .idle-clock-who, .idle-clock-away .idle-clock-total { opacity: 0.7; }
 /* Portrait phones and narrow screens: the clock on top, the rest below it. */
 @media (max-width: 760px), (orientation: portrait) {
   .idle-clock { grid-template-columns: 1fr; align-content: center; }

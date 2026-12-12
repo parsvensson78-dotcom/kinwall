@@ -6,7 +6,7 @@ import { api } from './api.ts'
 import type { Weather } from './types.ts'
 import { useDepartures } from './Departures.tsx'
 import { modeName, stopEmoji, upcoming, minutesUntil, MINUTES_UP_TO } from './departures.ts'
-import { driftFor, leaveIn } from './idleClock.ts'
+import { driftFor, leaderboard, leaveIn } from './idleClock.ts'
 import { formatTime } from './timeFormat.ts'
 import { intlLocale, t, tn } from './i18n.ts'
 import { useKidChores } from './useKidChores.ts'
@@ -48,12 +48,23 @@ export default function IdleClock({ now, tz }: { now: Date; tz: string | undefin
       <div className="idle-clock-main">
         <div className="idle-clock-time"><ClockTime text={formatTime(now, tz)} /></div>
         <div className="idle-clock-date">{date}</div>
-        {/* Each kid at home today: points earned today and how many chores are done. */}
-        {home.length > 0 && <ul className="idle-clock-kids" aria-label={t('Points today')}>
+        {/* With points on: every kid by their points in all, with today's points and chores for those at
+            home. Without: each kid at home and how many chores are done. */}
+        {points && kids.length > 0 && <ol className="idle-clock-board" aria-label={t('Leaderboard')}>
+          {leaderboard(kids.map(k => ({ ...k, balance: k.member.balance }))).map(({ kid: { member: m, done, total, awayUntil }, place }) => (
+            <li key={m.id} className={`idle-clock-board-row${awayUntil ? ' idle-clock-away' : ''}`}>
+              <span className="idle-clock-place">{place}</span>
+              <span className="idle-clock-who"><span aria-hidden="true">{m.avatar}</span> {m.name}</span>
+              <span className="idle-clock-total"><span aria-hidden="true">⭐ {m.balance}</span><span className="sr-only">{tn(m.balance, '{n} point in all', '{n} points in all')}</span></span>
+              <span className="idle-clock-today">{awayUntil ? t('Away')
+                : <>{m.pointsToday > 0 && <>{tn(m.pointsToday, '+{n} point', '+{n} points')}{total > 0 && ' · '}</>}{total > 0 && t('{done} of {total} done', { done, total })}</>}</span>
+            </li>
+          ))}
+        </ol>}
+        {!points && home.length > 0 && <ul className="idle-clock-kids" aria-label={t('Chores')}>
           {home.map(({ member: m, done, total }) => (
             <li key={m.id} className="idle-clock-kid">
               <span aria-hidden="true">{m.avatar}</span> {m.name}
-              {points && <span className="idle-clock-kid-points"> <span aria-hidden="true">⭐ {m.pointsToday}</span><span className="sr-only">{tn(m.pointsToday, '{n} point earned', '{n} points earned')}</span></span>}
               {total > 0 && <span className="idle-clock-kid-done"> · {t('{done} of {total} done', { done, total })}</span>}
             </li>
           ))}

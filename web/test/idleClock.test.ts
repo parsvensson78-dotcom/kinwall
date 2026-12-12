@@ -32,3 +32,9 @@ test('leave in: nothing when there is no time set to get there, or it is far off
   assert.equal(leaveIn(at(7), NOW, 0), null)
   assert.equal(leaveIn(at(60), NOW, 5), null)
 })
+
+test('leaderboard: most points first, ties share a place and keep the family order', async () => {
+  const { leaderboard } = await import('../src/idleClock.ts')
+  const kids = [{ id: 'a', balance: 10 }, { id: 'b', balance: 30 }, { id: 'c', balance: 10 }, { id: 'd', balance: 0 }]
+  assert.deepEqual(leaderboard(kids).map(r => [r.kid.id, r.place]), [['b', 1], ['a', 2], ['c', 2], ['d', 4]])
+})

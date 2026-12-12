@@ -25,3 +25,10 @@ export function leaveIn(at: string, now: number, walk: number): number | null {
   if (mins > LEAVE_UP_TO) return null
   return Math.max(0, mins)
 }
+
+/** The kids' leaderboard on the idle clock: most points first (their total to spend, as on their
+ * own cards), with a place each. Kids with the same points share a place and keep the family's order. */
+export function leaderboard<K extends { balance: number }>(kids: K[]): { kid: K; place: number }[] {
+  const sorted = kids.map((kid, i) => ({ kid, i })).sort((a, b) => b.kid.balance - a.kid.balance || a.i - b.i).map(x => x.kid)
+  return sorted.map(kid => ({ kid, place: sorted.findIndex(k => k.balance === kid.balance) + 1 }))
+}
