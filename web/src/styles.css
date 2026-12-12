@@ -3191,7 +3191,7 @@ button.fw-weather { font-weight: 500; padding: 4px 8px; margin: -4px -8px; }
   .wx-bar { display: none; }
 }
 .fw-layout { flex: none; }
-.fw-main { flex: 1; min-height: 0; display: grid; grid-template-columns: clamp(200px, 24cqi, 290px) repeat(var(--kids), minmax(0, 1fr)); gap: var(--gap); }
+.fw-main { flex: 1; min-height: 0; display: grid; grid-template-columns: clamp(200px, 20cqi, 250px) repeat(var(--kids), minmax(0, 1fr)); gap: var(--gap); }
 .fw-main > .board-card { overflow-y: auto; }
 .fw-side { min-height: 0; display: flex; flex-direction: column; gap: var(--gap); }
 .fw-side > .fw-day { flex: 1 1 0; min-height: 180px; overflow: hidden; gap: 10px; }
@@ -3241,6 +3241,13 @@ button.fw-weather { font-weight: 500; padding: 4px 8px; margin: -4px -8px; }
   .fw-group-later { max-width: 150px; padding: 6px 8px; }
   .fw-group-later-icons { font-size: 1.25rem; }
 }
+/* A short screen (a 10" tablet on its side): smaller tiles in the band, so the kids' cards above keep their room. */
+@media (max-height: 820px) {
+  .fw-group { padding-block: 8px; }
+  .fw-group-tile { min-height: 80px; gap: 2px; padding: 4px 8px; }
+  .fw-group-emoji { font-size: 2rem; }
+  .fw-group-title { font-size: 0.9375rem; }
+}
 /* The voice assistant's button floats bottom left, over this column: keep its cards (music, lights) clear of it. */
 body:has(.assistant-fab) .fw-side > :last-child { padding-bottom: 76px; }
 /* The other layouts end above it too, so the bottom-left card can scroll out from under it. */
@@ -3255,7 +3262,7 @@ body:has(.assistant-fab) .board { padding-bottom: calc(var(--pad) + 64px); }
 .fw-dinner-title { font-weight: 600; font-size: 1.1875rem; line-height: 1.25; }
 /* A kid's card, tinted with their color: name and points, how far along, and the chores as tall
    rows to tick (emoji, name, what it earns, a tick when done). */
-.fw-kid { gap: 12px; background: color-mix(in srgb, var(--kid, var(--accent)) 16%, var(--card)); container: fw-kid / inline-size; }
+.fw-kid { gap: 12px; padding: 12px 10px; background: color-mix(in srgb, var(--kid, var(--accent)) 16%, var(--card)); container: fw-kid / inline-size; }
 .fw-kid .kids-head { gap: 12px; }
 .fw-kid .kids-face { width: 52px; height: 52px; font-size: 1.75rem; }
 .fw-kid-who { flex: 1; min-width: 0; display: flex; flex-direction: column; }
@@ -3287,14 +3294,16 @@ body:has(.assistant-fab) .board { padding-bottom: calc(var(--pad) + 64px); }
 .kids-earlier { flex: none; }
 .kids-earlier > li { flex: none; }
 .kids-earlier .kids-tile-title { font-weight: 600; }
-/* Four kids on a tablet: narrower cards, smaller pictures and words, so a chore's name still fits. */
-@container fw-kid (max-width: 230px) {
+/* Four kids on a wall screen or tablet: narrower cards, so the picture and the gaps shrink to leave
+   the chore's name room for a line or two instead of three or four. */
+@container fw-kid (max-width: 260px) {
   .fw-kid .kids-face { width: 44px; height: 44px; font-size: 1.5rem; }
   .fw-kid .kids-name { font-size: 1.25rem; }
-  .fw-rows .kids-tile { gap: 8px; padding: 6px 8px; }
-  .fw-rows .kids-tile-emoji { font-size: 1.9rem; }
-  .fw-rows .kids-tile-title { font-size: 1rem; }
-  .fw-rows .kids-tile-tick { width: 26px; height: 26px; }
+  .fw-rows .kids-tile { gap: 6px; padding: 6px 8px; border-width: 2px; }
+  .fw-rows .kids-tile-emoji { font-size: 1.65rem; }
+  .fw-rows .kids-tile-title { font-size: 0.9375rem; line-height: 1.2; }
+  .fw-rows .kids-tile-meta { font-size: 0.8125rem; }
+  .fw-rows .kids-tile-tick { width: 24px; height: 24px; font-size: 0.875rem; }
 }
 /* Narrower still (four kids on a 10" tablet): the picture above the name, the tick in the corner. */
 @container fw-kid (max-width: 170px) {
