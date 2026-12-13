@@ -1008,6 +1008,18 @@ test("GPT-Live: Konrad's voice is never replaced, and a pinned voice id always w
   assert.equal((await pinned.req('/api/assistant/voice', 'POST', { sdp: 'v=0\r\no=- offer', as: 'main', engine: 'live' })).status, 200);
   assert.equal(live.filter((x) => x.url.endsWith('/voices')).length, 0);
   assert.deepEqual(live.at(-1)!.body.session.audio.output.voice, { id: 'voice_pinned' });
+  // Pasted with something extra (13 Dec 2026: "voice_6b1d… i"): only the id is used. OpenAI refused the
+  // whole text, and the call fell back to the older, worse voice.
+  live.length = 0;
+  const pasted = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake', OPENAI_API_KEY: 'sk-openai-test-fake', ASSISTANT_LIVE_VOICE_ID: ' "voice_6b1dPinned" i ' });
+  assert.equal((await pasted.req('/api/assistant/voice', 'POST', { sdp: 'v=0\r\no=- offer', engine: 'live' })).status, 200);
+  assert.deepEqual(live.at(-1)!.body.session.audio.output.voice, { id: 'voice_6b1dPinned' });
+  // Something that isn't a voice id at all: the saved voice, as if nothing were pinned.
+  live.length = 0;
+  const wrong = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake', OPENAI_API_KEY: 'sk-openai-test-fake', ASSISTANT_LIVE_VOICE_ID: 'farfar' });
+  await wrong.env.DB.prepare('INSERT INTO settings (key, value) VALUES (?, ?)').bind('assistant_live_voice', JSON.stringify({ id: 'voice_family_likes', prompt: 'x' })).run();
+  assert.equal((await wrong.req('/api/assistant/voice', 'POST', { sdp: 'v=0\r\no=- offer', engine: 'live' })).status, 200);
+  assert.deepEqual(live.at(-1)!.body.session.audio.output.voice, { id: 'voice_family_likes' });
 });
 
 test('the assistant shows with only an OpenAI key: calls run on OpenAI, questions one at a time need Claude', async (t) => {

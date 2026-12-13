@@ -45,19 +45,24 @@ const readSaved = async (env: Env): Promise<SavedVoice | null> => {
   try { return row ? (JSON.parse(row.value) as SavedVoice) : null; } catch { return null; }
 };
 
+/** ASSISTANT_LIVE_VOICE_ID's voice id, without anything pasted along with it (quotes, a stray word):
+ *  OpenAI refuses the whole text, and the call falls back to the older voice. Not a voice id at all:
+ *  null, and the saved voice is used. */
+export const pinnedVoice = (env: Env): string | null => /\bvoice_[A-Za-z0-9]+/.exec(env.ASSISTANT_LIVE_VOICE_ID ?? '')?.[0] ?? null;
+
 /** The family's Live voice if one is set or a call has made it, without making it (reading a line
  *  aloud, assistant-speech.ts). ASSISTANT_LIVE_VOICE_ID always wins; otherwise the saved voice,
  *  whatever language the request came in and however the description reads now: the family likes the
  *  one it has (12 Dec 2026), and a voice once made is never replaced by a new one. */
 export async function savedLiveVoice(env: Env, _lang?: Lang, _name?: string): Promise<string | null> {
-  const pinned = env.ASSISTANT_LIVE_VOICE_ID?.trim();
+  const pinned = pinnedVoice(env);
   if (pinned) return pinned;
   return (await readSaved(env))?.id || null;
 }
 
 /** The family's Live voice, made from the description the first time only (see savedLiveVoice). */
 export async function liveVoice(env: Env, lang: Lang, name: string): Promise<string | null> {
-  const pinned = env.ASSISTANT_LIVE_VOICE_ID?.trim();
+  const pinned = pinnedVoice(env);
   if (pinned) return pinned;
   const prompt = voiceDescription(lang, name);
   const failed = await readSaved(env);

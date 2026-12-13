@@ -20,7 +20,7 @@ Kinwall is configured with environment variables. On Docker and Node they're pro
 | `ASSISTANT_SPEECH_VOICE` | `cedar` | With `OPENAI_API_KEY`: the voice Konrad reads his answers in (OpenAI text-to-speech). |
 | `ASSISTANT_LIVE_MODEL` | `gpt-live-1.1` | The GPT-Live model for a screen's "Swedish voice (GPT-Live)" calls. |
 | `ASSISTANT_LIVE_BACKEND` | `gpt-5.4-mini` | The OpenAI model that does GPT-Live's tasks with the assistant's tools. |
-| `ASSISTANT_LIVE_VOICE_ID` | – | Pins the assistant's GPT-Live voice to this OpenAI voice id. Without it the voice made on the first call is kept and never replaced. |
+| `ASSISTANT_LIVE_VOICE_ID` | – | Pins the assistant's GPT-Live voice to this OpenAI voice id (`voice_…`; anything pasted around it, like quotes or a stray word, is ignored). Without it, or when it holds no voice id, the voice made on the first call is kept and never replaced. |
 | `ASSISTANT_FIREPLACE_URL` | a YouTube fireplace | What a talking-mode call puts on the TV for "tänd brasan på tv:n": a YouTube link or a video file. Needs the [cast helper](../integrations/sonos.md#a-fireplace-on-the-tv) on the wall screen's computer. |
 | `ASSISTANT_VOICE_MINUTES` | `60` | Talking-mode minutes per day, counted by how long each call lasted (a minute at least). |
 | `ASSISTANT_CALL_MINUTES` | `5` | The longest single talking-mode call, in minutes (at most 60); it also ends after a few seconds of quiet. |
