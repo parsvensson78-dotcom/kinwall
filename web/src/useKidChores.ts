@@ -1,7 +1,9 @@
 // Today's chores per kid, for the Board's Kids' chores card (KidsChores.tsx) and the family wall
 // (FamilyWall.tsx): the columns (kidsBoard.ts), who's away today and tomorrow (saved away periods
 // and every-other-week kids), and what a tap on a chore does. Ticking works as on the Chores page
-// (queued, so it works offline; a parent's OK where the chore or the kid needs one).
+// (queued, so it works offline; a parent's OK where the chore or the kid needs one). In the
+// morning it also has yesterday's chores, so what a kid forgot to tick last night is still a tap
+// away (it's ticked on yesterday's date).
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useApp } from './AppContext.tsx'
 import { api, ApiError } from './api.ts'
@@ -33,24 +35,30 @@ export function useKidChores(onTop = false) {
   const today = todayKeyInTz(tz)
   const part = partOfDay(minutesSinceMidnight(new Date(clock).toISOString(), tz))
   const tomorrow = addDays(today, 1)
+  const yesterday = addDays(today, -1)
+  const morning = part === 'morning'
   const [chores, setChores] = useState<ChoreDay[]>([])
+  const [night, setNight] = useState<{ date: string; chores: ChoreDay[] } | null>(null)
   const [saved, setSaved] = useState<AwayPeriod[]>([])
   const load = useCallback(() => {
     api.getChoresDay(today).then(setChores, () => {})
-    api.getAway(today, tomorrow).then(setSaved, () => setSaved([]))
-  }, [today, tomorrow])
+    if (morning) api.getChoresDay(yesterday).then(list => setNight({ date: yesterday, chores: list }), () => {})
+    else setNight(null)
+    api.getAway(yesterday, tomorrow).then(setSaved, () => setSaved([]))
+  }, [today, yesterday, tomorrow, morning])
   const loaded = useRef(false) // the first load always runs, so the board is ready when the screensaver goes
   useEffect(() => { if (onTop || !resting() || !loaded.current) { loaded.current = true; load() } }, [load, refreshTick, onTop])
   useEffect(() => (onTop ? undefined : whenAwake(load)), [load, onTop])
 
   // Every-other-week kids are away on their weeks at the other home without a saved away period.
-  const away = [...saved, ...rotationAway(settings.rotations ?? [], today, tomorrow, t('At their other home'))]
-  const kids = kidColumns(members, chores, away, today, part)
+  const away = [...saved, ...rotationAway(settings.rotations ?? [], yesterday, tomorrow, t('At their other home'))]
+  const lastNight = night?.date === yesterday ? night : undefined
+  const kids = kidColumns(members, chores, away, today, part, lastNight)
   // The Family screen lists "just one of them" chores with a category on a card of their own instead.
-  const wallKids = kidColumns(members, chores.filter(c => !inGroupCard(c)), away, today, part)
+  const wallKids = kidColumns(members, chores.filter(c => !inGroupCard(c)), away, today, part, lastNight && { date: lastNight.date, chores: lastNight.chores.filter(c => !inGroupCard(c)) })
   const groups = groupCards(chores, kids, part)
 
-  const tap = async (c: ChoreDay & { shared?: string[] | null }) => {
+  const tap = async (c: ChoreDay & { shared?: string[] | null; day?: string }) => {
     const action = tapAction(c)
     if (action === 'open') { location.hash = c.checklist ? `#/chores?checklist=${encodeURIComponent(c.id)}` : '#/chores'; return }
     // A kid's own phone ticks only as them (the server refuses the rest).
@@ -65,19 +73,25 @@ export function useKidChores(onTop = false) {
       body: c.pending ? t('It goes back on the list, and the parent approval request is withdrawn.') : t('It goes back on the list, and the points it earned come off.'),
       confirmLabel: t('Mark not done'),
     })) return
+    // Last night's chore is ticked on its own day, in its own list.
+    const day = c.day ?? today
+    const fromNight = day !== today
+    const setList = fromNight
+      ? (f: (list: ChoreDay[]) => ChoreDay[]) => setNight(n => n && { ...n, chores: f(n.chores) })
+      : setChores
     // A "just one of them" chore comes listed as the kid's own (kidsBoard.ts); the list keeps it as it was.
-    const original = chores.find(x => x.id === c.id) ?? c
+    const original = (fromNight ? night?.chores ?? [] : chores).find(x => x.id === c.id) ?? c
     const waits = !undo && waitsForOk(c, members.find(m => m.id === c.memberId), parentDevice)
-    setChores(list => list.map(x => x.id === c.id ? { ...x, completed: !undo && !waits, pending: waits, rejection: null, completedBy: undo ? null : c.memberId } : x)) // optimistic
+    setList(list => list.map(x => x.id === c.id ? { ...x, completed: !undo && !waits, pending: waits, rejection: null, completedBy: undo ? null : c.memberId } : x)) // optimistic
     announce(undo ? t('{title} not done', { title: c.title })
       : waits ? t("{title} done, waiting for a parent's OK", { title: c.title })
       : tn(c.points, '{title} done, {n} point', '{title} done, {n} points', { title: c.title }))
     try {
-      if (undo) await api.queueUncompleteChore(c.id, today)
-      else await api.queueCompleteChore(c.id, today, c.memberId ?? undefined)
+      if (undo) await api.queueUncompleteChore(c.id, day)
+      else await api.queueCompleteChore(c.id, day, c.memberId ?? undefined)
       reloadCore()
     } catch (e) {
-      setChores(list => list.map(x => x.id === c.id ? original : x)) // revert
+      setList(list => list.map(x => x.id === c.id ? original : x)) // revert
       toast(e instanceof ApiError ? e.message : t('Could not update chore'), true)
     }
   }

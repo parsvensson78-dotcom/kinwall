@@ -1,5 +1,5 @@
 // Leave-by time (travelMinutes), late chore completion credit, streak grace days, leaderboard toggle.
-import { test } from 'node:test';
+import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -8,7 +8,7 @@ import { openDb, applyMigrations } from '../src/d1-sqlite.ts';
 import { encryptConfig } from '../src/crypto.ts';
 import { syncCalendar } from '../src/sync.ts';
 import { computeStreak } from '../src/routes/leaderboard.ts';
-import { lateCompletionPoints, type ChoreRow } from '../src/routes/chores.ts';
+import { approvalPoints, lateCompletionPoints, tickedLate, type ChoreRow } from '../src/routes/chores.ts';
 import { todayInTz } from '../src/routes/members.ts';
 import type { Env } from '../src/env.ts';
 
@@ -118,7 +118,10 @@ test('events: travel on a synced Google event is never written through, and surv
   }
 });
 
-test('chores: late completions earn lateCompletionCredit percent, stored on the completion', async () => {
+test('chores: late completions earn lateCompletionCredit percent, stored on the completion', async (t) => {
+  // At noon: last night's chores are late by now (in the morning they'd still count in full, below).
+  mock.timers.enable({ apis: ['Date'], now: new Date('2030-03-10T12:00:00Z') });
+  t.after(() => mock.timers.reset());
   assert.deepEqual(
     [lateCompletionPoints(5, false, 50), lateCompletionPoints(5, true, 50), lateCompletionPoints(5, true, 100), lateCompletionPoints(5, true, 0), lateCompletionPoints(-4, true, 50)],
     [5, 3, 5, 0, 0],
@@ -210,4 +213,40 @@ test('settings: new chore keys have defaults, validate ranges, and the leaderboa
   const saved = await request.json('/api/settings', 'PATCH', { lateCompletionCredit: 0, streakGraceDays: 3, leaderboardEnabled: false });
   assert.deepEqual([saved.lateCompletionCredit, saved.streakGraceDays, saved.leaderboardEnabled], [0, 3, false]);
   assert.equal((await request('/api/leaderboard')).status, 200);
+});
+
+test("chores: last night's chores ticked the next morning count in full, like the morning's ticked in the afternoon", () => {
+  const at = (iso: string) => new Date(iso);
+  // In Stockholm, 08:30 on 10 March 2030 (UTC+1): last night (9 March) is still on time.
+  assert.equal(tickedLate('2030-03-09', 'evening', at('2030-03-10T07:30:00Z'), 'Europe/Stockholm'), false);
+  assert.equal(tickedLate('2030-03-09', null, at('2030-03-10T07:30:00Z'), 'Europe/Stockholm'), false, 'a chore for any time of day was on the card last night too');
+  // Yesterday morning's or afternoon's chores were over long before bedtime: late.
+  assert.equal(tickedLate('2030-03-09', 'morning', at('2030-03-10T07:30:00Z'), 'Europe/Stockholm'), true);
+  assert.equal(tickedLate('2030-03-09', 'afternoon', at('2030-03-10T07:30:00Z'), 'Europe/Stockholm'), true);
+  // Once the morning is over (11:00 household time), last night's are late too.
+  assert.equal(tickedLate('2030-03-09', 'evening', at('2030-03-10T10:00:00Z'), 'Europe/Stockholm'), true);
+  // Two nights ago: late.
+  assert.equal(tickedLate('2030-03-08', 'evening', at('2030-03-10T07:30:00Z'), 'Europe/Stockholm'), true);
+  // The day itself, or ahead of it: never late.
+  assert.equal(tickedLate('2030-03-10', 'morning', at('2030-03-10T20:00:00Z'), 'Europe/Stockholm'), false);
+  assert.equal(tickedLate('2030-03-11', 'evening', at('2030-03-10T20:00:00Z'), 'Europe/Stockholm'), false);
+});
+
+test("chores: a kid ticking last night's chore in the morning gets all its points, also once a parent says OK", async (t) => {
+  t.after(() => mock.timers.reset());
+  mock.timers.enable({ apis: ['Date'], now: new Date('2030-03-10T08:30:00Z') });
+  const request = makeApp();
+  await request.json('/api/settings', 'PATCH', { timezone: 'UTC' });
+  const kid = await request.json('/api/members', 'POST', { name: 'Kid', color: '#ff0000' });
+  const daily = { memberId: kid.id, points: 4, rrule: 'FREQ=DAILY', dueDate: '2030-03-01' };
+  const evening = await request.json('/api/chores', 'POST', { ...daily, title: 'Brush teeth (evening)', timeOfDay: 'evening' });
+  const morning = await request.json('/api/chores', 'POST', { ...daily, title: 'Make the bed', timeOfDay: 'morning' });
+  for (const c of [evening, morning]) await request.json(`/api/chores/${c.id}/complete`, 'POST', { date: '2030-03-09' });
+  const awarded = async (id: string) => (await request.env.DB.prepare("SELECT points_awarded FROM chore_completions WHERE chore_id = ? AND date = '2030-03-09'").bind(id).first<{ points_awarded: number }>())!.points_awarded;
+  assert.equal(await awarded(evening.id), 4, 'last night: in full');
+  assert.equal(await awarded(morning.id), 2, "yesterday morning's: late credit");
+  // One that waits for a parent's OK: judged by when it was ticked, so approving it at lunch still pays in full.
+  const row = { school_kind: null, chore_id: 'c', title: 'Tidy room', emoji: null, date: '2030-03-09', member_id: kid.id, completed_at: '2030-03-10T08:30:00.000Z', points: 4, time_of_day: 'evening' };
+  assert.equal(approvalPoints(row, { tz: 'UTC', credit: 50 }), 4);
+  assert.equal(approvalPoints({ ...row, completed_at: '2030-03-10T12:30:00.000Z' }, { tz: 'UTC', credit: 50 }), 2);
 });

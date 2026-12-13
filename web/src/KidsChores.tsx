@@ -53,7 +53,8 @@ function KidTile({ c, m, points, tap, wall }: { c: KidTileChore; m: { id: string
 }
 
 export function KidColumn({ col, points, today, tap, wall }: { col: KidColumnData; points: boolean; today: string; tap: (c: ChoreDay) => void; wall?: boolean }) {
-  const { member: m, chores: list, done, total, earlier, missed, awayUntil, awayLabel } = col
+  const { member: m, chores: list, done, total, earlier, earlierFrom, missed, awayUntil, awayLabel } = col
+  const lastNight = earlierFrom === 'lastNight'
   const [showEarlier, setShowEarlier] = useState(false)
   const allDone = total > 0 && done === total
   const back = awayUntil ? addDays(awayUntil, 1) : null
@@ -88,9 +89,12 @@ export function KidColumn({ col, points, today, tap, wall }: { col: KidColumnDat
           <span className="board-meter" aria-hidden="true"><span style={{ width: `${done / total * 100}%`, background: m.color }} /></span>
           {!wall && <span className="kids-count">{allDone ? `${t('All done!')} 🎉` : t('{done} of {total}', { done, total })}</span>}
         </div>}
-        {/* A part of the day that's over took its chores off the card; one left open is a tap away. */}
+        {/* A part of the day that's over took its chores off the card; one left open is a tap away.
+            In the morning, that's last night's. */}
         {missed > 0 && <button type="button" className="kids-missed" onClick={() => setShowEarlier(true)}>
-          <span aria-hidden="true">⏰</span> {tn(missed, '{n} chore left from earlier today', '{n} chores left from earlier today')}
+          <span aria-hidden="true">{lastNight ? '🌙' : '⏰'}</span> {lastNight
+            ? tn(missed, '{n} chore left from last night', '{n} chores left from last night')
+            : tn(missed, '{n} chore left from earlier today', '{n} chores left from earlier today')}
         </button>}
         {list.length === 0 ? (missed === 0 && <p className="snap-empty">{t('No chores today.')}</p>) : (
           <ul className={wall ? 'kids-tiles fw-rows' : 'kids-tiles'}>
@@ -98,7 +102,7 @@ export function KidColumn({ col, points, today, tap, wall }: { col: KidColumnDat
           </ul>
         )}
         {showEarlier && (
-          <Sheet title={`${t('Earlier today')} · ${m.name}`} onClose={() => setShowEarlier(false)}>
+          <Sheet title={`${lastNight ? t('Last night') : t('Earlier today')} · ${m.name}`} onClose={() => setShowEarlier(false)}>
             <ul className="kids-tiles fw-rows kids-earlier" style={{ ['--kid' as string]: m.color, ['--kid-ink' as string]: inkFor(m.color) }}>
               {earlier.map(c => <KidTile key={c.id} c={c} m={m} points={points} tap={tap} wall />)}
             </ul>

@@ -21,8 +21,11 @@ type KidChore = { id: string; memberId: string | null; dueTime: string | null; c
  * (or a grown-up ticks it), it stays only on the card of the kid who did it, ticked, and leaves
  * the others' cards: there's nothing left there for them to do.
  * An optional chore (extra points, never missed) comes after the ones to do, and only counts
- * toward `done` and `total` once it's ticked: left open, it isn't left to do or `missed`. */
-export function kidColumns<M extends { id: string; sort?: number; grownUp?: boolean }, C extends KidChore>(members: M[], chores: C[], away: Pick<AwayPeriod, 'people' | 'label'>[], date: string, part?: TimeOfDay) {
+ * toward `done` and `total` once it's ticked: left open, it isn't left to do or `missed`.
+ * In the morning nothing of today is over yet, so with `lastNight` (yesterday's chores) `earlier`
+ * is what was still on the card at bedtime instead: the evening's chores and the all-day ones, each
+ * with the `day` it was due, for a kid who was home then. `earlierFrom` says which it is. */
+export function kidColumns<M extends { id: string; sort?: number; grownUp?: boolean }, C extends KidChore>(members: M[], chores: C[], away: Pick<AwayPeriod, 'people' | 'label'>[], date: string, part?: TimeOfDay, lastNight?: { date: string; chores: C[] }) {
   const now = part ? chores.filter(c => !c.timeOfDay || c.timeOfDay === part) : chores
   // The parts of the day that are over: their chores are off the card, but one left open can still be done.
   const over = part ? DAY_PARTS.slice(0, DAY_PARTS.indexOf(part)) : []
@@ -40,8 +43,13 @@ export function kidColumns<M extends { id: string; sort?: number; grownUp?: bool
     const { mine, theirs } = forKid(now, member.id)
     const own = [...mine.filter(todo), ...theirs.filter(todo), ...mine.filter(extra), ...theirs.filter(extra), ...mine.filter(ticked), ...theirs.filter(ticked)]
     const was = forKid(before, member.id)
-    const earlier = [...inDayOrder(was.mine.filter(todo)), ...inDayOrder(was.theirs.filter(todo)), ...inDayOrder(was.mine.filter(extra)), ...inDayOrder(was.theirs.filter(extra)), ...was.mine.filter(ticked), ...was.theirs.filter(ticked)]
-    return { member, chores: own, done: own.filter(ticked).length, total: own.filter(c => !extra(c)).length, earlier, missed: earlier.filter(todo).length, awayUntil: awayUntil(away, member.id, date), awayLabel: away.find(p => awayOn([p], member.id, date))?.label || null }
+    let earlier: (typeof own[number] & { day?: string })[] = [...inDayOrder(was.mine.filter(todo)), ...inDayOrder(was.theirs.filter(todo)), ...inDayOrder(was.mine.filter(extra)), ...inDayOrder(was.theirs.filter(extra)), ...was.mine.filter(ticked), ...was.theirs.filter(ticked)]
+    const fromLastNight = part === 'morning' && !!lastNight
+    if (fromLastNight && !awayOn(away, member.id, lastNight.date)) {
+      const night = forKid(lastNight.chores.filter(c => c.timeOfDay !== 'morning' && c.timeOfDay !== 'afternoon'), member.id)
+      earlier = [...night.mine.filter(todo), ...night.theirs.filter(todo), ...night.mine.filter(extra), ...night.theirs.filter(extra), ...night.mine.filter(ticked), ...night.theirs.filter(ticked)].map(c => ({ ...c, day: lastNight.date }))
+    }
+    return { member, chores: own, done: own.filter(ticked).length, total: own.filter(c => !extra(c)).length, earlier, earlierFrom: fromLastNight ? 'lastNight' as const : 'today' as const, missed: earlier.filter(todo).length, awayUntil: awayUntil(away, member.id, date), awayLabel: away.find(p => awayOn([p], member.id, date))?.label || null }
   })
 }
 

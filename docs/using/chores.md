@@ -146,6 +146,7 @@ A chore can say when it starts and how long it takes, such as **🎹 Practice pi
 
 * Morning lasts until 11:00 AM, afternoon until 5:00 PM, and evening after that, in the family's time zone.
 * A morning chore that wasn't done leaves the kid's list at 11:00 AM. Their card then says how many are left, such as **⏰ 3 chores left from earlier today**; tap it to see the morning's chores and tick off the ones still open. They're also still on the Chores page, and a chore that's never done counts as [late](#late-chores) like any other.
+* In the morning, what was still on the card at bedtime gets the same: an evening chore or an any-time one left open yesterday shows as **🌙 2 chores left from last night**, so a kid who brushed their teeth but forgot to tick it can do it over breakfast. Ticked before 11:00 AM, it earns full points.
 * Each card's count ("3 of 8 done") counts what it shows, so a kid who did everything for the morning sees **All done! Great job!** until the afternoon's chores come.
 * The Chores page always shows the whole day; the part of the day shows on the card ("1 pt · Daily · 🌅 Morning").
 
@@ -264,6 +265,7 @@ Points are fixed at the moment you tick a chore off. Changing a chore's points l
 
 * Completed **on its day, or early**: full points.
 * Completed **for a past day**: `lateCompletionCredit` percent of the points, rounded. The default is **50%** (0–100).
+* Except last night's: yesterday's evening or any-time chore ticked the next morning, before 11:00 AM, earns full points, as it does from **🌙 chores left from last night** on the kid's card.
 * Re-ticking an existing completion (for example, to change who did it) keeps the points it already earned. If the re-tick comes from a wall screen or kid's device and names someone else whose ticks need a [parent's OK](#parent-approval), it waits for that OK and earns nothing until then.
 * A chore can only be ticked for a day it's due on, and not while it's paused. A one-off chore with no day set (made through the API) can be ticked once, for any day.
 * Wall screens and kids' devices can tick a chore, or undo a tick, for the last 7 days, today, and one day ahead. Older days are for a parent's device.

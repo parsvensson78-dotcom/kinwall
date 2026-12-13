@@ -642,8 +642,26 @@ choresRoutes.openapi(
 export const DISPLAY_DAYS_BACK = 7;
 const shiftDay = (date: string, days: number) => new Date(Date.parse(`${date}T00:00:00Z`) + days * 86400000).toISOString().slice(0, 10);
 
+/** Minutes after midnight when the morning ends, household time (web/src/timeOfDay.ts MORNING_ENDS). */
+const MORNING_ENDS = 11 * 60;
+const minutesInTz = (tz: string, at: Date) => {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', hour: 'numeric', minute: 'numeric' }).formatToParts(at).map((x) => [x.type, Number(x.value)]));
+  return (p.hour % 24) * 60 + p.minute;
+};
+
+/** Whether a tick for `date` made at `at` is late (late credit applies). Never for the day itself or
+ *  ahead of it. Last night's chores (the evening's, and those for any time of day: both were on the
+ *  card at bedtime) ticked the next morning, before 11:00, aren't late either: a kid who forgot to
+ *  tick before bed did them on time, as one who ticks the morning's chores in the afternoon. */
+export function tickedLate(date: string, timeOfDay: string | null | undefined, at: Date, tz: string): boolean {
+  const today = todayInTz(tz, at);
+  if (date >= today) return false;
+  const lastNight = date === shiftDay(today, -1) && timeOfDay !== 'morning' && timeOfDay !== 'afternoon';
+  return !(lastNight && minutesInTz(tz, at) < MORNING_ENDS);
+}
+
 // Points a completion earns: full on the day (or ahead of it), `creditPercent` of them when it's
-// ticked off for a past day (never below 0).
+// ticked off late for a past day (never below 0; see tickedLate).
 export function lateCompletionPoints(points: number, late: boolean, creditPercent: number): number {
   return late ? Math.max(0, Math.round((points * creditPercent) / 100)) : points;
 }
@@ -762,7 +780,7 @@ export async function completeChore(c: Context<{ Bindings: Env }>, id: string, d
   const activityGone = !!chore.plugin_id && !Number(chore.plugin_enabled);
   const needsOk = timedPlay ? !!chore.approve_timed_play : activityGone || !!(chore.needs_approval ?? chore.member_needs_approval);
   const pending = needsOk && display;
-  const pointsAwarded = pending ? 0 : lateCompletionPoints(chore.points, date < today, Number(settings.get('lateCompletionCredit') ?? 50));
+  const pointsAwarded = pending ? 0 : lateCompletionPoints(chore.points, tickedLate(date, chore.time_of_day, new Date(), tz), Number(settings.get('lateCompletionCredit') ?? 50));
   const who = memberId ?? chore.member_id;
   // Re-ticking an existing completion (e.g. to change who did it) keeps the points and status it
   // already has, unless it now names someone else whose tick needs a parent's OK: that one waits.
@@ -912,7 +930,7 @@ const PendingApprovalSchema = z
   })
   .openapi('PendingApproval');
 
-type PendingRow = { school_kind: 'lesson' | 'homework' | 'test' | 'project' | null; chore_id: string; title: string; emoji: string | null; date: string; member_id: string | null; completed_at: string; points: number };
+type PendingRow = { school_kind: 'lesson' | 'homework' | 'test' | 'project' | null; chore_id: string; title: string; emoji: string | null; date: string; member_id: string | null; completed_at: string; points: number; time_of_day?: string | null };
 
 async function creditSettings(c: { env: Env }) {
   const { results } = await c.env.DB.prepare("SELECT key, value FROM settings WHERE key IN ('timezone', 'lateCompletionCredit')").all<{ key: string; value: string }>();
@@ -921,12 +939,12 @@ async function creditSettings(c: { env: Env }) {
 }
 
 // Late credit is judged by when it was ticked: done on the day earns in full even if approved tomorrow.
-function approvalPoints(row: PendingRow, s: { tz: string; credit: number }): number {
-  return lateCompletionPoints(row.points, row.date < todayInTz(s.tz, new Date(row.completed_at)), s.credit);
+export function approvalPoints(row: PendingRow, s: { tz: string; credit: number }): number {
+  return lateCompletionPoints(row.points, tickedLate(row.date, row.time_of_day, new Date(row.completed_at), s.tz), s.credit);
 }
 
 export const PENDING_SQL =
-  `SELECT cc.chore_id, c.school_kind, c.title, c.emoji, cc.date, cc.member_id, cc.completed_at, c.points FROM chore_completions cc JOIN chores c ON c.id = cc.chore_id WHERE ${schoolworkVisibleSql('c')} AND cc.status = 'pending'`;
+  `SELECT cc.chore_id, c.school_kind, c.title, c.emoji, cc.date, cc.member_id, cc.completed_at, c.points, c.time_of_day FROM chore_completions cc JOIN chores c ON c.id = cc.chore_id WHERE ${schoolworkVisibleSql('c')} AND cc.status = 'pending'`;
 
 choresRoutes.openapi(
   createRoute({

@@ -134,8 +134,9 @@ test('approval: late credit is judged by when it was ticked, not when it was app
     t.db.prepare('UPDATE chore_completions SET completed_at = ? WHERE chore_id = ?').bind(`${t.yesterday}T18:00:00.000Z`, c.id).run();
     assert.equal((await t.req('/api/chores/pending')).json[0].points, 10);
     assert.equal((await t.req(`/api/chores/${c.id}/approve`, 'POST', { date: t.yesterday })).json.points, 10);
-    // Ticked today for yesterday: late, 50% by default.
-    const d = await t.chore({ title: 'Tidy desk', needsApproval: true });
+    // Ticked today for yesterday: late, 50% by default. (A morning chore: last night's would still be on
+    // time if ticked before 11:00, routes/chores.ts tickedLate.)
+    const d = await t.chore({ title: 'Tidy desk', needsApproval: true, timeOfDay: 'morning' });
     await t.tick(d.id, t.leoKey, t.yesterday);
     assert.equal((await t.req(`/api/chores/${d.id}/approve`, 'POST', { date: t.yesterday })).json.points, 5);
   } finally {
@@ -254,7 +255,7 @@ test('completing: only a real day the chore is due on, and from a wall or kid de
   const t = await setup();
   try {
     const points = async () => (await t.req(`/api/members/${t.leo.id}/points`)).json.balance;
-    const c = await t.chore({ title: 'Make bed' });
+    const c = await t.chore({ title: 'Make bed', timeOfDay: 'morning' }); // yesterday's is late whatever the hour
     const day = (offset: number) => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
 
     // Not dates: nothing is written, whoever asks.

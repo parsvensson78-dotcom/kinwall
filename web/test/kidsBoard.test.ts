@@ -224,3 +224,33 @@ test('group cards: an optional row comes last and still shows as left on the ban
   const [extras] = groupCards([dog('brush', { optional: true }), dog('play', { optional: true, completed: true })], leo)
   assert.deepEqual([extras.done, extras.left], [1, 1])
 })
+
+test('kid columns: in the morning, what was left from last night, so a kid can tick it before school', () => {
+  const kids = [m('Maya'), m('Leo')]
+  const today = [c('bed', 'Maya', { timeOfDay: 'morning' }), c('teeth-pm', 'Maya', { timeOfDay: 'evening' })]
+  const yesterday = [
+    c('bed', 'Maya', { timeOfDay: 'morning' }), // the morning was long ago: not offered
+    c('lunch', 'Maya', { timeOfDay: 'afternoon' }),
+    c('teeth-pm', 'Maya', { timeOfDay: 'evening' }),
+    c('tidy', 'Maya', { timeOfDay: 'evening', optional: true }),
+    c('jacket', 'Maya'), // all day: still on the card at bedtime
+    c('pjs', 'Maya', { timeOfDay: 'evening', completed: true, completedBy: 'Maya' }),
+    c('walk', null, { timeOfDay: 'evening', eligibleMemberIds: ['Maya', 'Leo'] }), // one of them
+    c('teeth-leo', 'Leo', { timeOfDay: 'evening' }),
+  ]
+  const lastNight = { date: '2026-12-12', chores: yesterday }
+  const [maya, leo] = kidColumns(kids, today, [], '2026-12-13', 'morning', lastNight)
+  assert.deepEqual(maya.chores.map(x => x.id), ['bed'])
+  assert.equal(maya.earlierFrom, 'lastNight')
+  assert.deepEqual(maya.earlier.map(x => [x.id, x.day]), [['teeth-pm', '2026-12-12'], ['jacket', '2026-12-12'], ['walk', '2026-12-12'], ['tidy', '2026-12-12'], ['pjs', '2026-12-12']])
+  assert.equal(maya.missed, 3) // not the optional tidy-up, not what's done
+  assert.deepEqual(leo.earlier.filter(x => !x.completed).map(x => [x.id, x.memberId]), [['teeth-leo', 'Leo'], ['walk', 'Leo']])
+  // Later in the day it's today's morning that's left over, as before.
+  const [noon] = kidColumns(kids, today, [], '2026-12-13', 'afternoon', lastNight)
+  assert.equal(noon.earlierFrom, 'today')
+  assert.deepEqual(noon.earlier.map(x => [x.id, x.day ?? null]), [['bed', null]])
+  // A kid who wasn't home last night has nothing to catch up on.
+  const away = [{ label: 'At the other home', people: [{ memberId: 'Maya', startDate: '2026-12-06', endDate: '2026-12-13', leaveDayAway: true, returnDayAway: false }] }]
+  const [back] = kidColumns(kids, today, away as never, '2026-12-13', 'morning', lastNight)
+  assert.deepEqual([back.awayUntil, back.missed, back.earlier.length], [null, 0, 0])
+})
