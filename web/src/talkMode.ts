@@ -136,6 +136,15 @@ const LONGEST_TASK_MS = 30_000
 const HAND_OVER_MS = 1_500
 // After the screen did a task, the same tool from a late hand-over isn't run again for this long.
 const DONE_RECENTLY_MS = 30_000
+/** Not a word and nothing done yet: the realtime voice is asked once to answer. Never once it has done
+ *  something: music started without a word (as asked) is an answer, and a nudge then has it ramble
+ *  about who it is. GPT-Live has no nudge; a silent call there is tried again from the start. */
+export const nudges = (c: { engine: 'realtime' | 'live'; spoke: boolean; acted: boolean; nudged: boolean }) =>
+  c.engine === 'realtime' && !c.spoke && !c.acted && !c.nudged
+/** A call that ends without a word and without doing anything: tried again once, or it says so. One that
+ *  did something (started the music) just ends, so it isn't done twice. */
+export const wentSilent = (c: { spoke: boolean; acted: boolean }) => !c.spoke && !c.acted
+
 /** How long the call waits in silence after the assistant said `last`. */
 export const quietFor = (last: string) => /\?["”»)]?\s*$/.test(last) ? QUIET_AFTER_QUESTION_MS : QUIET_MS
 const VOICE_LEVEL = 0.01 // the assistant's voice is playing above this level (0 to 1)
@@ -240,6 +249,7 @@ export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promi
   }
   const send = (ev: unknown) => { if (dc.readyState === 'open') dc.send(JSON.stringify(ev)) }
   let spoke = false // the assistant has said something in this call
+  let acted = false // it has done something in this call (a tool, a task handed over, the screen's rescue)
   let lastError = '' // OpenAI's last error on the call, for a call that ends without a word
   const end = (why?: 'quiet' | 'time' | 'error') => {
     if (over) return
@@ -260,7 +270,7 @@ export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promi
     line?.stop()
     speaker.srcObject = null
     speaker.remove()
-    if (why === 'quiet' && !spoke) h.ended('silent', lastError || undefined, (asked || heardText).trim() || undefined)
+    if (why === 'quiet' && wentSilent({ spoke, acted })) h.ended('silent', lastError || undefined, (asked || heardText).trim() || undefined)
     else if (why) h.ended(why)
   }
   // The quiet count starts again whenever someone talks. `waiting`: a task is underway, so no count.
@@ -272,10 +282,8 @@ export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promi
   let dropped: ReturnType<typeof setTimeout> | undefined
   const stillThere = () => {
     waiting = false; clearTimeout(holding); clearTimeout(quiet); clearTimeout(nudge)
-    quiet = setTimeout(() => end('quiet'), spoke ? quietFor(lastSaid) : FIRST_WORDS_MS)
-    // Not a word from it yet: the realtime voice is asked to answer once (GPT-Live has no such nudge;
-    // a silent call there is tried again from the start).
-    if (!spoke && !nudged && engine === 'realtime') nudge = setTimeout(() => { if (!over && !spoke && !waiting) { nudged = true; send({ type: 'response.create' }) } }, NUDGE_MS)
+    quiet = setTimeout(() => end('quiet'), spoke || acted ? quietFor(lastSaid) : FIRST_WORDS_MS)
+    if (nudges({ engine, spoke, acted, nudged })) nudge = setTimeout(() => { if (!over && !waiting && nudges({ engine, spoke, acted, nudged })) { nudged = true; send({ type: 'response.create' }) } }, NUDGE_MS)
   }
   const hold = () => { waiting = true; clearTimeout(quiet); clearTimeout(holding); holding = setTimeout(() => { if (!over) stillThere() }, LONGEST_TASK_MS) }
   // Its words arrive before its voice has said them, so the quiet count only starts once the voice
@@ -306,6 +314,8 @@ export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promi
     else if (a.kind === 'heard') { lastSaid = ''; heardText = ''; h.heard(a.text) }
     else if (a.kind === 'said') { spoke = true; lastSaid = a.text; h.said(a.text) }
     else if (a.kind === 'tool') {
+      acted = true
+      clearTimeout(nudge)
       h.mood('thinking')
       hold() // a task underway isn't silence
       pending.push(h.tool(a.name, a.input)
@@ -328,6 +338,7 @@ export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promi
   const rescue = () => {
     if (over || handedOver || rescued || !asked || !h.task) return
     rescued = true
+    acted = true
     hold()
     h.mood('thinking')
     void h.task(asked).then(r => {
@@ -372,11 +383,12 @@ export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promi
       }, 1500)
     } else if (a.kind === 'mood') {
       // Thinking (a task handed to the helper model) isn't silence: the call waits for it.
-      if (a.mood === 'thinking') { handedOver = true; clearTimeout(handOver); hold() } else stillThere()
+      if (a.mood === 'thinking') { handedOver = true; acted = true; clearTimeout(handOver); hold() } else stillThere()
       h.mood(a.mood)
     }
     else if (a.kind === 'tool') {
       handedOver = true
+      acted = true
       clearTimeout(handOver)
       h.mood('thinking')
       hold() // a task underway isn't silence

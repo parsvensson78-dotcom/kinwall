@@ -1,7 +1,7 @@
 // Talking mode: what the model's events mean for the panel (src/talkMode.ts).
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { quietAfter, quietFor, readVoiceEvent, readLiveEvent } from '../src/talkMode.ts'
+import { nudges, quietAfter, quietFor, readVoiceEvent, readLiveEvent, wentSilent } from '../src/talkMode.ts'
 import { asksAction, claimsAction } from '../src/assistant.ts'
 
 test('readVoiceEvent: the panda follows the conversation', () => {
@@ -118,4 +118,18 @@ test('asksAction: they asked for something to be done, so the screen steps in if
     'vad spelade du för låt nyss',
     '',
   ]) assert.equal(asksAction(asked), false, asked)
+})
+
+test('a call that did something (music started) is never nudged into talking or started again', () => {
+  // Nothing at all yet: the realtime voice is nudged once.
+  assert.equal(nudges({ engine: 'realtime', spoke: false, acted: false, nudged: false }), true)
+  // It started the music without a word (as asked): no nudge, or it rambles about who it is.
+  assert.equal(nudges({ engine: 'realtime', spoke: false, acted: true, nudged: false }), false)
+  assert.equal(nudges({ engine: 'realtime', spoke: true, acted: false, nudged: false }), false)
+  assert.equal(nudges({ engine: 'realtime', spoke: false, acted: false, nudged: true }), false)
+  assert.equal(nudges({ engine: 'live', spoke: false, acted: false, nudged: false }), false)
+  // Gone quiet after doing something: an ordinary end, not a silent call to start again (and do it twice).
+  assert.equal(wentSilent({ spoke: false, acted: true }), false)
+  assert.equal(wentSilent({ spoke: true, acted: false }), false)
+  assert.equal(wentSilent({ spoke: false, acted: false }), true)
 })
