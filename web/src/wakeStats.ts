@@ -1,40 +1,62 @@
 // The wall screen's hourly count of how its wake word went (Assistant.tsx sends it to the assistant's
 // log, POST /api/assistant/wake-report): woke, too unclear, name not heard (and how many of those came
-// right after a hello, so were likely meant for it), and how long each call
-// took from the wake word to the assistant's first sound. Counts only, never words. Pure apart from
-// the running tally (test/wakeStats.test.ts).
+// right after a hello, so were likely meant for it), and how long each call took from the wake word
+// to the assistant's first sound, in three steps: until the question was done, connecting, and the
+// voice's own wait; and how often a call that stayed silent was dialed again. Counts only, never
+// words. Pure apart from the running tally (test/wakeStats.test.ts).
 
 export type WakeResult = 'woke' | 'unclear' | 'missed'
-export type WakeReport = { woke: number; unclear: number; missed: number; missedHello: number; listened: number | null; firstSoundMs: number[] }
+export type CallSteps = { askMs: number; connectMs: number; answerMs: number }
+export type WakeReport = { woke: number; unclear: number; missed: number; missedHello: number; listened: number | null; firstSoundMs: number[]; stepsMs: CallSteps[]; redials: number }
 
 export class WakeTally {
   private counts = { woke: 0, unclear: 0, missed: 0, missedHello: 0 }
   private sounds: number[] = []
+  private steps: CallSteps[] = []
+  private redials = 0
   private heardAt = 0
+  private askedAt = 0
+  private connectedAt = 0
 
   /** Something like the wake word was heard, and how it went. `afterHello`: a missed one came right
    *  after a hello ("Hej …"). */
   count(result: WakeResult, afterHello = false) { this.counts[result]++; if (result === 'missed' && afterHello) this.counts.missedHello++ }
 
   /** The wake word was heard at `at` (ms): the clock to the first sound starts. */
-  woke(at: number) { this.heardAt = at }
+  woke(at: number) { this.heardAt = at; this.askedAt = 0; this.connectedAt = 0 }
+
+  /** The question went to the call at `at`: they had finished saying it. */
+  asked(at: number) { if (this.heardAt) this.askedAt = at }
+
+  /** The call connected at `at` (the last time, when it was dialed again). */
+  connected(at: number) { if (this.heardAt) this.connectedAt = at }
+
+  /** A call that stayed silent was dialed again. */
+  redialed() { this.redials++ }
 
   /** The assistant's voice was first heard at `at`, in a call the wake word started. */
   firstSound(at: number) {
     if (!this.heardAt) return
     const ms = Math.round(at - this.heardAt)
-    this.heardAt = 0
-    if (ms >= 0 && ms <= 120_000 && this.sounds.length < 200) this.sounds.push(ms)
+    const steps = this.askedAt && this.connectedAt >= this.askedAt
+      ? { askMs: Math.round(this.askedAt - this.heardAt), connectMs: Math.round(this.connectedAt - this.askedAt), answerMs: Math.round(at - this.connectedAt) }
+      : null
+    this.heardAt = this.askedAt = this.connectedAt = 0
+    if (ms < 0 || ms > 120_000 || this.sounds.length >= 200) return
+    this.sounds.push(ms)
+    if (steps && steps.askMs >= 0 && steps.answerMs >= 0) this.steps.push(steps)
   }
 
   /** The report since the last one, and a fresh start. `listened`: the share of the time it listened. */
   take(listened: number | null): WakeReport {
-    const report = { ...this.counts, listened: listened === null ? null : Math.min(1, Math.max(0, listened)), firstSoundMs: this.sounds }
+    const report = { ...this.counts, listened: listened === null ? null : Math.min(1, Math.max(0, listened)), firstSoundMs: this.sounds, stepsMs: this.steps, redials: this.redials }
     this.counts = { woke: 0, unclear: 0, missed: 0, missedHello: 0 }
     this.sounds = []
+    this.steps = []
+    this.redials = 0
     return report
   }
 }
 
 /** Whether a report says anything worth a line in the log. */
-export const worthSending = (r: WakeReport) => r.woke + r.unclear + r.missed > 0 || r.firstSoundMs.length > 0 || r.listened !== null
+export const worthSending = (r: WakeReport) => r.woke + r.unclear + r.missed > 0 || r.firstSoundMs.length > 0 || r.redials > 0 || r.listened !== null

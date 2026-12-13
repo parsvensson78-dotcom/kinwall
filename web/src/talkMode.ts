@@ -126,6 +126,23 @@ const QUIET_AFTER_QUESTION_MS = 12_000
 // Before its first word: the voice can take a few seconds to start, so the call waits longer, and a
 // call that ends without a word from it is tried again once, or says so instead of closing in silence.
 const FIRST_WORDS_MS = 9_000
+// When the question was already asked (said with the wake word), its first word is due sooner: a
+// call still silent by then won't answer, and is better dialed again than waited on.
+const FIRST_WORDS_ASKED_MS = 6_000
+/** How long a call waits for the assistant's first word: less when the question was already asked. */
+export const firstWordsMs = (first?: string) => first?.trim() ? FIRST_WORDS_ASKED_MS : FIRST_WORDS_MS
+/** GPT-Live given the question as text: it hears nothing from the room until it answers. Kitchen
+ *  sounds replayed into the call made it wait for "the person" to finish, and it said nothing at all
+ *  (the call was dialed again 9 to 28 seconds later). Woken with only a hello, it must hear what
+ *  comes; the realtime voice is asked to answer instead (response.create). */
+export const muteAtStart = (engine: 'realtime' | 'live', first?: string) => engine === 'live' && !!first?.trim()
+/** Muted at the start: it listens again after this long even if it hasn't answered yet. */
+export const UNMUTE_AFTER_MS = 4_000
+/** It started answering (words, or a task handed over): the room is heard again, so they can talk back. */
+export function unmuteOn(raw: unknown): boolean {
+  const type = (raw as { type?: unknown } | null)?.type
+  return type === 'session.output_transcript.delta' || type === 'session.delegation.created'
+}
 // Still no word from it this long after the call connected (or the person stopped talking): nudged once.
 const NUDGE_MS = 4_000
 // The connection dropped and didn't come back within this long: the call ends rather than hang.
@@ -262,6 +279,7 @@ export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promi
     clearTimeout(calm)
     clearTimeout(nudge)
     clearTimeout(dropped)
+    clearTimeout(unmuteLater)
     if (engine === 'live') { flush(); send({ type: 'session.close' }) }
     if (connectedAt) h.lasted?.(Math.round((Date.now() - connectedAt) / 1000))
     try { dc.close() } catch { /* closed */ }
@@ -282,7 +300,7 @@ export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promi
   let dropped: ReturnType<typeof setTimeout> | undefined
   const stillThere = () => {
     waiting = false; clearTimeout(holding); clearTimeout(quiet); clearTimeout(nudge)
-    quiet = setTimeout(() => end('quiet'), spoke || acted ? quietFor(lastSaid) : FIRST_WORDS_MS)
+    quiet = setTimeout(() => end('quiet'), spoke || acted ? quietFor(lastSaid) : firstWordsMs(first))
     if (nudges({ engine, spoke, acted, nudged })) nudge = setTimeout(() => { if (!over && !waiting && nudges({ engine, spoke, acted, nudged })) { nudged = true; send({ type: 'response.create' }) } }, NUDGE_MS)
   }
   const hold = () => { waiting = true; clearTimeout(quiet); clearTimeout(holding); holding = setTimeout(() => { if (!over) stillThere() }, LONGEST_TASK_MS) }
@@ -295,8 +313,22 @@ export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promi
     }), () => {})
   }, 250)
 
+  // GPT-Live with the question as text: the room is muted until it answers (muteAtStart).
+  let muted = false
+  let unmuteLater: ReturnType<typeof setTimeout> | undefined
+  const unmute = () => {
+    clearTimeout(unmuteLater)
+    if (!muted) return
+    muted = false
+    send({ type: 'session.input_audio.unmute' })
+  }
   dc.onopen = () => {
-    if (engine === 'live') { stillThere(); return } // GPT-Live got the first words or the hello with the session
+    if (engine === 'live') {
+      // GPT-Live got the first words or the hello with the session.
+      if (muteAtStart(engine, first)) { muted = true; send({ type: 'session.input_audio.mute' }); unmuteLater = setTimeout(unmute, UNMUTE_AFTER_MS) }
+      stillThere()
+      return
+    }
     if (first?.trim()) send({ type: 'conversation.item.create', item: { type: 'message', role: 'user', content: [{ type: 'input_text', text: first.trim() }] } })
     // Model-facing: woken without a question, it only says hello and waits (no news about the day).
     else send({ type: 'conversation.item.create', item: { type: 'message', role: 'system', content: [{ type: 'input_text', text: GREETING_NOTE }] } })
@@ -306,7 +338,7 @@ export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promi
   dc.onmessage = e => {
     let raw: unknown
     try { raw = JSON.parse(String(e.data)) } catch { return }
-    if (engine === 'live') { onLive(raw); return }
+    if (engine === 'live') { if (muted && unmuteOn(raw)) unmute(); onLive(raw); return }
     const a = readVoiceEvent(raw)
     if (!a || over) return
     if (a.kind === 'mood') { if (a.mood === 'thinking') hold(); else stillThere(); h.mood(a.mood) }

@@ -553,6 +553,7 @@ export default function Assistant() {
           else if (why === 'error') setNote(t("I can't reach the internet right now. Try again soon."))
           else if (why === 'silent' && !retry && openRef.current) {
             // Not a word from the voice: the call starts once more, with what was asked, before giving up.
+            wakeTally.redialed()
             setTimeout(() => { if (openRef.current && !callRef.current) void talkRef.current(asked ?? first, true) }, 300)
           }
           else if (why === 'silent') {
@@ -563,6 +564,7 @@ export default function Assistant() {
           }
         },
       }, sdp => api.startVoiceCall(sdp, hearingRef.current, callVoiceRef.current || 'ash', liveRef.current ? 'live' : 'realtime', first), first)
+      wakeTally.connected(Date.now())
       if (!openRef.current || learningRef.current) { call.hangUp(); return }
       callRef.current = call
       // Whose voice it was is told mid-call, once it's worked out: the call never waits for it.
@@ -749,6 +751,7 @@ export default function Assistant() {
       clearTimeout(giveUp)
       quiet()
       if (ear) { speakerRef.current = ear.last(4000); stopEar() }
+      wakeTally.asked(Date.now())
       const said = heardSince()
       openPanel(greeted || said.split(' ').length >= 2 ? said : undefined)
       setWoke(false)

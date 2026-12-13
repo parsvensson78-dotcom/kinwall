@@ -1174,7 +1174,12 @@ test('a February 29 birthday is celebrated on February 28 in other years', () =>
 test('the wake report says how many missed names came right after a hello', () => {
   assert.equal(wakeReportLine({ woke: 0, unclear: 0, missed: 4, missedHello: 3, listened: 1, firstSoundMs: [] }), 'Last hour: woke 0, too unclear 0, name not heard 4 (3 right after a hello). Listened 100 % of the time.');
   // An older screen doesn't send it.
-  assert.equal(wakeReportLine({ woke: 1, unclear: 0, missed: 2, listened: null, firstSoundMs: [] } as never), 'Last hour: woke 1, too unclear 0, name not heard 2.');
+  assert.equal(wakeReportLine({ woke: 1, unclear: 0, missed: 2, listened: null, firstSoundMs: [] }), 'Last hour: woke 1, too unclear 0, name not heard 2.');
+});
+
+test('the wake report splits the wait for the first word into steps and says when a silent call was dialed again', () => {
+  const line = wakeReportLine({ woke: 2, unclear: 0, missed: 0, missedHello: 0, listened: null, firstSoundMs: [6000, 16400], stepsMs: [{ askMs: 3000, connectMs: 2100, answerMs: 900 }, { askMs: 3400, connectMs: 11800, answerMs: 1200 }], redials: 1 });
+  assert.equal(line, 'Last hour: woke 2, too unclear 0, name not heard 0. First sound 16.4 s after the wake word (middle of 2 calls). Steps: 3.4 s until the question was said, 11.8 s to connect, 1.2 s to the first word. 1 call stayed silent and was dialed again.');
 });
 
 test('the call hears the family as speaking their language from the first word, names too', () => {
