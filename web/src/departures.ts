@@ -23,7 +23,7 @@ export const MAX_STOPS = 4
 
 const MODES: Record<string, { emoji: string; name: string }> = {
   BUS: { emoji: '🚌', name: msg('Bus') },
-  TRAIN: { emoji: '🚆', name: msg('Commuter train') },
+  TRAIN: { emoji: '🚄', name: msg('Commuter train') },
   METRO: { emoji: '🚇', name: msg('Metro') },
   TRAM: { emoji: '🚊', name: msg('Tram') },
   SHIP: { emoji: '⛴️', name: msg('Boat') },

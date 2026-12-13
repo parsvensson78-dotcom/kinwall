@@ -33,7 +33,7 @@ test("with a time to get there, only the ones there's still time to reach show",
 })
 
 test("a stop's emoji is its only kind of departure, or a stop sign for a mix", () => {
-  assert.equal(stopEmoji({ siteId: 1, name: 'x', departures: [dep('41', NOW.toString(), { mode: 'TRAIN' })] }), '🚆')
+  assert.equal(stopEmoji({ siteId: 1, name: 'x', departures: [dep('41', NOW.toString(), { mode: 'TRAIN' })] }), '🚄')
   assert.equal(stopEmoji({ siteId: 1, name: 'x', filters: [{ mode: 'BUS', line: '584', dir: 2 }] }), '🚌')
   assert.equal(stopEmoji({ siteId: 1, name: 'x', departures: [dep('41', '', { mode: 'TRAIN' }), dep('583', '')] }), '🚏')
 })

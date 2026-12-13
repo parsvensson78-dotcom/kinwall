@@ -78,11 +78,11 @@ export default function IdleClock({ now, tz }: { now: Date; tz: string | undefin
           const label = first ? `${modeName(first.mode)} ${first.line} ${t('to {place}', { place: first.destination })}` : s.name
           return (
             <section key={s.siteId + s.name} className="idle-clock-block" aria-label={label}>
-              <div className="idle-clock-head"><span aria-hidden="true">{stopEmoji(s)}</span> {first ? `${first.line} · ${s.name} → ${first.destination}` : s.name}</div>
+              <div className="idle-clock-head"><span aria-hidden="true">{stopEmoji(s)}</span> {s.name}</div>
               {s.error || !first
                 ? <div className="idle-clock-none">{s.error ? t("Couldn't check the departures just now.") : t('Nothing leaves in the next two hours.')}</div>
                 : <>
-                  <div className="idle-clock-value">
+                  <div className="idle-clock-value idle-clock-times">
                     {list.map((d, i) => {
                       const mins = minutesUntil(d.at, depNow)
                       const text = d.cancelled ? t('Cancelled') : mins < 1 ? t('Now') : mins <= MINUTES_UP_TO ? (i === 0 ? t('{n} min', { n: mins }) : String(mins)) : formatTime(d.at, 'Europe/Stockholm')

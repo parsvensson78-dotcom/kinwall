@@ -2306,6 +2306,9 @@ a.chores-away-line { display: block; min-height: 44px; padding-block: 12px; text
 .idle-clock-side { display: flex; flex-direction: column; gap: clamp(20px, 4.5vh, 44px); padding-left: clamp(20px, 4vw, 56px); border-left: 1px solid #1f1d1b; min-width: 0; }
 .idle-clock-head { font-size: clamp(0.8rem, 1.4vw, 1.2rem); font-weight: 400; color: #55514c; letter-spacing: 0.06em; text-transform: uppercase; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-bottom: 6px; }
 .idle-clock-value { font-size: clamp(1.3rem, 2.6vw, 2.4rem); font-weight: 300; font-variant-numeric: tabular-nums; }
+/* Departure times on one line: a later one that doesn't fit drops out whole (it wraps out of sight), never cut in half. */
+.idle-clock-times { display: flex; flex-wrap: wrap; align-items: baseline; height: 1.3em; overflow: hidden; white-space: nowrap; }
+.idle-clock-times > span { white-space: pre; }
 .idle-clock-next { color: #8a847c; }
 .idle-clock-later { color: #5f5a54; font-size: 0.72em; }
 .idle-clock-leave, .idle-clock-none { margin-top: 4px; font-size: clamp(0.9rem, 1.5vw, 1.25rem); font-weight: 300; color: #5f5a54; }
