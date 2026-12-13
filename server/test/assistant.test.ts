@@ -6,7 +6,8 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { createApp } from '../src/app.ts';
 import { openDb, applyMigrations } from '../src/d1-sqlite.ts';
-import { birthdayToday, spokenText } from '../src/assistant-prompt.ts';
+import { birthdayToday, spokenText, voiceNotes } from '../src/assistant-prompt.ts';
+import { wakeReportLine } from '../src/assistant-tools.ts';
 import { keepSpokenLine, liveSocket, spokenLine } from '../src/assistant-speech.ts';
 import { liveVoicePrompt } from '../src/assistant-live.ts';
 import type { Env } from '../src/env.ts';
@@ -1168,6 +1169,19 @@ test('a February 29 birthday is celebrated on February 28 in other years', () =>
   assert.equal(birthdayToday('02-29', '2028-02-28'), false);
   assert.equal(birthdayToday('02-29', '2028-02-29'), true);
   assert.equal(birthdayToday('10-03', '2026-10-03'), true);
+});
+
+test('the wake report says how many missed names came right after a hello', () => {
+  assert.equal(wakeReportLine({ woke: 0, unclear: 0, missed: 4, missedHello: 3, listened: 1, firstSoundMs: [] }), 'Last hour: woke 0, too unclear 0, name not heard 4 (3 right after a hello). Listened 100 % of the time.');
+  // An older screen doesn't send it.
+  assert.equal(wakeReportLine({ woke: 1, unclear: 0, missed: 2, listened: null, firstSoundMs: [] } as never), 'Last hour: woke 1, too unclear 0, name not heard 2.');
+});
+
+test('the call hears the family as speaking their language from the first word, names too', () => {
+  const sv = voiceNotes('sv', true);
+  assert.match(sv, /Everyone in the family speaks Swedish/);
+  assert.match(sv, /even a word or a name that sounds English/);
+  assert.doesNotMatch(voiceNotes('en', true), /sounds English/);
 });
 
 test('a wall screen reports once an hour how its wake word went: counts only, never words', async (t) => {

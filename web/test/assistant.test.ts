@@ -1,7 +1,7 @@
 // The voice assistant's wake word and speech pieces (src/assistant.ts).
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { waitAfterWake, wakeish, wakeHow, nextHistory, speechChunks, wakeNames, interruptedBy, sentenceSplitter, speakable } from '../src/assistant.ts'
+import { helloAtEnd, helloBefore, spelledAtHome, waitAfterWake, wakeish, wakeHow, nextHistory, speechChunks, wakeNames, interruptedBy, sentenceSplitter, speakable } from '../src/assistant.ts'
 
 // What the wake word was followed by, and the greeting said with it (wakeHow, without the hello flag).
 const wakeHeard = (heard: string, words: string[]) => { const w = wakeHow(heard, words); return w && { rest: w.rest, greeting: w.greeting } }
@@ -48,6 +48,30 @@ test('wakeHeard: Konrad is heard however the browser spells him', () => {
   assert.equal(wakeHeard('hej Konstantin', k), null)
   for (const heard of ['hej kunrad', 'hej kondrad', 'hej konrat']) assert.notEqual(wakeHeard(heard, k), null, heard) // a child's "Konrad"
   for (const heard of ['hej konst', 'hej kanada', 'hej mamma']) assert.equal(wakeHeard(heard, k), null, heard)
+})
+
+test('wakeHow: after a hello, the Swedish words speech recognition puts in place of "Konrad" still wake it', () => {
+  const k = WAKE
+  // Same sounds in another word ("kamrat"), the name in two pieces ("kom rad"), a hello heard as "ej" or "heja".
+  for (const heard of ['Hej kamrat', 'hej komrad', 'hej kom rad', 'Hej kon rad vad är klockan', 'hej con rad', 'ej konrad', 'heja Konrad', 'haj konrad']) {
+    assert.notEqual(wakeHow(heard, k), null, heard)
+    assert.equal(wakeHow(heard, k)?.hello, true, heard)
+  }
+  assert.equal(wakeHow('Hej kon rad vad är klockan', k)?.rest, 'vad är klockan')
+  assert.equal(wakeHow('hej kamrat spela musik', k)?.rest, 'spela musik')
+  // Not without the hello, and not everyday words that only start the same.
+  for (const heard of ['kamrat', 'min kamrat', 'jag har en kamrat i skolan', 'hej kompis', 'hej konny', 'hej kan du', 'hej kom hit', 'hej kolla här', 'hej killar', 'hej kanske', 'hej kanada', 'hej kon']) assert.equal(wakeHow(heard, k), null, heard)
+})
+
+test('helloAtEnd: a hello the browser wrote down on its own, for the name in what it hears next', () => {
+  assert.equal(helloAtEnd('Hej!'), 'hej')
+  assert.equal(helloAtEnd('mamma god morgon'), 'god morgon')
+  assert.equal(helloAtEnd('hej då'), 'hej då')
+  assert.equal(helloAtEnd('ok'), '') // too common on its own
+  assert.equal(helloAtEnd('hej mamma'), '')
+  // Assistant.tsx then hears "Konrad, vad blir det för mat?" as said after it.
+  assert.deepEqual(wakeHow(`${helloAtEnd('Hej')} Konrad`, WAKE), { rest: '', greeting: '', hello: true })
+  assert.equal(wakeHow('Konrad', WAKE), null) // the name alone, without it, is a name in passing
 })
 
 test('wakeHeard: the name said to him at the end of something short wakes it, talk about him does not', () => {
@@ -152,4 +176,21 @@ test('waitAfterWake: "Hej Konrad" alone waits a moment for the question said in 
   assert.ok(waitAfterWake(true) >= 700 && waitAfterWake(true) <= 1000)
   // Words came after the name: wait for a pause, a little longer than a breath.
   assert.ok(waitAfterWake(false) > waitAfterWake(true) && waitAfterWake(false) <= 1500)
+})
+
+test('spelledAtHome: the call writes the name the family way, and a Swedish hello as one', () => {
+  assert.equal(spelledAtHome('Hey Conrad, vad blir det för mat?', 'Konrad', 'sv'), 'Hej Konrad, vad blir det för mat?')
+  assert.equal(spelledAtHome('Är det Conrads tur nu?', 'Konrad', 'sv'), 'Är det Konrads tur nu?')
+  assert.equal(spelledAtHome('hey conrad', 'Konrad', 'sv'), 'Hej Konrad')
+  assert.equal(spelledAtHome('Hey Conrad, what time is it?', 'Konrad', 'en'), 'Hey Konrad, what time is it?') // English stays English
+  assert.equal(spelledAtHome('Konstantin och Conny', 'Konrad', 'sv'), 'Konstantin och Conny') // other names stay
+  assert.equal(spelledAtHome('Hej Göte', 'Göta', 'sv'), 'Hej Göte')
+})
+
+test('helloBefore: a hello with something after it, so a missed wake word was likely meant for it', () => {
+  assert.equal(helloBefore('hej kamrat'), true)
+  assert.equal(helloBefore('god morgon mamma'), true)
+  assert.equal(helloBefore('hej'), false)
+  assert.equal(helloBefore('ok kom nu'), false)
+  assert.equal(helloBefore('konstigt'), false)
 })

@@ -30,7 +30,7 @@ import { WakeTally, worthSending } from './wakeStats.ts'
 import { WAKE_BOOST_KEY, boostedMic, type BoostedMic } from './wakeEar.ts'
 import { opened } from './screenState.ts'
 import { AssistantLog, AssistantMemory } from './AssistantSheets.tsx'
-import { PITCHES, waitAfterWake, nextHistory, pickVoice, speechChunks, voicesFor, wakeHow, wakeish, interruptedBy, sentenceSplitter, speakable, type Pitch, type Turn, type VoiceInfo } from './assistant.ts'
+import { PITCHES, helloAtEnd, helloBefore, spelledAtHome, waitAfterWake, nextHistory, pickVoice, speechChunks, voicesFor, wakeHow, wakeish, interruptedBy, sentenceSplitter, speakable, type Pitch, type Turn, type VoiceInfo } from './assistant.ts'
 
 // The browser's speech recognition (Chrome and Edge, on Windows and Android). Not in TypeScript's DOM types.
 type Recognition = {
@@ -126,7 +126,7 @@ let listenTrouble: { at: number; error: string } | null = null
 // When it meant to listen for its name, and when it really was (wakeHealth.ts): shown with heardNotes.
 const listenWanted: Span[] = []
 const listenHeard: Span[] = []
-const noteHeard = (n: Omit<HeardNote, 'at'>) => { heardNotes.unshift({ ...n, at: Date.now() }); heardNotes.splice(8); wakeTally.count(n.result) }
+const noteHeard = (n: Omit<HeardNote, 'at'>) => { heardNotes.unshift({ ...n, at: Date.now() }); heardNotes.splice(8); wakeTally.count(n.result, helloBefore(n.text)) }
 // The hourly count for the assistant's log (wakeStats.ts), sent by the page that listens.
 const wakeTally = new WakeTally()
 const REPORT_EVERY_MS = 60 * 60_000
@@ -170,6 +170,9 @@ function runVoiceTimer(cmd: TimerCommand): string {
 
 export default function Assistant() {
   const [status, setStatus] = useState<AssistantStatus | null>(null)
+  // The assistant's name, for writing a call's words the family's way (spelledAtHome) inside callbacks.
+  const nameRef = useRef('')
+  useEffect(() => { nameRef.current = status?.name ?? '' }, [status?.name])
   const [open, setOpen] = useState(false)
   // A family member is teaching it their voice (VoiceLearn): no call, no listening for its name, so
   // it doesn't answer the sentences they repeat.
@@ -487,12 +490,13 @@ export default function Assistant() {
         },
         // What it hears shows while the person talks, then becomes their turn: never only "listening".
         // The call's own words take over from the early ones, without showing less than was already there.
-        hearing: text => { stopEar(); if (openRef.current) setHeard(early.length > text.length ? early : text) },
+        // The call's transcript guesses the language word by word ("Hey Conrad"): written the family's way.
+        hearing: text => { stopEar(); if (openRef.current) setHeard(early.length > text.length ? early : spelledAtHome(text, nameRef.current, lang())) },
         heard: text => {
           stopEar()
           early = ''
           setHeard('')
-          add('user', text)
+          add('user', spelledAtHome(text, nameRef.current, lang()))
           if (!callEar) return
           const clip = callEar.last(4000)
           if (told || ++tries >= 2) { callEar.stop(); callEar = null }
@@ -508,7 +512,7 @@ export default function Assistant() {
           callEar = new VoiceEar(6000)
           void callEar.start(stream).catch(() => {})
         },
-        said: text => add('assistant', text),
+        said: text => add('assistant', spelledAtHome(text, nameRef.current, lang())),
         // Music Spotify can't start on a Sonos speaker: this screen starts it through the home network if it can.
         lasted: seconds => { api.voiceEnd(seconds, onlyCall ? talkLog : undefined, toldName).catch(() => {}) },
         tool: async (name, input) => {
@@ -737,6 +741,8 @@ export default function Assistant() {
     let parts: string[] = []
     let greeted = false // a hello or goodbye said in its own right, answered as said
     let onlyHello = false // nothing but the wake phrase so far, and it ended: a short wait for more
+    // A hello the browser wrote down on its own ("Hej!"): the name in what it hears next still wakes it.
+    let hello = { text: '', at: 0 }
     const heardSince = () => parts.filter(Boolean).join(' ').trim()
     const go = () => {
       stopped = true
@@ -760,6 +766,7 @@ export default function Assistant() {
       parts = []
       greeted = false
       onlyHello = false
+      hello = { text: '', at: 0 }
       r.lang = speechLang()
       r.continuous = true
       r.interimResults = true
@@ -775,15 +782,21 @@ export default function Assistant() {
             // The browser's best guess, or one of its next guesses: a child's "Konrad" is often only
             // second or third best.
             let woken: ReturnType<typeof wakeHow> = null
-            let alt = res[0]
-            for (let k = 0; k < res.length && !woken; k++) {
-              woken = wakeHow(res[k].transcript, status.wakeWords)
-              if (woken) alt = res[k]
+            let said = res[0].transcript
+            // A hello just before, written down on its own: "Hej!" then "Konrad, vad blir det för mat?".
+            const before = wakeAt < 0 && hello.text && Date.now() - hello.at < 4000 ? hello.text + ' ' : ''
+            for (const lead of before ? ['', before] : ['']) {
+              for (let k = 0; k < res.length && !woken; k++) {
+                woken = wakeHow(lead + res[k].transcript, status.wakeWords)
+                if (woken) said = lead + res[k].transcript
+              }
+              if (woken) break
             }
             const clear = woken !== null && (woken.hello || wakeClear(res[0], hearingRef.current))
             if (res.isFinal && (woken !== null || wakeish(res[0].transcript, status.wakeWords))) {
-              noteHeard({ text: alt.transcript.trim(), sure: res[0].confidence ?? 0, result: clear ? 'woke' : woken ? 'unclear' : 'missed' })
+              noteHeard({ text: said.trim(), sure: res[0].confidence ?? 0, result: clear ? 'woke' : woken ? 'unclear' : 'missed' })
             }
+            if (res.isFinal && woken === null) hello = { text: helloAtEnd(res[0].transcript), at: Date.now() }
             if (woken === null) continue
             if (!clear) { // a TV or someone across the room
               if (res.isFinal && wakeAt >= 0) { wakeAt = -1; parts = []; clearTimeout(giveUp); stopEar(); setHeard(''); setWoke(false) }

@@ -621,6 +621,7 @@ export const WakeReportSchema = z
     woke: z.number().int().min(0).max(10_000),
     unclear: z.number().int().min(0).max(10_000).openapi({ description: 'The name was heard, but too unclearly for how far away this screen listens.' }),
     missed: z.number().int().min(0).max(10_000).openapi({ description: 'Something like a greeting or the name was heard, but not the wake word.' }),
+    missedHello: z.number().int().min(0).max(10_000).default(0).openapi({ description: 'Of those missed, how many came right after a hello ("Hej …"), so were likely meant for the assistant.' }),
     listened: z.number().min(0).max(1).nullable().openapi({ description: 'The share of the time it meant to listen that it really was (Chrome stops and starts listening every few seconds); null when it did not mean to.' }),
     firstSoundMs: z.array(z.number().int().min(0).max(120_000)).max(200).default([]).openapi({ description: "For each call started by the wake word: how long from the wake word until the assistant's voice was heard." }),
   })
@@ -629,7 +630,7 @@ export const WakeReportSchema = z
 /** The log's line for a wake report, or null when there's nothing to say. Model-free, English. */
 export function wakeReportLine(r: z.infer<typeof WakeReportSchema>): string | null {
   if (!r.woke && !r.unclear && !r.missed && r.listened === null && !r.firstSoundMs.length) return null;
-  const parts = [`Last hour: woke ${r.woke}, too unclear ${r.unclear}, name not heard ${r.missed}.`];
+  const parts = [`Last hour: woke ${r.woke}, too unclear ${r.unclear}, name not heard ${r.missed}${r.missedHello ? ` (${r.missedHello} right after a hello)` : ''}.`];
   if (r.listened !== null) parts.push(`Listened ${Math.round(r.listened * 100)} % of the time.`);
   if (r.firstSoundMs.length) {
     const sorted = [...r.firstSoundMs].sort((a, b) => a - b);

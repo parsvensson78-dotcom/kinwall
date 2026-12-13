@@ -7,9 +7,9 @@ export function normalizeSpeech(text: string): string {
   return text.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim()
 }
 
-// Speech recognition hears "hej" as "hey", "hallå" or "hi", and a name like "Konrad" as "konrads",
-// "conrad" or "kunrad". So the greeting is any of these, and the name matches on its first sound.
-const GREETINGS = ['hej', 'hey', 'hejsan', 'hallå', 'hallo', 'hi', 'hello', 'he', 'ok', 'okej']
+// Speech recognition hears "hej" as "hey", "hallå", "hi", "ej" or "heja", and a name like "Konrad" as
+// "konrads", "conrad" or "kunrad". So the greeting is any of these, and the name matches on its first sound.
+const GREETINGS = ['hej', 'hey', 'hejsan', 'hallå', 'hallo', 'hi', 'hello', 'he', 'ok', 'okej', 'ej', 'heja', 'haj', 'hai']
 
 /** The wake phrases ("Hej Konrad") as name stems to listen for after a greeting. */
 export function wakeNames(wakeWords: string[]): string[] {
@@ -37,6 +37,11 @@ const ABOUT = ['till', 'med', 'hos', 'åt', 'om', 'på', 'för', 'av', 'från', 
 export function wakeHow(heard: string, wakeWords: string[]): { rest: string; greeting: string; hello: boolean } | null {
   const names = wakeNames(wakeWords)
   const isName = (w: string | undefined) => !!w && names.some(n => sameName(w, n))
+  // Right after a hello it's surely the name, however it came out: the same sounds in another word
+  // ("Hej kamrat"), or the name in two short pieces ("Hej kom rad").
+  const nameAfterHello = (w: string | undefined, next: string | undefined): number =>
+    !w ? 0 : isName(w) || names.some(n => sameSounds(w, n)) ? 1
+      : next && w.length <= 4 && next.length <= 4 && isName(w + next) ? 2 : 0
   // Said quickly, "Hej Konrad" can come out as one word ("hejkonrad").
   const words = normalizeSpeech(heard).split(' ').filter(Boolean).flatMap(w => {
     const g = ['hejsan', 'hej', 'hey'].find(g => w.startsWith(g) && w.length - g.length >= 4)
@@ -44,9 +49,10 @@ export function wakeHow(heard: string, wakeWords: string[]): { rest: string; gre
   })
   for (let i = 0; i < words.length - 1; i++) {
     const two = words[i] + ' ' + words[i + 1]
-    if (SOCIAL.includes(two) && isName(words[i + 2])) return { rest: words.slice(i + 3).join(' '), greeting: two, hello: true }
-    if (SOCIAL.includes(words[i]) && isName(words[i + 1])) return { rest: words.slice(i + 2).join(' '), greeting: words[i], hello: true }
-    if (GREETINGS.includes(words[i]) && isName(words[i + 1])) return { rest: words.slice(i + 2).join(' '), greeting: '', hello: true }
+    let n = 0
+    if (SOCIAL.includes(two) && (n = nameAfterHello(words[i + 2], words[i + 3]))) return { rest: words.slice(i + 2 + n).join(' '), greeting: two, hello: true }
+    if (SOCIAL.includes(words[i]) && (n = nameAfterHello(words[i + 1], words[i + 2]))) return { rest: words.slice(i + 1 + n).join(' '), greeting: words[i], hello: true }
+    if (GREETINGS.includes(words[i]) && (n = nameAfterHello(words[i + 1], words[i + 2]))) return { rest: words.slice(i + 1 + n).join(' '), greeting: '', hello: true }
   }
   // The name alone only with a question of at least two words after it, so a name in passing doesn't wake it.
   if (isName(words[0]) && words.length >= 3) return { rest: words.slice(1).join(' '), greeting: '', hello: false }
@@ -77,6 +83,47 @@ function sameName(heard: string, name: string): boolean {
   return (h.slice(0, 3) === n.slice(0, 3) && d <= 2) || d <= Math.floor(n.length / 3)
 }
 
+/** The same consonants in the same order, vowels aside and with sounds that blur together counted as
+ *  one (d and t, m and n): "kamrat" for "konrad". Only used right after a hello. */
+function sameSounds(heard: string, name: string): boolean {
+  const bones = (s: string) => foldName(s).replace(/[aeiouyåäöéáó]/g, '').replace(/d/g, 't').replace(/b/g, 'p').replace(/g/g, 'k').replace(/m/g, 'n').replace(/[vw]/g, 'f').replace(/z/g, 's').replace(/(.)\1+/g, '$1')
+  const h = bones(heard)
+  return h.length >= 3 && h === bones(name)
+}
+
+/** The hello at the end of what the browser wrote down ("Hej!", "god morgon"), or '': when it writes
+ *  the name down separately, the two still make "Hej Konrad". "ok" is left out, said too often. */
+export function helloAtEnd(heard: string): string {
+  const words = normalizeSpeech(heard).split(' ').filter(Boolean)
+  const two = words.slice(-2).join(' ')
+  if (words.length >= 2 && SOCIAL.includes(two)) return two
+  const last = words.at(-1) ?? ''
+  return (GREETINGS.includes(last) && !['ok', 'okej', 'he', 'ej'].includes(last)) || SOCIAL.includes(last) ? last : ''
+}
+
+/** Whether something heard has a hello with words after it ("hej kamrat"): when the wake word was
+ *  missed, it was likely meant for the assistant, unlike a name-like word in passing. */
+export function helloBefore(heard: string): boolean {
+  const words = normalizeSpeech(heard).split(' ').filter(Boolean)
+  return words.some((w, i) => i < words.length - 1 && (GREETINGS.includes(w) && !['ok', 'okej', 'he', 'ej'].includes(w) || SOCIAL.includes(w)))
+}
+
+/** What a call heard or said, written the family's way: the call's own transcript guesses the language
+ *  word by word, so "Hej Konrad" can come out as "Hey Conrad". The name is spelled as the assistant's
+ *  (with an "s" after it kept), and in Swedish a leading "Hey" is "Hej". Only spellings that sound the
+ *  same are changed (c for k), never another name. */
+export function spelledAtHome(text: string, name: string, lang: string): string {
+  const own = foldName(name.toLowerCase())
+  const out = text.replace(/\p{L}+/gu, w => {
+    const low = w.toLowerCase()
+    if (low === name.toLowerCase()) return w
+    if (foldName(low) === own) return name
+    if (low.endsWith('s') && foldName(low.slice(0, -1)) === own) return name + 's'
+    return w
+  })
+  return lang === 'sv' ? out.replace(/^(\s*)hey\b/i, '$1Hej') : out
+}
+
 // A soft g sounds like j in Swedish ("Göta" is often heard as "Jöta" or "Yota"), and a hard c like k
 // ("Konrad" written "Conrad"), so each pair counts as one sound.
 const foldName = (s: string) => s.replace(/^(gj|dj|hj|j|y)/, 'g').replace(/^(ch|c|q)/, 'k').replace(/ä/g, 'e').replace(/[åá]/g, 'a').replace(/[öó]/g, 'o')
@@ -87,7 +134,7 @@ const foldName = (s: string) => s.replace(/^(gj|dj|hj|j|y)/, 'g').replace(/^(ch|
 export function wakeish(heard: string, wakeWords: string[]): boolean {
   const words = normalizeSpeech(heard).split(' ').filter(Boolean)
   const names = wakeNames(wakeWords).map(foldName)
-  return words.some(w => (GREETINGS.includes(w) && !['ok', 'okej', 'he'].includes(w)) || SOCIAL.includes(w) || names.some(n => foldName(w).slice(0, 2) === n.slice(0, 2) && w.length >= 3))
+  return words.some(w => (GREETINGS.includes(w) && !['ok', 'okej', 'he', 'ej'].includes(w)) || SOCIAL.includes(w) || names.some(n => foldName(w).slice(0, 2) === n.slice(0, 2) && w.length >= 3))
 }
 
 function editDistance(a: string, b: string): number {
