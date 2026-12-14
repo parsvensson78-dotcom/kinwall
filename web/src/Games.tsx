@@ -4,7 +4,7 @@
 // short spoken lines from gameTalk.ts. Nothing goes to the server but the assistant's voice for a
 // line, so a game costs nothing per move. Each line-up's game is kept on this device (gameSeats.ts),
 // so they can leave and carry on later, also after a reload.
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Chess, type Move as ChessMove, type Square, type PieceSymbol } from 'chess.js'
 import { useApp } from './AppContext.tsx'
 import { api } from './api.ts'
@@ -704,11 +704,17 @@ function PlayingCard({ c }: { c: vt.Card }) {
 }
 const CardBack = () => <span className="vt-card vt-back" aria-hidden="true" />
 
+/** A face-up stack on the table: each card a little lower than the one under it. */
+const upAt = (j: number) => ({ '--j': j }) as CSSProperties
+const stackHeight = (up: vt.Card[] | undefined) => (up && up.length > 1 ? ({ '--extra': up.length - 1 }) as CSSProperties : undefined)
+
 function CardsGame({ saveKey, players, level, talk, setThinking, setOver, over, side }: Shared) {
   const bots = players.flatMap((p, i) => (p.bot ? [i] : []))
   const humans = players.flatMap((p, i) => (p.bot ? [] : [i]))
-  const [game, setGameState] = useState<vt.State>(() => { const saved = loadGame(saveKey).cards; return saved?.seats?.length === players.length ? saved : vt.deal(players.length, bots, level) })
+  const [game, setGameState] = useState<vt.State>(() => { const saved = loadGame(saveKey).cards; return saved?.seats?.length === players.length ? vt.normalize(saved) : vt.deal(players.length, bots, level) })
   const [picked, setPicked] = useState<vt.Card[]>([])
+  // Before the game: the hand card picked to swap with a place on the table.
+  const [swapCard, setSwapCard] = useState<vt.Card | null>(null)
   // With more than one person at the screen, each one's cards show only after they say it's them.
   const [shown, setShown] = useState<number | null>(null)
   const [busy, setBusy] = useState(false)
@@ -720,16 +726,19 @@ function CardsGame({ saveKey, players, level, talk, setThinking, setOver, over, 
   const myTurn = viewer !== null && game.turn === viewer && game.winner === null && !busy
   const src = viewer === null ? null : vt.source(game, viewer)
   const ranks = myTurn ? vt.playable(game, viewer) : []
-  const mustTake = myTurn && !ranks.length && src !== 'down' && src !== null
+  const swapping = !!game.swapping
+  const mustTake = myTurn && !swapping && !ranks.length && src !== 'down' && src !== null
+  const startLine = () => talk(humans.length > 1 ? 'duelCards' : 'startCards', 1, players[humans[0]]?.name)
 
   /** A word about what just happened, then the bot's turn when it's next. */
   const after = (next: vt.State) => {
     const h = next.last
     if (next.winner !== null) { setOver(next.winner); endCards(next.winner); return }
+    if (next.swapping || h?.kind === 'swap') return
     if (h) {
       const who = players[h.who]
-      if (who.bot) talk(h.kind === 'burn' ? 'iBurn' : h.kind === 'pickup' || h.kind === 'blindMiss' ? 'iPickUp' : 'iTake', h.kind === 'play' || h.kind === 'two' ? 0 : 1)
-      else talk(h.kind === 'burn' ? 'youBurn' : h.kind === 'pickup' ? 'youPickUp' : h.kind === 'blindMiss' ? 'blindMiss' : h.kind === 'two' ? 'two' : 'cheer', h.kind === 'play' ? 0.1 : h.kind === 'two' ? 0.5 : 1, who.name)
+      if (who.bot) talk(h.kind === 'burn' ? 'iBurn' : h.kind === 'pickup' || h.kind === 'blindMiss' || h.kind === 'unlucky' ? 'iPickUp' : h.kind === 'lucky' ? 'iLucky' : 'iTake', h.kind === 'play' || h.kind === 'two' ? 0 : 1)
+      else talk(h.kind === 'burn' ? 'youBurn' : h.kind === 'pickup' ? 'youPickUp' : h.kind === 'blindMiss' ? 'blindMiss' : h.kind === 'unlucky' ? 'unlucky' : h.kind === 'lucky' ? 'lucky' : h.kind === 'two' ? 'two' : 'cheer', h.kind === 'play' ? 0.1 : h.kind === 'two' ? 0.5 : 1, who.name)
     }
     if (players[next.turn].bot) bot(next)
     else if (humans.length > 1 && next.turn !== h?.who) talk('handOver', 1, players[next.turn].name)
@@ -751,13 +760,31 @@ function CardsGame({ saveKey, players, level, talk, setThinking, setOver, over, 
   }
 
   useEffect(() => {
-    if (!game.last) talk(humans.length > 1 ? 'duelCards' : 'startCards', 1, players[humans[0]]?.name)
+    if (game.swapping) { if (!game.last) talk('swapHelp', 1, players[game.turn].name) }
+    else if (!game.last) startLine()
     else if (game.winner === null && players[game.turn].bot) bot(game)
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const act = (next: vt.State | null) => { if (next) { setPicked([]); keep(next); after(next) } }
-  const tapCard = (c: vt.Card, from: vt.Source) => {
-    if (!myTurn || over !== null || from !== src || viewer === null) return
+  const act = (next: vt.State | null) => { if (next) { setPicked([]); setSwapCard(null); keep(next); after(next) } }
+  /** Done swapping: the next person swaps, or the game starts. */
+  const doneSwap = () => {
+    if (viewer === null) return
+    const next = vt.doneSwapping(game, viewer, bots)
+    if (!next) return
+    setSwapCard(null); keep(next)
+    if (next.swapping) { if (humans.length > 1) talk('handOver', 1, players[next.turn].name); return }
+    startLine()
+    if (players[next.turn].bot) bot(next)
+    else if (humans.length > 1 && next.turn !== viewer) talk('handOver', 1, players[next.turn].name)
+  }
+  const tapCard = (c: vt.Card, from: vt.Source, slot = -1) => {
+    if (!myTurn || over !== null || viewer === null) return
+    if (swapping) {
+      if (from === 'hand') setSwapCard(swapCard && sameCard(swapCard, c) ? null : c)
+      else if (from === 'up' && swapCard) act(vt.swap(game, viewer, swapCard, slot))
+      return
+    }
+    if (from !== src) return
     if (from === 'down') return act(vt.playBlind(game, viewer, game.seats[viewer].down.findIndex(x => sameCard(x, c))))
     if (!vt.fits(c.r, game.pile)) return
     // One tap picks a card, more cards of the same rank join it, and tapping a picked one plays them.
@@ -767,16 +794,18 @@ function CardsGame({ saveKey, players, level, talk, setThinking, setOver, over, 
   const restart = () => {
     botTurn.cancel(); setBusy(false); setThinking(false)
     const next = vt.deal(players.length, bots, levelRef.current)
-    setPicked([]); setShown(null); setOver(null); keep(next)
-    talk(humans.length > 1 ? 'duelCards' : 'startCards', 1, players[humans[0]]?.name)
+    setPicked([]); setSwapCard(null); setShown(null); setOver(null); keep(next)
+    if (next.swapping) talk('swapHelp', 1, players[next.turn].name)
+    else startLine()
   }
 
   const top = game.pile[game.pile.length - 1]
-  const mine = (c: vt.Card, from: vt.Source) => {
-    const can = myTurn && from === src && (from === 'down' || vt.fits(c.r, game.pile))
+  const mine = (c: vt.Card, from: vt.Source, slot = -1, style?: CSSProperties) => {
+    const can = myTurn && (swapping ? from === 'hand' || (from === 'up' && !!swapCard) : from === src && (from === 'down' || vt.fits(c.r, game.pile)))
     const label = from === 'down' ? t('A face-down card') : cardName(c)
+    const chosen = picked.some(x => sameCard(x, c)) || (from === 'hand' && !!swapCard && sameCard(swapCard, c))
     return (
-      <button key={`${from}${c.r}${c.s}`} type="button" className={`vt-slot${can ? ' vt-can' : ''}${picked.some(x => sameCard(x, c)) ? ' vt-picked' : ''}`} aria-label={label} aria-disabled={!can} onClick={() => tapCard(c, from)}>
+      <button key={`${from}${c.r}${c.s}`} type="button" style={style} className={`vt-slot${can ? ' vt-can' : ''}${chosen ? ' vt-picked' : ''}`} aria-label={label} aria-disabled={!can} onClick={() => tapCard(c, from, slot)}>
         {from === 'down' ? <CardBack /> : <PlayingCard c={c} />}
       </button>
     )
@@ -790,9 +819,9 @@ function CardsGame({ saveKey, players, level, talk, setThinking, setOver, over, 
         <span className="vt-count"><CardBack /> <span>{tn(seat.hand.length, '{n} card in hand', '{n} cards in hand')}</span></span>
         <span className="vt-stacks">
           {[0, 1, 2].map(k => (
-            <span key={k} className="vt-stack">
+            <span key={k} className="vt-stack" style={stackHeight(seat.up[k])}>
               {seat.down[k] && <CardBack />}
-              {seat.up[k] && <PlayingCard c={seat.up[k]} />}
+              {seat.up[k]?.map((u, j) => <span key={j} style={upAt(j)}><PlayingCard c={u} /></span>)}
             </span>
           ))}
         </span>
@@ -818,9 +847,9 @@ function CardsGame({ saveKey, players, level, talk, setThinking, setOver, over, 
             <div className="vt-row" aria-label={t('Your cards on the table')}>
               <span className="vt-stacks">
                 {[0, 1, 2].map(i => (
-                  <span key={i} className="vt-stack">
-                    {game.seats[viewer].down[i] && (src === 'down' ? mine(game.seats[viewer].down[i], 'down') : <CardBack />)}
-                    {game.seats[viewer].up[i] && mine(game.seats[viewer].up[i], 'up')}
+                  <span key={i} className="vt-stack" style={stackHeight(game.seats[viewer].up[i])}>
+                    {game.seats[viewer].down[i] && (src === 'down' && !swapping ? mine(game.seats[viewer].down[i], 'down') : <CardBack />)}
+                    {game.seats[viewer].up[i]?.map((u, j) => mine(u, 'up', i, upAt(j)))}
                   </span>
                 ))}
               </span>
@@ -829,7 +858,12 @@ function CardsGame({ saveKey, players, level, talk, setThinking, setOver, over, 
             <div className="vt-actions">
               {picked.length > 0 && <button type="button" className="btn btn-primary" onClick={() => act(vt.play(game, viewer, picked))}>{tn(picked.length, 'Play {n} card', 'Play {n} cards')}</button>}
               {mustTake && <button type="button" className="btn btn-primary vt-take" onClick={() => act(vt.pickUp(game, viewer))}>✋ {t('Take the pile')}</button>}
-              {myTurn && src === 'down' && <span className="vt-hint">{t('Pick a face-down card and turn it over.')}</span>}
+              {mustTake && game.deck.length > 0 && <button type="button" className="btn btn-primary" onClick={() => act(vt.tryLuck(game, viewer))}>🍀 {t('Try the deck')}</button>}
+              {myTurn && swapping && <>
+                <span className="vt-hint">{t('Before you start: tap a card in your hand, then a card on the table to swap them. The same rank goes on top of it, and you draw up to three again.')}</span>
+                <button type="button" className="btn btn-primary" onClick={doneSwap}>✅ {t('Done swapping')}</button>
+              </>}
+              {myTurn && !swapping && src === 'down' && <span className="vt-hint">{t('Pick a face-down card and turn it over.')}</span>}
             </div>
           </>
         ) : (

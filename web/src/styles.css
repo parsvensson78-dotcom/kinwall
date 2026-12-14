@@ -5135,9 +5135,10 @@ body:has(.assistant-backdrop) .sheet-backdrop { z-index: 160; }
 .vt-count { display: flex; align-items: center; gap: 8px; font-weight: 800; color: var(--text-dim); }
 .vt-stacks { display: flex; gap: calc(var(--card-w) * 0.35); }
 /* A face-up card lies on its face-down one, a little lower so both show. */
-.vt-stack { position: relative; width: var(--card-w); height: calc(var(--card-w) * 1.65); }
+.vt-stack { position: relative; width: var(--card-w); height: calc(var(--card-w) * (1.65 + 0.3 * var(--extra, 0))); }
 .vt-stack > * { position: absolute; left: 0; top: 0; }
-.vt-stack > :nth-child(2) { top: calc(var(--card-w) * 0.25); }
+/* Face-up cards on the face-down one, a stack of the same rank each a little lower. */
+.vt-stack > :nth-child(n+2) { top: calc(var(--card-w) * (0.25 + 0.3 * var(--j, 0))); }
 .vt-pile { position: relative; display: flex; align-items: center; }
 .vt-under { position: absolute; transform: rotate(-8deg) translate(-12%, 2%); }
 .vt-pile-n { margin-left: 10px; font-weight: 800; color: var(--text-dim); font-size: 1.25rem; }

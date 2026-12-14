@@ -5,7 +5,7 @@
 import { msg, tm } from './i18n.ts'
 import { speak, stopSpeaking } from './pluginSpeech.ts'
 
-export type TalkEvent = 'startChess' | 'startCheckers' | 'yourTurnHelp' | 'niceTake' | 'bigTake' | 'check' | 'iTake' | 'iCheck' | 'crowned' | 'iCrowned' | 'thinking' | 'cheer' | 'undo' | 'youWin' | 'iWin' | 'draw' | 'timeYou' | 'timeMe' | 'startCards' | 'youBurn' | 'iBurn' | 'youPickUp' | 'iPickUp' | 'blindMiss' | 'two' | 'duelChess' | 'duelCheckers' | 'duelCards' | 'duelTake' | 'duelCheck' | 'duelWin' | 'duelTime' | 'handOver' | 'startTtt' | 'duelTtt' | 'iBlock' | 'youBlock'
+export type TalkEvent = 'startChess' | 'startCheckers' | 'yourTurnHelp' | 'niceTake' | 'bigTake' | 'check' | 'iTake' | 'iCheck' | 'crowned' | 'iCrowned' | 'thinking' | 'cheer' | 'undo' | 'youWin' | 'iWin' | 'draw' | 'timeYou' | 'timeMe' | 'startCards' | 'youBurn' | 'iBurn' | 'youPickUp' | 'iPickUp' | 'blindMiss' | 'two' | 'duelChess' | 'duelCheckers' | 'duelCards' | 'duelTake' | 'duelCheck' | 'duelWin' | 'duelTime' | 'handOver' | 'swapHelp' | 'lucky' | 'unlucky' | 'iLucky' | 'startTtt' | 'duelTtt' | 'iBlock' | 'youBlock'
 
 const LINES: Record<TalkEvent, string[]> = {
   startChess: [msg('Ready, {name}? I’ve been practicing. You’re white, so you start!'), msg("Chess, {name}! You're white, so you start."), msg("Let's play chess, {name}. White goes first, and that's you.")],
@@ -31,10 +31,14 @@ const LINES: Record<TalkEvent, string[]> = {
   youPickUp: [msg('Oops, the whole pile! You’ll get rid of them, {name}.'), msg('That’s a lot of cards. Don’t worry, {name}!')],
   iPickUp: [msg('Oh no, I have to take the whole pile!'), msg('Ugh, all those cards are mine now.')],
   blindMiss: [msg('Unlucky, {name}! That card didn’t fit, so you take the pile.'), msg('Oh, it didn’t fit. The pile is yours, {name}.')],
-  two: [msg('A two! Now anything goes.'), msg('Clever, a two starts it over.')],
+  two: [msg('A two! Now anything goes, and you go again.'), msg('Clever, a two starts it over. Your turn again!')],
   // Two or more people playing each other: the assistant cheers on both. {name} is whose move it was, {other} the opponent.
   duelChess: [msg('{name} against {other}! White starts, and that’s {name}. I’ll cheer for you both.'), msg('Chess: {name} with white, {other} with black. Good luck!')],
   duelCheckers: [msg('{name} against {other}! Red starts, and that’s {name}.'), msg('Checkers: {name} is red, {other} is black. Good luck to you both!')],
+  swapHelp: [msg('Before we start, {name}: swap cards between your hand and the table if you like. Tap Done swapping when you’re happy.')],
+  lucky: [msg('Lucky, {name}! The card from the deck fit.'), msg('What luck, {name}! It fit.')],
+  unlucky: [msg('Oh, it didn’t fit, {name}. The pile is yours.'), msg('No luck this time, {name}. You take the pile.')],
+  iLucky: [msg('I tried the deck, and it fit!'), msg('Lucky me, the deck helped!')],
   duelCards: [msg('Vändtia for {name} and friends! Same or higher, a two starts over, a ten turns the pile. {name} starts.')],
   duelTake: [msg('Nice one, {name}!'), msg('Ooh, {name} took one.'), msg('Watch out, {other}!')],
   duelCheck: [msg('Check from {name}! Your move, {other}.'), msg('Check! Look after your king, {other}.')],
@@ -82,7 +86,7 @@ function clipOf(text: string): Promise<Blob | null> {
 const GAME_TALK: Record<string, { bot: TalkEvent[]; duel: TalkEvent[] }> = {
   chess: { bot: ['startChess', 'iTake', 'niceTake', 'check', 'iCheck', 'bigTake', 'cheer', 'undo', 'youWin', 'iWin', 'draw', 'timeYou', 'timeMe'], duel: ['duelChess', 'duelTake', 'duelCheck', 'crowned', 'undo', 'duelWin', 'draw', 'duelTime'] },
   checkers: { bot: ['startCheckers', 'iTake', 'niceTake', 'crowned', 'iCrowned', 'yourTurnHelp', 'bigTake', 'cheer', 'undo', 'youWin', 'iWin', 'draw', 'timeYou', 'timeMe'], duel: ['duelCheckers', 'duelTake', 'crowned', 'yourTurnHelp', 'undo', 'duelWin', 'draw', 'duelTime'] },
-  cards: { bot: ['startCards', 'iTake', 'iBurn', 'iPickUp', 'youBurn', 'youPickUp', 'blindMiss', 'two', 'cheer', 'youWin', 'iWin'], duel: ['duelCards', 'handOver', 'youBurn', 'youPickUp', 'blindMiss', 'two', 'cheer', 'youWin', 'iWin'] },
+  cards: { bot: ['swapHelp', 'lucky', 'unlucky', 'iLucky', 'startCards', 'iTake', 'iBurn', 'iPickUp', 'youBurn', 'youPickUp', 'blindMiss', 'two', 'cheer', 'youWin', 'iWin'], duel: ['swapHelp', 'lucky', 'unlucky', 'duelCards', 'handOver', 'youBurn', 'youPickUp', 'blindMiss', 'two', 'cheer', 'youWin', 'iWin'] },
   ttt: { bot: ['startTtt', 'iBlock', 'youBlock', 'youWin', 'iWin', 'draw'], duel: ['duelTtt', 'duelWin', 'draw'] },
 }
 
