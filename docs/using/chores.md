@@ -313,7 +313,7 @@ Sometimes a kid earns points for something that isn't a chore: carrying the groc
 
 ## Setting these options
 
-`lateCompletionCredit`, `streakGraceDays`, `leaderboardEnabled`, `rewardsEnabled`, `kidChoreSuggestions`, `stickersEnabled` and `stickerPriceScale` are household settings. Change them with `PATCH /api/settings`:
+`lateCompletionCredit`, `streakGraceDays`, `leaderboardEnabled`, `rewardsEnabled`, `kidChoreSuggestions`, `assistantSurprises`, `stickersEnabled` and `stickerPriceScale` are household settings. Change them with `PATCH /api/settings`:
 
 ```bash
 curl -X PATCH https://kinwall.example/api/settings -H "Authorization: Bearer $KEY" \

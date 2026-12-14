@@ -385,6 +385,7 @@ export const SettingsSchema = z
     leaderboardEnabled: z.boolean(), // false: clients hide the leaderboard and rank badges (the API still answers)
     stickersEnabled: z.boolean(), // false: clients hide the sticker book and the shop refuses purchases
     rewardsEnabled: z.boolean().openapi({ description: 'Kids spend points on rewards (on unless turned off; needs features.chores). Off: clients hide Rewards and reward goals, Newscast leaves rewards out, and a reward request answers 403. Rewards and past requests are kept.' }),
+    assistantSurprises: z.boolean().openapi({ description: 'Now and then, right after a kid earns points on a wall screen, the voice assistant offers a quick game for one bonus point or to play their favorite song (on unless turned off; needs features.chores and the assistant). At most one bonus point a day per kid.' }),
     kidChoreSuggestions: z.boolean().openapi({ description: 'Kids suggest their own chores for a parent to approve (on unless turned off; needs features.chores). Off: clients hide "Suggest a chore" and a new suggestion answers 403; ones already waiting can still be answered.' }),
     stickerPriceScale: z.number(), // percent applied to every sticker pack's price; 0 = all free
     location: LocationSchema.nullable(), // for the snapshot's weather; null = no weather
@@ -450,6 +451,7 @@ export const SettingsPatchSchema = z
     stickersEnabled: z.boolean().optional(),
     rewardsEnabled: z.boolean().optional(),
     kidChoreSuggestions: z.boolean().optional(),
+    assistantSurprises: z.boolean().optional(),
     stickerPriceScale: z.number().int().min(0).max(200).optional(),
     location: LocationSchema.nullable().optional(),
     temperatureUnit: z.enum(['celsius', 'fahrenheit']).optional(),

@@ -106,9 +106,14 @@ export function linesFor(game: string, names: string[], duel: boolean): string[]
  *  comes at once when it's said (a new line takes seconds to make; then the screen keeps it). Returns
  *  a stop for when the match ends. */
 export function prepareLines(game: string, names: string[], duel: boolean): () => void {
+  return prepareTexts(linesFor(game, names, duel))
+}
+
+/** The same for any lines (the assistant's surprises, surprise.ts), in order. */
+export function prepareTexts(texts: string[]): () => void {
   let stopped = false
   void (async () => {
-    for (const text of linesFor(game, names, duel)) {
+    for (const text of texts) {
       if (stopped) return
       await clipOf(text)
     }

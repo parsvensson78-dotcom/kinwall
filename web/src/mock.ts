@@ -28,6 +28,7 @@ import { SECURITY_PAGE, matchesSecurityQuery } from './securityActivity.ts'
 import { FILTER_PRESETS, NO_FILTER, filterShows } from './calendarFilter.ts'
 import { MAYA_ANALYSIS, MAYA_BATTERY, MAYA_DAYS, NEWS_TITLES } from './mock-insights.ts'
 import { lang } from './i18n.ts'
+import type { SurpriseOffer } from './surprise.ts'
 import type { Contact, ContactCategory, ContactInput, ImportPreviewEntry } from './contact-types.ts'
 import { emptyContact } from './contact-types.ts'
 import { duplicateScore, parseVCards } from './vcard.ts'
@@ -189,6 +190,7 @@ const settings: Settings = {
   stickersEnabled: true,
   rewardsEnabled: true,
   kidChoreSuggestions: true,
+  assistantSurprises: true,
   stickerPriceScale: 100,
   aiHealthAccess: false,
   medications: true, // on in the demo, with samples for Leo and Sam
@@ -315,6 +317,7 @@ const credit = (memberId: string | null, points: number, date: string) => {
 }
 
 // Bonus points (demo only): one a parent gave Maya yesterday (already in her balance above).
+const surprises = new Map<string, { memberId: string; won: boolean }>()
 const pointAwards: PointAward[] = [
   (at => ({ id: 'pa1', memberId: 'm3', points: 10, note: 'Helped carry groceries', date: dateKey(at), at: at.toISOString() }))(new Date(Date.now() - 86_400_000)),
 ]
@@ -1808,6 +1811,25 @@ export const mock = {
     const entries = [...ledger.filter(e => e.memberId === memberId), ...bonus].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 50)
     const spentTotal = -ledger.filter(e => e.memberId === memberId && (e.amount < 0 || e.reason === 'reward_refund')).reduce((n, e) => n + e.amount, 0)
     return { balance: m.balance, earnedTotal: m.balance + spentTotal, spentTotal, entries }
+  },
+  // The assistant's surprises (surprise.ts): in the demo, every other tick by a kid gets a game.
+  surprise: async (choreId: string, date: string): Promise<{ offer: SurpriseOffer | null }> => {
+    const who = completions.get(`${choreId}:${date}`)?.memberId
+    const m = members.find(x => x.id === who)
+    if (!m || m.grownUp || settings.assistantSurprises === false || date !== dateKey(new Date()) || Math.random() < 0.5) return { offer: null }
+    const year = /^\d{4}/.test(m.birthday ?? '') ? Number(m.birthday!.slice(0, 4)) : null
+    const age = year === null ? null : new Date().getFullYear() - year
+    const offer: SurpriseOffer = { id: uid(), kind: Math.random() < 0.5 ? 'rps' : 'ttt', memberId: m.id, age: age === null ? 'middle' : age <= 7 ? 'young' : age <= 10 ? 'middle' : 'older' }
+    surprises.set(offer.id, { memberId: m.id, won: false })
+    return { offer }
+  },
+  surpriseWon: async (id: string) => {
+    const s = surprises.get(id)
+    if (!s) throw new ApiError(404, 'no such game today')
+    if (s.won) return { points: 0, balance: members.find(x => x.id === s.memberId)?.balance ?? 0 }
+    s.won = true
+    const r = await mock.givePoints({ memberId: s.memberId, points: 1, note: 'Beat Konrad at a game' }) // the demo's note: mock data stays English
+    return { points: 1, balance: r.balance }
   },
   givePoints: async (body: { memberId: string; points: number; note?: string; date?: string }) => {
     const m = members.find(x => x.id === body.memberId); if (!m) throw new Error('member not found')

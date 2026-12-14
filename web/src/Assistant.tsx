@@ -30,6 +30,7 @@ import { WakeTally, worthSending } from './wakeStats.ts'
 import { WAKE_BOOST_KEY, boostedMic, type BoostedMic } from './wakeEar.ts'
 import { opened } from './screenState.ts'
 import { AssistantLog, AssistantMemory } from './AssistantSheets.tsx'
+import Surprise from './Surprise.tsx'
 import { PITCHES, helloAtEnd, helloBefore, spelledAtHome, waitAfterWake, nextHistory, pickVoice, speechChunks, voicesFor, wakeHow, wakeish, interruptedBy, sentenceSplitter, speakable, type Pitch, type Turn, type VoiceInfo } from './assistant.ts'
 
 // The browser's speech recognition (Chrome and Edge, on Windows and Android). Not in TypeScript's DOM types.
@@ -184,7 +185,7 @@ export default function Assistant() {
   const [heard, setHeard] = useState('') // what the microphone is hearing right now
   const [turns, setTurns] = useState<Turn[]>([])
   const [note, setNote] = useState('') // a problem, said plainly
-  const { parentDevice } = useApp()
+  const { parentDevice, wall, settings } = useApp()
   const [showLog, setShowLog] = useState(false)
   const [showMemory, setShowMemory] = useState(false)
   const [homeSpeakers, setHomeSpeakers] = useState<string | null>(null) // what the home speaker check found, said plainly
@@ -439,12 +440,13 @@ export default function Assistant() {
     setInCall(false)
   }, [])
 
-  /** Talking mode: a live call with the assistant's voice. `first`: what was said after the wake word. */
+  /** Talking mode: a live call with the assistant's voice. `first`: what was said after the wake word;
+   *  `song`: a surprise (Surprise.tsx), the kid's name: the call opens by asking for their favorite song. */
   const closeRef = useRef<() => void>(() => {}) // close(), for the call's end (close is defined below)
   // What was said with the wake word, to tell whose voice it is (voiceId.ts). Worked out only once the
   // call is connected: the voice model holds up the whole page for a second or more on the wall screen.
   const speakerRef = useRef<Float32Array | null>(null)
-  const talk = useCallback(async (first?: string, retry = false) => {
+  const talk = useCallback(async (first?: string, retry = false, song?: string) => {
     if (learningRef.current) return
     hangUp()
     stopListening()
@@ -554,7 +556,7 @@ export default function Assistant() {
           else if (why === 'silent' && !retry && openRef.current) {
             // Not a word from the voice: the call starts once more, with what was asked, before giving up.
             wakeTally.redialed()
-            setTimeout(() => { if (openRef.current && !callRef.current) void talkRef.current(asked ?? first, true) }, 300)
+            setTimeout(() => { if (openRef.current && !callRef.current) void talkRef.current(asked ?? first, true, song) }, 300)
           }
           else if (why === 'silent') {
             // Never just gone: it says, in the browser's own voice, that the answer didn't come.
@@ -563,7 +565,7 @@ export default function Assistant() {
             void speak(sorry, 1, speechLang(), voiceRef.current).catch(() => {})
           }
         },
-      }, sdp => api.startVoiceCall(sdp, hearingRef.current, callVoiceRef.current || 'ash', liveRef.current ? 'live' : 'realtime', first), first)
+      }, sdp => api.startVoiceCall(sdp, hearingRef.current, callVoiceRef.current || 'ash', liveRef.current ? 'live' : 'realtime', first, undefined, song), first)
       wakeTally.connected(Date.now())
       if (!openRef.current || learningRef.current) { call.hangUp(); return }
       callRef.current = call
@@ -595,6 +597,15 @@ export default function Assistant() {
     else if (question?.trim()) void ask(question)
     else if (canHear) listen()
   }, [ask, listen, canHear, onlyCall, talk])
+
+  /** A surprise song for a kid (Surprise.tsx): the panel opens with a call that asks which song. */
+  const offerSong = useCallback((kid: string) => {
+    window.dispatchEvent(new Event(FRAME_WAKE_EVENT))
+    setOpen(true)
+    openRef.current = true
+    setLastUse(Date.now())
+    void talk(undefined, false, kid)
+  }, [talk])
 
   const close = useCallback(() => {
     openRef.current = false
@@ -905,6 +916,8 @@ export default function Assistant() {
   const phaseText = phase === 'listening' ? t("I'm listening…") : phase === 'thinking' ? t('Let me think…') : phase === 'speaking' ? '' : turns.length || heard ? '' : talkMode ? (inCall ? '' : t('Tap the panda to call me.')) : canHear ? t('Tap the microphone and ask me something.') : t('Type a question below.')
 
   return <>
+    {/* Now and then, after a kid earns points on the wall, a quick game or their favorite song. */}
+    {wall && settings.assistantSurprises !== false && <Surprise name={mainName} natural={!!status.speech} canSong={onlyCall} busy={open || woke} onSong={offerSong} />}
     {!open && !woke && (
       <button type="button" className={`assistant-fab${resting ? ' resting' : ''}`} onClick={() => openPanel()} aria-label={t('Ask {name}', { name: mainName })}>
         <Panda />

@@ -92,6 +92,8 @@ export async function readSettings(db: KinwallDb) {
     stickersEnabled: (map.get('stickersEnabled') ?? DEFAULTS.stickersEnabled) === 'true',
     rewardsEnabled: (map.get('rewardsEnabled') ?? DEFAULTS.rewardsEnabled) === 'true',
     kidChoreSuggestions: (map.get('kidChoreSuggestions') ?? DEFAULTS.kidChoreSuggestions) === 'true',
+    // The voice assistant's surprises after a kid earns points (routes/surprise.ts): on unless turned off.
+    assistantSurprises: map.get('assistantSurprises') !== 'false',
     stickerPriceScale: Number(map.get('stickerPriceScale') ?? DEFAULTS.stickerPriceScale),
     location,
     temperatureUnit: (map.get('temperatureUnit') || defaultUnit(location, map.get('timezone'))) as 'celsius' | 'fahrenheit',

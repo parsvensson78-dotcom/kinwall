@@ -401,6 +401,9 @@ const DISPLAY_ALLOWED: { method: string; pattern: RegExp }[] = [
   // wake-word count (missing until 12 Dec 2026: a wall screen's rescue was refused).
   { method: 'POST', pattern: /^\/api\/assistant\/voice\/task$/ },
   { method: 'POST', pattern: /^\/api\/assistant\/wake-report$/ },
+  // Surprises after a kid earns points (routes/surprise.ts): the wall asks, and a won game gives its bonus point.
+  { method: 'POST', pattern: /^\/api\/assistant\/surprise$/ },
+  { method: 'POST', pattern: /^\/api\/assistant\/surprise\/[^/]+\/won$/ },
   // Departures from the family's stops (routes/departures.ts): every screen reads them; picking stops is for parents.
   { method: 'GET', pattern: /^\/api\/departures$/ },
   // Hue: every screen sees which rooms have the lights on, turns them on and off, dims them and starts

@@ -854,6 +854,7 @@ function ChoreSettingsSection({ settings, onSaved, toast }: { settings: Settings
           options={[0, 1, 2, 3, 5, 10].map(n => ({ value: n, label: n === 0 ? t('Off') : tn(n, '{n} point', '{n} points') }))} />
       </div>}
       <Switch checked={settings.leaderboardEnabled} onChange={() => save({ leaderboardEnabled: !settings.leaderboardEnabled })} label={t('Show leaderboard')} id="leaderboard-label" />
+      <Switch checked={settings.assistantSurprises !== false} onChange={() => save({ assistantSurprises: settings.assistantSurprises === false })} label={t('Surprises from the voice assistant')} id="assistant-surprises-label" hint={t('Now and then, right after a kid earns points, the assistant on the wall challenges them to a quick game for a bonus point or offers to play their favorite song. At most one bonus point a day each.')} />
       <Switch checked={settings.kidChoreSuggestions} onChange={() => save({ kidChoreSuggestions: !settings.kidChoreSuggestions })} label={t('Kids can suggest chores')} id="kid-suggest-label" hint={t("Kids add their own chore ideas and say what they think they're worth. Nothing counts until you say yes.")} />
       <Switch checked={settings.rewardsEnabled} onChange={() => save({ rewardsEnabled: !settings.rewardsEnabled })} label={t('Rewards')} id="rewards-label" hint={t('Kids spend points on rewards you set, with your OK.')} />
       <Switch checked={settings.stickersEnabled} onChange={() => save({ stickersEnabled: !settings.stickersEnabled })} label={t('Sticker shop')} id="sticker-shop-label" />
