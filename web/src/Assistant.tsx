@@ -13,6 +13,7 @@ import { cancelTimer, getTimers, stopTimer, subscribeTimers } from './timers.ts'
 import { useApp } from './AppContext.tsx'
 import { ApiError } from './apiError.ts'
 import { lang, t, tn } from './i18n.ts'
+import { formatTime } from './timeFormat.ts'
 import { SettingsIcon, XIcon } from './icons.tsx'
 import { Panda } from './Panda.tsx'
 import { Segmented, Switch } from './a11y.tsx'
@@ -1089,6 +1090,7 @@ function HeardJustNow({ listening }: { listening: boolean }) {
       {notes.length > 0 && <ul className="assistant-heard-list">
         {notes.map((n, i) => (
           <li key={`${n.at}-${i}`}>
+            <time className="assistant-heard-time" dateTime={new Date(n.at).toISOString()}>{formatTime(new Date(n.at))}</time>
             <span className="assistant-heard-text">{n.text}</span>
             <span className={`assistant-heard-result is-${n.result}`}>{n.result === 'woke' ? t('✅ Woke me') : n.result === 'unclear' ? t('🤔 Too unclear ({n} % sure)', { n: Math.round(n.sure * 100) }) : t('👂 Didn’t hear my name')}</span>
           </li>
