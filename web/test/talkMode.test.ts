@@ -1,8 +1,9 @@
 // Talking mode: what the model's events mean for the panel (src/talkMode.ts).
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { UNMUTE_AFTER_MS, firstWordsMs, muteAtStart, nudges, quietAfter, quietFor, readVoiceEvent, readLiveEvent, unmuteOn, wentSilent } from '../src/talkMode.ts'
+import { UNMUTE_AFTER_MS, doneAlready, firstWordsMs, muteAtStart, nudges, quietAfter, quietFor, readVoiceEvent, readLiveEvent, unmuteOn, wentSilent } from '../src/talkMode.ts'
 import { asksAction, claimsAction } from '../src/assistant.ts'
+import { earlyDoneNote } from '../src/talkPrompts.ts'
 
 test('readVoiceEvent: the panda follows the conversation', () => {
   assert.deepEqual(readVoiceEvent({ type: 'input_audio_buffer.speech_started' }), { kind: 'mood', mood: 'listening' })
@@ -107,6 +108,8 @@ test('asksAction: they asked for something to be done, so the screen steps in if
     'öppna schack',
     'starta en timer på tio minuter',
     'pausa musiken',
+    'släck överallt',
+    'nästa låt',
     'turn off the lights',
     'play some music',
   ]) assert.equal(asksAction(asked), true, asked)
@@ -116,6 +119,7 @@ test('asksAction: they asked for something to be done, so the screen steps in if
     'god morgon Konrad',
     'berätta ett skämt',
     'vad spelade du för låt nyss',
+    'vad händer nästa vecka',
     '',
   ]) assert.equal(asksAction(asked), false, asked)
 })
@@ -148,4 +152,17 @@ test('a GPT-Live call that already has the question hears no room noise until it
   assert.equal(unmuteOn({ type: 'session.delegation.created' }), true)
   assert.equal(unmuteOn({ type: 'session.input_transcript.delta', delta: 'hm' }), false)
   assert.ok(UNMUTE_AFTER_MS < firstWordsMs('x'))
+})
+
+test('doneAlready: a hand-over of what the screen did as the call started answers with it, for a while', () => {
+  const recent = { at: 10_000, tools: ['lights'], output: 'The lights in the whole home are now off.' }
+  assert.equal(doneAlready(recent, 'lights', 12_000), 'The lights in the whole home are now off.')
+  assert.equal(doneAlready(recent, 'sonos', 12_000), null, 'another tool runs')
+  assert.equal(doneAlready(recent, 'lights', 10_000 + 60_000), null, 'long after: a new ask, so it runs')
+  assert.equal(doneAlready(null, 'lights', 12_000), null)
+})
+
+test('earlyDoneNote: the voice hears it is done already, so it hands nothing over again', () => {
+  assert.match(earlyDoneNote('The lights in the whole home are now off.', false), /already did .*now off\. Do not hand it over\. Tell them in a few words/)
+  assert.match(earlyDoneNote('Playing playlist "Barnlåtar" in Kök.', true), /at most one short sentence/)
 })

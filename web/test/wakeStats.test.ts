@@ -11,10 +11,10 @@ test('WakeTally counts an hour of wake words and starts again after each report'
   tally.woke(10_000)
   tally.firstSound(9_000) // before it: not counted
   const r = tally.take(0.93)
-  assert.deepEqual(r, { woke: 2, unclear: 1, missed: 2, missedHello: 1, listened: 0.93, firstSoundMs: [2100], stepsMs: [], redials: 0 })
+  assert.deepEqual(r, { woke: 2, unclear: 1, missed: 2, missedHello: 1, listened: 0.93, firstSoundMs: [2100], stepsMs: [], redials: 0, didMs: [] })
   assert.equal(worthSending(r), true)
   const next = tally.take(null)
-  assert.deepEqual(next, { woke: 0, unclear: 0, missed: 0, missedHello: 0, listened: null, firstSoundMs: [], stepsMs: [], redials: 0 })
+  assert.deepEqual(next, { woke: 0, unclear: 0, missed: 0, missedHello: 0, listened: null, firstSoundMs: [], stepsMs: [], redials: 0, didMs: [] })
   assert.equal(worthSending(next), false)
 })
 
@@ -33,4 +33,18 @@ test('WakeTally splits a call’s wait into the question, connecting and the voi
   assert.deepEqual(r.stepsMs, [{ askMs: 3_000, connectMs: 10_000, answerMs: 1_200 }])
   assert.equal(r.redials, 1)
   assert.equal(worthSending({ ...tally.take(null), redials: 1 }), true)
+})
+
+test('WakeTally times how long from the wake word until it did what was asked, once a call', () => {
+  const tally = new WakeTally()
+  tally.woke(1_000)
+  tally.firstSound(4_000) // it talks first …
+  tally.did(4_600) // … and the lights went off: the first thing done counts
+  tally.did(9_000)
+  tally.did(30_000) // no wake word since: not counted
+  tally.woke(40_000)
+  tally.did(39_000) // before it: not counted
+  const r = tally.take(null)
+  assert.deepEqual(r.didMs, [3_600])
+  assert.equal(worthSending({ ...tally.take(null), didMs: [1_000] }), true)
 })

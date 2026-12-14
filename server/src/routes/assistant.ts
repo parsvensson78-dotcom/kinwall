@@ -30,7 +30,7 @@ import { OPEN_GAME, openGame, GAMES, type OpenGame } from '../assistant-games.ts
 import { TIMER, runTimer, type TimerCommand } from '../assistant-timer.ts';
 import { keepSpokenLine, lineKey, liveLine, spokenLine } from '../assistant-speech.ts';
 import { MEMORY_IN_TALK, memories, memoryOn, memoryPrompt, rememberTalk } from '../assistant-memory.ts';
-import { LIVE_GREETING, songOffer, liveBackend, liveSession, liveVoice, liveVoicePrompt, liveFailed, liveNoVoice, missedTaskLog, missedTaskOutput, runMissedTask, speakerNote, savedLiveVoice } from '../assistant-live.ts';
+import { EARLY_TOOLS, LIVE_GREETING, earlyTaskLog, songOffer, liveBackend, liveSession, liveVoice, liveVoicePrompt, liveFailed, liveNoVoice, missedTaskLog, missedTaskOutput, runMissedTask, speakerNote, savedLiveVoice } from '../assistant-live.ts';
 import { spotifyState } from '../spotify.ts';
 import { loadAway } from '../away.ts';
 import type { Milestone } from '../milestones.ts';
@@ -150,7 +150,10 @@ export const VoiceToolResultSchema = z
   })
   .openapi('AssistantVoiceToolResult');
 export const VoiceTaskSchema = z
-  .object({ request: z.string().min(1).max(500).openapi({ description: 'What the person asked for, as the call wrote it out.' }) })
+  .object({
+    request: z.string().min(1).max(500).openapi({ description: 'What the person asked for, as the call wrote it out.' }),
+    early: z.boolean().optional().openapi({ description: "Sent as the call starts, while it still connects: only the home's lights, music and TV are done (anything else is left to the call), without a sentence about it. When nothing ran it isn't counted as a question or logged." }),
+  })
   .openapi('AssistantVoiceTask');
 export const VoiceTaskResultSchema = VoiceToolResultSchema.extend({
   done: z.array(z.string()).openapi({ description: 'The tools that ran.' }),
@@ -693,7 +696,7 @@ export function createAssistantRoutes(call: AppCaller) {
       method: 'post',
       path: '/api/assistant/voice/task',
       tags: ['Assistant'],
-      summary: "Do a task the GPT-Live voice said it would do but never handed over: the screen notices and sends what was asked here, and the same helper model does it with the assistant's tools, rules and log. Counts as a question.",
+      summary: "Do a task the GPT-Live voice said it would do but never handed over: the screen notices and sends what was asked here, and the same helper model does it with the assistant's tools, rules and log. Counts as a question. With early, the screen sends a request for the home's lights, music or TV as the call starts, so it's done while the call still connects.",
       security: [{ Bearer: [] }],
       request: { body: { content: { 'application/json': { schema: VoiceTaskSchema } }, required: true } },
       responses: {
@@ -712,19 +715,24 @@ export function createAssistantRoutes(call: AppCaller) {
       const today = todayInTz(settings.timezone ?? hostTimezone(), now);
       if (!(await checkRate(env.DB, 'assistant-voice-tool', 30, 60_000))) return c.json({ error: t('Lots of questions right now. Try again in a minute.') }, 429);
       if (!(await checkRate(env.DB, `assistant-day:${today}`, dailyLimit(env), 24 * 60 * 60 * 1000))) return c.json({ error: t("That's all the questions for today. Try again tomorrow!") }, 429);
-      const { request } = c.req.valid('json');
+      const { request, early } = c.req.valid('json');
       const turn = await prepareTurn(call, env, c.req.header('Authorization') ?? '', lang, settings, now);
       const name = assistantName(env);
-      const r = await runMissedTask({
+      const tools = early ? turn.tools.filter((x) => EARLY_TOOLS.has(x.name)) : turn.tools;
+      // Early with no lights, music or TV to reach: nothing for the helper model to do.
+      const r = early && !tools.length ? { done: [], text: '' } : await runMissedTask({
         env,
         instructions: liveBackend(systemPrompt(settings.familyName || 'Kinwall', lang, name, env.ASSISTANT_ABOUT_FAMILY ?? ''), turn.context),
-        tools: turn.tools,
+        tools,
         request,
         run: (tool, input) => turn.run(tool, input),
+        early,
       });
       await turn.flushLog();
-      // Never what was said: only that the screen stepped in, and what ran.
-      await writeLog(env.DB, null, [{ action: 'voice', detail: missedTaskLog(r) }]);
+      // Never what was said: only that the screen stepped in, and what ran. Sent early and nothing
+      // to do: the call itself handles it, so it's no extra question.
+      if (early && !r.done.length) await refundRate(env.DB, `assistant-day:${today}`).catch(() => {});
+      else await writeLog(env.DB, null, [{ action: 'voice', detail: early && !r.failed ? earlyTaskLog(r) : missedTaskLog(r) }]);
       const home = turn.home();
       const cast = turn.cast();
       const open = turn.open();

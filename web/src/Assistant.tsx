@@ -31,7 +31,7 @@ import { WAKE_BOOST_KEY, boostedMic, type BoostedMic } from './wakeEar.ts'
 import { opened } from './screenState.ts'
 import { AssistantLog, AssistantMemory } from './AssistantSheets.tsx'
 import Surprise from './Surprise.tsx'
-import { PITCHES, helloAtEnd, helloBefore, sinceWake, spelledAtHome, waitAfterWake, nextHistory, pickVoice, speechChunks, voicesFor, wakeHow, wakeish, interruptedBy, sentenceSplitter, speakable, type Pitch, type Turn, type VoiceInfo } from './assistant.ts'
+import { PITCHES, asksAction, helloAtEnd, helloBefore, sinceWake, spelledAtHome, waitAfterWake, nextHistory, pickVoice, speechChunks, voicesFor, wakeHow, wakeish, interruptedBy, sentenceSplitter, speakable, type Pitch, type Turn, type VoiceInfo } from './assistant.ts'
 
 // The browser's speech recognition (Chrome and Edge, on Windows and Android). Not in TypeScript's DOM types.
 type Recognition = {
@@ -447,6 +447,8 @@ export default function Assistant() {
   // What was said with the wake word, to tell whose voice it is (voiceId.ts). Worked out only once the
   // call is connected: the voice model holds up the whole page for a second or more on the wall screen.
   const speakerRef = useRef<Float32Array | null>(null)
+  // What the screen had done as the last call started, for the same call dialed again (talk, retry).
+  const earlyRef = useRef<{ asked: string; task: Promise<{ output: string; quiet: boolean; done: string[] } | null> } | null>(null)
   const talk = useCallback(async (first?: string, retry = false, song?: string) => {
     if (learningRef.current) return
     hangUp()
@@ -486,6 +488,27 @@ export default function Assistant() {
     }
     // What was said with the wake word goes to the call as text, so it never comes back as heard speech.
     if (first?.trim() && !retry) add('user', first.trim())
+    // A task the screen has the helper model do (what the voice asked for, or didn't hand over).
+    // `early`: only the lights, music or TV, and only when it surely worked.
+    const doTask = async (request: string, early = false) => {
+      const r = await api.voiceTask(request, early)
+      if (r.open) location.hash = gameLink(r.open)
+      let output = r.timer ? runVoiceTimer(r.timer) : r.output
+      if (r.home || r.cast) {
+        const done = r.home ? await playAtHome(r.home) : await castAtHome(r.cast!)
+        void api.voiceHome(done ?? NO_HELPER).catch(() => {})
+        output = done ?? r.output
+      }
+      const worked = !output.startsWith('Error')
+      if (r.done.length && worked) wakeTally.did(Date.now())
+      return { output, done: early && !worked ? [] : r.done, quiet: r.done.length > 0 && r.done.every(name => quietAfter(name, output)) }
+    }
+    // "Släck överallt", "stäng av musiken", "tänd brasan": done while the call still connects, rather
+    // than seconds later through the voice. A call dialed again keeps what was already done.
+    const doneEarly = first?.trim() && asksAction(first)
+      ? (retry && earlyRef.current?.asked === first.trim() ? earlyRef.current.task : doTask(first.trim(), true).catch(() => null))
+      : null
+    earlyRef.current = doneEarly && first ? { asked: first.trim(), task: doneEarly } : null
     try {
       const call = await startTalk({
         mood: m => {
@@ -523,24 +546,16 @@ export default function Assistant() {
           const r = await api.voiceTool(name, input)
           if (r.open) location.hash = gameLink(r.open) // "jag vill spela schack": the game opens on this screen
           if (r.timer) return runVoiceTimer(r.timer) // the timers are on this screen: it answers
-          if (!r.home && !r.cast) return r.output
+          if (!r.home && !r.cast) { if (!r.output.startsWith('Error')) wakeTally.did(Date.now()); return r.output }
           const done = r.home ? await playAtHome(r.home) : await castAtHome(r.cast!)
           // Into the log, so a grown-up can see why music or the TV didn't start. Model-facing English.
           void api.voiceHome(done ?? NO_HELPER).catch(() => {})
+          if (done && !done.startsWith('Error')) wakeTally.did(Date.now())
           return done ?? r.output
         },
         // The voice said it's doing something and handed nothing over: this screen has it done.
-        task: async request => {
-          const r = await api.voiceTask(request)
-          if (r.open) location.hash = gameLink(r.open)
-          let output = r.timer ? runVoiceTimer(r.timer) : r.output
-          if (r.home || r.cast) {
-            const done = r.home ? await playAtHome(r.home) : await castAtHome(r.cast!)
-            void api.voiceHome(done ?? NO_HELPER).catch(() => {})
-            output = done ?? r.output
-          }
-          return { output, done: r.done, quiet: r.done.length > 0 && r.done.every(name => quietAfter(name, output)) }
-        },
+        task: request => doTask(request),
+        early: doneEarly,
         blocked: () => setNote(t('The sound is blocked. Tap the screen so I can talk.')),
         ended: (why, detail, asked) => {
           stopEar()

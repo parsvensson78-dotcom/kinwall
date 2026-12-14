@@ -6,7 +6,7 @@
 // (test/talkMode.test.ts).
 import { CatchUp, MAX_REPLAY_S } from './catchUp.ts'
 import type { PandaMood } from './Panda.tsx'
-import { GREETING_NOTE, TASK_ALREADY_DONE, TASK_DONE_QUIET, taskDoneNote } from './talkPrompts.ts'
+import { GREETING_NOTE, TASK_ALREADY_DONE, TASK_DONE_QUIET, earlyDoneNote, taskDoneNote } from './talkPrompts.ts'
 import { asksAction, claimsAction } from './assistant.ts'
 
 export type VoiceAction =
@@ -114,6 +114,14 @@ export type TalkHandlers = {
   lasted?: (seconds: number) => void
   /** The call's microphone, once it's open (to tell whose voice it is). */
   mic?: (stream: MediaStream) => void
+  /** What the screen already had done as the call started ("släck överallt": the lights, music or
+   *  TV, while it connects), or null when nothing was. A hand-over of the same isn't done twice. */
+  early?: Promise<{ output: string; quiet: boolean; done: string[] } | null> | null
+}
+
+/** What was done a moment ago (by the screen) for a hand-over of `tool` now, or null: then it runs. */
+export function doneAlready(recent: { at: number; tools: string[]; output: string } | null, tool: string, now: number): string | null {
+  return recent && now - recent.at < DONE_RECENTLY_MS && recent.tools.includes(tool) ? recent.output : null
 }
 
 /** `tell`: quiet context for the assistant mid-call (who is talking), not something to answer. */
@@ -350,9 +358,8 @@ export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promi
       clearTimeout(nudge)
       h.mood('thinking')
       hold() // a task underway isn't silence
-      pending.push(h.tool(a.name, a.input)
-        .catch(() => 'Error: that did not work.')
-        .then(output => { stillThere(); send({ type: 'conversation.item.create', item: { type: 'function_call_output', call_id: a.callId, output } }); return quietAfter(a.name, output) }))
+      pending.push(runTool(a.name, a.input)
+        .then(r => { stillThere(); send({ type: 'conversation.item.create', item: { type: 'function_call_output', call_id: a.callId, output: r.output } }); return r.quiet }))
     } else if (a.kind === 'turnDone' && pending.length) {
       const all = pending.splice(0)
       // Music or the TV that started: it already said what it's putting on, so it doesn't talk over it.
@@ -382,6 +389,36 @@ export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promi
       else send({ type: 'session.instructions.append', delegation_id: null, content: taskDoneNote(r.output) })
     }, () => { if (!over) { stillThere(); h.mood('listening') } })
   }
+  // A model-facing note mid-call, once the events channel is open.
+  const note = (text: string, quiet = false) => {
+    const go = () => {
+      if (over) return
+      if (engine !== 'live') send({ type: 'conversation.item.create', item: { type: 'message', role: 'system', content: [{ type: 'input_text', text }] } })
+      else send({ type: quiet ? 'session.thinking.append' : 'session.instructions.append', delegation_id: null, content: text })
+    }
+    if (dc.readyState === 'open') go()
+    else dc.addEventListener('open', go, { once: true })
+  }
+  // What the screen had done as the call started: told to the voice, and kept so a hand-over of the
+  // same tool is answered with it rather than done twice.
+  let early: Promise<void> | null = h.early ? h.early.then(r => {
+    early = null
+    if (!r || over || !r.done.length) return
+    doneRecently = { at: Date.now(), tools: r.done, output: r.output }
+    rescued = true
+    acted = true
+    note(earlyDoneNote(r.output, r.quiet), r.quiet)
+  }, () => { early = null }) : null
+  // A tool the model asked for: after what the screen is already doing, and only if it isn't done yet.
+  const runTool = (name: string, input: unknown): Promise<{ output: string; quiet: boolean }> =>
+    (early ?? Promise.resolve()).then(() => {
+      const already = doneAlready(doneRecently, name, Date.now())
+      if (already !== null && doneRecently) {
+        doneRecently = { ...doneRecently, tools: doneRecently.tools.filter(x => x !== name) } // once: a later ask runs
+        return { output: TASK_ALREADY_DONE(already), quiet: true }
+      }
+      return h.tool(name, input).catch(() => 'Error: that did not work.').then(output => ({ output, quiet: quietAfter(name, output) }))
+    })
   const onLive = (raw: unknown) => {
     const a = readLiveEvent(raw)
     if (!a || over) return
@@ -389,7 +426,7 @@ export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promi
       lastSaid = ''
       stillThere()
       if (saidText) { h.said(saidText.trim()); saidText = '' }
-      if (!heardText) { handedOver = false; rescued = false; clearTimeout(handOver) } // something new is asked
+      if (!heardText) { handedOver = false; rescued = false; clearTimeout(handOver); if (!early) doneRecently = null } // something new is asked
       heardText += a.text
       asked = heardText.trim()
       h.hearing?.(asked)
@@ -424,15 +461,9 @@ export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promi
       clearTimeout(handOver)
       h.mood('thinking')
       hold() // a task underway isn't silence
-      // A late hand-over of what the screen just did: not done twice.
-      const already = doneRecently && Date.now() - doneRecently.at < DONE_RECENTLY_MS && doneRecently.tools.includes(a.name) ? doneRecently.output : null
-      if (already !== null) {
-        pending.push(Promise.resolve(TASK_ALREADY_DONE(already)).then(output => { stillThere(); send({ type: 'response.item.create', item: { type: 'function_call_output', call_id: a.callId, output } }); return true }))
-        return
-      }
-      pending.push(h.tool(a.name, a.input)
-        .catch(() => 'Error: that did not work.')
-        .then(output => { stillThere(); send({ type: 'response.item.create', item: { type: 'function_call_output', call_id: a.callId, output } }); return quietAfter(a.name, output) }))
+      // A late hand-over of what the screen just did (or did as the call started): not done twice.
+      pending.push(runTool(a.name, a.input)
+        .then(r => { stillThere(); send({ type: 'response.item.create', item: { type: 'function_call_output', call_id: a.callId, output: r.output } }); return r.quiet }))
     } else if (a.kind === 'turnDone' && pending.length) {
       const all = pending.splice(0)
       // Music or the TV that started: it already said what it's putting on, so it doesn't talk over it.

@@ -174,10 +174,12 @@ export async function runMissedTask(opts: {
   tools: Anthropic.Beta.BetaTool[];
   request: string;
   run: (name: string, input: unknown) => Promise<string>;
+  /** Sent as the call starts (EARLY_NOTE): a round whose tools all worked is enough, no sentence after. */
+  early?: boolean;
 }): Promise<MissedTask> {
   const { env } = opts;
   const tools = opts.tools.map((x) => ({ type: 'function', name: x.name, description: x.description ?? '', parameters: x.input_schema, strict: false }));
-  const done: { name: string; output: string }[] = [];
+  const done: { name: string; output: string; args?: string }[] = [];
   let text = '';
   let previous: string | undefined;
   let input: unknown = [{ role: 'user', content: opts.request }];
@@ -187,7 +189,7 @@ export async function runMissedTask(opts: {
       headers: { Authorization: 'Bearer ' + env.OPENAI_API_KEY, 'Content-Type': 'application/json' },
       body: JSON.stringify({
         model: env.ASSISTANT_LIVE_BACKEND || DEFAULT_LIVE_BACKEND,
-        instructions: opts.instructions + '\n\nThe voice assistant told them it would do this, but never handed it to you. Do what they asked now, with your tools. If nothing needs doing, call no tool.',
+        instructions: opts.instructions + '\n\n' + (opts.early ? EARLY_NOTE : 'The voice assistant told them it would do this, but never handed it to you. Do what they asked now, with your tools. If nothing needs doing, call no tool.'),
         input,
         tools,
         tool_choice: 'auto',
@@ -211,15 +213,31 @@ export async function runMissedTask(opts: {
       let args: unknown = {};
       try { args = JSON.parse(f.arguments || '{}'); } catch { args = {}; }
       const output = opts.tools.some((x) => x.name === f.name) ? await opts.run(f.name!, args) : 'Error: unknown tool.';
-      done.push({ name: f.name!, output });
+      done.push({ name: f.name!, output, args: f.arguments });
       results.push({ type: 'function_call_output', call_id: f.call_id, output });
     }
     input = results;
+    // Early: the screen only needs what ran (the voice says how it went), unless it only looked so far.
+    if (opts.early && calls.some((f) => !onlyLooks(f.arguments))) break;
   }
-  return { done, text };
+  // Early, a look ("status") isn't something done: the call may still need to do it.
+  return { done: opts.early ? done.filter((d) => !onlyLooks(d.args)) : done.map(({ name, output }) => ({ name, output })), text };
 }
 
 type MissedTask = { done: { name: string; output: string }[]; text: string; failed?: string };
+
+/** A tool call that only looks (Sonos or the lights' status), from its JSON arguments. */
+const onlyLooks = (args?: string) => { try { return (JSON.parse(args || '{}') as { action?: unknown }).action === 'status'; } catch { return false; } };
+
+/** The tools the screen may use while a call still connects: the home's lights, music and TV. Doing
+ *  them twice changes nothing, and they are what the family waits for most ("släck överallt"). */
+export const EARLY_TOOLS = new Set(['lights', 'sonos', 'spotify', 'tv']);
+
+/** The helper model's note for a task sent as the call starts (POST /voice/task with early). */
+export const EARLY_NOTE = 'The voice assistant is still connecting. If they asked to turn lights on or off or change them, play, pause or skip music, change the volume, or light or put out the fireplace on the TV, do it now with your tools. For anything else, call no tool and write nothing: the voice assistant will handle it.';
+
+/** The assistant log's line when the screen did it while the call connected. */
+export const earlyTaskLog = (r: MissedTask) => 'The screen did it while the call connected: ' + r.done.map((d) => d.name).join(', ') + '.';
 
 /** The assistant log's line for a task the screen did: only that it stepped in and what ran. */
 export const missedTaskLog = (r: MissedTask) =>

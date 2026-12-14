@@ -15,3 +15,9 @@ export const taskDoneNote = (output: string) => `You did not hand that over, so 
 
 /** A late hand-over of what the screen just did: not done twice. */
 export const TASK_ALREADY_DONE = (output: string) => `Already done a moment ago: ${output}`
+
+/** The screen did what they asked as the call started (the lights, music or TV): the voice is told,
+ *  so it doesn't hand it over again. `quiet`: music or the TV started, so little needs saying. */
+export const earlyDoneNote = (output: string, quiet: boolean) => quiet
+  ? `The screen already did what they asked: ${output} Do not hand it over. Say at most one short sentence about it, then nothing more.`
+  : `The screen already did what they asked: ${output} Do not hand it over. Tell them in a few words that it is done, in their language, unless you already have.`

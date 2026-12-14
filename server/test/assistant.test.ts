@@ -1069,6 +1069,41 @@ test('GPT-Live said "jag tänder brasan" but handed nothing over: the screen has
   assert.equal((await off.req('/api/assistant/voice/task', 'POST', { request: 'tänd brasan' })).status, 503);
 });
 
+test('"Släck överallt": the screen has the lights, music or TV done while the call still connects', async (t) => {
+  t.after(() => { mock.restoreAll(); mock.timers.reset(); responses.length = 0; responsesAnswer = () => Response.json({ id: 'resp_x', output: [] }); });
+  const { req, env } = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake', OPENAI_API_KEY: 'sk-openai-test-fake' });
+  responsesAnswer = () => Response.json({ id: 'resp_1', output: [{ type: 'function_call', call_id: 'call_1', name: 'tv', arguments: JSON.stringify({ action: 'fireplace', room: 'vardagsrummet' }) }] });
+  const r = await req('/api/assistant/voice/task', 'POST', { request: 'tänd brasan i vardagsrummet', early: true });
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  assert.deepEqual(r.json.done, ['tv']);
+  assert.equal(r.json.cast.room, 'vardagsrummet');
+  // One round: what ran is all the screen needs, so it doesn't wait for a sentence about it.
+  assert.equal(responses.length, 1);
+  const [first] = responses;
+  // Only the home's lights, music and TV: anything else waits for the call itself.
+  assert.deepEqual(first.tools.map((x: any) => x.name).sort(), ['tv']);
+  assert.match(first.instructions, /still connecting/);
+  assert.doesNotMatch(first.instructions, /never handed it to you/);
+  const line = (await req('/api/assistant/log')).json.find((l: any) => l.action === 'voice');
+  assert.match(line.detail, /while the call connected: tv/);
+  // A first look at what plays (status) isn't the task: it goes on, and only what acted counts as done.
+  responses.length = 0;
+  responsesAnswer = (n) => Response.json({ id: 'resp_' + n, output: [{ type: 'function_call', call_id: 'call_' + n, name: 'tv', arguments: JSON.stringify(n === 1 ? { action: 'status' } : { action: 'stop' }) }] });
+  const looked = await req('/api/assistant/voice/task', 'POST', { request: 'släck brasan', early: true });
+  assert.equal(responses.length, 2);
+  assert.deepEqual(looked.json.done, ['tv']);
+  assert.equal(looked.json.cast.url, '');
+  // Not a home control ("lägg till mjölk"): nothing runs, nothing is logged, and it isn't counted as a question.
+  responses.length = 0;
+  responsesAnswer = () => Response.json({ id: 'resp_2', output: [{ type: 'message', content: [{ type: 'output_text', text: '' }] }] });
+  const day = async () => (await env.DB.prepare("SELECT SUM(count) AS n FROM rate_limits WHERE key LIKE 'assistant-day:%'").first<{ n: number }>())?.n ?? 0;
+  const before = await day();
+  const none = await req('/api/assistant/voice/task', 'POST', { request: 'lägg till mjölk', early: true });
+  assert.deepEqual(none.json.done, []);
+  assert.equal(await day(), before);
+  assert.equal((await req('/api/assistant/log')).json.filter((l: any) => l.action === 'voice').length, 2);
+});
+
 test('Talking minutes count the time actually talked, not five minutes a call', async (t) => {
   t.after(() => { mock.restoreAll(); mock.timers.reset(); openai.length = 0; });
   const { req } = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake', OPENAI_API_KEY: 'sk-openai-test-fake', ASSISTANT_VOICE_MINUTES: '3' });
@@ -1185,6 +1220,8 @@ test('the wake report says how many missed names came right after a hello', () =
 test('the wake report splits the wait for the first word into steps and says when a silent call was dialed again', () => {
   const line = wakeReportLine({ woke: 2, unclear: 0, missed: 0, missedHello: 0, listened: null, firstSoundMs: [6000, 16400], stepsMs: [{ askMs: 3000, connectMs: 2100, answerMs: 900 }, { askMs: 3400, connectMs: 11800, answerMs: 1200 }], redials: 1 });
   assert.equal(line, 'Last hour: woke 2, too unclear 0, name not heard 0. First sound 16.4 s after the wake word (middle of 2 calls). Steps: 3.4 s until the question was said, 11.8 s to connect, 1.2 s to the first word. 1 call stayed silent and was dialed again.');
+  // How long until the lights, music or TV did what was asked, from the wake word.
+  assert.match(wakeReportLine({ woke: 1, unclear: 0, missed: 0, listened: null, firstSoundMs: [5000], didMs: [4200] })!, /Did what was asked 4\.2 s after the wake word \(middle of 1 call\)\./);
 });
 
 test('the call hears the family as speaking their language from the first word, names too', () => {

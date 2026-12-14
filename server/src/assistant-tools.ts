@@ -630,14 +630,15 @@ export const WakeReportSchema = z
       .default([])
       .openapi({ description: 'The same calls in three steps: until the question was said, connecting the call, and the voice’s own wait for its first word.' }),
     redials: z.number().int().min(0).max(10_000).default(0).openapi({ description: 'Calls that stayed silent and were dialed again.' }),
+    didMs: z.array(z.number().int().min(0).max(120_000)).max(200).default([]).openapi({ description: 'For each call started by the wake word that changed the lights, music or TV: how long from the wake word until it was done.' }),
   })
   .openapi('AssistantWakeReport');
 
 /** The log's line for a wake report, or null when there's nothing to say. Model-free, English. */
 export function wakeReportLine(sent: z.input<typeof WakeReportSchema>): string | null {
   // An older screen leaves out what it doesn't count yet.
-  const r = { ...sent, missedHello: sent.missedHello ?? 0, firstSoundMs: sent.firstSoundMs ?? [], stepsMs: sent.stepsMs ?? [], redials: sent.redials ?? 0 };
-  if (!r.woke && !r.unclear && !r.missed && r.listened === null && !r.firstSoundMs.length && !r.redials) return null;
+  const r = { ...sent, missedHello: sent.missedHello ?? 0, firstSoundMs: sent.firstSoundMs ?? [], stepsMs: sent.stepsMs ?? [], redials: sent.redials ?? 0, didMs: sent.didMs ?? [] };
+  if (!r.woke && !r.unclear && !r.missed && r.listened === null && !r.firstSoundMs.length && !r.didMs.length && !r.redials) return null;
   const parts = [`Last hour: woke ${r.woke}, too unclear ${r.unclear}, name not heard ${r.missed}${r.missedHello ? ` (${r.missedHello} right after a hello)` : ''}.`];
   if (r.listened !== null) parts.push(`Listened ${Math.round(r.listened * 100)} % of the time.`);
   if (r.firstSoundMs.length) {
@@ -652,6 +653,10 @@ export function wakeReportLine(sent: z.input<typeof WakeReportSchema>): string |
       return (v[Math.floor(v.length / 2)] / 1000).toFixed(1);
     };
     parts.push(`Steps: ${middle((s) => s.askMs)} s until the question was said, ${middle((s) => s.connectMs)} s to connect, ${middle((s) => s.answerMs)} s to the first word.`);
+  }
+  if (r.didMs.length) {
+    const sorted = [...r.didMs].sort((a, b) => a - b);
+    parts.push(`Did what was asked ${(sorted[Math.floor(sorted.length / 2)] / 1000).toFixed(1)} s after the wake word (middle of ${sorted.length} call${sorted.length === 1 ? '' : 's'}).`);
   }
   if (r.redials) parts.push(`${r.redials} call${r.redials === 1 ? '' : 's'} stayed silent and ${r.redials === 1 ? 'was' : 'were'} dialed again.`);
   return parts.join(' ');
