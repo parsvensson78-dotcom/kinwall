@@ -94,6 +94,10 @@ export async function readSettings(db: KinwallDb) {
     kidChoreSuggestions: (map.get('kidChoreSuggestions') ?? DEFAULTS.kidChoreSuggestions) === 'true',
     // The voice assistant's surprises after a kid earns points (routes/surprise.ts): on unless turned off.
     assistantSurprises: map.get('assistantSurprises') !== 'false',
+    // The family's own name for the assistant and what it should know about them (assistant-prompt.ts):
+    // cleared is stored as '', read back as null, and then the host's ASSISTANT_NAME / ASSISTANT_ABOUT_FAMILY count.
+    assistantName: map.get('assistantName') || null,
+    assistantAbout: map.get('assistantAbout') || null,
     stickerPriceScale: Number(map.get('stickerPriceScale') ?? DEFAULTS.stickerPriceScale),
     location,
     temperatureUnit: (map.get('temperatureUnit') || defaultUnit(location, map.get('timezone'))) as 'celsius' | 'fahrenheit',

@@ -14,7 +14,7 @@ Kinwall is configured with environment variables. On Docker and Node they're pro
 | `ANTHROPIC_API_KEY` | none | Turns on the [voice assistant](../using/assistant.md). An API key from [platform.claude.com](https://platform.claude.com); the family pays Anthropic per question. Keep it as a secret. |
 | `ASSISTANT_MODEL` | `claude-sonnet-5-5` | The Claude model the assistant asks. `claude-haiku-5-5` is much cheaper and faster. |
 | `ASSISTANT_DAILY_LIMIT` | `100` | Questions per day for the whole family; after that it says to try again tomorrow. |
-| `ASSISTANT_NAME` | `Konrad` | What the assistant is called. |
+| `ASSISTANT_NAME` | `Konrad` | What the assistant is called, unless the family names it in **Settings → General → Voice assistant**. |
 | `OPENAI_API_KEY` | — | Optional, a secret: turns on [talking mode](../using/assistant.md#talking-with-konrad), a live voice call with the assistant through OpenAI's realtime voice. |
 | `ASSISTANT_VOICE_MODEL` | `gpt-realtime-2.1-mini` | The realtime model talking mode uses. |
 | `ASSISTANT_SPEECH_VOICE` | `cedar` | With `OPENAI_API_KEY`: the voice Konrad reads his answers in (OpenAI text-to-speech). |
@@ -25,8 +25,8 @@ Kinwall is configured with environment variables. On Docker and Node they're pro
 | `ASSISTANT_VOICE_MINUTES` | `60` | Talking-mode minutes per day, counted by how long each call lasted (a minute at least). |
 | `ASSISTANT_CALL_MINUTES` | `5` | The longest single talking-mode call, in minutes (at most 60); it also ends after a few seconds of quiet. |
 | `ASSISTANT_MEMORY` | on | `off`: the assistant remembers nothing between talks (by default it keeps a few short notes from each talk, never health; see [Remembering between talks](../using/assistant.md#remembering-between-talks)). |
-| `ASSISTANT_ABOUT_FAMILY` | — | A few plain sentences the assistant should know about the family that the app doesn't, such as pets or who the grown-ups are. Up to 2,000 characters. |
-| `ASSISTANT_WAKE_WORDS` | `Hej Konrad` | Comma-separated phrases that wake it on a screen that listens for them (with `ASSISTANT_NAME` set: `Hej <name>`). |
+| `ASSISTANT_ABOUT_FAMILY` | — | A few plain sentences the assistant should know about the family that the app doesn't, such as pets or who the grown-ups are. Up to 2,000 characters. The family can write their own in **Settings → General → Voice assistant**, which then counts instead. |
+| `ASSISTANT_WAKE_WORDS` | `Hej Konrad` | Comma-separated phrases that wake it on a screen that listens for them (with `ASSISTANT_NAME` set: `Hej <name>`). A name the family picks in Settings wakes it with `Hej <name>`; these phrases still count only if they contain that name. |
 | `GITHUB_ISSUES_TOKEN` | — | A GitHub token (fine-grained, **Issues: Read and write** on one repository) that lets the voice assistant file the family's feature wishes as issues. Store it as a secret. |
 | `ASSISTANT_IDEAS_REPO` | — | `owner/repo` that gets those issues (turn on Issues in its settings). Both must be set for the assistant to take feature wishes. |
 | `PUBLIC_URL` | — | The base URL, e.g. `https://cal.home.example`. Used for OAuth redirect URIs and as the passkey domain (without it, passkeys use the address the request came in on; in the Home Assistant app, the Home Assistant address the browser is on). It can also be set in **Settings → Calendars → Calendar providers**; the variable always wins. |

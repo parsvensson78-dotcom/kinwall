@@ -13,7 +13,7 @@ import { requestLang, words } from '../i18n.ts';
 import { household, todayInTz } from './members.ts';
 import { readSettings } from './settings.ts';
 import { ErrorSchema } from '../schemas.ts';
-import { DEFAULT_NAME } from '../assistant-prompt.ts';
+import { assistantName } from '../assistant-prompt.ts';
 import { AGE_GROUPS, SURPRISE_KINDS, ageGroup, ageOn, pickSurprise } from '../surprise.ts';
 
 export const surpriseRoutes = createRouter();
@@ -118,7 +118,8 @@ surpriseRoutes.openapi(
       .run();
     if (!claimed.meta.changes) return c.json({ points: 0, balance: await balanceOf(db, offer.member_id) }, 200);
     const { t } = words(await requestLang(c));
-    const name = c.env.ASSISTANT_NAME?.trim() || DEFAULT_NAME;
+    const own = await db.prepare("SELECT value FROM settings WHERE key = 'assistantName'").first<{ value: string }>();
+    const name = assistantName(c.env, { assistantName: own?.value });
     const note = offer.kind === 'rps' ? t('Beat {name} at rock, paper, scissors', { name }) : t('Beat {name} at tic-tac-toe', { name });
     const entry = `surprise:${id}`;
     await db.prepare("INSERT INTO point_entries (id, member_id, amount, reason, ref, at, note) VALUES (?, ?, 1, 'bonus', ?, ?, ?)").bind(entry, offer.member_id, today, at, note).run();

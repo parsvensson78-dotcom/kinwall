@@ -7,14 +7,33 @@ import { addDays } from './routes/snapshot.ts';
 import type { Lang } from './i18n.ts';
 import type { Milestone } from './milestones.ts';
 import { ALWAYS_THERE, FEATURES } from './assistant-tools.ts';
+import type { Env } from './env.ts';
+
+type AssistantEnv = Pick<Env, 'ASSISTANT_NAME' | 'ASSISTANT_ABOUT_FAMILY' | 'ASSISTANT_WAKE_WORDS'>;
 
 export type Board = z.infer<typeof BoardSchema>;
 
-/** What the family calls the assistant unless ASSISTANT_NAME says otherwise, and what wakes it. */
+/** What the assistant is called and what wakes it, unless the family or the host (ASSISTANT_NAME) picked another name. */
 export const DEFAULT_NAME = 'Konrad';
 export const DEFAULT_WAKE_WORDS = ['Hej Konrad'];
 /** The wake word for a name the host picked (ASSISTANT_NAME). */
 export const nameWakeWords = (name: string) => [`Hej ${name}`];
+
+/** What the family named the assistant and told it about themselves (Settings → Voice assistant),
+ *  read from the family's settings. */
+type Identity = { assistantName?: string | null; assistantAbout?: string | null };
+/** The family's own name for it first, then the host's (ASSISTANT_NAME), then Konrad. */
+export const assistantName = (env: AssistantEnv, s?: Identity | null) => s?.assistantName?.trim() || env.ASSISTANT_NAME?.trim() || DEFAULT_NAME;
+/** What it should know about the family: the family's own text first, then the host's (ASSISTANT_ABOUT_FAMILY). */
+export const aboutFamily = (env: AssistantEnv, s?: Identity | null) => s?.assistantAbout?.trim() || env.ASSISTANT_ABOUT_FAMILY?.trim() || '';
+export const wakeWords = (env: AssistantEnv, s?: Identity | null) => {
+  const set = (env.ASSISTANT_WAKE_WORDS ?? '').split(',').map((w) => w.trim()).filter(Boolean).slice(0, 10);
+  const own = s?.assistantName?.trim();
+  // A name the family picked wakes it; the host's phrases stay only while they still use that name.
+  if (own) return set.some((w) => w.toLocaleLowerCase().includes(own.toLocaleLowerCase())) ? set : nameWakeWords(own);
+  if (set.length) return set;
+  return env.ASSISTANT_NAME?.trim() ? nameWakeWords(assistantName(env)) : DEFAULT_WAKE_WORDS;
+};
 
 export const LANG_NAMES: Record<Lang, string> = { en: 'English', de: 'German', fr: 'French', es: 'Spanish', sv: 'Swedish' };
 const LANG_COUNTRY: Record<Lang, string> = { en: 'the United States', de: 'Germany', fr: 'France', es: 'Spain', sv: 'Sweden' };

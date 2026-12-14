@@ -4,7 +4,7 @@ import { createContext, Fragment, useContext, useEffect, useId, useLayoutEffect,
 import RoutineModeSettings from './RoutineModeSettings.tsx'
 import { AppContext, useApp } from './AppContext.tsx'
 import { DOCS_URL } from './Help.tsx'
-import { api, ApiError, clearKey, MOCK, PUSH_SUB_ID_KEY } from './api.ts'
+import { api, ApiError, clearKey, MOCK, PUSH_SUB_ID_KEY, type AssistantStatus } from './api.ts'
 import { securityHint } from './securityActivity.ts'
 import SecurityActivitySheet from './SecurityActivitySheet.tsx'
 import type { Account, ApiKey, CalendarEntry, List, Category, HiddenEvent, ColorScheme, CustomColors, Density, DeviceDensity, Features, GeocodeResult, GooglePhotos, HostEvent, Me, Member, SecurityEvent, Passkey, Providers, PushSubscription, RemoteCalendar, Settings, TempCheckSettings, TextScale, ThemeMode, TimeFormat, Typeface, Webhook } from './types.ts'
@@ -202,6 +202,7 @@ export default function SettingsView() {
                 <SettingsGroup title={t('For the whole family')} sub={t('Every screen and phone in the household uses these.')}>
                   <GeneralSection settings={settings} onSaved={reloadCore} toast={toast} isDisplay={false} />
                   <WeatherSection settings={settings} onSaved={reloadCore} toast={toast} />
+                  <AssistantSection settings={settings} onSaved={reloadCore} toast={toast} />
                   <Section id="departures" title={t('Departures')} keywords={[t('Bus'), t('Commuter train'), 'SL']}><DepartureRows /></Section>
                   <FeaturesSection settings={settings} onSaved={reloadCore} toast={toast} />
                   <AppearanceSection settings={settings} onSaved={reloadCore} toast={toast} />
@@ -547,6 +548,39 @@ function TidbitsSection({ settings, onSaved, toast }: { settings: Settings; onSa
       {open && <TidbitsSheet value={settings.tidbits} onClose={() => setOpen(false)} onSave={async tidbits => {
         try { await api.updateSettings({ tidbits }); onSaved(); setOpen(false) } catch (e) { toast(e instanceof ApiError ? e.message : t('Could not save settings'), true) }
       }} />}
+    </Section>
+  )
+}
+
+/** The voice assistant's name and what it should know about the family, for every screen. Shown only
+ * once the host turned the assistant on (an Anthropic or OpenAI key); empty keeps the host's own. */
+function AssistantSection({ settings, onSaved, toast }: { settings: Settings; onSaved: () => void; toast: (m: string, persist?: boolean) => void }) {
+  const [status, setStatus] = useState<AssistantStatus | null>(null)
+  useEffect(() => { api.getAssistant().then(setStatus).catch(() => setStatus(null)) }, [settings.assistantName])
+  if (!status?.enabled) return null
+  const save = async (patch: Partial<Settings>) => {
+    try { await api.updateSettings(patch); onSaved() } catch (e) { toast(e instanceof ApiError ? e.message : t('Could not save settings'), true) }
+  }
+  const about = settings.assistantAbout ?? ''
+  return (
+    <Section id="voice-assistant" title={t('Voice assistant')} keywords={[status.name]}>
+      <div className="settings-row">
+        <div>
+          <label className="settings-row-label" htmlFor="assistant-name">{t('Name')}</label>
+          <div className="settings-row-sub">{t('Wakes up when someone says “{phrase}”.', { phrase: status.wakeWords[0] ?? status.name })}</div>
+        </div>
+        <input id="assistant-name" type="text" className="family-name-input" maxLength={40} placeholder={status.name} defaultValue={settings.assistantName ?? ''}
+          onBlur={e => { const v = e.target.value.trim(); if (v !== (settings.assistantName ?? '')) save({ assistantName: v || null }) }} />
+      </div>
+      <div className="field">
+        <label htmlFor="assistant-about">{t('What it should know about your family')}</label>
+        <textarea id="assistant-about" rows={4} maxLength={2000} defaultValue={about} aria-describedby="assistant-about-sub"
+          placeholder={t('Our dog is called Rufus. The kids call their grandmother Nana.')}
+          onBlur={e => { const v = e.target.value.trim(); if (v !== about) save({ assistantAbout: v || null }) }} />
+        <div className="settings-row-sub" id="assistant-about-sub">{!about && status.hostAbout
+          ? t('Empty: it uses what was written when Kinwall was set up.')
+          : t('Pets, nicknames, who is who. Every screen uses it.')}</div>
+      </div>
     </Section>
   )
 }

@@ -119,7 +119,7 @@ function claude(text: string, stop_reason = 'end_turn') {
 test('off without an API key: no mic, and asking says so without calling Claude', async (t) => {
   t.after(() => { mock.restoreAll(); mock.timers.reset(); });
   const { req, sent } = await setup();
-  assert.deepEqual((await req('/api/assistant')).json, { enabled: false, ask: false, left: 0, name: 'Konrad', wakeWords: ['Hej Konrad'], voice: false, speech: false, fireplace: 'https://www.youtube.com/watch?v=L_LUpnjgPso' });
+  assert.deepEqual((await req('/api/assistant')).json, { enabled: false, ask: false, left: 0, name: 'Konrad', wakeWords: ['Hej Konrad'], hostAbout: false, voice: false, speech: false, fireplace: 'https://www.youtube.com/watch?v=L_LUpnjgPso' });
   const r = await req('/api/assistant', 'POST', { question: 'Vad händer idag?' });
   assert.equal(r.status, 503);
   assert.equal(r.json.error, 'Röstassistenten är avstängd.');
@@ -139,7 +139,7 @@ test("asks Claude with the family's day and answers in plain speakable text", as
   assert.equal((await req('/api/calendars', 'POST', { kind: 'local', name: 'Familjen' })).status, 201);
   const ev = await req('/api/events', 'POST', { title: 'Luciafirande', start: '2026-12-17T13:00:00Z', end: '2026-12-17T14:00:00Z', allDay: false });
   assert.equal(ev.status, 201, JSON.stringify(ev.json));
-  assert.deepEqual((await req('/api/assistant')).json, { enabled: true, ask: true, left: 100, name: 'Konrad', wakeWords: ['Hej Konrad'], voice: false, speech: false, fireplace: 'https://www.youtube.com/watch?v=L_LUpnjgPso' });
+  assert.deepEqual((await req('/api/assistant')).json, { enabled: true, ask: true, left: 100, name: 'Konrad', wakeWords: ['Hej Konrad'], hostAbout: false, voice: false, speech: false, fireplace: 'https://www.youtube.com/watch?v=L_LUpnjgPso' });
 
   const r = await req('/api/assistant', 'POST', { question: 'Vad ska jag göra idag?', history: [{ role: 'assistant', text: 'Hej!' }, { role: 'user', text: 'Hej' }, { role: 'assistant', text: 'Hej, vad vill du veta?' }] });
   assert.equal(r.status, 200, JSON.stringify(r.json));
@@ -562,6 +562,28 @@ test('Konrad knows he is part of the family, answers anything, tells jokes but s
   assert.match(system, /Hunden heter Bamse och är en golden retriever\.\nAlex och Sam är föräldrarna\./);
   assert.match(system, /favorites of your own: a favorite song/, 'has favorites like anyone in the family');
   assert.match(system, /in December it is Christmas time/, 'knows the season');
+});
+
+test("A family names the assistant and tells it about themselves in Settings, over what the host set", async (t) => {
+  t.after(() => { mock.restoreAll(); mock.timers.reset(); });
+  const { req, sent } = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake', ASSISTANT_NAME: 'Konrad', ASSISTANT_WAKE_WORDS: 'Hej Konrad, Hej Bengt', ASSISTANT_ABOUT_FAMILY: 'Katten heter Misse.' });
+  // Nothing set in the app: the host's name, wake words and notes, as before.
+  assert.deepEqual((({ name, wakeWords, hostAbout }) => ({ name, wakeWords, hostAbout }))((await req('/api/assistant')).json), { name: 'Konrad', wakeWords: ['Hej Konrad', 'Hej Bengt'], hostAbout: true });
+  const saved = await req('/api/settings', 'PATCH', { assistantName: 'Sigge', assistantAbout: 'Hunden heter Bamse.' });
+  assert.equal(saved.status, 200, JSON.stringify(saved.json));
+  assert.equal(saved.json.assistantName, 'Sigge');
+  const status = (await req('/api/assistant')).json;
+  assert.equal(status.name, 'Sigge');
+  assert.deepEqual(status.wakeWords, ['Hej Sigge'], "the host's phrases name someone else");
+  await req('/api/assistant', 'POST', { question: 'Hej' });
+  assert.match(sent[0].body.system, /Your name is Sigge/);
+  assert.match(sent[0].body.system, /Hunden heter Bamse\./);
+  assert.doesNotMatch(sent[0].body.system, /Misse/);
+  // Cleared: back to the host's.
+  const cleared = await req('/api/settings', 'PATCH', { assistantName: null, assistantAbout: '' });
+  assert.equal(cleared.json.assistantName, null);
+  assert.equal(cleared.json.assistantAbout, null);
+  assert.equal((await req('/api/assistant')).json.name, 'Konrad');
 });
 
 test('Without notes about the family, Konrad has no notes section', async (t) => {
