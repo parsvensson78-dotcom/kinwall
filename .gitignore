@@ -11,3 +11,5 @@ graphify-out/
 .env
 .env.*
 .private-names
+__pycache__/
+*.pyc

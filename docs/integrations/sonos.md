@@ -56,7 +56,7 @@ Sonos' cloud only lets apps play your Sonos favorites, and Spotify doesn't let a
 What it needs:
 
 - [Spotify connected](spotify.md) in Kinwall, and Spotify added as a service in the Sonos app.
-- On the wall screen's computer: [Node.js](https://nodejs.org) 22, and the helper running at startup on `http://localhost:5005`. Put a `settings.json` beside it with `{ "ip": "127.0.0.1" }` so only that computer can use it.
+- On the wall screen's computer: [Node.js](https://nodejs.org) 22, and the helper running at startup on `http://localhost:5005`. Put a `settings.json` beside it with `{ "ip": "127.0.0.1" }` so only that computer can use it. On Windows, `scripts/windows/installera-sonos-hjalpare.ps1` does all of this (a portable Node.js, no admin needed) and starts it at every sign-in.
 - Chrome on that computer allowed to reach the local network: open the assistant's ⚙ settings and tap **Find speakers on the home network** once, then allow it when Chrome asks. The speakers it finds are listed.
 
 How it went on the speaker, or that no helper answered, shows in the assistant's log (**What it has done**), so a grown-up can see why music didn't start.
@@ -67,7 +67,7 @@ The same wall screen can put a video on a TV's Chromecast: "Hej Konrad, tänd br
 
 What it needs:
 
-- On the wall screen's computer: [Python](https://www.python.org) 3.10 or newer, `pip install catt`, and the helper running at startup (`pythonw kinwall-cast.py`).
+- On the wall screen's computer: [Python](https://www.python.org) 3.10 or newer, `pip install catt`, and the helper running at startup (`pythonw kinwall-cast.py`). On Windows, `scripts/windows/installera-cast-hjalpare.ps1` (run from the same folder as `kinwall-cast.py`) installs Python for the user, works with Smart App Control, and starts it at every sign-in.
 - A YouTube link opens in the TV's own YouTube app, on the account signed in there (with YouTube Premium, no ads). Other links play as a video file.
 - The TV's Chromecast on the same network. When there are several, the assistant picks the one whose name matches the room ("vardagsrummet" finds "Vardagsrum TV"); with one, it uses that.
 - If the fireplace card disappears or Konrad says the TV didn't answer, open `http://localhost:5006/devices` on the wall screen: it should list the TVs within a few seconds. The helper only reads the TVs' names from the network and connects to one TV while it starts or stops it.
