@@ -1,6 +1,7 @@
 // The wall screen's hourly count of how its wake word went (Assistant.tsx sends it to the assistant's
 // log, POST /api/assistant/wake-report): woke, too unclear, name not heard (and how many of those came
-// right after a hello, so were likely meant for it), and how long each call took from the wake word
+// right after a hello, and how many had the name in them, so were likely meant for it), how many
+// phrases it heard at all (whether the microphone heard the room), and how long each call took from the wake word
 // to the assistant's first sound, in three steps: until the question was done, connecting, and the
 // voice's own wait; how long until the lights, music or TV did what was asked; and how often a call
 // that stayed silent was dialed again. Counts only, never
@@ -8,10 +9,11 @@
 
 export type WakeResult = 'woke' | 'unclear' | 'missed'
 export type CallSteps = { askMs: number; connectMs: number; answerMs: number }
-export type WakeReport = { woke: number; unclear: number; missed: number; missedHello: number; listened: number | null; firstSoundMs: number[]; stepsMs: CallSteps[]; redials: number; didMs: number[] }
+export type WakeReport = { woke: number; unclear: number; missed: number; missedHello: number; missedName: number; phrases: number; listened: number | null; firstSoundMs: number[]; stepsMs: CallSteps[]; redials: number; didMs: number[] }
 
 export class WakeTally {
-  private counts = { woke: 0, unclear: 0, missed: 0, missedHello: 0 }
+  private counts = { woke: 0, unclear: 0, missed: 0, missedHello: 0, missedName: 0 }
+  private phrases = 0
   private sounds: number[] = []
   private steps: CallSteps[] = []
   private redials = 0
@@ -22,8 +24,15 @@ export class WakeTally {
   private connectedAt = 0
 
   /** Something like the wake word was heard, and how it went. `afterHello`: a missed one came right
-   *  after a hello ("Hej …"). */
-  count(result: WakeResult, afterHello = false) { this.counts[result]++; if (result === 'missed' && afterHello) this.counts.missedHello++ }
+   *  after a hello ("Hej …"); `withName`: it had the name in it ("Konrad" in passing). */
+  count(result: WakeResult, afterHello = false, withName = false) {
+    this.counts[result]++
+    if (result === 'missed' && afterHello) this.counts.missedHello++
+    if (result === 'missed' && withName) this.counts.missedName++
+  }
+
+  /** The browser wrote down a phrase, whatever it was: a microphone that hears the room hears many. */
+  phrase() { this.phrases++ }
 
   /** The wake word was heard at `at` (ms): the clock to the first sound starts. */
   woke(at: number) { this.heardAt = this.doFrom = at; this.askedAt = 0; this.connectedAt = 0 }
@@ -60,8 +69,9 @@ export class WakeTally {
 
   /** The report since the last one, and a fresh start. `listened`: the share of the time it listened. */
   take(listened: number | null): WakeReport {
-    const report = { ...this.counts, listened: listened === null ? null : Math.min(1, Math.max(0, listened)), firstSoundMs: this.sounds, stepsMs: this.steps, redials: this.redials, didMs: this.did_ }
-    this.counts = { woke: 0, unclear: 0, missed: 0, missedHello: 0 }
+    const report = { ...this.counts, phrases: this.phrases, listened: listened === null ? null : Math.min(1, Math.max(0, listened)), firstSoundMs: this.sounds, stepsMs: this.steps, redials: this.redials, didMs: this.did_ }
+    this.counts = { woke: 0, unclear: 0, missed: 0, missedHello: 0, missedName: 0 }
+    this.phrases = 0
     this.sounds = []
     this.steps = []
     this.redials = 0

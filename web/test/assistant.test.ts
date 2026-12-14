@@ -1,7 +1,7 @@
 // The voice assistant's wake word and speech pieces (src/assistant.ts).
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { helloAtEnd, helloBefore, sinceWake, spelledAtHome, waitAfterWake, wakeish, wakeHow, nextHistory, speechChunks, wakeNames, interruptedBy, sentenceSplitter, speakable } from '../src/assistant.ts'
+import { hasName, helloAtEnd, helloBefore, sinceWake, spelledAtHome, waitAfterWake, wakeish, wakeHow, nextHistory, speechChunks, wakeNames, interruptedBy, sentenceSplitter, speakable } from '../src/assistant.ts'
 
 // What the wake word was followed by, and the greeting said with it (wakeHow, without the hello flag).
 const wakeHeard = (heard: string, words: string[]) => { const w = wakeHow(heard, words); return w && { rest: w.rest, greeting: w.greeting } }
@@ -96,6 +96,11 @@ test('wakeish: greetings and name-like words are kept for the settings, everyday
   const k = WAKE
   for (const heard of ['hej kom rad', 'god morgon', 'konstigt', 'tjena']) assert.equal(wakeish(heard, k), true, heard)
   for (const heard of ['vad blir det för mat', 'ok vi går nu', 'mamma kan du']) assert.equal(wakeish(heard, k), false, heard)
+})
+
+test('hasName: the name anywhere in what was heard, however it is spelled', () => {
+  for (const heard of ['vi ska till Konrads', 'jag pratade med conrad idag', 'Konrad']) assert.equal(hasName(heard, WAKE), true, heard)
+  for (const heard of ['kom hit', 'konstigt', 'hej mamma']) assert.equal(hasName(heard, WAKE), false, heard)
 })
 
 test('speechChunks: whole sentences, none too long', () => {

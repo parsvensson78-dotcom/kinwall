@@ -54,7 +54,7 @@ export function wakeHow(heard: string, wakeWords: string[]): { rest: string; gre
     if (SOCIAL.includes(words[i]) && (n = nameAfterHello(words[i + 1], words[i + 2]))) return { rest: words.slice(i + 1 + n).join(' '), greeting: words[i], hello: true }
     if (GREETINGS.includes(words[i]) && (n = nameAfterHello(words[i + 1], words[i + 2]))) return { rest: words.slice(i + 1 + n).join(' '), greeting: '', hello: true }
   }
-  // The name alone only with a question of at least two words after it, so a name in passing doesn't wake it.
+  // The name first only with a question of at least two words after it, so a name in passing doesn't wake it.
   if (isName(words[0]) && words.length >= 3) return { rest: words.slice(1).join(' '), greeting: '', hello: false }
   // Or said to him at the end of something short, the way kids talk ("du är bäst Konrad", "tack Konrad").
   // Not when it's about him: "till Konrads", "med Konrad".
@@ -83,8 +83,7 @@ export function sinceWake(wakeAt: number, parts: string[], results: number, chan
   return { wakeAt: at, parts: parts.slice(0, Math.max(1, results - at)) }
 }
 
-/** "konrad" heard as "konrads", "conrad", "kunrad" or "kondrad", "göta" as "jöta" or "göte": same
- *  first sound, close enough. */
+/** "konrad" heard as "konrads", "conrad", "kunrad" or "kondrad": same first sound, close enough. */
 function sameName(heard: string, name: string): boolean {
   if (heard === name) return true
   const h = foldName(heard), n = foldName(name)
@@ -136,9 +135,16 @@ export function spelledAtHome(text: string, name: string, lang: string): string 
   return lang === 'sv' ? out.replace(/^(\s*)hey\b/i, '$1Hej') : out
 }
 
-// A soft g sounds like j in Swedish ("Göta" is often heard as "Jöta" or "Yota"), and a hard c like k
+// A soft g sounds like j in Swedish (a name like "Göran" is often heard as "Jöran"), and a hard c like k
 // ("Konrad" written "Conrad"), so each pair counts as one sound.
 const foldName = (s: string) => s.replace(/^(gj|dj|hj|j|y)/, 'g').replace(/^(ch|c|q)/, 'k').replace(/ä/g, 'e').replace(/[åá]/g, 'a').replace(/[öó]/g, 'o')
+
+/** Whether the name is somewhere in what was heard ("vi ska till Konrads"): a miss with the name in it
+ *  was most likely talk about him, not to him (the hourly count, wakeStats.ts). */
+export function hasName(heard: string, wakeWords: string[]): boolean {
+  const names = wakeNames(wakeWords)
+  return normalizeSpeech(heard).split(' ').some(w => w && names.some(n => sameName(w, n)))
+}
 
 /** Whether something heard might have been meant for the assistant (a greeting, or a word that
  *  starts like its name), so the screen can show it when it didn't wake: kept on the screen only,

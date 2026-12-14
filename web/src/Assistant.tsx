@@ -32,7 +32,7 @@ import { WAKE_BOOST_KEY, boostedMic, type BoostedMic } from './wakeEar.ts'
 import { opened } from './screenState.ts'
 import { AssistantLog, AssistantMemory } from './AssistantSheets.tsx'
 import Surprise from './Surprise.tsx'
-import { PITCHES, asksAction, helloAtEnd, helloBefore, sinceWake, spelledAtHome, waitAfterWake, nextHistory, pickVoice, speechChunks, voicesFor, wakeHow, wakeish, interruptedBy, sentenceSplitter, speakable, type Pitch, type Turn, type VoiceInfo } from './assistant.ts'
+import { PITCHES, asksAction, hasName, helloAtEnd, helloBefore, sinceWake, spelledAtHome, waitAfterWake, nextHistory, pickVoice, speechChunks, voicesFor, wakeHow, wakeish, interruptedBy, sentenceSplitter, speakable, type Pitch, type Turn, type VoiceInfo } from './assistant.ts'
 
 // The browser's speech recognition (Chrome and Edge, on Windows and Android). Not in TypeScript's DOM types.
 type Recognition = {
@@ -114,21 +114,22 @@ const savedHearing = (): Hearing => { const v = localStorage.getItem(HEARING_KEY
 const MIN_CONFIDENCE: Record<Hearing, number> = { near: 0.8, normal: 0.6, room: 0 }
 /** Whether a final result was heard clearly enough for this screen (Chrome gives 0 when it can't say). */
 const clearEnough = (alt: { confidence?: number }, hearing: Hearing) => !alt.confidence || alt.confidence >= MIN_CONFIDENCE[hearing]
-// The wake word needs a greeting and a name, which a TV rarely says, and a short name like "Göta" is
-// heard with low confidence even close by: so it asks for less than "stopp" does.
+// The wake word needs a greeting and a name, which a TV rarely says, and a name is often heard with
+// low confidence even close by: so it asks for less than "stopp" does.
 const WAKE_CONFIDENCE: Record<Hearing, number> = { near: 0.2, normal: 0.1, room: 0 } // low: Chrome is less sure of children's voices
 const wakeClear = (alt: { confidence?: number }, hearing: Hearing) => !alt.confidence || alt.confidence >= WAKE_CONFIDENCE[hearing]
 // What the wake-word listener heard lately (only what might have been meant for the assistant: a
 // greeting, or a word like its name), kept in this page for a while, never sent anywhere, so a
 // grown-up can see in the settings why a child wasn't heard.
 type HeardNote = { at: number; text: string; sure: number; result: 'woke' | 'unclear' | 'missed' }
+type NoteIn = Omit<HeardNote, 'at'> & { wakeWords: string[] }
 const HEARD_KEEP_MS = 15 * 60_000
 const heardNotes: HeardNote[] = []
 let listenTrouble: { at: number; error: string } | null = null
 // When it meant to listen for its name, and when it really was (wakeHealth.ts): shown with heardNotes.
 const listenWanted: Span[] = []
 const listenHeard: Span[] = []
-const noteHeard = (n: Omit<HeardNote, 'at'>) => { heardNotes.unshift({ ...n, at: Date.now() }); heardNotes.splice(8); wakeTally.count(n.result, helloBefore(n.text)) }
+const noteHeard = ({ wakeWords, ...n }: NoteIn) => { heardNotes.unshift({ ...n, at: Date.now() }); heardNotes.splice(8); wakeTally.count(n.result, helloBefore(n.text), hasName(n.text, wakeWords)) }
 // The hourly count for the assistant's log (wakeStats.ts), sent by the page that listens.
 const wakeTally = new WakeTally()
 const REPORT_EVERY_MS = 60 * 60_000
@@ -237,7 +238,6 @@ export default function Assistant() {
   const callable = !!status?.voice && canTalk()
   // A live call, unless this screen asks Claude one question at a time (and the server has a Claude key).
   const onlyCall = callable && !(askMode && status?.ask)
-  const talkMode = onlyCall
 
   useEffect(() => { api.getAssistant().then(setStatus).catch(() => setStatus(null)) }, [])
   // The round button's panda stops moving after a while without a touch (styles.css), so the wall
@@ -828,8 +828,9 @@ export default function Assistant() {
               if (woken) break
             }
             const clear = woken !== null && (woken.hello || wakeClear(res[0], hearingRef.current))
+            if (res.isFinal) wakeTally.phrase()
             if (res.isFinal && (woken !== null || wakeish(res[0].transcript, status.wakeWords))) {
-              noteHeard({ text: said.trim(), sure: res[0].confidence ?? 0, result: clear ? 'woke' : woken ? 'unclear' : 'missed' })
+              noteHeard({ text: said.trim(), sure: res[0].confidence ?? 0, result: clear ? 'woke' : woken ? 'unclear' : 'missed', wakeWords: status.wakeWords })
             }
             if (res.isFinal && woken === null) hello = { text: helloAtEnd(res[0].transcript), at: Date.now() }
             if (woken === null) continue
@@ -934,7 +935,7 @@ export default function Assistant() {
   const latest = lastQuestion >= 0 ? turns.slice(lastQuestion) : turns
   const earlier = lastQuestion > 0 ? turns.slice(0, lastQuestion) : []
   const submitTyped = (e: FormEvent) => { e.preventDefault(); const q = typed; setTyped(''); hangUp(); void ask(q) }
-  const phaseText = phase === 'listening' ? t("I'm listening…") : phase === 'thinking' ? t('Let me think…') : phase === 'speaking' ? '' : turns.length || heard ? '' : talkMode ? (inCall ? '' : t('Tap the panda to call me.')) : canHear ? t('Tap the microphone and ask me something.') : t('Type a question below.')
+  const phaseText = phase === 'listening' ? t("I'm listening…") : phase === 'thinking' ? t('Let me think…') : phase === 'speaking' ? '' : turns.length || heard ? '' : onlyCall ? (inCall ? '' : t('Tap the panda to call me.')) : canHear ? t('Tap the microphone and ask me something.') : t('Type a question below.')
 
   return <>
     {/* Now and then, after a kid earns points on the wall, a quick game or their favorite song. */}
@@ -955,15 +956,15 @@ export default function Assistant() {
           </div>
           <div className="assistant-main">
             <div className="assistant-side">
-              {!canHear && !talkMode && <div className="assistant-face"><Panda mood={phase} /></div>}
-              {talkMode && (
+              {!canHear && !onlyCall && <div className="assistant-face"><Panda mood={phase} /></div>}
+              {onlyCall && (
                 <button type="button" className={`assistant-orb ${inCall ? 'in-call' : ''} ${phase}`} onClick={() => (inCall ? (hangUp(), setPhase('ready')) : void talk())}
                   aria-label={inCall ? t('End the call with {name}', { name }) : t('Call {name}', { name })} aria-pressed={inCall}>
                   <Panda mood={phase} />
                   <span className="assistant-orb-word">{inCall ? t('End call') : t('Call')}</span>
                 </button>
               )}
-              {canHear && !talkMode && (
+              {canHear && !onlyCall && (
                 <button type="button" className={`assistant-orb ${phase}`} onClick={() => (phase === 'listening' ? stopListening() : listen())}
                   aria-label={phase === 'listening' ? t('Stop listening') : t('Talk to {name}', { name })} aria-pressed={phase === 'listening'}>
                   <Panda mood={phase} />
@@ -1055,7 +1056,7 @@ export default function Assistant() {
                   {who && <p className="assistant-who">🎙 {t('Sounds like {name}.', { name: who })}</p>}
                   {note && <p className="assistant-note" role="alert">{note}</p>}
                 </div>
-                {!talkMode && <form className="assistant-type" onSubmit={submitTyped}>
+                {!onlyCall && <form className="assistant-type" onSubmit={submitTyped}>
                   <input className="field" value={typed} onChange={e => setTyped(e.target.value)} maxLength={500} placeholder={t('Or type a question…')} aria-label={t('Question for {name}', { name })} />
                   <button type="submit" className="btn btn-primary" disabled={!typed.trim() || phase === 'thinking'}>{t('Ask')}</button>
                 </form>}

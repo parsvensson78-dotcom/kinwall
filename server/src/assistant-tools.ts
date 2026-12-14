@@ -622,6 +622,8 @@ export const WakeReportSchema = z
     unclear: z.number().int().min(0).max(10_000).openapi({ description: 'The name was heard, but too unclearly for how far away this screen listens.' }),
     missed: z.number().int().min(0).max(10_000).openapi({ description: 'Something like a greeting or the name was heard, but not the wake word.' }),
     missedHello: z.number().int().min(0).max(10_000).default(0).openapi({ description: 'Of those missed, how many came right after a hello ("Hej …"), so were likely meant for the assistant.' }),
+    missedName: z.number().int().min(0).max(10_000).default(0).openapi({ description: 'Of those missed, how many had the name in them (said in passing, not to the assistant).' }),
+    phrases: z.number().int().min(0).max(100_000).optional().openapi({ description: 'How many phrases speech recognition wrote down at all: few while people talk means the microphone hears the room poorly.' }),
     listened: z.number().min(0).max(1).nullable().openapi({ description: 'The share of the time it meant to listen that it really was (Chrome stops and starts listening every few seconds); null when it did not mean to.' }),
     firstSoundMs: z.array(z.number().int().min(0).max(120_000)).max(200).default([]).openapi({ description: "For each call started by the wake word: how long from the wake word until the assistant's voice was heard." }),
     stepsMs: z
@@ -637,9 +639,11 @@ export const WakeReportSchema = z
 /** The log's line for a wake report, or null when there's nothing to say. Model-free, English. */
 export function wakeReportLine(sent: z.input<typeof WakeReportSchema>): string | null {
   // An older screen leaves out what it doesn't count yet.
-  const r = { ...sent, missedHello: sent.missedHello ?? 0, firstSoundMs: sent.firstSoundMs ?? [], stepsMs: sent.stepsMs ?? [], redials: sent.redials ?? 0, didMs: sent.didMs ?? [] };
+  const r = { ...sent, missedHello: sent.missedHello ?? 0, missedName: sent.missedName ?? 0, firstSoundMs: sent.firstSoundMs ?? [], stepsMs: sent.stepsMs ?? [], redials: sent.redials ?? 0, didMs: sent.didMs ?? [] };
   if (!r.woke && !r.unclear && !r.missed && r.listened === null && !r.firstSoundMs.length && !r.didMs.length && !r.redials) return null;
-  const parts = [`Last hour: woke ${r.woke}, too unclear ${r.unclear}, name not heard ${r.missed}${r.missedHello ? ` (${r.missedHello} right after a hello)` : ''}.`];
+  const why = [r.missedHello ? `${r.missedHello} right after a hello` : '', r.missedName ? `${r.missedName} with the name in passing` : ''].filter(Boolean).join(', ');
+  const parts = [`Last hour: woke ${r.woke}, too unclear ${r.unclear}, name not heard ${r.missed}${why ? ` (${why})` : ''}.`];
+  if (r.phrases !== undefined) parts.push(`Heard ${r.phrases} phrase${r.phrases === 1 ? '' : 's'} in all.`);
   if (r.listened !== null) parts.push(`Listened ${Math.round(r.listened * 100)} % of the time.`);
   if (r.firstSoundMs.length) {
     const sorted = [...r.firstSoundMs].sort((a, b) => a - b);
