@@ -1,7 +1,7 @@
 // The voice assistant's wake word and speech pieces (src/assistant.ts).
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { helloAtEnd, helloBefore, spelledAtHome, waitAfterWake, wakeish, wakeHow, nextHistory, speechChunks, wakeNames, interruptedBy, sentenceSplitter, speakable } from '../src/assistant.ts'
+import { helloAtEnd, helloBefore, sinceWake, spelledAtHome, waitAfterWake, wakeish, wakeHow, nextHistory, speechChunks, wakeNames, interruptedBy, sentenceSplitter, speakable } from '../src/assistant.ts'
 
 // What the wake word was followed by, and the greeting said with it (wakeHow, without the hello flag).
 const wakeHeard = (heard: string, words: string[]) => { const w = wakeHow(heard, words); return w && { rest: w.rest, greeting: w.greeting } }
@@ -193,4 +193,22 @@ test('helloBefore: a hello with something after it, so a missed wake word was li
   assert.equal(helloBefore('hej'), false)
   assert.equal(helloBefore('ok kom nu'), false)
   assert.equal(helloBefore('konstigt'), false)
+})
+
+test('sinceWake: a phrase Chrome heard in pieces and then wrote down whole keeps each word once', () => {
+  // "Hej Konrad stäng av" + "musiken" while it is still hearing (two results), then the whole phrase
+  // as one final result: the piece that is gone no longer counts, or "musiken" is asked twice.
+  const pieces = ['stäng av', 'musiken']
+  const whole = sinceWake(0, pieces, 1, 0)
+  assert.deepEqual(whole, { wakeAt: 0, parts: ['stäng av'] })
+  assert.deepEqual(pieces, ['stäng av', 'musiken'], 'the pieces it was given are left as they were')
+  // Pieces that are still there stay.
+  assert.deepEqual(sinceWake(0, ['stäng av', 'musiken'], 2, 1).parts, ['stäng av', 'musiken'])
+  assert.deepEqual(sinceWake(1, ['vad blir det', 'för mat'], 3, 2).parts, ['vad blir det', 'för mat'])
+  // "Hej" + "Konrad stäng" as pieces, then "Hej Konrad stäng av" whole: that result is the wake word's now.
+  assert.deepEqual(sinceWake(1, ['stäng'], 1, 0), { wakeAt: 0, parts: ['stäng'] })
+  // A result list that only got shorter, with nothing written again: the wake word stays where it was.
+  assert.deepEqual(sinceWake(2, ['stäng', 'av'], 2, 2), { wakeAt: 2, parts: ['stäng'] })
+  // Not woken yet: nothing to keep.
+  assert.deepEqual(sinceWake(-1, [], 2, 0), { wakeAt: -1, parts: [] })
 })

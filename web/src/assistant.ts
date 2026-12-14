@@ -71,6 +71,18 @@ export function wakeHow(heard: string, wakeWords: string[]): { rest: string; gre
  *  breath; anything said after that is still heard by the call itself. */
 export const waitAfterWake = (onlyHello: boolean) => onlyHello ? 900 : 1300
 
+/** What was heard since the wake word, as the browser's results now stand. `parts[k]` is the text of
+ *  result `wakeAt + k`. While it is still hearing a phrase, Chrome gives it in pieces ("Hej Konrad
+ *  stäng av" + "musiken"), and once the phrase ends it writes it down whole as one result: the pieces
+ *  that are gone are dropped, or the last words would be asked twice. A wake word in a piece that was
+ *  folded into the result written now (from `changed`, the event's resultIndex) belongs to that result.
+ *  Returns new values; the old ones stay. */
+export function sinceWake(wakeAt: number, parts: string[], results: number, changed: number): { wakeAt: number; parts: string[] } {
+  if (wakeAt < 0 || results < 1) return { wakeAt, parts }
+  const at = wakeAt >= results && changed <= results - 1 ? results - 1 : wakeAt
+  return { wakeAt: at, parts: parts.slice(0, Math.max(1, results - at)) }
+}
+
 /** "konrad" heard as "konrads", "conrad", "kunrad" or "kondrad", "göta" as "jöta" or "göte": same
  *  first sound, close enough. */
 function sameName(heard: string, name: string): boolean {

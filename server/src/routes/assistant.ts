@@ -24,7 +24,7 @@ import { readDepartureStops } from '../departures.ts';
 import { sonosState } from '../sonos.ts';
 import { hueState } from '../hue.ts';
 import { LIGHTS, runLights } from '../assistant-hue.ts';
-import { SPOTIFY, runSpotify, type HomePlay } from '../assistant-spotify.ts';
+import { SPOTIFY, runSpotify, sonosTakesOver, type HomePlay } from '../assistant-spotify.ts';
 import { DEFAULT_FIREPLACE, TV, runTv, type HomeCast } from '../assistant-tv.ts';
 import { OPEN_GAME, openGame, GAMES, type OpenGame } from '../assistant-games.ts';
 import { TIMER, runTimer, type TimerCommand } from '../assistant-timer.ts';
@@ -279,6 +279,7 @@ export async function prepareTurn(call: AppCaller, env: Env, auth: string, lang:
   }
   async function runTool(name: string, input: unknown): Promise<string> {
     let out = 'Error: unknown tool.';
+    let doneBy = name; // the tool that did it, for the log
     if (name === 'complete_chore') {
       const r = await tickChore(api, today, input, ids);
       if (r.ticked) ticked.push(r.ticked);
@@ -310,11 +311,18 @@ export async function prepareTurn(call: AppCaller, env: Env, auth: string, lang:
     else if (name === 'lights' && lights) out = await runLights(api, input);
     // Spotify's Web API never lists Sonos speakers (they're restricted devices), so waking the
     // room first doesn't help: the tool's answer sends the model to the Sonos favorites instead.
-    else if (name === 'spotify' && spotify) out = await runSpotify(env, input, undefined, undefined, (p) => { home = p; });
+    else if (name === 'spotify' && spotify) {
+      out = await runSpotify(env, input, undefined, undefined, (p) => { home = p; });
+      // "Stäng av musiken" where Sonos plays: Spotify can't reach it, so Sonos pauses it in this step.
+      if (sonosTakesOver(input, out) && (music || (await sonosState(env).then((s) => s === 'ready', () => false)))) {
+        out = await runSonos(api, input);
+        doneBy = 'sonos';
+      }
+    }
     else if (name === 'tv' && env.OPENAI_API_KEY) { const r = runTv(env, input); out = r.out; cast = r.cast; }
     else if (name === 'open_game') { const r = openGame(input, members); out = r.out; open = r.open ?? open; }
     else if (name === 'timer') { const r = runTimer(input); out = r.out; timer = r.timer ?? timer; }
-    const line = logLine(name, input, out);
+    const line = logLine(doneBy, input, out);
     if (line) logged.push(line);
     return out;
   }

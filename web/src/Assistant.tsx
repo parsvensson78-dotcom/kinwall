@@ -30,7 +30,7 @@ import { WakeTally, worthSending } from './wakeStats.ts'
 import { WAKE_BOOST_KEY, boostedMic, type BoostedMic } from './wakeEar.ts'
 import { opened } from './screenState.ts'
 import { AssistantLog, AssistantMemory } from './AssistantSheets.tsx'
-import { PITCHES, helloAtEnd, helloBefore, spelledAtHome, waitAfterWake, nextHistory, pickVoice, speechChunks, voicesFor, wakeHow, wakeish, interruptedBy, sentenceSplitter, speakable, type Pitch, type Turn, type VoiceInfo } from './assistant.ts'
+import { PITCHES, helloAtEnd, helloBefore, sinceWake, spelledAtHome, waitAfterWake, nextHistory, pickVoice, speechChunks, voicesFor, wakeHow, wakeish, interruptedBy, sentenceSplitter, speakable, type Pitch, type Turn, type VoiceInfo } from './assistant.ts'
 
 // The browser's speech recognition (Chrome and Edge, on Windows and Android). Not in TypeScript's DOM types.
 type Recognition = {
@@ -184,6 +184,7 @@ export default function Assistant() {
   const [heard, setHeard] = useState('') // what the microphone is hearing right now
   const [turns, setTurns] = useState<Turn[]>([])
   const [note, setNote] = useState('') // a problem, said plainly
+  const [who, setWho] = useState('') // whose voice the screen thinks it is, in this call (voiceId.ts)
   const { parentDevice } = useApp()
   const [showLog, setShowLog] = useState(false)
   const [showMemory, setShowMemory] = useState(false)
@@ -451,6 +452,7 @@ export default function Assistant() {
     talkRun.current++
     hush()
     setNote('')
+    setWho('')
     setHeard('')
     // Listening from the first moment, never "thinking" while it connects: what's said meanwhile
     // shows at once, and the call hears it as soon as it's there (catchUp.ts).
@@ -477,7 +479,7 @@ export default function Assistant() {
       if (!who || told || !call || callRef.current !== call) return
       told = true
       toldName = who.name
-      setNote(t('Sounds like {name}.', { name: who.name }))
+      setWho(who.name)
       call.tell(speakerNote(who.name))
     }
     // What was said with the wake word goes to the call as text, so it never comes back as heard speech.
@@ -607,6 +609,7 @@ export default function Assistant() {
     setPhase('ready')
     setHeard('')
     setNote('')
+    setWho('')
     setTurns([])
     setShowEarlier(false)
     setShowSettings(false)
@@ -779,6 +782,8 @@ export default function Assistant() {
         failures = 0
         lastEvent = Date.now()
         listenTrouble = null
+        // A phrase heard in pieces and then written down whole: each word counts once.
+        ;({ wakeAt, parts } = sinceWake(wakeAt, parts, e.results.length, e.resultIndex))
         for (let i = e.resultIndex; i < e.results.length; i++) {
           const res = e.results[i]
           if (wakeAt < 0 || i === wakeAt) {
@@ -1017,6 +1022,8 @@ export default function Assistant() {
                   {(showEarlier ? turns : latest).map((turn, i) => <p key={i} className={`assistant-bubble ${turn.role === 'user' ? 'from-you' : 'from-assistant'}`}>{turn.text}</p>)}
                   {heard && <p className="assistant-bubble from-you hearing">{heard}</p>}
                   {phaseText && <p className="assistant-phase">{phaseText}</p>}
+                  {/* A guess, not a problem: quiet, never in the warning color. */}
+                  {who && <p className="assistant-who">🎙 {t('Sounds like {name}.', { name: who })}</p>}
                   {note && <p className="assistant-note" role="alert">{note}</p>}
                 </div>
                 {!talkMode && <form className="assistant-type" onSubmit={submitTyped}>

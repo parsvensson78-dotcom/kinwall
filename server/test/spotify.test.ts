@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { createApp } from '../src/app.ts';
 import { openDb, applyMigrations } from '../src/d1-sqlite.ts';
 import { pickDevice, type SpotifyDevice } from '../src/spotify.ts';
-import { runSpotify } from '../src/assistant-spotify.ts';
+import { runSpotify, sonosTakesOver } from '../src/assistant-spotify.ts';
 import type { Env } from '../src/env.ts';
 
 const MIGRATIONS_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'migrations');
@@ -193,6 +193,20 @@ test('"Spela The Beatles i köket": Konrad finds the artist and starts it on the
     assert.match(await runSpotify(t.env, { action: 'play', query: 'zzzz' }), /found nothing/);
     assert.match(await runSpotify(t.env, { action: 'play', query: 'The Beatles', room: 'garaget' }), /can't reach that speaker.*Kök \+ 1, Sovrum/);
     assert.equal(await runSpotify(t.env, { action: 'pause' }), 'Done: pause on Sovrum.');
+    assert.equal(sonosTakesOver({ action: 'pause' }, 'Done: pause on Sovrum.'), false);
+    // "Stäng av musiken" in the kitchen, where Sonos plays: Spotify can't reach it, so Sonos pauses it
+    // in the same step, without another round with the model.
+    const away = await runSpotify(t.env, { action: 'pause', room: 'garaget' });
+    assert.match(away, /can't reach that speaker/);
+    assert.equal(sonosTakesOver({ action: 'pause', room: 'garaget' }, away), true);
+    assert.equal(sonosTakesOver({ action: 'next' }, away), true);
+    assert.equal(sonosTakesOver({ action: 'play', query: 'The Beatles' }, away), false, 'music to start goes to a favorite, as the answer says');
+    assert.equal(sonosTakesOver(null, away), false);
+    // Spotify sees no speaker at all: the answer says so in plain words.
+    const all0 = fake.s.devices;
+    fake.s.devices = [];
+    assert.match(await runSpotify(t.env, { action: 'pause' }), /\(Spotify sees: none\)/);
+    fake.s.devices = all0;
 
     // A sleeping Sonos speaker isn't on Spotify's list: Sonos wakes the room, and then it plays there.
     const all = fake.s.devices;

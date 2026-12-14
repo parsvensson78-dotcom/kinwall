@@ -12,7 +12,7 @@ export type HomePlay = { room: string; uri: string; kind: string; name: string; 
 export const SPOTIFY: Anthropic.Beta.BetaTool = {
   name: 'spotify',
   description:
-    "Play music from Spotify on the family's speakers: any artist, album, playlist or song (\"spela The Beatles\", \"spela Frost-låtarna\", \"lugn musik till middagen\"). action play: query is what to search for, in words Spotify understands (an artist's or song's name, or a mood like \"barnlåtar\" or \"lugn jazz\"); kind narrows it (artist, album, playlist, track; leave empty to let Spotify pick, an artist first). room: the room as the person said it (e.g. köket); empty: the speaker that is playing. pause, next and previous work on the speaker that plays Spotify. For volume, use the sonos tool if it is there. Use this tool first for any \"spela X\", also in Sonos rooms: a wall screen at home starts it on the Sonos speaker itself. Only if it answers with an error, fall back to a Sonos favorite.",
+    "Play music from Spotify on the family's speakers: any artist, album, playlist or song (\"spela The Beatles\", \"spela Frost-låtarna\", \"lugn musik till middagen\"). action play: query is what to search for, in words Spotify understands (an artist's or song's name, or a mood like \"barnlåtar\" or \"lugn jazz\"); kind narrows it (artist, album, playlist, track; leave empty to let Spotify pick, an artist first). room: the room as the person said it (e.g. köket); empty: the speaker that is playing. pause, next and previous: on a Sonos speaker use the sonos tool if it is there (Spotify can't reach Sonos, not even music it started there); here they work on other speakers that play Spotify. For volume, use the sonos tool if it is there. Use this tool first for any \"spela X\", also in Sonos rooms: a wall screen at home starts it on the Sonos speaker itself. Only if it answers with an error, fall back to a Sonos favorite.",
   input_schema: {
     type: 'object',
     properties: {
@@ -27,6 +27,16 @@ export const SPOTIFY: Anthropic.Beta.BetaTool = {
 };
 
 const KINDS = new Set(['artist', 'album', 'playlist', 'track']);
+const SPEAKERS = 'no such speaker; speakers: ';
+const UNREACHED = "Error: Spotify can't reach that speaker";
+
+/** Pausing or skipping on a speaker Spotify can't reach (Sonos never shows up for it, not even music
+ *  Spotify started there): the sonos tool does the same at once, rather than the model trying again
+ *  after reading the error, which the family hears as seconds of waiting. */
+export function sonosTakesOver(input: unknown, output: string): boolean {
+  const action = (input as { action?: unknown } | null)?.action;
+  return (action === 'pause' || action === 'next' || action === 'previous') && output.startsWith(UNREACHED);
+}
 
 /** Does what the tool asks and says how it went, in words for the model. */
 export async function runSpotify(env: Env, input: unknown, wake?: (room: string) => Promise<boolean>, pause?: (ms: number) => Promise<void>, onHome?: (play: HomePlay) => void): Promise<string> {
@@ -56,13 +66,13 @@ export async function runSpotify(env: Env, input: unknown, wake?: (room: string)
         onHome({ room: room ?? '', uri: music.uri, kind: music.kind, name: music.name, by: music.by });
       }
       if (err.status === 404 && err.reason.startsWith('no such speaker')) {
-        const seen = err.reason.replace('no such speaker; speakers: ', '') || 'none';
-        return 'Error: Spotify can\'t reach that speaker (Spotify sees: ' + seen + '). If they meant one of those, call play again with its name as room. ' +
+        const seen = err.reason.startsWith(SPEAKERS) ? err.reason.slice(SPEAKERS.length) || 'none' : 'none';
+        return UNREACHED + ' (Spotify sees: ' + seen + '). If they meant one of those, call play again with its name as room. ' +
           'A Google or Nest speaker shows up for Spotify only while something already plays on it: if that is the one, say someone starts Spotify on it once from a phone, and then you can take over. ' +
           'Spotify doesn\'t let apps start music on Sonos speakers: for a Sonos room, if the sonos tool is there, call it now with action favorite and the favorite closest to what they asked (use status to see the favorites); if none fits, name a few favorites and say a grown-up can add more by tapping the heart on music in the Sonos app.';
       }
       if (err.status === 403) return 'Error: Spotify said no. Playing on speakers needs Spotify Premium.';
-      if (err.status === 404) return "Error: Spotify can't reach that speaker. Ask them to start it once from the Spotify app.";
+      if (err.status === 404) return UNREACHED + '. Ask them to start it once from the Spotify app.';
       return "Error: Spotify didn't answer just now. Try again in a moment.";
     }
     throw err;
