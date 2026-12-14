@@ -289,8 +289,8 @@ function BonusList({ member }: { member: Member }) {
           {bonus.map(e => (
             <li key={e.id}>
               {parentDevice
-                ? <button type="button" className="profile-bonus-row" onClick={() => takeBack(e)} aria-label={t('{bonus}. Take back', { bonus: bonusLine({ points: e.amount, note: e.note ?? null }) })}>🎉 {bonusLine({ points: e.amount, note: e.note ?? null })}</button>
-                : <span className="profile-bonus-row">🎉 {bonusLine({ points: e.amount, note: e.note ?? null })}</span>}
+                ? <button type="button" className="profile-bonus-row" onClick={() => takeBack(e)} aria-label={t('{bonus}. Take back', { bonus: bonusLine({ points: e.amount, note: e.note ?? null, id: e.id }) })}>🎉 {bonusLine({ points: e.amount, note: e.note ?? null, id: e.id })}</button>
+                : <span className="profile-bonus-row">🎉 {bonusLine({ points: e.amount, note: e.note ?? null, id: e.id })}</span>}
             </li>
           ))}
         </ul>

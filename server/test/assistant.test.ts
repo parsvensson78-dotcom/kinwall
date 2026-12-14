@@ -985,6 +985,11 @@ test('GPT-Live: Konrad talks in his own Swedish voice, made once, and hands task
   assert.equal((await req('/api/assistant/voice', 'POST', { sdp: 'v=0\r\no=- offer', as: 'main', engine: 'live' })).status, 200);
   assert.equal(live.filter((x) => x.url.endsWith('/voices')).length, 1);
   assert.equal(live.at(-1)!.body.session.input[0].role, 'developer');
+  // A surprise song (routes/surprise.ts): the call opens by asking the kid which song.
+  assert.equal((await req('/api/assistant/voice', 'POST', { sdp: 'v=0\r\no=- offer', as: 'main', engine: 'live', song: 'Maya' })).status, 200);
+  const offered = live.at(-1)!.body.session;
+  assert.match(offered.input[0].content[0].text, /^A surprise for Maya: .*asking Maya.*which song/);
+  assert.match(offered.instructions, /A surprise for Maya/);
   // When GPT-Live can't start, the realtime call takes over.
   liveAnswer = () => Response.json({ error: { message: 'model not available' } }, { status: 403 });
   const r3 = await req('/api/assistant/voice', 'POST', { sdp: 'v=0\r\no=- offer', as: 'main', engine: 'live' });

@@ -71,6 +71,7 @@ import { milestoneRoutes } from './routes/milestones.ts';
 import { reconcileMilestones } from './milestones.ts';
 import { rewardsRoutes } from './routes/rewards.ts';
 import { bonusPointsRoutes } from './routes/bonus-points.ts';
+import { surpriseRoutes } from './routes/surprise.ts';
 import { photosRoutes, MAX_ZIP_BYTES as MAX_PHOTO_ZIP_BYTES } from './routes/photos.ts';
 import { googlePhotosRoutes } from './routes/google-photos.ts';
 import { photoFolderRoutes } from './routes/photo-folder.ts';
@@ -253,6 +254,7 @@ export function createApp() {
   app.route('/', milestoneRoutes);
   app.route('/', rewardsRoutes);
   app.route('/', bonusPointsRoutes);
+  app.route('/', surpriseRoutes);
   app.route('/', photosRoutes);
   app.route('/', googlePhotosRoutes);
   app.route('/', photoFolderRoutes);

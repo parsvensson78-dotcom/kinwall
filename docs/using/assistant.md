@@ -86,6 +86,18 @@ With [Spotify connected](../integrations/spotify.md), it can play anything on Sp
 
 "Hej Konrad, jag vill spela schack" (or dam, or vändtia) opens that game on the screen for whoever asked, ready to play against Konrad, the same as picking them and the game under [Activities → Games](activities.md#games). If Konrad can't tell who's asking, the games page opens and they tap their own face. Works in a call and when asked in words.
 
+## Surprises
+
+Now and then, right after a kid ticks off a chore on a wall screen, Konrad pops up with a surprise: rock, paper, scissors (best of three) or tic-tac-toe for **one bonus point**, or "tell me your favorite song and I'll play it". Tap **Yes!** to play or **No thanks**; unanswered, it goes away after a minute.
+
+* **Random, with limits.** Most ticks get nothing. A kid needs at least 3 points that day first, gets at most 2 surprises and 1 bonus point a day, and there are at least 30 minutes between surprises for anyone. Grown-ups never get them.
+* **Fitted to age** (from the birthday in their profile, with the year): up to 7 gets the simplest words, an easy tic-tac-toe and a Konrad who often throws the losing hand; 8 to 10 a medium tic-tac-toe; 11 and up the same, but Konrad starts. Without a birth year a kid counts as 8 to 10. Everything Konrad says is read aloud and every choice is a big picture, so a kid who can't read yet can play.
+* **The song** needs talking mode on that screen: **Yes!** starts a call that asks which song and plays it. It gives no points.
+* A won game shows in the kid's profile under bonus points ("Beat Konrad at tic-tac-toe") and counts toward today's points, the week and the leaderboard. A grown-up can take one back there, like any bonus.
+* Turn it off with **Surprises from the voice assistant** in **Settings → Family** (chore settings). It's on by default.
+
+API: `POST /api/assistant/surprise` (`{ choreId, date, song }`, answers `{ offer }`, usually `null`) and `POST /api/assistant/surprise/{id}/won`; the switch is `assistantSurprises` in `PATCH /api/settings`.
+
 ## Timers
 
 "Hej Konrad, sätt en timer på tio minuter för pastan" starts a [timer](timers.md) on the screen you asked, named after what it's for ("Pastan · 10 min"). Several can run at once. Ask "hur länge är det kvar på äggen?" for the time left, and "stäng av timern" (or "stäng av pastan", or "stäng av alla timers") to stop one; with two running and no name, Konrad asks which. When one is up the screen rings as usual and Konrad says which one ("Timern för pastan är klar!"), unless you're in a call with him. A timer stopped by voice before it rang can be brought back with **Undo**. Works in a call and when asked in words.

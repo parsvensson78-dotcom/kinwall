@@ -97,6 +97,7 @@ Also on this tab, admin only:
 | **Streak grace** | 0–3 missed days per rolling week | 1 |
 | **Daily check-in points** | Off, 1, 2, 3, 5, 10 — what reading your day to the end earns, once a day ([daily check-in](../using/snapshot.md#daily-check-in)); hidden while **Check-ins & journal** is off | Off |
 | **Leaderboard** | on/off — hides the chore leaderboard and rank badges | On |
+| **Surprises from the voice assistant** | on/off: now and then, right after a kid earns points on a wall screen, the voice assistant offers a quick game for one bonus point or their favorite song, at most one bonus point a day each ([Surprises](../using/assistant.md#surprises), `assistantSurprises`) | On |
 | **Kids can suggest chores** | on/off: kids send their own chore ideas with the points they think they're worth, for you to approve ([Kids suggest chores](../using/chores.md#kids-suggest-chores), `kidChoreSuggestions`) | On |
 | **Rewards** | on/off — kids spend points on rewards you set, with your OK; off hides [Rewards](../using/rewards.md) and refuses requests (`rewardsEnabled`) | On |
 | **Sticker shop** | on/off — hides the sticker book in Activities and refuses purchases when off | On |

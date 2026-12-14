@@ -30,7 +30,7 @@ import { OPEN_GAME, openGame, GAMES, type OpenGame } from '../assistant-games.ts
 import { TIMER, runTimer, type TimerCommand } from '../assistant-timer.ts';
 import { keepSpokenLine, lineKey, liveLine, spokenLine } from '../assistant-speech.ts';
 import { MEMORY_IN_TALK, memories, memoryOn, memoryPrompt, rememberTalk } from '../assistant-memory.ts';
-import { LIVE_GREETING, liveBackend, liveSession, liveVoice, liveVoicePrompt, liveFailed, liveNoVoice, missedTaskLog, missedTaskOutput, runMissedTask, speakerNote, savedLiveVoice } from '../assistant-live.ts';
+import { LIVE_GREETING, songOffer, liveBackend, liveSession, liveVoice, liveVoicePrompt, liveFailed, liveNoVoice, missedTaskLog, missedTaskOutput, runMissedTask, speakerNote, savedLiveVoice } from '../assistant-live.ts';
 import { spotifyState } from '../spotify.ts';
 import { loadAway } from '../away.ts';
 import type { Milestone } from '../milestones.ts';
@@ -86,6 +86,7 @@ export const VoiceCallSchema = z
     engine: z.enum(['realtime', 'live']).default('realtime').openapi({ description: "realtime: OpenAI's realtime voice. live: GPT-Live, which speaks in a voice made from a description of the assistant (made once and kept); if it can't start, the call uses realtime." }),
     speaker: z.string().trim().max(60).optional().openapi({ description: "Who is probably talking, recognized by voice on the screen itself (the voice never leaves it); the assistant is told, and believes the person if they say otherwise." }),
     first: z.string().trim().max(500).optional().openapi({ description: 'What was said after the wake word, as the first question (GPT-Live; the realtime call gets it from the browser).' }),
+    song: z.string().trim().min(1).max(60).optional().openapi({ description: "A surprise (POST /api/assistant/surprise): the screen just offered this kid, by first name, to play their favorite song. The call opens by asking which song, and plays it." }),
     as: z.enum(['call', 'main']).default('main').openapi({ description: "Ignored: there is one assistant (ASSISTANT_NAME, voice ASSISTANT_SPEECH_VOICE). Kept so older screens still connect." }),
   })
   .openapi('AssistantVoiceCall');
@@ -553,7 +554,9 @@ export function createAssistantRoutes(call: AppCaller) {
       const now = new Date();
       const settings = await readSettings(db);
       const today = todayInTz(settings.timezone ?? hostTimezone(), now);
-      const { sdp, hearing, voice, engine, first, speaker } = c.req.valid('json');
+      const { sdp, hearing, voice, engine, first, speaker, song } = c.req.valid('json');
+      // A surprise song (routes/surprise.ts): the call opens by asking which song, and plays it.
+      const offer = song ? '\n\n' + songOffer(song) : '';
       const callName = assistantName(env);
       // Everything the call needs is looked up at once rather than in turn: the family hears every
       // step as a slower start. Counted in minutes: one when a call starts, the rest when the browser
@@ -576,7 +579,7 @@ export function createAssistantRoutes(call: AppCaller) {
       const session = {
         type: 'realtime',
         model: env.ASSISTANT_VOICE_MODEL || DEFAULT_VOICE_MODEL,
-        instructions: `${dayNote(now, settings.timezone ?? hostTimezone())}\n\n${voiceNotes(lang).trim()}\n\n${systemPrompt(settings.familyName || 'Kinwall', lang, callName, env.ASSISTANT_ABOUT_FAMILY ?? '')}\n\n<family_information>\n${turn.context}\n</family_information>${remembered ? '\n\n' + remembered : ''}${speaker ? '\n\n' + speakerNote(speaker) : ''}`,
+        instructions: `${dayNote(now, settings.timezone ?? hostTimezone())}\n\n${voiceNotes(lang).trim()}\n\n${systemPrompt(settings.familyName || 'Kinwall', lang, callName, env.ASSISTANT_ABOUT_FAMILY ?? '')}\n\n<family_information>\n${turn.context}\n</family_information>${remembered ? '\n\n' + remembered : ''}${speaker ? '\n\n' + speakerNote(speaker) : ''}${offer}`,
         tools: turn.tools.map((x) => ({ type: 'function', name: x.name, description: x.description ?? '', parameters: x.input_schema })),
         tool_choice: 'auto',
         max_output_tokens: 1024,
@@ -599,13 +602,13 @@ export function createAssistantRoutes(call: AppCaller) {
           // it doesn't have (those go to the helper model that has them).
           const live = liveSession({
             env,
-            instructions: `${dayNote(now, settings.timezone ?? hostTimezone())}\n\n${voiceNotes(lang, true).trim()}\n\n${livePrompt(settings.familyName || 'Kinwall', lang, callName, env.ASSISTANT_ABOUT_FAMILY ?? '')}\n\n<family_information>\n${turn.context}\n</family_information>${remembered ? '\n\n' + remembered : ''}${speaker ? '\n\n' + speakerNote(speaker) : ''}`,
+            instructions: `${dayNote(now, settings.timezone ?? hostTimezone())}\n\n${voiceNotes(lang, true).trim()}\n\n${livePrompt(settings.familyName || 'Kinwall', lang, callName, env.ASSISTANT_ABOUT_FAMILY ?? '')}\n\n<family_information>\n${turn.context}\n</family_information>${remembered ? '\n\n' + remembered : ''}${speaker ? '\n\n' + speakerNote(speaker) : ''}${offer}`,
             backend: liveBackend(systemPrompt(settings.familyName || 'Kinwall', lang, callName, env.ASSISTANT_ABOUT_FAMILY ?? ''), turn.context),
             tools: turn.tools,
             voice: voiceId,
             voicePrompt: liveVoicePrompt(lang, callName),
             first,
-            greeting: LIVE_GREETING,
+            greeting: song ? songOffer(song) : LIVE_GREETING,
           });
           const res = await fetch('https://api.openai.com/v1/live/sessions', {
             method: 'POST',

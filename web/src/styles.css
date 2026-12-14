@@ -5190,6 +5190,29 @@ body:has(.assistant-backdrop) .sheet-backdrop { z-index: 160; }
   .games-bubble { min-height: 64px; }
 }
 
+/* The voice assistant's surprises (Surprise.tsx): a quick game or a song after a kid earns points.
+   Big pictures and buttons: the youngest can't read yet, and everything is said aloud. */
+.surprise-backdrop { z-index: 155; }
+.surprise-panel { position: relative; width: min(620px, 100%); align-items: stretch; overflow-y: auto; }
+.surprise-talk { display: flex; align-items: center; gap: 12px; }
+.surprise-talk .panda { flex: none; border-radius: 50%; background: var(--accent-soft); }
+.surprise-talk .assistant-bubble { flex: 1; max-width: none; font-size: 1.25rem; }
+.surprise-art { text-align: center; font-size: clamp(3rem, 12vmin, 5.5rem); line-height: 1.1; letter-spacing: 0.1em; }
+.surprise-answers { display: flex; gap: 12px; }
+.surprise-answers .btn { min-height: 64px; font-size: 1.25rem; font-weight: 800; }
+.surprise-yes { flex: 2; }
+.surprise-no { flex: 1; }
+.surprise-score { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; }
+.surprise-side { display: flex; align-items: center; gap: 8px; }
+.surprise-side b { font-size: clamp(1.75rem, 6vw, 2.25rem); min-width: 1.2em; text-align: center; }
+.surprise-vs { text-align: center; font-size: clamp(1.5rem, 7vw, 2.5rem); color: var(--text-dim); white-space: pre; }
+.surprise-hands { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.surprise-hand { display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 120px; padding: 10px 6px; border: 0; border-radius: var(--radius); background: var(--bg-alt); color: var(--text); font: inherit; font-size: 1.125rem; font-weight: 800; box-shadow: var(--shadow); }
+.surprise-hand-emoji { font-size: clamp(3rem, 10vmin, 4.5rem); line-height: 1; }
+.surprise-ttt-wrap { display: flex; justify-content: center; }
+.surprise-ttt { --board: min(320px, 70vw, 50dvh); }
+.surprise-close { align-self: center; flex: none; min-width: 160px; }
+
 /* ---------- Pointer and hover ----------
    Anything clickable shows a pointer; a disabled control shows not-allowed. :where() keeps this at
    zero specificity, so a component's own cursor (a grab handle, a crosshair) still wins. */
@@ -5210,7 +5233,7 @@ body:has(.assistant-backdrop) .sheet-backdrop { z-index: 160; }
   :where(.leaderboard-pill, a.chores-away-line, .btn-primary, .btn-danger, .swipe-delete, .icon-btn, .fab, .assistant-fab, .assistant-orb, .today-btn, .segmented button, .tab-btn, .nav-rail-btn, .who-btn,
     .family-row, .family-pick, .board-tile, .kids-tile, .fw-group-tile, .kids-missed, .snap-row, .shop-row, .board-empty-tap, .notif-item, .member-list-item, .cal-edit-btn,
     .schedule-item, .month-cell, .list-item-row, .lists-section-head, .add-row-btn, .trk-book-main, .trk-visit-main, .trk-memory, .lib-book,
-    .activity-card, .games-player, .games-mode-btn, .games-pick-card, .games-sq, .vt-slot, .cd-gift, .rw-person, .school-work-main, .school-work.compact, button.school-plan-day, .school-kid-toggle, .chore-card-edit, .list-card-edit, button.plugin-chore-chip, .recipe-step, .menu-pick, .order-tick, .order-row, .note, .more-row, .setup-chore-tap, .board-poll-btn, .board-slot-row, .board-slot-chip, a.board-slot-full, button.board-slot-full, .board-slot-head-link, .fw-chip, .fw-dinner, .catalog-row-main, .paint-btn, .trip-plan-link, .paint-brush-tile, .paint-stamp, .paint-size, .settings-acc-btn, button.profile-bonus-row, .toast-action, .outing-pile-head, .outing-pile-item, .sonos-chip-open, .sonos-play, button.board-weather, button.fw-weather):not(:disabled, .active):hover {
+    .activity-card, .games-player, .games-mode-btn, .games-pick-card, .games-sq, .surprise-hand, .vt-slot, .cd-gift, .rw-person, .school-work-main, .school-work.compact, button.school-plan-day, .school-kid-toggle, .chore-card-edit, .list-card-edit, button.plugin-chore-chip, .recipe-step, .menu-pick, .order-tick, .order-row, .note, .more-row, .setup-chore-tap, .board-poll-btn, .board-slot-row, .board-slot-chip, a.board-slot-full, button.board-slot-full, .board-slot-head-link, .fw-chip, .fw-dinner, .catalog-row-main, .paint-btn, .trip-plan-link, .paint-brush-tile, .paint-stamp, .paint-size, .settings-acc-btn, button.profile-bonus-row, .toast-action, .outing-pile-head, .outing-pile-item, .sonos-chip-open, .sonos-play, button.board-weather, button.fw-weather):not(:disabled, .active):hover {
     background-image: linear-gradient(color-mix(in srgb, var(--text) 8%, transparent) 0 0);
   }
   /* Switches: a soft accent ring (the "off" track keeps its own inset ring). */

@@ -98,6 +98,10 @@ export async function liveVoice(env: Env, lang: Lang, name: string): Promise<str
 /** Woken without a question: only a hello, then wait (no news about the day). */
 export const LIVE_GREETING = 'The call just started. Say only a short hello and ask what they want help with, in one short sentence. Nothing about the day, the calendar or the weather. Then wait. If they are already talking, skip the hello: let them finish and answer what they said.';
 
+/** A surprise (routes/surprise.ts): the screen offered a kid their favorite song for the points they just earned. */
+export const songOffer = (name: string) =>
+  `A surprise for ${name}: they just earned points for their chores, and the screen offered to play their favorite song as a reward. ${name} is the one talking. Start the call by asking ${name}, in one short cheerful sentence, which song they want. When they name one, play it right away, then say one short happy line. If they don't know, suggest a fun one and ask if that's okay. No points for this one.`;
+
 /** First in the Live instructions: when to hand a task over. OpenAI's prompting guide asks for concrete
  *  triggers and the helper's abilities, short and before the rest; the Live model otherwise sometimes
  *  says "I'm turning it on" and hands nothing over. */

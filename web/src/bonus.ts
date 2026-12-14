@@ -14,5 +14,6 @@ export function bonusPoints(raw: string): number | null {
   return n >= 1 && n <= BONUS_MAX ? n : null
 }
 
-export const bonusLine = (a: { points: number; note: string | null }) => [`+${a.points}`, a.note, t('from a parent')].filter(Boolean).join(' · ')
+/** A bonus in a profile. One won from the assistant's surprise game (id surprise:…, Surprise.tsx) says so in its note. */
+export const bonusLine = (a: { points: number; note: string | null; id?: string }) => [`+${a.points}`, a.note, a.id?.startsWith('surprise:') ? null : t('from a parent')].filter(Boolean).join(' · ')
 export const gaveText = (name: string, points: number) => tn(points, 'Gave {name} {n} point', 'Gave {name} {n} points', { name })

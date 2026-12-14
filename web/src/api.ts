@@ -15,6 +15,7 @@ import { failureMessage } from './failureMessage.ts'
 import { mediaTokenStale } from './mediaToken.ts'
 import { mock, mockPlugins } from './mock.ts'
 import { SECURITY_PAGE } from './securityActivity.ts'
+import { CHORE_DONE_EVENT, type ChoreDone, type SurpriseOffer } from './surprise.ts'
 import { libraryQuery } from './library.ts'
 import { applyChoreOps, applyListOps, cacheGet, cachePut, clearOffline, enqueue, flush, onOutboxChange, outboxReady, pendingOps, type Dropped, type Op } from './outbox.ts'
 import type { CustomScheme } from './skins.ts'
@@ -408,6 +409,15 @@ async function speechLine(text: string, again: boolean): Promise<Blob> {
   return audio
 }
 
+/** Tells this screen a chore was just ticked off here, once the tick went through (the assistant's
+ *  surprises listen, Surprise.tsx). A tick that fails or is turned away says nothing. */
+function choreDone<T>(choreId: string, date: string, done: T | Promise<T>): Promise<T> {
+  return Promise.resolve(done).then(r => {
+    if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent<ChoreDone>(CHORE_DONE_EVENT, { detail: { choreId, date } }))
+    return r
+  })
+}
+
 export const api = {
   getAssistantLog: () => MOCK ? import('./mock-assistant.ts').then(m => m.mockAssistantLog()) : get<AssistantLogEntry[]>('api/assistant/log'),
   getAssistantMemory: () => MOCK ? import('./mock-assistant.ts').then(m => m.mockAssistantMemory()) : get<AssistantNote[]>('api/assistant/memory'),
@@ -473,7 +483,11 @@ export const api = {
     return asked
   },
   /** Talking mode: hands the browser's WebRTC offer to the server, which connects it to OpenAI. */
-  startVoiceCall: (sdp: string, hearing: 'near' | 'normal' | 'room' = 'near', voice?: string, engine: 'realtime' | 'live' = 'realtime', first?: string, speaker?: string) => req<{ sdp: string; maxSeconds: number; engine: 'realtime' | 'live' }>('api/assistant/voice', { method: 'POST', body: JSON.stringify({ sdp, hearing, engine, ...(voice ? { voice } : {}), ...(first?.trim() ? { first: first.trim().slice(0, 500) } : {}), ...(speaker ? { speaker: speaker.slice(0, 60) } : {}) }), quiet: true }),
+  startVoiceCall: (sdp: string, hearing: 'near' | 'normal' | 'room' = 'near', voice?: string, engine: 'realtime' | 'live' = 'realtime', first?: string, speaker?: string, song?: string) => req<{ sdp: string; maxSeconds: number; engine: 'realtime' | 'live' }>('api/assistant/voice', { method: 'POST', body: JSON.stringify({ sdp, hearing, engine, ...(voice ? { voice } : {}), ...(first?.trim() ? { first: first.trim().slice(0, 500) } : {}), ...(speaker ? { speaker: speaker.slice(0, 60) } : {}), ...(song ? { song: song.slice(0, 60) } : {}) }), quiet: true }),
+  /** After a chore is ticked off here: whether the assistant has a surprise for the kid (surprise.ts). Usually null. */
+  surprise: (choreId: string, date: string, song: boolean) => MOCK ? mock.surprise(choreId, date) : req<{ offer: SurpriseOffer | null }>('api/assistant/surprise', { method: 'POST', body: JSON.stringify({ choreId, date, song }), quiet: true }),
+  /** The kid won the surprise game: one bonus point (points 0 when today's was already won). */
+  surpriseWon: (id: string) => MOCK ? mock.surpriseWon(id) : req<{ points: number; balance: number }>("api/assistant/surprise/" + encodeURIComponent(id) + "/won", { method: 'POST', quiet: true }),
   /** How long a call lasted, and what was said in it for the assistant to note what's worth remembering. */
   voiceEnd: (seconds: number, talk?: TalkLine[], speaker?: string) => req<{ ok: boolean }>('api/assistant/voice/end', { method: 'POST', body: JSON.stringify({ seconds, ...(talk?.length ? { talk: talk.slice(-80).map(l => ({ role: l.role, text: l.text.slice(0, 1000) })) } : {}), ...(speaker ? { speaker } : {}) }), quiet: true }),
   voiceTask: (request: string) => req<{ output: string; done: string[]; ticked: AssistantAnswer['ticked']; home?: import('./homeSonos.ts').HomeMusic; cast?: import('./homeSonos.ts').HomeCast; open?: AssistantAnswer['open']; timer?: AssistantAnswer['timer'] }>('api/assistant/voice/task', { method: 'POST', body: JSON.stringify({ request: request.slice(0, 500) }), quiet: true }),
@@ -844,7 +858,7 @@ export const api = {
   setChoreDismissed: (id: string, date: string, dismissed: boolean) =>
     MOCK ? mock.setChoreDismissed(id, date, dismissed) : put(`./api/chores/${encodeURIComponent(id)}/dismissal`, { date, dismissed }),
   completeChore: (id: string, date: string, memberId?: string) =>
-    MOCK ? mock.completeChore(id, date, memberId) : post(`api/chores/${id}/complete`, { date, memberId, operationId: crypto.randomUUID() }),
+    choreDone(id, date, MOCK ? mock.completeChore(id, date, memberId) : post(`api/chores/${id}/complete`, { date, memberId, operationId: crypto.randomUUID() })),
   uncompleteChore: (id: string, date: string) =>
     MOCK ? mock.uncompleteChore(id, date) : del(`api/chores/${id}/complete?date=${date}`),
   // Parent approval (parent devices only).
@@ -1114,7 +1128,7 @@ export const api = {
   queueDeleteListItem: async (listId: string, itemId: string): Promise<Op | null> =>
     MOCK ? (await mock.deleteListItem(listId, itemId), null) : queue('DELETE', `api/lists/${listId}/items/${itemId}`),
   queueCompleteChore: async (id: string, date: string, memberId?: string): Promise<unknown> =>
-    MOCK ? mock.completeChore(id, date, memberId) : queue('POST', `api/chores/${id}/complete`, { date, memberId, operationId: crypto.randomUUID() }),
+    choreDone<unknown>(id, date, MOCK ? mock.completeChore(id, date, memberId) : queue('POST', `api/chores/${id}/complete`, { date, memberId, operationId: crypto.randomUUID() })),
   queueUncompleteChore: async (id: string, date: string): Promise<unknown> =>
     MOCK ? mock.uncompleteChore(id, date) : queue('DELETE', `api/chores/${id}/complete?date=${date}`),
   // Checkout / Reset: only itemIds (still checked) when given, so a tick made meanwhile isn't swept up.
