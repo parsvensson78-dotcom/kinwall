@@ -70,6 +70,7 @@ What it needs:
 - On the wall screen's computer: [Python](https://www.python.org) 3.10 or newer, `pip install catt`, and the helper running at startup (`pythonw kinwall-cast.py`).
 - A YouTube link opens in the TV's own YouTube app, on the account signed in there (with YouTube Premium, no ads). Other links play as a video file.
 - The TV's Chromecast on the same network. When there are several, the assistant picks the one whose name matches the room ("vardagsrummet" finds "Vardagsrum TV"); with one, it uses that.
+- If the fireplace card disappears or Konrad says the TV didn't answer, open `http://localhost:5006/devices` on the wall screen: it should list the TVs within a few seconds. The helper only reads the TVs' names from the network and connects to one TV while it starts or stops it.
 
 ### The fireplace button
 

@@ -20,23 +20,53 @@ from urllib.parse import parse_qs, urlparse
 os.environ.setdefault("PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION", "python")
 
 import pychromecast  # noqa: E402  (installed with catt)
-from catt.api import CattDevice, discover  # noqa: E402
+from catt.api import CattDevice  # noqa: E402
+import pychromecast.discovery  # noqa: E402
 from pychromecast.controllers.youtube import YouTubeController  # noqa: E402
 
 HOST, PORT = "127.0.0.1", 5006
 _lock = threading.Lock()
 _names: list[str] = []
 _found_at = 0.0
+_seen: dict[str, float] = {}  # TV name -> when a lookup last saw it
 
 
 def device_names(fresh: bool = False) -> list[str]:
-    """The Chromecasts on the network, looked up at most once a minute."""
+    """The Chromecasts on the network, looked up at most once a minute. Only their names are read
+    from the network's announcements: catt's discover() connected to every device and never closed
+    those connections, and one slow TV made the whole lookup fail. A TV that missed one lookup
+    stays listed for ten minutes, so a quick search that misses it doesn't hide it."""
     global _names, _found_at
     with _lock:
-        if fresh or not _names or time.time() - _found_at > 60:
-            _names = sorted(d.name for d in discover())
-            _found_at = time.time()
+        now = time.time()
+        if fresh or not _names or now - _found_at > 60:
+            infos, browser = pychromecast.discovery.discover_chromecasts(timeout=5)
+            browser.stop_discovery()
+            for info in infos:
+                if info.friendly_name:
+                    _seen[info.friendly_name] = now
+            for name, at in list(_seen.items()):
+                if now - at > 600:
+                    del _seen[name]
+            _names = sorted(_seen)
+            _found_at = now
         return list(_names)
+
+
+def with_cast(name: str, act) -> None:
+    """Connects to one TV, does `act(cast)`, and closes everything again."""
+    casts, browser = pychromecast.get_listed_chromecasts(friendly_names=[name], timeout=10)
+    try:
+        if not casts:
+            raise RuntimeError("no such TV")
+        cast = casts[0]
+        cast.wait(timeout=10)
+        try:
+            act(cast)
+        finally:
+            cast.disconnect(timeout=5)
+    finally:
+        browser.stop_discovery()
 
 
 def youtube_id(url: str) -> str | None:
@@ -58,18 +88,15 @@ def play_youtube(name: str, video: str) -> None:
     """Opens the video in the TV's own YouTube app, which plays it on the account signed in on the
     TV (so YouTube Premium means no ads). catt's own YouTube route needs a download format that
     YouTube no longer offers."""
-    casts, browser = pychromecast.get_listed_chromecasts(friendly_names=[name], timeout=10)
-    try:
-        if not casts:
-            raise RuntimeError("no such TV")
-        cast = casts[0]
-        cast.wait(timeout=10)
+    def play(cast) -> None:
         yt = YouTubeController()
         cast.register_handler(yt)
         yt.play_video(video)
-        cast.disconnect(timeout=5)
-    finally:
-        browser.stop_discovery()
+    with_cast(name, play)
+
+
+def stop_tv(name: str) -> None:
+    with_cast(name, lambda cast: cast.quit_app())
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -108,7 +135,7 @@ class Handler(BaseHTTPRequestHandler):
                     CattDevice(name=name).play_url(q["url"], resolve=True)
                 return self._send(200, {"ok": True})
             if url.path == "/stop":
-                CattDevice(name=name).stop()
+                stop_tv(name)
                 return self._send(200, {"ok": True})
             return self._send(400, {"error": "unknown request"})
         except Exception as err:  # a TV that's off, a link catt can't play
