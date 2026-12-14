@@ -2,11 +2,11 @@ import BirthdayWelcome from './BirthdayWelcome.tsx'
 import { openJournal } from './pageNavigation.ts'
 import { holdAwake } from './wakeLock.ts'
 import { opened } from './screenState.ts'
-import { Suspense, lazy, Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { Suspense, lazy, startTransition, Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { navRailFit } from './navRailFit.ts'
 import { hashPath } from './hashQuery.ts'
 import { encode } from 'uqr'
-import { api, checkKey, clearKey, getKey, onSynced, setAdminKey, setKey, useOffline, usePoll, useSaveState, verifyAdminKey, ApiError, MOCK } from './api.ts'
+import { api, checkKey, clearKey, forgetViews, getKey, onFresher, onSynced, setAdminKey, setKey, useOffline, usePoll, useSaveState, verifyAdminKey, ApiError, MOCK } from './api.ts'
 import { dayStartDue } from './medications.ts'
 import { AppContext, useApp, type ToastAction } from './AppContext.tsx'
 import type { Category, Member, Settings } from './types.ts'
@@ -236,7 +236,9 @@ export const IDLE_RESET_EVENT = 'kinwall:idle-reset'
 function useHashTab() {
   const [tab, setTab] = useState(() => (location.hash.replace('#/', '').split('?')[0] || 'home'))
   useEffect(() => {
-    const onHash = () => { setTab(location.hash.replace('#/', '').split('?')[0] || 'home'); tellAppHere() }
+    // A transition: the screen on show stays until the next one is ready to draw, rather than
+    // flashing "Loading…" while its code arrives.
+    const onHash = () => { startTransition(() => setTab(location.hash.replace('#/', '').split('?')[0] || 'home')); tellAppHere() }
     window.addEventListener('hashchange', onHash)
     return () => window.removeEventListener('hashchange', onHash)
   }, [])
@@ -1200,12 +1202,14 @@ if (MOCK) document.documentElement.style.setProperty('--safe-t', appPlatform() =
 // Dialogs (confirm/prompt/alert) are available everywhere, the setup wizard and gates included.
 // Timers ring wherever the app is (Timers.tsx).
 function ScreenLoading() {
-  return <div className="state-card" role="status"><span className="spinner" aria-hidden="true" /> {t('Loading…')}</div>
+  // Shown only when loading takes a moment: a quick switch doesn't flash a spinner (styles.css).
+  return <div className="state-card screen-loading" role="status"><span className="spinner" aria-hidden="true" /> {t('Loading…')}</div>
 }
 
 export default function App() {
   useEffect(() => {
-    if (!inNativeApp()) return
+    // Every screen's code, fetched once things are quiet, so switching screens never waits for it
+    // (and never shows "Loading…" in between).
     const timer = setTimeout(() => { void Promise.all(Object.values(screenLoaders).map(load => load().catch(() => {}))) }, 3000)
     return () => clearTimeout(timer)
   }, [])
@@ -1276,6 +1280,18 @@ function AppRoutes({ urlKey }: { urlKey: string | null }) {
   // Wall screens poll faster while a remote Night screen is on, so they wake soon after someone's home.
   const { tick: pollTick, areaTicks, unauthorized, nightScreen } = usePoll(30000, wall ? NIGHT_POLL_MS : 30000, wall)
   const [manualTick, setManualTick] = useState(0)
+  // A screen opened with what it showed last (api.ts) asks again in the background; when the
+  // answer changed, every screen refreshes and gets the new one.
+  const [freshTick, setFreshTick] = useState(0)
+  useEffect(() => onFresher(() => setFreshTick(t => t + 1)), [])
+  // Switching screens: a short fade of the page instead of a hard cut. Opacity only, so it costs
+  // the wall display next to nothing and doesn't move the page's fixed buttons.
+  const firstSection = useRef(true)
+  useLayoutEffect(() => {
+    if (firstSection.current) { firstSection.current = false; return }
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    document.getElementById('main')?.animate?.([{ opacity: 0.35 }, { opacity: 1 }], { duration: 180, easing: 'ease-out' })
+  }, [section])
   // Wall displays can't be zoomed: a pinch from a small hand leaves the wall stuck zoomed in, and
   // the text-size setting covers legibility there. Phones keep pinch-zoom for accessibility. The
   // viewport also carries this device's Screen scale (screenScale.ts).
@@ -1519,8 +1535,8 @@ function AppRoutes({ urlKey }: { urlKey: string | null }) {
       settings, members, categories, selectedMemberId: effectiveMemberId, setSelectedMemberId: setMemberId,
       actingMemberId: wall ? effectiveMemberId : null,
       focusMemberId: focusMember?.id ?? null, focusShowsShared: !device.focusHideShared, focusLocked: ownerLocks, meMemberId, parentDevice, parentPhone, wall,
-      refreshTick: pollTick + manualTick,
-      reloadCore: () => setManualTick(t => t + 1),
+      refreshTick: pollTick + manualTick + freshTick,
+      reloadCore: () => { forgetViews(); setManualTick(t => t + 1) },
       toast: (msg, persist = false, action) => setToastMsg({ msg, persist, action }),
     }}>
       <div key={shownLang} className={`app-shell ${navMode !== 'bottom' ? `app-shell-rail app-shell-rail-${navMode}` : ''}`}>
@@ -1531,7 +1547,7 @@ function AppRoutes({ urlKey }: { urlKey: string | null }) {
           <Header settings={settings} members={focusMember ? [focusMember] : members} selectedMemberId={effectiveMemberId} isAdmin={scope === 'admin'} wall={wall} />
           <main className="content" id="main" tabIndex={-1}>
             <h1 className="sr-only">{tabLabel}</h1>
-            <Suspense key={section} fallback={<ScreenLoading />}>
+            <Suspense fallback={<ScreenLoading />}>
               {redirect ? null : section === 'routine' ? <RoutineMode /> : section === 'profile' ? <Profile memberId={sub} /> : section === 'journal' ? <Journal memberId={sub} /> : section === 'insights' ? <Insights memberId={sub} /> : section === 'medications' ? <Medications memberId={sub} /> : section === 'activities' ? <Activities sub={sub} rest={rest} /> : section === 'rewards' ? <Rewards memberId={sub} /> : section === 'meals' ? <Meals /> : section === 'outings' ? <Outings /> : section === 'upkeep' ? <Upkeep /> : section === 'trips' ? <Trips /> : section === 'away' ? <Away /> : section === 'school' ? <School /> : tab === 'chores' ? <Chores /> : section === 'lists' ? <Lists /> : section === 'contacts' ? <Contacts /> : section === 'trackers' ? <Trackers sub={sub} /> : tab === 'settings' ? <SettingsView /> : section === 'calendar' ? <CalendarView key="calendar" place="calendar" /> : <CalendarView key="home" place="home" />}
             </Suspense>
           </main>

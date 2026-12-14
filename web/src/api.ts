@@ -17,6 +17,7 @@ import { mock, mockPlugins } from './mock.ts'
 import { SECURITY_PAGE } from './securityActivity.ts'
 import { CHORE_DONE_EVENT, type ChoreDone, type SurpriseOffer } from './surprise.ts'
 import { libraryQuery } from './library.ts'
+import { createViewMemo } from './viewMemo.ts'
 import { applyChoreOps, applyListOps, cacheGet, cachePut, clearOffline, enqueue, flush, onOutboxChange, outboxReady, pendingOps, type Dropped, type Op } from './outbox.ts'
 import type { CustomScheme } from './skins.ts'
 import type { PasskeyAuthenticator } from './webauthn.ts'
@@ -71,6 +72,7 @@ export async function checkKey(key: string): Promise<'ok' | 'rejected' | 'unreac
  * `signOut`: the person chose to sign out or unpair. */
 export function clearKey(reason: 'signOut' | 'rejected' = 'signOut'): Promise<void> {
   localStorage.removeItem(KEY_STORAGE)
+  forgetViews()
   forgetMediaToken()
   tellAppSignedOut(reason)
   // Offline copies go with the key (and at start-up with no key: see below). A rejected key
@@ -236,10 +238,30 @@ export function useOffline(): { offline: boolean; pending: number } {
   return { offline, pending: MOCK ? 0 : pendingOps(outboxTag()).length }
 }
 
+// What each screen showed last (viewMemo.ts), so switching between Home, Chores and the rest
+// draws at once. A kept answer is checked in the background; when it changed, onFresher's
+// listeners (the app's refresh tick) ask again and get the new one.
+const views = createViewMemo()
+const RECHECK_MS = 5000 // asked for again within this, a kept answer is fresh enough as it is
+const fresherListeners = new Set<() => void>()
+let fresherTimer: ReturnType<typeof setTimeout> | null = null
+export const onFresher = (l: () => void) => { fresherListeners.add(l); return () => { fresherListeners.delete(l) } }
+/** Forgets what the screens showed: after a change, here or reported by the server. */
+export const forgetViews = () => views.forget()
+
 async function cachedGet<T>(path: string): Promise<T> {
   const k = apiUrl(path)
+  const asked = views.generation()
+  const kept = views.get<T>(k, Date.now())
+  if (kept && kept.age < RECHECK_MS) return kept.value
   const fresh = send<T>(path, {})
-  fresh.then(v => cachePut(k, v)).catch(() => {})
+  fresh.then(v => {
+    cachePut(k, v).catch(() => {})
+    if (views.put(k, v, asked, Date.now()) && kept && !fresherTimer) {
+      fresherTimer = setTimeout(() => { fresherTimer = null; fresherListeners.forEach(l => l()) }, 50)
+    }
+  }).catch(() => {})
+  if (kept) return kept.value
   const stale = cacheGet<T>(k)
   return new Promise<T>((resolve, reject) => {
     const fallback = (e: unknown) => stale.then(v => (v !== undefined ? resolve(v) : reject(e)), () => reject(e))
@@ -259,12 +281,13 @@ export function syncNow() {
   flush(outboxTag(), op => {
     const init = { method: op.method, body: op.body === undefined ? undefined : JSON.stringify(op.body) }
     return offline ? send(op.path, init) : trackSave(send(op.path, init)) // no "Saving…" flashes while retrying offline
-  }).then(r => { if (r.sent || r.dropped.length) syncListeners.forEach(l => l(r)) }, () => {})
+  }).then(r => { if (r.sent || r.dropped.length) { forgetViews(); syncListeners.forEach(l => l(r)) } }, () => {})
 }
 
 /** Queues a change (shown at once, sent in order, kept across reloads) and starts sending it. */
 function queue(method: Op['method'], path: string, body?: unknown): Op {
   const op: Op = { tag: outboxTag(), method, path, body }
+  forgetViews()
   enqueue(op).then(syncNow, syncNow)
   return op
 }
@@ -281,8 +304,13 @@ if (!MOCK && typeof window !== 'undefined') {
 async function req<T>(path: string, { quiet, ...opts }: RequestInit & { useAdmin?: boolean; quiet?: boolean } = {}): Promise<T> {
   // Reading a recipe page into a preview changes nothing, so it doesn't flash "Saved"; nor does a
   // write the app makes on its own (`quiet`), since the person didn't save anything.
-  const isChange = !quiet && !!opts.method && opts.method !== 'GET' && !/^api\/(pair\/poll|recipes\/(import-url|parse-text)|restaurants\/(parse-menu|details)|trips\/link-preview|away\/preview)$/.test(path)
-  return isChange ? trackSave(send<T>(path, opts)) : send<T>(path, opts)
+  const write = !!opts.method && opts.method !== 'GET' && !/^api\/(pair\/poll|recipes\/(import-url|parse-text)|restaurants\/(parse-menu|details)|trips\/link-preview|away\/preview)$/.test(path)
+  if (!write) return send<T>(path, opts)
+  // Nothing read before this change is shown again, nor anything read while it's on its way.
+  forgetViews()
+  const p = send<T>(path, opts)
+  p.then(forgetViews, forgetViews)
+  return quiet ? p : trackSave(p)
 }
 
 async function send<T>(path: string, opts: RequestInit & { useAdmin?: boolean }): Promise<T> {
@@ -1306,6 +1334,7 @@ export function usePoll(intervalMs = 30000, nightIntervalMs = intervalMs, live =
         const changed = changedAreas(last.current, { rev, revs })
         last.current = { rev, revs }
         if (!changed.any) return
+        forgetViews() // changed on the server: every screen asks again
         setTick(t => t + 1)
         setAreaTicks(t => ({ events: t.events + +changed.events, lists: t.lists + +changed.lists, chores: t.chores + +changed.chores }))
       } catch (e) {

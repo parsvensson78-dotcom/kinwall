@@ -2163,6 +2163,8 @@ a.chores-away-line { display: block; min-height: 44px; padding-block: 12px; text
   .list-item-row, .schedule-item, .chore-card { animation: kw-fade 0.2s ease; }
 }
 @keyframes kw-fade { from { opacity: 0; } to { opacity: 1; } }
+/* A screen still loading: shown after a short wait, so a quick switch doesn't flash it. */
+.screen-loading { animation: kw-fade 0.2s ease 0.4s both; }
 @keyframes kw-sheet-up { from { transform: translateY(100%); } to { transform: translateY(0); } }
 @keyframes kw-page-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @keyframes kw-from-right { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: none; } }
