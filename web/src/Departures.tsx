@@ -11,14 +11,19 @@ import { MINUTES_UP_TO, POLL_MS, SHOWN, minutesUntil, modeName, showLines, stopE
 
 /** `onTop`: shown on the idle clock, over the board, so it keeps checking while the screen rests; the
  *  board's own strip waits behind it and catches up when it goes (screenState.ts). */
+// The last answer, kept for the next screen that shows departures: going back to Home draws them
+// with the rest instead of a moment later (the times count down from `now`, so they stay right).
+let last: { stops: StopDepartures[]; at: number } | null = null
+const KEEP_MS = 10 * 60_000
+
 export function useDepartures(onTop = false) {
-  const [stops, setStops] = useState<StopDepartures[] | null>(null)
+  const [stops, setStops] = useState<StopDepartures[] | null>(() => (last && Date.now() - last.at < KEEP_MS ? last.stops : null))
   const [now, setNow] = useState(() => Date.now())
   const alive = useRef(true)
   const loaded = useRef(false) // the first check always runs, so the board is ready when the screensaver goes
   const refresh = useCallback(() => {
     if (document.hidden || (!onTop && resting() && loaded.current)) return
-    api.getDepartures().then(s => { if (alive.current) { loaded.current = true; setStops(s); setNow(Date.now()) } }).catch(() => { /* offline: keep what's shown */ })
+    api.getDepartures().then(s => { last = { stops: s, at: Date.now() }; if (alive.current) { loaded.current = true; setStops(s); setNow(Date.now()) } }).catch(() => { /* offline: keep what's shown */ })
   }, [onTop])
   useEffect(() => {
     alive.current = true

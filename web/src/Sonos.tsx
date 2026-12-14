@@ -15,9 +15,12 @@ import {
   type SonosAction, type SonosFavorite, type SonosRoom, type SonosStatus,
 } from './sonos.ts'
 
+// The last answer, so going back to Home draws this card with the rest (it's checked again at once).
+let shown: { status: SonosStatus; at: number } | null = null
+
 /** Sonos's state, checked every 15 seconds while the page is in sight. */
 function useSonos() {
-  const [status, setStatus] = useState<SonosStatus | null>(null)
+  const [status, setStatus] = useState<SonosStatus | null>(() => (shown && Date.now() - shown.at < 10 * 60_000 ? shown.status : null))
   const alive = useRef(true)
   const last = useRef({ at: 0, quiet: false })
   const loaded = useRef(false) // the first check always runs, so the board is ready when the screensaver goes
@@ -25,6 +28,7 @@ function useSonos() {
     if (document.hidden || (resting() && loaded.current)) return // under a screensaver: caught up when it goes
     last.current.at = Date.now()
     api.getSonos().then(s => {
+      shown = { status: s, at: Date.now() }
       if (!alive.current) return
       loaded.current = true
       last.current.quiet = s.state !== 'ready' || !s.rooms.some(isPlaying)

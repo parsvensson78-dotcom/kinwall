@@ -11,14 +11,17 @@ import { t, tn } from './i18n.ts'
 import { resting, whenAwake } from './screenState.ts'
 import { BRIGHTNESS_STEP, POLL_MS, afterSet, roomsOn, scenesFor, stepBrightness, type HueGroup, type HueScene, type HueStatus } from './hue.ts'
 
+// The last answer, so going back to Home draws this card with the rest (it's checked again at once).
+let shown: { status: HueStatus; at: number } | null = null
+
 /** Hue's state, checked every 30 seconds while the page is in sight. */
 function useHue() {
-  const [status, setStatus] = useState<HueStatus | null>(null)
+  const [status, setStatus] = useState<HueStatus | null>(() => (shown && Date.now() - shown.at < 10 * 60_000 ? shown.status : null))
   const alive = useRef(true)
   const loaded = useRef(false) // the first check always runs, so the board is ready when the screensaver goes
   const refresh = useCallback(() => {
     if (document.hidden || (resting() && loaded.current)) return // under a screensaver: caught up when it goes
-    api.getHue().then(s => { if (alive.current) { loaded.current = true; setStatus(s) } }).catch(() => { /* offline: keep what's shown */ })
+    api.getHue().then(s => { shown = { status: s, at: Date.now() }; if (alive.current) { loaded.current = true; setStatus(s) } }).catch(() => { /* offline: keep what's shown */ })
   }, [])
   useEffect(() => {
     alive.current = true
