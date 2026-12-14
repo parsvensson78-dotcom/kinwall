@@ -10,10 +10,11 @@ import { Panda } from './Panda.tsx'
 import { Face } from './Face.tsx'
 import { Confetti } from './Confetti.tsx'
 import { XIcon } from './icons.tsx'
+import { dateKey } from './date.ts'
 import { lang, t, tm } from './i18n.ts'
 import { hush, prepareTexts, say } from './gameTalk.ts'
 import * as ttt from './tictactoe.ts'
-import { CHORE_DONE_EVENT, HANDS, HAND_EMOJI, HAND_NAME, TTT_GAMES, matchWinner, myHand, roundOf, scoreAfter, surpriseLine, surpriseLines, tttSetup, type ChoreDone, type Hand, type Round, type Score, type SurpriseLine, type SurpriseOffer } from './surprise.ts'
+import { CHORE_DONE_EVENT, HANDS, HAND_EMOJI, HAND_NAME, TTT_GAMES, matchWinner, myHand, roundOf, scoreAfter, surpriseLine, surpriseLines, tttSetup, ageGroupOf, familyLines, type ChoreDone, type Hand, type Round, type Score, type SurpriseLine, type SurpriseOffer } from './surprise.ts'
 
 const SPEECH_LANG: Record<string, string> = { sv: 'sv-SE', en: 'en-US', de: 'de-DE', fr: 'fr-FR', es: 'es-ES' }
 /** After a tick: a moment for its own cheer and confetti first. */
@@ -22,6 +23,8 @@ const AFTER_TICK_MS = 2500
 const ASK_MS = 60_000
 const DONE_MS = 12_000
 const MARK = ['✕', '◯']
+/** The family's lines are fetched ahead this long after the screen starts. */
+const AHEAD_MS = 60_000
 
 type Stage = 'ask' | 'play' | 'done'
 
@@ -49,7 +52,7 @@ export default function Surprise({ name, natural, canSong, busy, onSong }: { nam
   const speak = useCallback((text: string) => {
     setBubble(text)
     setTalking(true)
-    void say(text, SPEECH_LANG[lang()] ?? 'en-US', natural, true).finally(() => setTalking(false))
+    void say(text, SPEECH_LANG[lang()] ?? 'en-US', natural, 'always').finally(() => setTalking(false))
   }, [natural])
   const line = useCallback((key: SurpriseLine, o: SurpriseOffer, kidName: string) => speak(surpriseLine(key, o.age, kidName)), [speak])
 
@@ -78,6 +81,19 @@ export default function Surprise({ name, natural, canSong, busy, onSong }: { nam
     window.addEventListener(CHORE_DONE_EVENT, onDone)
     return () => window.removeEventListener(CHORE_DONE_EVENT, onDone)
   }, [])
+
+  // Every surprise line for the family, in his voice, a minute after the screen starts: made once (the
+  // server and this screen keep them), so a surprise opens at once and never in another voice.
+  const kids = members.filter(m => !m.grownUp).map(m => `${m.name}\t${m.birthday ?? ''}`).join('\n')
+  useEffect(() => {
+    if (!natural || !kids) return
+    let stop: (() => void) | undefined
+    const id = setTimeout(() => {
+      const today = dateKey(new Date())
+      stop = prepareTexts(familyLines(kids.split('\n').map(k => { const [n, b] = k.split('\t'); return { name: n, age: ageGroupOf(b, today) } }), canSong))
+    }, AHEAD_MS)
+    return () => { clearTimeout(id); stop?.() }
+  }, [kids, natural, canSong])
 
   // A new offer: he asks, and the rest of his lines are fetched in his voice meanwhile.
   const kidName = kid?.name ?? ''

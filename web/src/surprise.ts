@@ -89,3 +89,21 @@ export function surpriseLines(kind: SurpriseKind, age: AgeGroup, name: string): 
     : [kind === 'rps' ? 'askRps' : 'askTtt', kind === 'rps' ? 'goRps' : 'goTtt', 'declined', ...(kind === 'rps' ? ['roundYou', 'roundMe', 'tie'] as const : ['draw', 'drawEnd'] as const), 'youWin', 'iWin', 'already']
   return [...new Set(keys.flatMap(k => LINES[k][group].map(l => tm(l, { name }))))]
 }
+
+/** How a kid plays, from their birthday (YYYY-MM-DD; --MM-DD has no year: the middle group), as the
+ *  server works it out (server/src/surprise.ts). */
+export function ageGroupOf(birthday: string | null | undefined, today: string): AgeGroup {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(birthday ?? '')
+  if (!m) return 'middle'
+  const age = Number(today.slice(0, 4)) - Number(m[1]) - (today.slice(5) < `${m[2]}-${m[3]}` ? 1 : 0)
+  return age <= 7 ? 'young' : age <= 10 ? 'middle' : 'older'
+}
+
+/** Every line any surprise can say to these kids, each kid's openings first: fetched in his voice
+ *  ahead of time, so a surprise starts at once in his own voice instead of after a new session. */
+export function familyLines(kids: { name: string; age: AgeGroup }[], song: boolean): string[] {
+  const kinds: SurpriseKind[] = song ? ['rps', 'ttt', 'song'] : ['rps', 'ttt']
+  const all = kids.flatMap(k => kinds.map(kind => surpriseLines(kind, k.age, k.name)))
+  const openings = kids.flatMap(k => kinds.flatMap(kind => LINES[kind === 'rps' ? 'askRps' : kind === 'ttt' ? 'askTtt' : 'askSong'][k.age === 'young' ? 'young' : 'big'].map(l => tm(l, { name: k.name }))))
+  return [...new Set([...openings, ...all.flat()])]
+}

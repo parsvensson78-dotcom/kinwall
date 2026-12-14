@@ -127,15 +127,16 @@ export function prepareTexts(texts: string[]): () => void {
 
 /** Says `text` in the assistant's voice when `natural` (the host has one), else or failing that in
  * the browser's; a newer line cuts off the one before. `strict` (games): once his call voice has been
- * heard on this screen, a line it can't say is left out instead of said in another voice. */
-export async function say(text: string, lang: string, natural: boolean, strict = false): Promise<void> {
+ * heard on this screen, a line it can't say is left out instead of said in another voice; 'always' (the
+ * surprises, Surprise.tsx): never in another voice, even before his has been heard here. */
+export async function say(text: string, lang: string, natural: boolean, strict: boolean | 'always' = false): Promise<void> {
   hush()
   const mine = run
   const audio = await (natural ? clipOf(text) : Promise.resolve(null))
   if (mine !== run) return
   if (audio && inCallVoice(audio)) callVoiceSeen = true
   // Better a line left out than one in a different voice (the family knows his).
-  if (strict && natural && callVoiceSeen && (!audio || !inCallVoice(audio))) return
+  if (strict && natural && (callVoiceSeen || strict === 'always') && (!audio || !inCallVoice(audio))) return
   if (audio) {
     const url = URL.createObjectURL(audio)
     const a = new Audio(url)

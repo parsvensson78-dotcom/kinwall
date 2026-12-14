@@ -92,6 +92,7 @@ Now and then, right after a kid ticks off a chore on a wall screen, Konrad pops 
 
 * **Random, with limits.** Most ticks get nothing. A kid needs at least 3 points that day first, gets at most 2 surprises and 1 bonus point a day, and there are at least 30 minutes between surprises for anyone. Grown-ups never get them.
 * **Fitted to age** (from the birthday in their profile, with the year): up to 7 gets the simplest words, an easy tic-tac-toe and a Konrad who often throws the losing hand; 8 to 10 a medium tic-tac-toe; 11 and up the same, but Konrad starts. Without a birth year a kid counts as 8 to 10. Everything Konrad says is read aloud and every choice is a big picture, so a kid who can't read yet can play.
+* **Always his own voice.** A minute after the wall screen starts it makes every surprise line for each kid in Konrad's call voice (once; the screen and the server keep them), so a surprise opens at once. A line his voice can't say is shown but not read in another voice.
 * **The song** needs talking mode on that screen: **Yes!** starts a call that asks which song and plays it. It gives no points.
 * A won game shows in the kid's profile under bonus points ("Beat Konrad at tic-tac-toe") and counts toward today's points, the week and the leaderboard. A grown-up can take one back there, like any bonus.
 * Turn it off with **Surprises from the voice assistant** in **Settings → Family** (chore settings). It's on by default.

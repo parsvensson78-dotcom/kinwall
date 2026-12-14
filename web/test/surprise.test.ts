@@ -44,3 +44,16 @@ test('his lines name the kid, and every line of an offer is fetched with the ope
   assert.ok(!surpriseLines('ttt', 'young', 'Leo').some(l => /round/i.test(l)), 'no rounds in tic-tac-toe')
   assert.deepEqual(surpriseLines('song', 'young', 'Leo'), ['Leo, you’re doing great! Do you want me to play your favorite song?', 'Okay! Another time.'])
 })
+
+test('the family\'s lines, fetched ahead: every kid\'s openings first, by age from the birthday', async () => {
+  const { ageGroupOf, familyLines } = await import('../src/surprise.ts')
+  assert.equal(ageGroupOf('2020-05-01', '2026-12-14'), 'young')
+  assert.equal(ageGroupOf('2014-12-15', '2026-12-14'), 'older')
+  assert.equal(ageGroupOf('--10-03', '2026-12-14'), 'middle')
+  const lines = familyLines([{ name: 'Leo', age: 'young' }, { name: 'Maya', age: 'middle' }], false)
+  assert.equal(lines[0], 'Leo, you’re working so hard! Rock, paper, scissors with me? Win and you get an extra point!')
+  assert.ok(lines.slice(0, 6).every(l => /Leo|Maya/.test(l)), 'the openings come first')
+  assert.ok(lines.includes('Same! Go again.') && lines.includes('Same! Again!'))
+  assert.ok(!lines.some(l => /song/.test(l)), 'no song without a call on this screen')
+  assert.equal(new Set(lines).size, lines.length)
+})
