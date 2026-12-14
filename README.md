@@ -81,6 +81,8 @@ node scripts/setup-cloudflare.mjs
 
 There's also a [Home Assistant add-on](https://github.com/JohnDuprey/kinwall-homeassistant).
 
+På svenska: [Kom igång med en egen kopia](docs/getting-started/ny-familj.md) tar en ny familj från fork till väggskärm.
+
 The setup wizard, putting it on the wall, connecting calendars, every setting and environment variable, backups and troubleshooting are all in the **[documentation](https://docs.kinwall.family)** (also in [`docs/`](docs/README.md)).
 
 ## Integrations
