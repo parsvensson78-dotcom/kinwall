@@ -43,11 +43,20 @@ French, Spanish and Swedish are partial translations; untranslated text falls ba
 | **Weather location** | A town or city for the forecast in [snapshots](../using/snapshot.md). **Set** / **Change** searches by name; **Remove** turns weather off. The Kinwall server does the lookup and the forecast fetch ([Open-Meteo](https://open-meteo.com), cached for an hour), not this device. API: `location` `{ name, lat, lon, countryCode? }` or `null`. |
 | **Temperature** | °F or °C, shown once a location is set. Defaults to °F for a US location (or a US timezone), °C elsewhere. API: `temperatureUnit` `fahrenheit` / `celsius`. |
 
+### Voice assistant
+
+Shown once the [voice assistant](../using/assistant.md) is on (the server has an Anthropic or OpenAI API key).
+
+| Setting | Notes |
+|---|---|
+| **Name** | What the family calls it. It wakes up on "Hej" and the name ("Hej Sigge"). Empty keeps the server's `ASSISTANT_NAME`, else Konrad. API: `assistantName` (up to 40 characters; `null` clears it). |
+| **What it should know about your family** | A few plain sentences the app doesn't know: pets, nicknames, who the grown-ups are, its own favorite song. Every screen uses it. Empty keeps the server's `ASSISTANT_ABOUT_FAMILY`, if any. API: `assistantAbout` (up to 2,000 characters; `null` clears it). |
+
 ### Departures
 
 | Setting | Notes |
 |---|---|
-| **Departures** | Up to four bus, train or boat stops in Stockholm county (SL). Their next departures, live, show in a strip under the clock on the [Family screen](../using/calendar.md#family-screen) and in the Board's clock card; the voice assistant can [answer "when's the next bus?"](../using/assistant.md#buses-and-trains). **Add a stop** searches SL's stops by name. Pick what to show from it (for example bus 584 towards Märsta, or commuter trains in one direction; nothing picked shows everything) give it a short **Name on the screen**, and set **Time to get there** (for example 5 minutes to walk to the bus) so departures nobody makes are left out. The Kinwall server asks SL ([open Transport API](https://www.trafiklab.se/api/our-apis/sl/transport/), no key needed) at most every 30 seconds per stop; only stop numbers are sent. Parent devices only. API: [Departures](../integrations/rest-api.md#departures). |
+| **Departures** | Up to four bus, train or boat stops in Stockholm county (SL). Their next departures, live, show in a strip under the clock on the [Family screen](../using/calendar.md#family-screen) and in the Board's clock card; the voice assistant can [answer "when's the next bus?"](../using/assistant.md#buses-and-trains). **Add a stop** searches SL's stops by name. Pick what to show from it (for example bus 4 towards Radiohuset, or commuter trains in one direction; nothing picked shows everything) give it a short **Name on the screen**, and set **Time to get there** (for example 5 minutes to walk to the bus) so departures nobody makes are left out. The Kinwall server asks SL ([open Transport API](https://www.trafiklab.se/api/our-apis/sl/transport/), no key needed) at most every 30 seconds per stop; only stop numbers are sent. Parent devices only. API: [Departures](../integrations/rest-api.md#departures). |
 
 ### Quotes & facts
 

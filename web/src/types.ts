@@ -63,6 +63,8 @@ export interface Settings {
   checkInPoints: number // daily check-in points (0 = off; 1, 2, 3, 5 or 10)
   leaderboardEnabled: boolean // false: hide the leaderboard, crowns and rank badges
   stickersEnabled: boolean // false: hide the sticker book (and the shop refuses purchases)
+  assistantName?: string | null // the family's own name for the voice assistant; null = the host's (ASSISTANT_NAME), else Konrad
+  assistantAbout?: string | null // what the assistant should know about the family; null = the host's text, if any
   assistantSurprises?: boolean // the voice assistant's surprise games and songs after a kid earns points (Surprise.tsx); absent (older servers) = on
   kidChoreSuggestions: boolean // kids suggest chores for a parent to approve (ChoreSuggest.tsx); needs features.chores
   rewardsEnabled: boolean // false: hide Rewards and reward goals (requests answer 403); needs features.chores (rewardsOn)
