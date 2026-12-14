@@ -9,6 +9,7 @@
 * [Run it yourself: the easy guide](getting-started/self-host-quick-start.md)
 * [Quick start (Docker)](getting-started/quick-start-docker.md)
 * [Deploy to Cloudflare Workers](getting-started/deploy-cloudflare.md)
+* [Kom igång med en egen kopia (svenska)](getting-started/ny-familj.md)
 * [Home Assistant add-on](getting-started/home-assistant-add-on.md)
 * [First-run setup wizard](getting-started/setup-wizard.md)
 * [Put it on the wall](getting-started/put-it-on-the-wall.md)
