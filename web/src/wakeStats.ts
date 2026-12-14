@@ -9,9 +9,16 @@
 
 export type WakeResult = 'woke' | 'unclear' | 'missed'
 export type CallSteps = { askMs: number; connectMs: number; answerMs: number }
-export type WakeReport = { woke: number; unclear: number; missed: number; missedHello: number; missedName: number; phrases: number; listened: number | null; firstSoundMs: number[]; stepsMs: CallSteps[]; redials: number; didMs: number[] }
+export type WakeReport = { woke: number; unclear: number; missed: number; missedHello: number; missedName: number; phrases: number; own: OwnCounts; listened: number | null; firstSoundMs: number[]; stepsMs: CallSteps[]; redials: number; didMs: number[] }
+
+/** The screen's own listener beside the browser's (ownWakeEar.ts): how often it thought it heard the
+ *  phrase, how many of those the browser also woke for, how many it heard alone, and how many wakes
+ *  of the browser's it missed (only once it has learned the phrase). */
+export type OwnCounts = { fired: number; agreed: number; alone: number; missed: number }
+const noOwn = (): OwnCounts => ({ fired: 0, agreed: 0, alone: 0, missed: 0 })
 
 export class WakeTally {
+  private own = noOwn()
   private counts = { woke: 0, unclear: 0, missed: 0, missedHello: 0, missedName: 0 }
   private phrases = 0
   private sounds: number[] = []
@@ -30,6 +37,10 @@ export class WakeTally {
     if (result === 'missed' && afterHello) this.counts.missedHello++
     if (result === 'missed' && withName) this.counts.missedName++
   }
+
+  /** The screen's own listener: `fired` it thought it heard the phrase (`agreed`: the browser woke too,
+   *  or `alone`), or `missed` a wake of the browser's. */
+  ownHeard(what: 'agreed' | 'alone' | 'missed') { if (what !== 'missed') this.own.fired++; this.own[what]++ }
 
   /** The browser wrote down a phrase, whatever it was: a microphone that hears the room hears many. */
   phrase() { this.phrases++ }
@@ -69,9 +80,10 @@ export class WakeTally {
 
   /** The report since the last one, and a fresh start. `listened`: the share of the time it listened. */
   take(listened: number | null): WakeReport {
-    const report = { ...this.counts, phrases: this.phrases, listened: listened === null ? null : Math.min(1, Math.max(0, listened)), firstSoundMs: this.sounds, stepsMs: this.steps, redials: this.redials, didMs: this.did_ }
+    const report = { ...this.counts, phrases: this.phrases, own: this.own, listened: listened === null ? null : Math.min(1, Math.max(0, listened)), firstSoundMs: this.sounds, stepsMs: this.steps, redials: this.redials, didMs: this.did_ }
     this.counts = { woke: 0, unclear: 0, missed: 0, missedHello: 0, missedName: 0 }
     this.phrases = 0
+    this.own = noOwn()
     this.sounds = []
     this.steps = []
     this.redials = 0
@@ -81,4 +93,4 @@ export class WakeTally {
 }
 
 /** Whether a report says anything worth a line in the log. */
-export const worthSending = (r: WakeReport) => r.woke + r.unclear + r.missed > 0 || r.firstSoundMs.length > 0 || r.didMs.length > 0 || r.redials > 0 || r.listened !== null
+export const worthSending = (r: WakeReport) => r.woke + r.unclear + r.missed + r.own.fired + r.own.missed > 0 || r.firstSoundMs.length > 0 || r.didMs.length > 0 || r.redials > 0 || r.listened !== null

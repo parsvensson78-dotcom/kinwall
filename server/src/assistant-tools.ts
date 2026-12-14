@@ -623,6 +623,10 @@ export const WakeReportSchema = z
     missed: z.number().int().min(0).max(10_000).openapi({ description: 'Something like a greeting or the name was heard, but not the wake word.' }),
     missedHello: z.number().int().min(0).max(10_000).default(0).openapi({ description: 'Of those missed, how many came right after a hello ("Hej …"), so were likely meant for the assistant.' }),
     missedName: z.number().int().min(0).max(10_000).default(0).openapi({ description: 'Of those missed, how many had the name in them (said in passing, not to the assistant).' }),
+    own: z
+      .object({ fired: z.number().int().min(0).max(10_000), agreed: z.number().int().min(0).max(10_000), alone: z.number().int().min(0).max(10_000), missed: z.number().int().min(0).max(10_000) })
+      .optional()
+      .openapi({ description: "The screen's own wake-phrase listener, beside the browser's (a test that only counts): how often it thought it heard the phrase, how many of those the browser also woke for, how many it heard alone, and how many of the browser's wakes it missed." }),
     phrases: z.number().int().min(0).max(100_000).optional().openapi({ description: 'How many phrases speech recognition wrote down at all: few while people talk means the microphone hears the room poorly.' }),
     listened: z.number().min(0).max(1).nullable().openapi({ description: 'The share of the time it meant to listen that it really was (Chrome stops and starts listening every few seconds); null when it did not mean to.' }),
     firstSoundMs: z.array(z.number().int().min(0).max(120_000)).max(200).default([]).openapi({ description: "For each call started by the wake word: how long from the wake word until the assistant's voice was heard." }),
@@ -640,10 +644,11 @@ export const WakeReportSchema = z
 export function wakeReportLine(sent: z.input<typeof WakeReportSchema>): string | null {
   // An older screen leaves out what it doesn't count yet.
   const r = { ...sent, missedHello: sent.missedHello ?? 0, missedName: sent.missedName ?? 0, firstSoundMs: sent.firstSoundMs ?? [], stepsMs: sent.stepsMs ?? [], redials: sent.redials ?? 0, didMs: sent.didMs ?? [] };
-  if (!r.woke && !r.unclear && !r.missed && r.listened === null && !r.firstSoundMs.length && !r.didMs.length && !r.redials) return null;
+  if (!r.woke && !r.unclear && !r.missed && !r.own?.fired && !r.own?.missed && r.listened === null && !r.firstSoundMs.length && !r.didMs.length && !r.redials) return null;
   const why = [r.missedHello ? `${r.missedHello} right after a hello` : '', r.missedName ? `${r.missedName} with the name in passing` : ''].filter(Boolean).join(', ');
   const parts = [`Last hour: woke ${r.woke}, too unclear ${r.unclear}, name not heard ${r.missed}${why ? ` (${why})` : ''}.`];
   if (r.phrases !== undefined) parts.push(`Heard ${r.phrases} phrase${r.phrases === 1 ? '' : 's'} in all.`);
+  if (r.own && (r.own.fired || r.own.missed)) parts.push(`Own listener: heard it ${r.own.fired} time${r.own.fired === 1 ? '' : 's'} (${r.own.agreed} with the browser, ${r.own.alone} alone), missed ${r.own.missed} of the browser's.`);
   if (r.listened !== null) parts.push(`Listened ${Math.round(r.listened * 100)} % of the time.`);
   if (r.firstSoundMs.length) {
     const sorted = [...r.firstSoundMs].sort((a, b) => a - b);

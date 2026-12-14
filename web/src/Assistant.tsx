@@ -30,6 +30,8 @@ import { closeSpan, listenedShare, openSpan, restartDelay, type Span } from './w
 import { WakeTally, worthSending } from './wakeStats.ts'
 import { WAKE_BOOST_KEY, boostedMic, type BoostedMic } from './wakeEar.ts'
 import { opened } from './screenState.ts'
+import { keepTake, ownWakeLearned, startOwnEar, type OwnEar } from './ownWakeEar.ts'
+import { wavOf } from './ownWake.ts'
 import { AssistantLog, AssistantMemory } from './AssistantSheets.tsx'
 import Surprise from './Surprise.tsx'
 import { PITCHES, asksAction, hasName, helloAtEnd, helloBefore, sinceWake, spelledAtHome, waitAfterWake, nextHistory, pickVoice, speechChunks, voicesFor, wakeHow, wakeish, interruptedBy, sentenceSplitter, speakable, type Pitch, type Turn, type VoiceInfo } from './assistant.ts'
@@ -130,6 +132,15 @@ let listenTrouble: { at: number; error: string } | null = null
 const listenWanted: Span[] = []
 const listenHeard: Span[] = []
 const noteHeard = ({ wakeWords, ...n }: NoteIn) => { heardNotes.unshift({ ...n, at: Date.now() }); heardNotes.splice(8); wakeTally.count(n.result, helloBefore(n.text), hasName(n.text, wakeWords)) }
+// What the screen's own listener thought it heard alone (the browser didn't wake), as sound a grown-up
+// can play back under ⚙ → What I heard just now: kept in this page for 15 minutes, never sent anywhere.
+const AGREE_MS = 3000 // the two listeners agree when they wake within this long of each other
+type OwnNote = { at: number; url: string }
+const ownNotes: OwnNote[] = []
+const noteOwn = (clip: Float32Array) => {
+  ownNotes.unshift({ at: Date.now(), url: URL.createObjectURL(new Blob([wavOf(clip)], { type: 'audio/wav' })) })
+  for (const old of ownNotes.splice(5)) URL.revokeObjectURL(old.url)
+}
 // The hourly count for the assistant's log (wakeStats.ts), sent by the page that listens.
 const wakeTally = new WakeTally()
 const REPORT_EVERY_MS = 60 * 60_000
@@ -776,11 +787,29 @@ export default function Assistant() {
     // A hello the browser wrote down on its own ("Hej!"): the name in what it hears next still wakes it.
     let hello = { text: '', at: 0 }
     const heardSince = () => parts.filter(Boolean).join(' ').trim()
+    // The screen's own listener (ownWakeEar.ts), beside the browser's: for now it only counts how it
+    // would have done, and keeps what it thought it heard alone for a grown-up to play back.
+    let own: OwnEar | null = null
+    let ownAt = 0 // it thought it heard the phrase, and the browser hasn't woken yet
+    let ownAlone: ReturnType<typeof setTimeout> | undefined
+    let browserAt = 0 // the browser woke
+    let plainHello = false // woken by "Hej Konrad" itself (not "God morgon Konrad"), nothing else said
+    let heyWake = false // woken by "Hej Konrad", with or without a question: what the own listener learns
+    const owning = startOwnEar((at) => {
+      if (browserAt && at - browserAt < AGREE_MS) { wakeTally.ownHeard('agreed'); browserAt = 0; ownAt = at; return }
+      ownAt = at
+      const clip = own?.last(3000)
+      clearTimeout(ownAlone)
+      ownAlone = setTimeout(() => { ownAt = 0; wakeTally.ownHeard('alone'); if (clip) noteOwn(clip) }, AGREE_MS)
+    }).then(e => { if (stopped) e?.stop(); else own = e; return e })
     const go = () => {
       stopped = true
       clearTimeout(giveUp)
       quiet()
       if (ear) { speakerRef.current = ear.last(4000); stopEar() }
+      // A plain "Hej Konrad" the browser was sure of, and nothing after it: a take the own listener learns from.
+      if (own && plainHello && !parts.some(Boolean)) void keepTake('heard', own.last(3500)).catch(() => {})
+      if (own && heyWake && !ownAt && ownWakeLearned()) wakeTally.ownHeard('missed')
       wakeTally.asked(Date.now())
       const said = heardSince()
       openPanel(greeted || said.split(' ').length >= 2 ? said : undefined)
@@ -843,6 +872,8 @@ export default function Assistant() {
               // it's listening.
               wakeAt = i
               wakeTally.woke(Date.now())
+              own?.heardElsewhere()
+              if (ownAt && Date.now() - ownAt < AGREE_MS) { clearTimeout(ownAlone); wakeTally.ownHeard('agreed') } else browserAt = Date.now()
               if (onlyCall) warmTalk() // the microphone gets ready while they finish
               const mic = knowsVoices ? warmMic() : null
               if (mic) { const e = new VoiceEar(6000); ear = e; void mic.then(m => ear === e ? e.start(m) : undefined).catch(() => {}) }
@@ -853,6 +884,8 @@ export default function Assistant() {
             // "God morgon Konrad!" goes to him as said, so he answers in kind.
             const name = status.name
             greeted = !!woken.greeting
+            heyWake = woken.hello && !woken.greeting
+            plainHello = heyWake && !woken.rest
             parts[0] = woken.greeting ? woken.greeting[0].toUpperCase() + woken.greeting.slice(1) + ' ' + name + (woken.rest ? ', ' + woken.rest : '!') : woken.rest
             // Only the name or a hello, and the browser says that phrase ended: the question usually
             // follows in the same breath, so it waits a moment for it rather than saying hello first.
@@ -907,7 +940,10 @@ export default function Assistant() {
       boosted = null
       clearInterval(watch)
       clearTimeout(giveUp)
+      clearTimeout(ownAlone)
       stopEar()
+      own?.stop()
+      void owning.then(e => e?.stop())
       document.removeEventListener('visibilitychange', onVisible)
       quiet()
     }
@@ -991,12 +1027,12 @@ export default function Assistant() {
                     label={t('Hear children better (test)')}
                     hint={t('Turns the microphone up before I listen for my name, so a child a few steps away is heard. Try it if children aren’t heard; turn it off if it gets worse.')} />
                 )}
-                {onlyCall && canTalk() && <VoiceLearn assistant={mainName} onBusy={learnVoice} />}
+                {onlyCall && canTalk() && <VoiceLearn assistant={mainName} wake={wakeWord} onBusy={learnVoice} />}
                 <button type="button" className="link-btn" aria-expanded={showMore} onClick={() => setShowMore(v => !v)}>{showMore ? t('Fewer settings') : t('More settings')}</button>
                 {showMore && <>
                   {parentDevice && <button type="button" className="link-btn" onClick={() => setShowLog(true)}>{t('What {name} has done', { name: mainName })}</button>}
                   {parentDevice && onlyCall && <button type="button" className="link-btn" onClick={() => setShowMemory(true)}>{t('What {name} remembers', { name: mainName })}</button>}
-                  {wakeOn && <HeardJustNow listening={holder} />}
+                  {wakeOn && <HeardJustNow listening={holder} wake={wakeWord} />}
                   {callable && status.ask && (
                     <Switch checked={askMode} onChange={on => { hangUp(); stopListening(); setAskMode(on); localStorage.setItem(ASK_KEY, on ? '1' : '0'); setPhase('ready') }}
                       label={t('One question at a time (Claude)')}
@@ -1072,8 +1108,9 @@ export default function Assistant() {
 }
 
 /** What the wake-word listener heard lately, and whether listening failed (see heardNotes). */
-function HeardJustNow({ listening }: { listening: boolean }) {
+function HeardJustNow({ listening, wake }: { listening: boolean; wake: string }) {
   const [now] = useState(() => Date.now())
+  const ownHeard = ownNotes.filter(n => now - n.at < HEARD_KEEP_MS)
   const notes = heardNotes.filter(n => now - n.at < HEARD_KEEP_MS)
   const trouble = listenTrouble && now - listenTrouble.at < HEARD_KEEP_MS ? listenTrouble : null
   const share = listenedShare(listenHeard, listenWanted, now, HEARD_KEEP_MS)
@@ -1087,6 +1124,17 @@ function HeardJustNow({ listening }: { listening: boolean }) {
       {share !== null && <p className="settings-row-sub">{t('I listened for my name {n} % of the time in the last 15 minutes.', { n: Math.round(share * 100) })}</p>}
       {trouble && <p className="settings-row-sub" role="status">{t('Listening for my name stopped working: {reason}', { reason: trouble.error })}</p>}
       {recentVoice && <p className="settings-row-sub">{t('Whose voice, last time: {result}', { result: voiceCheckWords(recentVoice) })}</p>}
+      {ownHeard.length > 0 && <>
+        <p className="settings-row-sub">{t('My own listener (a test) thought it heard “{wake}” here, but I didn’t wake up:', { wake })}</p>
+        <ul className="assistant-heard-list">
+          {ownHeard.map(n => (
+            <li key={n.at}>
+              <time className="assistant-heard-time" dateTime={new Date(n.at).toISOString()}>{formatTime(new Date(n.at))}</time>
+              <button type="button" className="link-btn" onClick={() => void new Audio(n.url).play().catch(() => {})}>▶ {t('Play')}</button>
+            </li>
+          ))}
+        </ul>
+      </>}
       {notes.length === 0 && !trouble && <p className="settings-row-sub">{t('Nothing yet. Say hello to me, then look here.')}</p>}
       {notes.length > 0 && <ul className="assistant-heard-list">
         {notes.map((n, i) => (

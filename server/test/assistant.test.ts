@@ -1237,6 +1237,8 @@ test('the wake report says how many missed names came right after a hello', () =
   assert.equal(wakeReportLine({ woke: 0, unclear: 0, missed: 4, missedHello: 3, listened: 1, firstSoundMs: [] }), 'Last hour: woke 0, too unclear 0, name not heard 4 (3 right after a hello). Listened 100 % of the time.');
   // An older screen doesn't send it.
   assert.equal(wakeReportLine({ woke: 1, unclear: 0, missed: 2, listened: null, firstSoundMs: [] }), 'Last hour: woke 1, too unclear 0, name not heard 2.');
+  // The screen's own listener, beside the browser's.
+  assert.match(wakeReportLine({ woke: 2, unclear: 0, missed: 0, own: { fired: 3, agreed: 2, alone: 1, missed: 0 }, listened: null, firstSoundMs: [] })!, /Own listener: heard it 3 times \(2 with the browser, 1 alone\), missed 0 of the browser's\./);
   // How many misses had the name in them, and how much the microphone heard at all.
   assert.equal(wakeReportLine({ woke: 0, unclear: 0, missed: 5, missedHello: 1, missedName: 2, phrases: 140, listened: 1, firstSoundMs: [] }), 'Last hour: woke 0, too unclear 0, name not heard 5 (1 right after a hello, 2 with the name in passing). Heard 140 phrases in all. Listened 100 % of the time.');
 });

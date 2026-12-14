@@ -132,6 +132,14 @@ While the wake word is on, the microphone stays on and the browser's speech serv
 
 Listening needs Chrome or Edge (Windows, Android). Other browsers get a box to type the question instead.
 
+### The screen's own listener (test)
+
+The browser's speech service writes down everything it hears and then looks for the name in the text, which goes wrong when music or a TV plays in the kitchen. So a screen that listens for the wake word also runs a small listener of its own beside it, on the screen itself: it only listens for "Hej Konrad", never sends sound anywhere, and costs nothing. It uses openWakeWord's speech features and learns the phrase on that screen.
+
+To teach it, open ⚙ → **Know who is talking** and tap **Teach "Hej Konrad"** next to a family member: Konrad says "Säg: Hej Konrad" and the person says it after him, five times, standing where they usually stand. Learning takes a minute or two. Each time the browser wakes on a plain "Hej Konrad", the screen also keeps that moment to learn from (at most 40), and it keeps a little of what the room sounds like (a few seconds now and then, never around a wake word) so it learns what isn't the phrase. All of it stays in that browser; **Forget** removes a person's takes.
+
+For now it doesn't wake Konrad on its own. It counts how it would have done, in the hourly line ("Own listener: heard it 5 times (4 with the browser, 1 alone), missed 1 of the browser's"), and when it thinks it heard the phrase and the browser didn't wake, **What I heard just now** has a ▶ **Play** button for those few seconds, so a grown-up can hear whether it was right. Once it has proved itself, it can be allowed to wake him.
+
 ## Stopping it mid-answer
 
 Tap the panda while it talks: it stops at once, the rest of the answer too, and listens for your next question.
