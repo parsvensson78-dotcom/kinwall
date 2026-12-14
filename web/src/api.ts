@@ -249,19 +249,23 @@ export const onFresher = (l: () => void) => { fresherListeners.add(l); return ()
 /** Forgets what the screens showed: after a change, here or reported by the server. */
 export const forgetViews = () => views.forget()
 
-async function cachedGet<T>(path: string): Promise<T> {
+// Reads that are only kept in memory (not in the offline copy): screen data that isn't in
+// CACHEABLE. Never what's live (music, lights, departures, the assistant), a search, or sign-in.
+const NOT_KEPT = /^api\/(assistant|departures|sonos|hue|spotify|geocode|books|authorizations|keys|passkeys|recovery-codes|security-events|push|accounts|tasks|webhooks|providers|rev)([/?]|$)|search/
+async function cachedGet<T>(path: string, offlineCopy = true): Promise<T> {
   const k = apiUrl(path)
   const asked = views.generation()
   const kept = views.get<T>(k, Date.now())
   if (kept && kept.age < RECHECK_MS) return kept.value
   const fresh = send<T>(path, {})
   fresh.then(v => {
-    cachePut(k, v).catch(() => {})
+    if (offlineCopy) cachePut(k, v).catch(() => {})
     if (views.put(k, v, asked, Date.now()) && kept && !fresherTimer) {
       fresherTimer = setTimeout(() => { fresherTimer = null; fresherListeners.forEach(l => l()) }, 50)
     }
   }).catch(() => {})
   if (kept) return kept.value
+  if (!offlineCopy) return fresh
   const stale = cacheGet<T>(k)
   return new Promise<T>((resolve, reject) => {
     const fallback = (e: unknown) => stale.then(v => (v !== undefined ? resolve(v) : reject(e)), () => reject(e))
@@ -399,7 +403,7 @@ async function send<T>(path: string, opts: RequestInit & { useAdmin?: boolean })
   return res.json() as Promise<T>
 }
 
-const get = <T,>(path: string, useAdmin?: boolean) => (!useAdmin && getKey() && CACHEABLE.test(path) ? cachedGet<T>(path) : req<T>(path, { useAdmin }))
+const get = <T,>(path: string, useAdmin?: boolean) => (useAdmin || !getKey() ? req<T>(path, { useAdmin }) : CACHEABLE.test(path) ? cachedGet<T>(path) : !NOT_KEPT.test(path) ? cachedGet<T>(path, false) : req<T>(path, {}))
 const post = <T,>(path: string, body?: unknown, useAdmin?: boolean) => req<T>(path, { method: 'POST', body: body === undefined ? undefined : JSON.stringify(body), useAdmin })
 const patch = <T,>(path: string, body: unknown, useAdmin?: boolean) => req<T>(path, { method: 'PATCH', body: JSON.stringify(body), useAdmin })
 const put = <T,>(path: string, body: unknown, useAdmin?: boolean) => req<T>(path, { method: 'PUT', body: JSON.stringify(body), useAdmin })

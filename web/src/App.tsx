@@ -233,6 +233,9 @@ function Nav({ tab, mode, items, toApprove = 0, rewardRequests = 0 }: { tab: str
 const IDLE_MS = 2 * 60 * 1000
 export const IDLE_RESET_EVENT = 'kinwall:idle-reset'
 
+/** Elements whose own fade-in is skipped when the whole screen fades in (styles.css, data-switching). */
+const SWITCH_STILL = '.list-item-row, .schedule-item, .chore-card, .view-anim, .board-photo-frame, .board-caption, .board-tidbit-body'
+
 function useHashTab() {
   const [tab, setTab] = useState(() => (location.hash.replace('#/', '').split('?')[0] || 'home'))
   useEffect(() => {
@@ -1284,13 +1287,22 @@ function AppRoutes({ urlKey }: { urlKey: string | null }) {
   // answer changed, every screen refreshes and gets the new one.
   const [freshTick, setFreshTick] = useState(0)
   useEffect(() => onFresher(() => setFreshTick(t => t + 1)), [])
-  // Switching screens: a short fade of the page instead of a hard cut. Opacity only, so it costs
+  // Switching screens: a short fade of the whole page instead of a hard cut. Opacity only, so it costs
   // the wall display next to nothing and doesn't move the page's fixed buttons.
   const firstSection = useRef(true)
   useLayoutEffect(() => {
     if (firstSection.current) { firstSection.current = false; return }
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    document.getElementById('main')?.animate?.([{ opacity: 0.35 }, { opacity: 1 }], { duration: 180, easing: 'ease-out' })
+    // The new screen stays hidden for its first few frames, while what it showed last (api.ts)
+    // fills it in, then fades in whole: no empty columns or cards popping in one by one.
+    const main = document.getElementById('main')
+    if (!main?.animate) return
+    main.dataset.switching = ''
+    const fade = main.animate([{ opacity: 0 }, { opacity: 0, offset: 0.3 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' })
+    // What came in with the page keeps no fade of its own once it's done (removing the attribute
+    // would start it); cards added later still fade in as before.
+    const done = () => { main.querySelectorAll<HTMLElement>(SWITCH_STILL).forEach(el => { el.style.animation = 'none' }); delete main.dataset.switching }
+    fade.finished.then(done, done)
   }, [section])
   // Wall displays can't be zoomed: a pinch from a small hand leaves the wall stuck zoomed in, and
   // the text-size setting covers legibility there. Phones keep pinch-zoom for accessibility. The

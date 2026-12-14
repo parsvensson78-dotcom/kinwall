@@ -2161,6 +2161,8 @@ a.chores-away-line { display: block; min-height: 44px; padding-block: 12px; text
   .toast { animation: kw-toast-in 0.25s cubic-bezier(0.2, 0.9, 0.25, 1); }
   .list-item-check.done { animation: kw-pop 0.3s ease; }
   .list-item-row, .schedule-item, .chore-card { animation: kw-fade 0.2s ease; }
+  /* Not while the whole screen fades in (App.tsx): cards then arrive with it, not one by one. */
+  .content[data-switching] :is(.list-item-row, .schedule-item, .chore-card, .view-anim, .board-photo-frame, .board-caption, .board-tidbit-body) { animation: none; }
 }
 @keyframes kw-fade { from { opacity: 0; } to { opacity: 1; } }
 /* A screen still loading: shown after a short wait, so a quick switch doesn't flash it. */
