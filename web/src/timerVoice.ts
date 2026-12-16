@@ -1,6 +1,6 @@
 // Timers by voice: "Konrad, sätt en timer på tio minuter för pastan", "hur länge är det kvar?",
 // "stäng av timern". The server's timer tool says what was asked (start, stop or list); this works it
-// out against the timers on this screen (timers.ts), and Assistant.tsx carries it out. Pure, so
+// out against the timers on this screen (timers.ts), and assistantShared.ts carries it out. Pure, so
 // web/test/timerVoice.test.ts covers it. `output` is for the assistant (English, like every tool
 // answer); the names are the family's own words.
 import { durationLabel, isRunning, remaining, type Timer } from './timers.ts'

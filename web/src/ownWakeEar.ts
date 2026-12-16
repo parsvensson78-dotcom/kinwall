@@ -2,7 +2,7 @@
 // microphone, sends its sound to the worker at 16 kHz, and passes on when the worker thinks it heard
 // the phrase. Also records and forgets the family's takes, and has a second worker learn from them.
 // For now it only listens beside the browser's speech recognition and counts how it would have done
-// (Assistant.tsx, the hourly line); it doesn't wake the assistant on its own yet.
+// (useWakeWord.ts, the hourly line); it doesn't wake the assistant on its own yet.
 import { MIC } from './talkMode.ts'
 import { resample } from './voiceId.ts'
 import { RATE } from './ownWake.ts'

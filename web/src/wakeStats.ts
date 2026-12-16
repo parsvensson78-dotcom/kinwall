@@ -1,4 +1,4 @@
-// The wall screen's hourly count of how its wake word went (Assistant.tsx sends it to the assistant's
+// The wall screen's hourly count of how its wake word went (useWakeWord.ts sends it to the assistant's
 // log, POST /api/assistant/wake-report): woke, too unclear, name not heard (and how many of those came
 // right after a hello, and how many had the name in them, so were likely meant for it), how many
 // phrases it heard at all (whether the microphone heard the room), and how long each call took from the wake word

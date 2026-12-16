@@ -1,0 +1,297 @@
+// The assistant's wake word (docs/using/assistant.md#the-wake-word): while a screen listens for it and
+// nothing else is using the microphone, the browser's speech recognition listens for "Hej Konrad" (and
+// a hello or the name with a question), shows the panel at once and hands what was said to the call.
+// Beside it, the screen's own listener (ownWakeEar.ts) counts how it would have done. What it heard
+// lately and how often it really listened are kept in this page for a grown-up (HeardJustNow), and
+// once an hour the counts go to the assistant's log (wakeStats.ts).
+import { useEffect, type RefObject } from 'react'
+import { api, type AssistantStatus } from './api.ts'
+import { t } from './i18n.ts'
+import { FRAME_WAKE_EVENT } from './PhotoFrame.tsx'
+import { warmMic, warmTalk } from './talkMode.ts'
+import { VoiceEar, loadVoiceModel, voiceprints } from './voiceId.ts'
+import { closeSpan, listenedShare, openSpan, restartDelay, type Span } from './wakeHealth.ts'
+import { WakeTally, worthSending } from './wakeStats.ts'
+import { boostedMic, type BoostedMic } from './wakeEar.ts'
+import { keepTake, ownWakeLearned, startOwnEar, type OwnEar } from './ownWakeEar.ts'
+import { wavOf } from './ownWake.ts'
+import { hasName, helloAtEnd, helloBefore, sinceWake, waitAfterWake, wakeHow, wakeish } from './assistant.ts'
+import { Recognizer, speechLang, type Hearing, type Phase, type Recognition } from './assistantShared.ts'
+
+/** Chrome 135+ on a computer hears a given track instead of the default microphone (wakeEar.ts). */
+const startOn = (r: Recognition, track: MediaStreamTrack | null) => { if (track) (r.start as (t?: MediaStreamTrack) => void)(track); else r.start() }
+// The wake word needs a greeting and a name, which a TV rarely says, and a name is often heard with
+// low confidence even close by: so it asks for less than "stopp" does.
+const WAKE_CONFIDENCE: Record<Hearing, number> = { near: 0.2, normal: 0.1, room: 0 } // low: Chrome is less sure of children's voices
+const wakeClear = (alt: { confidence?: number }, hearing: Hearing) => !alt.confidence || alt.confidence >= WAKE_CONFIDENCE[hearing]
+// What the wake-word listener heard lately (only what might have been meant for the assistant: a
+// greeting, or a word like its name), kept in this page for a while, never sent anywhere, so a
+// grown-up can see in the settings why a child wasn't heard.
+type HeardNote = { at: number; text: string; sure: number; result: 'woke' | 'unclear' | 'missed' }
+type NoteIn = Omit<HeardNote, 'at'> & { wakeWords: string[] }
+export const HEARD_KEEP_MS = 15 * 60_000
+const heardNotes: HeardNote[] = []
+let listenTrouble: { at: number; error: string } | null = null
+// When it meant to listen for its name, and when it really was (wakeHealth.ts): shown with heardNotes.
+const listenWanted: Span[] = []
+const listenHeard: Span[] = []
+const noteHeard = ({ wakeWords, ...n }: NoteIn) => { heardNotes.unshift({ ...n, at: Date.now() }); heardNotes.splice(8); wakeTally.count(n.result, helloBefore(n.text), hasName(n.text, wakeWords)) }
+// What the screen's own listener thought it heard alone (the browser didn't wake), as sound a grown-up
+// can play back under ⚙ → What I heard just now: kept in this page for 15 minutes, never sent anywhere.
+const AGREE_MS = 3000 // the two listeners agree when they wake within this long of each other
+type OwnNote = { at: number; url: string }
+const ownNotes: OwnNote[] = []
+const noteOwn = (clip: Float32Array) => {
+  ownNotes.unshift({ at: Date.now(), url: URL.createObjectURL(new Blob([wavOf(clip)], { type: 'audio/wav' })) })
+  for (const old of ownNotes.splice(5)) URL.revokeObjectURL(old.url)
+}
+/** The hourly count for the assistant's log (wakeStats.ts), sent by the page that listens; the call
+ *  adds how long it took (Assistant.tsx). */
+export const wakeTally = new WakeTally()
+const REPORT_EVERY_MS = 60 * 60_000
+
+/** What the wake-word listener heard in the last 15 minutes, for ⚙ → What I heard just now. */
+export function heardLately(now: number) {
+  return {
+    notes: heardNotes.filter(n => now - n.at < HEARD_KEEP_MS),
+    ownHeard: ownNotes.filter(n => now - n.at < HEARD_KEEP_MS),
+    trouble: listenTrouble && now - listenTrouble.at < HEARD_KEEP_MS ? listenTrouble : null,
+    share: listenedShare(listenHeard, listenWanted, now, HEARD_KEEP_MS),
+  }
+}
+
+export type WakeWordOptions = {
+  status: AssistantStatus | null
+  /** This screen listens for the wake word (⚙). */
+  wakeOn: boolean
+  /** The panel is open: the conversation has the microphone. */
+  open: boolean
+  /** This page is the one in the browser that listens (useListenLock). */
+  holder: boolean
+  /** A voice is being taught: nothing listens. */
+  learning: boolean
+  /** The question goes to a live call (else to one-question-at-a-time): the call gets ready early. */
+  onlyCall: boolean
+  /** "Hear children better": the microphone through a compressor and gain of its own (wakeEar.ts). */
+  boostOn: boolean
+  hearingRef: RefObject<Hearing>
+  /** What was said with the wake word, kept for the call to tell whose voice it is (voiceId.ts). */
+  speakerRef: RefObject<Float32Array | null>
+  /** Opens the panel with what was said after the wake word, or nothing (a plain hello). */
+  openPanel: (question?: string) => void
+  setPhase: (p: Phase) => void
+  setWoke: (woke: boolean) => void
+  setHeard: (text: string) => void
+  setNote: (note: string) => void
+}
+
+export function useWakeWord({ status, wakeOn, open, holder, learning, onlyCall, boostOn, hearingRef, speakerRef, openPanel, setPhase, setWoke, setHeard, setNote }: WakeWordOptions) {
+  // The wake word: while this screen listens for it and nothing else is using the microphone.
+  useEffect(() => {
+    const Ctor = Recognizer()
+    if (!status?.enabled || !wakeOn || open || !holder || learning || !Ctor) return
+    let stopped = false
+    let failures = 0
+    const wakeRec: { current: Recognition | null } = { current: null }
+    let restart: ReturnType<typeof setTimeout> | undefined
+    let giveUp: ReturnType<typeof setTimeout> | undefined
+    // After the wake word: which result held it, what was said since (one piece per result), and which
+    // assistant it was for. The panel shows while the rest of the sentence is heard.
+    // With voices learned on this screen: once the wake word is heard, what's said next is kept from
+    // the call's microphone (never a microphone of its own while waiting), to tell whose voice it is.
+    const knowsVoices = voiceprints().length > 0
+    if (knowsVoices) void loadVoiceModel().catch(() => {})
+    // "Hear children better": the microphone through a compressor and gain of its own (wakeEar.ts).
+    let boosted: BoostedMic | null = null
+    const boosting = boostOn ? boostedMic().then(b => { if (stopped) b?.stop(); else boosted = b; return b }) : null
+    let ear: VoiceEar | null = null
+    const stopEar = () => { ear?.stop(); ear = null }
+    const quiet = () => {
+      clearTimeout(restart)
+      restart = undefined
+      closeSpan(listenWanted)
+      closeSpan(listenHeard)
+      const r = wakeRec.current
+      wakeRec.current = null
+      if (r) { r.onend = null; try { r.abort() } catch { /* already stopped */ } }
+    }
+    let wakeAt = -1
+    let parts: string[] = []
+    let greeted = false // a hello or goodbye said in its own right, answered as said
+    let onlyHello = false // nothing but the wake phrase so far, and it ended: a short wait for more
+    // A hello the browser wrote down on its own ("Hej!"): the name in what it hears next still wakes it.
+    let hello = { text: '', at: 0 }
+    const heardSince = () => parts.filter(Boolean).join(' ').trim()
+    // The screen's own listener (ownWakeEar.ts), beside the browser's: for now it only counts how it
+    // would have done, and keeps what it thought it heard alone for a grown-up to play back.
+    let own: OwnEar | null = null
+    let ownAt = 0 // it thought it heard the phrase, and the browser hasn't woken yet
+    let ownAlone: ReturnType<typeof setTimeout> | undefined
+    let browserAt = 0 // the browser woke
+    let plainHello = false // woken by "Hej Konrad" itself (not "God morgon Konrad"), nothing else said
+    let heyWake = false // woken by "Hej Konrad", with or without a question: what the own listener learns
+    const owning = startOwnEar((at) => {
+      if (browserAt && at - browserAt < AGREE_MS) { wakeTally.ownHeard('agreed'); browserAt = 0; ownAt = at; return }
+      ownAt = at
+      const clip = own?.last(3000)
+      clearTimeout(ownAlone)
+      ownAlone = setTimeout(() => { ownAt = 0; wakeTally.ownHeard('alone'); if (clip) noteOwn(clip) }, AGREE_MS)
+    }).then(e => { if (stopped) e?.stop(); else own = e; return e })
+    const go = () => {
+      stopped = true
+      clearTimeout(giveUp)
+      quiet()
+      if (ear) { speakerRef.current = ear.last(4000); stopEar() }
+      // A plain "Hej Konrad" the browser was sure of, and nothing after it: a take the own listener learns from.
+      if (own && plainHello && !parts.some(Boolean)) void keepTake('heard', own.last(3500)).catch(() => {})
+      if (own && heyWake && !ownAt && ownWakeLearned()) wakeTally.ownHeard('missed')
+      wakeTally.asked(Date.now())
+      const said = heardSince()
+      openPanel(greeted || said.split(' ').length >= 2 ? said : undefined)
+      setWoke(false)
+    }
+    let lastEvent = Date.now() // anything from the listening session: one that goes silent for good is stuck
+    let startedAt = 0
+    const begin = () => {
+      restart = undefined
+      if (stopped || document.hidden) return
+      openSpan(listenWanted)
+      const r = new Ctor()
+      lastEvent = Date.now()
+      startedAt = 0
+      wakeAt = -1 // result numbers start again with each listening session
+      parts = []
+      greeted = false
+      onlyHello = false
+      hello = { text: '', at: 0 }
+      r.lang = speechLang()
+      r.continuous = true
+      r.interimResults = true
+      r.maxAlternatives = 5
+      r.onaudiostart = () => { lastEvent = startedAt = Date.now(); openSpan(listenHeard) }
+      r.onresult = (e) => {
+        failures = 0
+        lastEvent = Date.now()
+        listenTrouble = null
+        // A phrase heard in pieces and then written down whole: each word counts once.
+        ;({ wakeAt, parts } = sinceWake(wakeAt, parts, e.results.length, e.resultIndex))
+        for (let i = e.resultIndex; i < e.results.length; i++) {
+          const res = e.results[i]
+          if (wakeAt < 0 || i === wakeAt) {
+            // The browser's best guess, or one of its next guesses: a child's "Konrad" is often only
+            // second or third best.
+            let woken: ReturnType<typeof wakeHow> = null
+            let said = res[0].transcript
+            // A hello just before, written down on its own: "Hej!" then "Konrad, vad blir det för mat?".
+            const before = wakeAt < 0 && hello.text && Date.now() - hello.at < 4000 ? hello.text + ' ' : ''
+            for (const lead of before ? ['', before] : ['']) {
+              for (let k = 0; k < res.length && !woken; k++) {
+                woken = wakeHow(lead + res[k].transcript, status.wakeWords)
+                if (woken) said = lead + res[k].transcript
+              }
+              if (woken) break
+            }
+            const clear = woken !== null && (woken.hello || wakeClear(res[0], hearingRef.current))
+            if (res.isFinal) wakeTally.phrase()
+            if (res.isFinal && (woken !== null || wakeish(res[0].transcript, status.wakeWords))) {
+              noteHeard({ text: said.trim(), sure: res[0].confidence ?? 0, result: clear ? 'woke' : woken ? 'unclear' : 'missed', wakeWords: status.wakeWords })
+            }
+            if (res.isFinal && woken === null) hello = { text: helloAtEnd(res[0].transcript), at: Date.now() }
+            if (woken === null) continue
+            if (!clear) { // a TV or someone across the room
+              if (res.isFinal && wakeAt >= 0) { wakeAt = -1; parts = []; clearTimeout(giveUp); stopEar(); setHeard(''); setWoke(false) }
+              continue
+            }
+            if (wakeAt < 0) {
+              // Heard the name: show the panel at once, with the words as they come, so it's clear
+              // it's listening.
+              wakeAt = i
+              wakeTally.woke(Date.now())
+              own?.heardElsewhere()
+              if (ownAt && Date.now() - ownAt < AGREE_MS) { clearTimeout(ownAlone); wakeTally.ownHeard('agreed') } else browserAt = Date.now()
+              if (onlyCall) warmTalk() // the microphone gets ready while they finish
+              const mic = knowsVoices ? warmMic() : null
+              if (mic) { const e = new VoiceEar(6000); ear = e; void mic.then(m => ear === e ? e.start(m) : undefined).catch(() => {}) }
+              window.dispatchEvent(new Event(FRAME_WAKE_EVENT))
+              setPhase('listening')
+              setWoke(true)
+            }
+            // "God morgon Konrad!" goes to him as said, so he answers in kind.
+            const name = status.name
+            greeted = !!woken.greeting
+            heyWake = woken.hello && !woken.greeting
+            plainHello = heyWake && !woken.rest
+            parts[0] = woken.greeting ? woken.greeting[0].toUpperCase() + woken.greeting.slice(1) + ' ' + name + (woken.rest ? ', ' + woken.rest : '!') : woken.rest
+            // Only the name or a hello, and the browser says that phrase ended: the question usually
+            // follows in the same breath, so it waits a moment for it rather than saying hello first.
+            onlyHello = res.isFinal && !woken.rest
+          } else if (i > wakeAt) parts[i - wakeAt] = res[0].transcript.trim()
+        }
+        if (wakeAt < 0) return
+        setHeard(heardSince())
+        // It starts after a short pause, so "Hej Konrad, … vad blir det för mat?" is one question and
+        // goes to the call whole (waitAfterWake).
+        clearTimeout(giveUp)
+        giveUp = setTimeout(() => { if (!stopped) go() }, waitAfterWake(onlyHello && !parts.slice(1).some(Boolean)))
+      }
+      r.onerror = (e) => {
+        lastEvent = Date.now()
+        if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { stopped = true; setNote(t('The microphone is blocked. Allow it in the browser to talk to me.')) }
+        else if (e.error !== 'no-speech' && e.error !== 'aborted') { failures++; listenTrouble = { at: Date.now(), error: e.error } }
+      }
+      r.onend = () => {
+        closeSpan(listenHeard)
+        if (stopped) return
+        if (wakeAt >= 0) { go(); return } // the browser stopped listening mid-question: ask what it has
+        if (wakeRec.current === r) wakeRec.current = null
+        // Chrome ends a listening session after a few seconds of quiet, a minute of talk or a network
+        // hiccup: start again at once. Only failures in a row (short sessions) wait a little longer.
+        if (startedAt && Date.now() - startedAt >= 5000) failures = 0
+        restart = setTimeout(begin, restartDelay(failures))
+      }
+      wakeRec.current = r
+      try { startOn(r, boosted?.track.readyState === 'live' ? boosted.track : null) } catch { restart = setTimeout(begin, 1000) }
+    }
+    const onVisible = () => {
+      if (stopped) return
+      if (document.hidden) quiet()
+      else if (!wakeRec.current) begin()
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    // A watchdog: a screen in view that should be listening and isn't (a session that went quiet for
+    // good, a restart that never came) starts listening again.
+    const watch = setInterval(() => {
+      if (stopped || document.hidden) return
+      const r = wakeRec.current
+      if (r && Date.now() - lastEvent > 75_000) { r.abort(); return } // its onend starts a new one
+      if (!r && restart === undefined) begin()
+    }, 10_000)
+    // With the boost, listening starts once the boosted microphone is there (or isn't to be had).
+    if (boosting) void boosting.then(() => { if (!stopped && !wakeRec.current) begin() })
+    else begin()
+    return () => {
+      stopped = true
+      boosted?.stop()
+      boosted = null
+      clearInterval(watch)
+      clearTimeout(giveUp)
+      clearTimeout(ownAlone)
+      stopEar()
+      own?.stop()
+      void owning.then(e => e?.stop())
+      document.removeEventListener('visibilitychange', onVisible)
+      quiet()
+    }
+  }, [status, wakeOn, open, holder, learning, openPanel, onlyCall, boostOn, hearingRef, speakerRef, setPhase, setWoke, setHeard, setNote])
+
+  // Once an hour, the page that listens tells the assistant's log how the wake word went (counts only),
+  // so a grown-up can see whether children go unheard because it wasn't listening or misheard them.
+  useEffect(() => {
+    if (!status?.enabled || !wakeOn || !holder) return
+    const id = setInterval(() => {
+      const report = wakeTally.take(listenedShare(listenHeard, listenWanted, Date.now(), REPORT_EVERY_MS))
+      if (worthSending(report)) void api.wakeReport(report).catch(() => {})
+    }, REPORT_EVERY_MS)
+    return () => clearInterval(id)
+  }, [status?.enabled, wakeOn, holder])
+}
