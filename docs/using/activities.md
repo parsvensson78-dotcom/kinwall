@@ -32,6 +32,10 @@ The assistant cheers, jokes and grumbles a little when you take its pieces, in s
 
 Everything runs on the screen itself, so a game doesn't count toward the assistant's daily questions or talking minutes. With an OpenAI key (`OPENAI_API_KEY`), the lines are read in the assistant's own voice, a fraction of a cent each; otherwise in the browser's voice. Games in progress carry on after a reload too.
 
+## How does it work?
+
+Picture explanations of how things work, to tap and play with. See [How does it work?](explainers.md).
+
 ## Paint
 
 A drawing app for kids. Tap **Activities → Paint**. Paint is full screen: the tab bar hides, and the canvas fills the screen under a row of big buttons (two rows on a phone, where **Save**, **Save to family photos** and **Print** sit behind the **⋯** button). To leave, tap **‹** at the start of the toolbar; your drawing is already saved. Draw with a finger, an Apple Pencil or a mouse. Only one finger draws at a time, so a hand resting on the screen won't scribble.

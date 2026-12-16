@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="en" class="theme-light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inside a car engine</title>
+<meta name="claude:search" content="An interactive, animated cutaway of a four-cylinder petrol car engine on an engine-red ground. Run it, slow it down or drag the crankshaft by hand, tap parts to see what they do, and follow the four strokes, cylinder pressure, firing order and where the fuel energy goes. Also known as an Otto cycle or four-stroke engine explainer.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#fff;--surface:#f3f1ee;--surface-hover:#e9e6e1;--border:#d8d3cc;--text:#1f1513;--text-secondary:#62544f;--accent:#c4261d;--accent-secondary:#2b8fe0;--positive:#1c7c4a;--negative:#b3261e;--warning:#f59a12;
+--red:#c4261d;--s0:#2b8fe0;--s1:#2741a8;--s2:#f59a12;--s3:#7d7774;--dock:#1f1513}
+.theme-light{color-scheme:light;--bg:#fff;--surface:#f3f1ee;--surface-hover:#e9e6e1;--border:#d8d3cc;--text:#1f1513;--text-secondary:#62544f;--accent:#c4261d;--red:#c4261d;--s1:#2741a8;--s3:#7d7774;--dock:#1f1513}
+.theme-dark{color-scheme:dark;--bg:#1a1211;--surface:#281d1b;--surface-hover:#352724;--border:#4a3833;--text:#f6efec;--text-secondary:#c3b3ad;--accent:#ff7a6b;--red:#8f1a14;--s1:#5b78ea;--s3:#a39b97;--dock:#0e0908}
+*,*::before,*::after{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--text);font:400 16px/1.55 Inter,system-ui,-apple-system,'Segoe UI',sans-serif;overflow-x:clip;padding-bottom:84px}
+h1,h2,h3,p,dl,dd{margin:0}
+h1,h2,h3{letter-spacing:-.03em;line-height:1.05;text-wrap:balance}
+h1{font-size:clamp(2.5rem,5vw,3.25rem);font-weight:800}
+h2{font-size:clamp(2rem,3.6vw,2.5rem);font-weight:700}
+h3{font-size:1.5rem;font-weight:600}
+p{max-width:66ch}
+button{font:inherit;color:inherit;cursor:pointer;border:0;border-radius:8px;min-height:44px}
+:focus-visible{outline:3px solid #ffd21f;outline-offset:2px}
+svg{display:block;max-width:100%}
+.band{padding:clamp(40px,5vw,72px) max(5vw,16px)}
+.in{max-width:1240px;margin:auto}
+.skip{position:absolute;left:-999px}.skip:focus{left:16px;top:16px;background:#fff;color:#000;padding:10px 16px;z-index:50}
+@keyframes fadeInUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+.animate{animation:fadeInUp .5s ease-out both}.delay-1{animation-delay:.1s}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:375px){body{overflow-x:hidden}}
+@media print{.viz-menu,.dock{display:none!important}body{padding:0}section{break-inside:avoid}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<script>if(window.Chart)Chart.defaults.animation=false;</script>
+<script defer src="https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.js"></script>
+</head>
+<body>
+<a class="skip" href="#main-content">Skip to content</a>
+
+<style>
+.viz-menu{position:absolute;top:14px;right:max(5vw,16px);z-index:20}
+.viz-menu-toggle{width:44px;background:#0003;color:#fff;display:grid;place-items:center}.viz-menu-toggle:hover{background:#0005}
+.viz-menu-dropdown{display:none;position:absolute;right:0;top:50px;width:190px;background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:6px;box-shadow:0 10px 30px #0004}
+.viz-menu-dropdown.open{display:block}
+.viz-menu-dropdown button{width:100%;text-align:left;background:none;padding:0 12px}.viz-menu-dropdown button:hover{background:var(--surface-hover)}
+[hidden]{display:none!important}
+</style>
+<div class="viz-menu">
+  <button class="viz-menu-toggle" id="menuBtn" onclick="toggleMenu()" aria-label="Page menu" aria-expanded="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  <div class="viz-menu-dropdown" id="vizMenuDropdown">
+    <button onclick="cycleTheme()" id="themeLabel">Dark theme</button>
+    <button class="local" onclick="downloadImage()">Save as PNG</button>
+    <button class="local" onclick="window.print()">Print or PDF</button>
+  </div>
+</div>
+
+<main id="main-content">
+<style>
+.hero{background:var(--red);color:#fff;padding-top:clamp(24px,3vw,40px);padding-bottom:clamp(24px,3vw,40px)}
+.hero .in{display:grid;gap:18px 40px;grid-template-columns:minmax(0,1fr)}
+.hero h1{padding-right:56px}
+.hero .lead{font-size:17px;margin-top:12px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{background:#0000002e;padding:0 13px;font-size:15px;font-weight:500}.chips button:hover{background:#0005}
+.chips [aria-pressed=true]{background:#ffd21f;color:#1f1513}
+.info{min-height:8.6em}.info h3{margin-bottom:6px}
+.now{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:10px}
+.now div{background:#1f1513;border-radius:6px;padding:7px 9px;font-size:14px;line-height:1.3;border-bottom:5px solid var(--c)}
+.now b{display:block;font-weight:600}
+#engine{width:100%;height:auto}
+#engine [data-part]{cursor:pointer}
+#engine .sel>*{stroke:#ffd21f;stroke-width:3}
+#engine .lab text{font:600 18px Inter,system-ui,sans-serif;fill:#fff}#engine .lab path{stroke:#fff;stroke-width:1.5;fill:none}#engine .lab circle{fill:#fff}
+#engine .lab.sel>*{stroke-width:1.5}#engine .lab.sel text{fill:#ffd21f;stroke:none}#engine .lab.sel circle{fill:#ffd21f}
+@media(min-width:1000px){.hero .in{grid-template-columns:minmax(300px,1fr) minmax(0,2.45fr);grid-template-rows:auto auto 1fr}.pic{grid-column:2;grid-row:1/4;align-self:center}.hero h1{padding:0}}
+</style>
+<section class="band hero" aria-labelledby="t">
+  <div class="in">
+    <div class="animate"><h1 id="t">Inside a car engine</h1>
+      <p class="lead">A four-cylinder petrol engine, cut open along the crankshaft and running 100 times slower than life. Tap a part to see what it does.</p></div>
+    <div class="pic animate delay-1">
+      <svg id="engine" viewBox="0 55 1000 600" role="img" aria-label="Animated cutaway of a four-cylinder engine: camshaft and valves on top, four pistons in their cylinders, connecting rods, crankshaft and flywheel below"></svg>
+      <div class="now" id="now" aria-label="What each cylinder is doing now"></div>
+    </div>
+    <div class="info" id="info" aria-live="polite"></div>
+    <div class="chips" id="chips" role="group" aria-label="Engine parts"></div>
+  </div>
+</section>
+
+<style>
+.four{display:grid;gap:28px 48px;grid-template-columns:minmax(0,1fr)}
+.four header p,.lead2{margin-top:12px;color:var(--text-secondary);font-size:17px}
+#close{width:100%;max-width:340px;margin:auto}
+.steps{display:grid;gap:8px;grid-template-columns:minmax(0,1fr)}
+.steps button{text-align:left;background:var(--surface);padding:14px 16px;display:block;line-height:1.5}
+.steps button:hover{background:var(--surface-hover)}
+.steps strong{display:flex;align-items:center;gap:10px;font-size:1.25rem;font-weight:600;letter-spacing:-.02em;margin-bottom:4px}
+.steps strong::before{content:"";width:16px;height:16px;border-radius:50%;background:var(--c)}
+.steps .on{background:var(--text);color:var(--bg)}
+.plot h3{margin-bottom:6px}
+.plot p{color:var(--text-secondary)}
+.chart-container{position:relative;height:340px;margin-top:16px;cursor:crosshair}
+#cur{position:absolute;width:2px;background:var(--text);pointer-events:none;display:none}
+#cur i{position:absolute;left:-6px;width:14px;height:14px;border-radius:50%;background:var(--accent);border:2px solid var(--bg);margin-top:-7px}
+.read{display:flex;flex-wrap:wrap;gap:6px 36px;margin-top:14px}.read div{font-size:15px;color:var(--text-secondary)}.read b{display:block;font-size:2rem;line-height:1.1;font-weight:700;color:var(--text);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+@media(min-width:640px){.four{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}.four header,.plot{grid-column:1/-1}}
+@media(min-width:1040px){.four{grid-template-columns:350px minmax(0,1fr);}.closeup{grid-row:1/4;position:sticky;top:20px;align-self:start}#close{max-height:calc(100vh - 120px)}.four header,.plot{grid-column:2}.steps{grid-template-columns:1fr 1fr}#close{max-width:none}}
+</style>
+<section class="band" aria-labelledby="t2">
+  <div class="in four">
+    <header><h2 id="t2">Four strokes make one push</h2>
+      <p>Follow cylinder 1 from the front. The crankshaft turns twice for every firing, and only one of the four strokes delivers power. Tap a stroke to stop there.</p></header>
+    <div class="closeup"><svg id="close" viewBox="56 8 308 700" role="img" aria-label="Animated cross-section of cylinder 1 with cams, valves, piston, connecting rod and crankshaft"></svg></div>
+    <div class="steps" id="steps"></div>
+    <div class="plot">
+      <h3>Pressure in the cylinder</h3>
+      <p>At full throttle the burning charge peaks near <span id="pk"></span> bar just after the piston has passed the top. Click the curve to move the crankshaft there.</p>
+      <div class="read"><div><b id="rP"></b>pressure now</div><div><b id="rF"></b>push on the piston</div><div><b id="rV"></b>space above the piston</div></div>
+      <div class="chart-container" id="cbox"><canvas id="pChart" role="img" aria-label="Line chart of cylinder pressure over two crankshaft turns: near one bar during intake, rising through compression, a sharp peak just after ignition, then falling through the power stroke and exhaust"></canvas><div id="cur"><i></i></div></div>
+      <p style="font-size:14px;margin-top:8px">Calculated with a simplified model of a 2.0-litre engine (86 × 86 mm cylinders, 10:1 compression), not measured.</p>
+    </div>
+  </div>
+</section>
+
+<style>
+.fire{background:var(--surface)}
+.fgrid{display:grid;gap:28px 56px;grid-template-columns:minmax(0,1fr)}
+.fgrid p+p{margin-top:12px}.fgrid h2+p{margin-top:14px}
+.rows{position:relative;display:grid;gap:8px}
+.row{display:grid;grid-template-columns:26px minmax(0,1fr);align-items:center;font-weight:700;font-size:1.25rem}
+.seg{display:flex;border-radius:6px;overflow:hidden}
+.seg span{flex:1;height:54px;display:grid;place-items:center;font-size:14px;font-weight:500;background:color-mix(in srgb,var(--c) 22%,var(--bg));letter-spacing:-.01em}
+.seg .p{background:var(--s2);color:#1f1513;font-weight:700}
+.track{position:absolute;left:26px;right:0;top:-8px;bottom:-8px;pointer-events:none}.track i{position:absolute;top:0;bottom:0;width:3px;margin-left:-1px;background:var(--text)}
+.axis{display:flex;justify-content:space-between;margin:14px 0 0 26px;font-size:14px;color:var(--text-secondary)}
+@media(min-width:900px){.fgrid{grid-template-columns:minmax(0,2fr) minmax(0,3fr);align-items:center}}
+</style>
+<section class="band fire" aria-labelledby="t3">
+  <div class="in fgrid">
+    <div><h2 id="t3">One cylinder is always pushing</h2>
+      <p>The cylinders fire in the order 1, 3, 4, 2, half a crankshaft turn apart. As one power stroke ends the next begins, and the flywheel evens out the pulses.</p>
+      <p>Pistons 1 and 4 rise while 2 and 3 fall, so their weight mostly cancels out. A smaller shake at twice engine speed remains, which is why many larger fours carry balance shafts.</p></div>
+    <div><div class="rows" id="rows"></div><div class="axis"><span>0°</span><span>One turn</span><span>Two turns</span></div></div>
+  </div>
+</section>
+
+<style>
+.speed{background:var(--red);color:#fff}
+.speed .top{display:flex;flex-wrap:wrap;gap:16px 40px;justify-content:space-between;align-items:end}
+.speed .chips [aria-pressed=true]{background:#fff}
+.nums{display:grid;gap:28px 32px;grid-template-columns:repeat(2,minmax(0,1fr));margin-top:36px}
+.nums dt{font-size:clamp(2.1rem,5.4vw,3.6rem);font-weight:800;letter-spacing:-.045em;line-height:1;font-variant-numeric:tabular-nums}.nums dt small{font-size:.42em;font-weight:600;letter-spacing:-.01em;margin-left:.25em}
+.nums dd{margin-top:8px;font-size:16px;line-height:1.4;max-width:30ch}.nums>div{display:flex;flex-direction:column}
+@media(min-width:900px){.nums{grid-template-columns:repeat(4,minmax(0,1fr))}}
+</style>
+<section class="band speed" aria-labelledby="t4">
+  <div class="in">
+    <div class="top"><h2 id="t4">At <span id="rpmT"></span> rpm, in real time</h2>
+      <div class="chips" id="pre" role="group" aria-label="Engine speed presets"></div></div>
+    <dl class="nums">
+      <div><dt id="n0"></dt><dd>ignitions across the four cylinders</dd></div>
+      <div><dt id="n1"></dt><dd>for a piston to travel from top to bottom</dd></div>
+      <div><dt id="n2"></dt><dd>average piston speed, stopping dead at both ends</dd></div>
+      <div><dt id="n3"></dt><dd>peak piston acceleration, in multiples of gravity</dd></div>
+    </dl>
+  </div>
+</section>
+
+<style>
+.en{display:grid;gap:20px;margin-top:32px}
+.en>div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 24px;align-items:end}
+.en b{font-size:1.15rem;font-weight:600;letter-spacing:-.01em;line-height:1.3}.en span{font-size:15px;color:var(--text-secondary);display:block;font-weight:400;letter-spacing:0}
+.en strong{font-size:clamp(1.6rem,4vw,2.4rem);font-weight:700;letter-spacing:-.04em;line-height:1;white-space:nowrap}
+.en i{grid-column:1/-1;height:26px;background:var(--surface);border-radius:4px;overflow:hidden}.en i::before{content:"";display:block;height:100%;width:var(--w);background:var(--c)}
+.note{margin-top:28px;font-size:14px;color:var(--text-secondary)}.note a{color:inherit}
+</style>
+<section class="band" aria-labelledby="t5">
+  <div class="in">
+    <h2 id="t5">About a quarter of the fuel moves the car</h2>
+    <p class="lead2">Share of the fuel energy in a conventional petrol car on the highway. Heat is the big loss: it leaves through the exhaust pipe and the radiator.</p>
+    <div class="en">
+      <div><b>Lost in the engine<span>Heat, friction, pumping air and incomplete burning</span></b><strong>64–69%</strong><i style="--w:66.5%;--c:var(--s3)"></i></div>
+      <div><b>Reaches the wheels<span>Overcomes air drag and rolling resistance</span></b><strong>22–30%</strong><i style="--w:26%;--c:var(--red)"></i></div>
+      <div><b>Lost in the drivetrain<span>Gearbox, shafts and differential</span></b><strong>3–5%</strong><i style="--w:4%;--c:var(--s3)"></i></div>
+      <div><b>Runs the accessories<span>Water pump, oil pump, alternator and similar</span></b><strong>3–4%</strong><i style="--w:3.5%;--c:var(--s3)"></i></div>
+    </div>
+    <p class="note">Energy figures: <a href="https://www.fueleconomy.gov/feg/atv.shtml">fueleconomy.gov, Where the Energy Goes</a>; bars show the middle of each range. Drawings are simplified: valve lift and the gap above the piston are exaggerated, and the single-cylinder view spreads the two valves sideways so both ports show. Speed figures assume the same 2.0-litre engine as the pressure curve.</p>
+  </div>
+</section>
+</main>
+
+<style>
+.dock{position:fixed;inset:auto 0 0;z-index:15;background:var(--dock);color:#fff;padding:10px max(5vw,16px) calc(10px + env(safe-area-inset-bottom,0px))}
+.dock .in{display:grid;grid-template-columns:auto minmax(0,1.5fr) minmax(0,1fr);gap:8px 24px;align-items:center}
+.dock .b{display:flex;gap:6px}.dock button{width:48px;background:#ffffff1f;display:grid;place-items:center}.dock button:hover{background:#ffffff38}.dock #play{background:#ffd21f;color:#1f1513;width:56px}
+.dock label{font-size:14px;line-height:1.2;display:block}.dock output{font-weight:700;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;height:28px;margin:0;accent-color:#ffd21f;font-size:16px;cursor:pointer;display:block}
+@media(max-width:560px){.dock .in{gap:4px 14px;grid-template-columns:auto minmax(0,1fr) minmax(0,1fr)}.dock label{white-space:nowrap}.read{gap:6px 18px}.read b{font-size:1.4rem}.dock .step{display:none}.dock label span{display:none}}
+</style>
+<div class="dock"><div class="in">
+  <div class="b"><button class="step" id="prev" aria-label="Back one stroke"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M19 5v14L8 12zM5 5h2.5v14H5z"/></svg></button><button id="play" aria-label="Pause"></button><button class="step" id="next" aria-label="Forward one stroke"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M5 5v14l11-7zM16.500 5H19v14h-2.500z"/></svg></button></div>
+  <label for="crank">Crank<span>shaft angle</span> <output id="oC"></output><input type="range" id="crank" min="0" max="719" step="1"></label>
+  <label for="rpm">Speed <output id="oR"></output><input type="range" id="rpm" min="800" max="6500" step="100" value="2500"></label>
+</div></div>
+
+<script>
+var $=function(i){return document.getElementById(i)};
+var mod=function(a){return((a%720)+720)%720};
+var D=Math.PI/180;
+var STR=['Intake','Compress','Power','Exhaust'];
+var OFF=[0,540,180,360];           // firing order 1-3-4-2
+var theta=40,rpm=2500,playing=!matchMedia('(prefers-reduced-motion:reduce)').matches,tm=0;
+var rnd=(function(s){return function(){s=(s*16807)%2147483647;return s/2147483647}})(77);
+
+/* ---------- engine maths ---------- */
+// cam lobe: polar shape (degrees of cam angle from the nose) and the lift it gives a flat follower
+function lobeR(a,b,l){a=Math.abs(((a+180)%360+360)%360-180);return a>=36?b:b+l*Math.pow(Math.cos(a/36*90*D),1.5)}
+function liftTable(b,l){var t=[];for(var i=0;i<720;i++){var d=i/2,m=0;for(var a=-60;a<=60;a+=2)m=Math.max(m,lobeR(d+a,b,l)*Math.cos(a*D));t.push(Math.max(0,m-b))}return t}
+function lobePath(b,l){var p='';for(var a=0;a<360;a+=4){var r=lobeR(a,b,l);p+=(a?'L':'M')+(r*Math.sin(a*D)).toFixed(1)+' '+(r*Math.cos(a*D)).toFixed(1)}return p+'Z'}
+var LS=liftTable(16,15),LC=liftTable(17,16),IN=108,EX=612;
+function lift(t,ph,c){return t[Math.floor(mod(ph-c))]}
+// slider-crank: distance of the piston below top dead centre
+function drop(ph,r,l){var s=r*Math.sin(ph*D);return r+l-(r*Math.cos(ph*D)+Math.sqrt(l*l-s*s))}
+// cylinder pressure, 2.0 l four at full throttle
+var P=[],VOL=[],AREA=Math.PI*Math.pow(.043,2);
+(function(){
+  var vd=AREA*.086,vc=vd/9,i;
+  for(i=0;i<=720;i++)VOL.push(vc+AREA*drop(i,.043,.1408));
+  var wb=function(a){return a<345?0:1-Math.exp(-5*Math.pow((a-345)/46,2.7))},p=.95;
+  for(i=0;i<=720;i++){
+    if(i<=215)p=i<20?1.08-.0075*i:.93+(i>180?(i-180)*.0012:0);
+    else if(i<=495){var g=i<350?1.33:1.27;p=p*Math.pow(VOL[i-1]/VOL[i],g)+(.28*1330*(wb(i)-wb(i-1))/VOL[i])/1e5}
+    else p=1.08+(p-1.08)*.955;
+    P.push(p);
+  }
+})();
+// gas colour through the cycle: angle, r, g, b, alpha
+var GC=[[0,139,131,128,.85],[35,74,163,232,.85],[180,74,163,232,.85],[335,31,63,174,1],[346,31,63,174,1],[352,255,246,200,1],[385,255,190,40,1],[470,238,110,30,1],[540,176,98,66,1],[600,139,131,128,.9],[720,139,131,128,.85]];
+function gas(ph){for(var i=1;GC[i][0]<ph;i++);var a=GC[i-1],b=GC[i],k=(ph-a[0])/(b[0]-a[0]),m=function(j){return a[j]+(b[j]-a[j])*k};return'rgba('+(m(1)|0)+','+(m(2)|0)+','+(m(3)|0)+','+m(4).toFixed(2)+')'}
+function dotsFor(n){var a=[];for(var i=0;i<n;i++)a.push({x:rnd(),y:rnd(),s:rnd()*6.28,n:(i+.5)/n});return a}
+function fillFrac(ph){return ph<190?Math.max(.06,drop(ph,1,3.27)/2):ph<520?1:Math.max(.06,1-(ph-520)/190)}
+
+/* ---------- cutaway, side view ---------- */
+var CX=[270,410,550,690],YC=520,E=$('engine');
+var r=function(x,y,w,h,f,rx,ex){return'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" fill="'+f+'" rx="'+(rx||0)+'" '+(ex||'')+'/>'};
+var spring=function(x,w){return'<path data-x="'+x+'" data-w="'+w+'" fill="none" stroke="#3a3230" stroke-width="2.500"/>'};
+var DEFS=function(p){return'<defs><linearGradient id="'+p+'al"><stop offset="0" stop-color="#8f9596"/><stop offset=".3" stop-color="#f4f5f5"/><stop offset=".65" stop-color="#c3c8c9"/><stop offset="1" stop-color="#7d8384"/></linearGradient><linearGradient id="'+p+'st" x2="0" y2="1"><stop offset="0" stop-color="#777d80"/><stop offset=".35" stop-color="#e6e9ea"/><stop offset="1" stop-color="#5f6568"/></linearGradient><linearGradient id="'+p+'bl" x2="0" y2="1"><stop offset="0" stop-color="#e9e5df"/><stop offset="1" stop-color="#c9c3bb"/></linearGradient><linearGradient id="'+p+'wa" x2="0" y2="1"><stop offset="0" stop-color="#9ad7e6"/><stop offset="1" stop-color="#4fa9c4"/></linearGradient><linearGradient id="'+p+'oi" x2="0" y2="1"><stop offset="0" stop-color="#d99a2b"/><stop offset="1" stop-color="#8f5a12"/></linearGradient></defs>'};
+(function(){
+  var h=DEFS('a'),i,c;
+  // timing belt, front
+  h+='<g data-part="belt">'+r(134,474,18,92,'url(#ast)',3)+r(158,70,26,96,'url(#ast)',3)+r(158,495,26,50,'url(#ast)',3)+r(161,74,20,466,'#2b2220',2)+'</g><g id="teeth" stroke="#8b7c77" stroke-width="2.500" pointer-events="none"></g>';
+  // cover + head
+  h+='<g data-part="head"><path d="M200 152V92q0-26 26-26h508q26 0 26 26v60z" fill="url(#abl)"/><path d="M212 152V96q0-18 18-18h500q18 0 18 18v56z" fill="#2b2220"/>'+r(200,178,560,70,'#b4b6b5')+r(200,152,560,26,'#2b2220')+r(200,152,12,26,'#d5d0c9')+r(748,152,12,26,'#d5d0c9')+'</g>';
+  // block, crankcase
+  h+='<g data-part="block"><path d="M200 248H760V430L772 452V566H188V452L200 430Z" fill="url(#abl)"/></g>';
+  h+='<g data-part="coolant">';[207,333,473,613,751].forEach(function(x,j){h+=r(j==0?205:j==4?745+8:x,262,j==0||j==4?3:14,126,'url(#awa)',2)});
+  for(i=0;i<3;i++)h+=r(CX[i]+63,190,14,46,'url(#awa)',3);h+='</g>';
+  h+='<g data-part="sump"><path d="M192 566H768L756 628q-3 14-18 14H222q-15 0-18-14Z" fill="url(#abl)"/><path d="M204 566H756L746 622q-2 9-12 9H226q-10 0-12-9Z" fill="#2b2220"/><path d="M211.500 604H748.500L746 622q-2 9-12 9H226q-10 0-12-9Z" fill="url(#aoi)"/></g>';
+  h+='<path d="M212 430H748L760 455V568H200V455Z" fill="#2b2220"/>';
+  // cylinders
+  for(i=0;i<4;i++){c=CX[i];h+=r(c-63,248,126,182,'#8f9596')+r(c-55,248,110,184,'#2b2220')+r(c-50,231,100,18,'#2b2220')+'<g id="gas'+i+'"><rect x="'+(c-50)+'" y="231" width="100" height="18"/><rect x="'+(c-55)+'" y="248" width="110"/></g><g id="dots'+i+'"></g>'}
+  // rods, pistons
+  for(i=0;i<4;i++){c=CX[i];
+    h+='<g data-part="rod" id="rod'+i+'"><rect x="'+(c-10)+'" width="20" fill="url(#aal)"/></g>';
+    h+='<g data-part="piston" id="pis'+i+'">'+r(c-54,0,108,60,'url(#aal)',4)+r(c-54,8,108,4,'#3a3230')+r(c-54,16,108,4,'#3a3230')+r(c-54,24,108,4,'#3a3230')+'<circle cx="'+c+'" cy="40" r="11" fill="#5f6568"/><circle cx="'+c+'" cy="40" r="6" fill="#c3c8c9"/></g>'}
+  // crankshaft
+  h+='<g data-part="crank">'+r(152,508,636,24,'url(#ast)')+'</g>';
+  [200,340,480,620,760].forEach(function(x){h+='<g data-part="block">'+r(x-(x==200?0:x==760?12:9),430,x==200||x==760?12:18,122,'#d5d0c9',2)+'</g>'});
+  for(i=0;i<4;i++){c=CX[i];h+='<g data-part="crank" id="crk'+i+'"><rect x="'+(c-38)+'" width="17" rx="6" fill="url(#aal)"/><rect x="'+(c+21)+'" width="17" rx="6" fill="url(#aal)"/><rect x="'+(c-23)+'" width="46" height="30" fill="url(#ast)"/></g><g data-part="rod" id="big'+i+'"><rect x="'+(c-15)+'" width="30" height="46" rx="5" fill="url(#aal)"/></g>'}
+  h+='<g data-part="fly">'+r(780,424,30,192,'url(#ast)',3)+r(774,486,8,68,'#8f9596')+'</g><g id="ring" stroke="#3a3230" stroke-width="2" pointer-events="none"></g>';
+  // top end
+  for(i=0;i<4;i++){c=CX[i];
+    h+='<g pointer-events="none"><ellipse cx="'+(c-27)+'" cy="212" rx="21" ry="17" fill="#2b8fe0"/><ellipse cx="'+(c+27)+'" cy="212" rx="21" ry="17" fill="#6b6461"/></g>';
+    h+='<g data-part="plug">'+r(c-4,150,8,12,'#777d80')+r(c-6,160,12,32,'#fff',2)+r(c-8,190,16,14,'#c3c8c9',1)+r(c-5,204,10,28,'#8f9596')+r(c-1.5,232,3,6,'#3a3230')+'</g><circle id="spk'+i+'" cx="'+c+'" cy="242" r="13" fill="#fff" opacity="0" pointer-events="none"/>';
+    [0,1].forEach(function(k){var x=c+(k?27:-27);h+='<g data-part="valve" id="v'+i+k+'">'+spring(x,22)+r(x-13,0,26,15,'url(#aal)',3)+r(x-2.5,14,5,84,'#e6e9ea')+'<path d="M'+(x-2.5)+' 86q-2 9-18 11v5h41v-5q-16-2-18-11z" fill="#e6e9ea"/></g>'});
+  }
+  h+='<g data-part="cam">'+r(184,109,566,18,'url(#ast)');
+  for(i=0;i<4;i++)for(var k=0;k<2;k++)h+='<rect id="l'+i+k+'" x="'+(CX[i]+(k?27:-27)-9)+'" width="18" rx="4" fill="url(#ast)"/>';
+  h+='</g><g id="labs"></g>';
+  E.innerHTML=h;
+})();
+var PARTS=[
+ ['piston','Piston','Takes the push of the burning gas and passes it to the connecting rod. Three rings around the top seal in the pressure and scrape oil off the cylinder wall.'],
+ ['rod','Connecting rod','Links piston to crankshaft. Its top end only goes up and down, its bottom end travels in a circle, and that is how straight-line motion becomes rotation.'],
+ ['crank','Crankshaft','Collects the push from all four pistons and turns it into rotation for the gearbox. The heavy counterweights opposite each crankpin balance the moving parts.'],
+ ['cam','Camshaft','A shaft of egg-shaped lobes that press the valves open. It turns at exactly half crankshaft speed, so each valve opens once every two crankshaft turns.'],
+ ['valve','Valves','One lets fresh air and fuel in, the other lets burnt gas out. A cam opens each valve, and a stiff spring snaps it shut again.'],
+ ['plug','Spark plug','Ignites the charge just before the piston reaches the top, because the flame needs a moment to spread. Pressure then peaks as the piston starts down.'],
+ ['belt','Timing belt','Keeps camshaft and crankshaft in step. If it snaps, pistons can strike open valves in many engines, so it has a fixed replacement interval. Some engines use a chain.'],
+ ['fly','Flywheel','A heavy disc that stores energy from each power stroke and carries the engine smoothly to the next. The starter motor turns the engine by the teeth on its rim.'],
+ ['head','Cylinder head','Closes the top of the cylinders and holds the valves, spark plugs, camshaft and the ports that gas flows through. The head gasket seals it to the block.'],
+ ['block','Engine block','The main casting. It holds the cylinders and carries the crankshaft in five main bearings.'],
+ ['coolant','Coolant jacket','Passages around the hottest areas. Pumped coolant carries heat to the radiator and keeps the engine near 90 °C.'],
+ ['sump','Oil sump','The oil reservoir. A pump sends oil through drilled channels to the bearings and camshaft, and it drains back down here.']];
+// label: part, text, side, label y, anchor x, anchor y (or function of time)
+var pinY=function(i){return YC-55-180+drop(theta-OFF[i],55,180)},crY=function(i){return YC-55*Math.cos((theta-OFF[i])*D)};
+var LAB=[['cam','Camshaft',1,118,744,118],['valve','Valves',1,164,717,196],['plug','Spark plug',1,208,690,215],['piston','Piston',1,290,728,function(){return pinY(3)-4}],['rod','Connecting rod',1,372,690,function(){return pinY(3)+70}],['fly','Flywheel',1,470,806,470],['crank','Crankshaft',1,560,722,function(){return crY(3)+6}],['sump','Oil sump',1,622,735,616],['belt','Timing belt',0,300,164,300],['coolant','Coolant',0,366,340,340],['block','Block',0,440,194,470],['head','Cylinder head',0,214,206,214]];
+$('labs').innerHTML=LAB.map(function(l){return'<g class="lab" data-part="'+l[0]+'"><path/><circle r="4" cx="'+l[4]+'"/><text x="'+(l[2]?838:122)+'" y="'+(l[3]+6)+'" text-anchor="'+(l[2]?'start':'end')+'">'+l[1]+'</text></g>'}).join('');
+$('chips').innerHTML=PARTS.map(function(p){return'<button data-p="'+p[0]+'" aria-pressed="false">'+p[1]+'</button>'}).join('');
+function pick(id){
+  E.querySelectorAll('[data-part]').forEach(function(g){g.classList.toggle('sel',g.dataset.part===id)});
+  $('chips').querySelectorAll('button').forEach(function(b){b.setAttribute('aria-pressed',b.dataset.p===id)});
+  var p=PARTS.find(function(q){return q[0]===id});$('info').innerHTML='<h3>'+p[1]+'</h3><p>'+p[2]+'</p>';
+}
+$('chips').onclick=function(e){var b=e.target.closest('button');if(b)pick(b.dataset.p)};
+E.onclick=function(e){var g=e.target.closest('[data-part]');if(g)pick(g.dataset.part)};
+
+/* ---------- cylinder 1, front view ---------- */
+var C=$('close');
+(function(){
+  var h=DEFS('b'),p='url(#b';
+  h+='<path d="M83 110V52q0-38 38-38h178q38 0 38 38v58z" fill="'+p+'bl)"/><path d="M95 110V56q0-30 30-30h170q30 0 30 30v54z" fill="#2b2220"/>';
+  h+=r(83,108,254,82,'#b4b6b5')+'<path d="M83 190H337V440Q346 470 346 560Q346 640 322 690Q318 702 304 702H116Q102 702 98 690Q74 640 74 560Q74 470 83 440Z" fill="'+p+'bl)"/>';
+  h+='<path d="M121 430H299Q332 470 332 560Q332 632 310 682Q308 690 298 690H122Q112 690 110 682Q88 632 88 560Q88 470 121 430Z" fill="#2b2220"/><path d="M99.500 654H320.500Q316 670 310 682Q308 690 298 690H122Q112 690 110 682Q104 670 99.500 654Z" fill="'+p+'oi)"/>';
+  h+=r(97,202,24,200,p+'wa)',6)+r(299,202,24,200,p+'wa)',6)+r(121,190,178,244,'#8f9596')+r(135,178,150,258,'#2b2220');
+  h+='<rect id="cg" x="135" y="178" width="150"/><g id="cd"></g>';
+  h+='<path id="pi" d="M58 142H128Q170 142 172 182" fill="none" stroke="#2b8fe0" stroke-width="32"/><path id="pe" d="M362 142H292Q250 142 248 182" fill="none" stroke="#6b6461" stroke-width="32"/>';
+  h+=r(204,96,12,36,'#fff',2)+r(201,130,18,16,'#c3c8c9',1)+r(204,146,12,32,'#8f9596')+r(208.500,178,3,8,'#3a3230')+'<circle id="cs" cx="210" cy="190" r="20" fill="#fff" opacity="0"/>';
+  [172,248].forEach(function(x,k){h+='<g id="cv'+k+'">'+spring(x,26)+r(x-15,0,30,13,p+'al)',3)+r(x-3,12,6,96,'#e6e9ea')+'<path d="M'+(x-3)+' 98q-2 11-23 13v6h52v-6q-21-2-23-13z" fill="#e6e9ea"/></g><g id="cl'+k+'"><path d="'+lobePath(17,16)+'" fill="'+p+'st)" stroke="#3a3230"/><circle r="7" fill="#3a3230"/></g>'});
+  h+='<g id="cw"><path d="M-17-82Q0-104 17-82L34 0L84 34Q62 100 0 100Q-62 100-84 34L-34 0Z" fill="#8f9596" stroke="#3a3230" stroke-width="1.500"/></g><circle cx="210" cy="560" r="24" fill="'+p+'st)" stroke="#3a3230"/>';
+  h+='<g id="cr"><path d="M-12 0L-19 222H19L12 0Z" fill="'+p+'al)" stroke="#3a3230"/><path d="M-5 26L-9 206H9L5 26Z" fill="#8f9596"/><circle cy="245" r="30" fill="'+p+'al)" stroke="#3a3230"/><circle cy="245" r="17" fill="#5f6568"/></g>';
+  h+='<g id="cp">'+r(136,0,148,82,p+'al)',5)+r(136,9,148,5,'#3a3230')+r(136,19,148,5,'#3a3230')+r(136,29,148,5,'#3a3230')+'<circle cx="210" cy="52" r="15" fill="#5f6568"/><circle cx="210" cy="52" r="8" fill="#e6e9ea"/></g>';
+  C.innerHTML=h;
+})();
+$('steps').innerHTML=[['Intake','The piston moves down with the intake valve open and draws in air and fuel.'],['Compression','Both valves shut. The piston squeezes the mixture to about a tenth of its volume, which heats it.'],['Power','The spark lights the mixture. Hot gas expands and drives the piston down.'],['Exhaust','The exhaust valve opens and the rising piston pushes the burnt gas out.']].map(function(s,i){return'<button style="--c:var(--s'+i+')" data-i="'+i+'"><strong>'+s[0]+'</strong>'+s[1]+'</button>'}).join('');
+$('steps').onclick=function(e){var b=e.target.closest('button');if(b){setPlay(false);theta=[95,290,400,630][+b.dataset.i];draw()}};
+$('now').innerHTML=OFF.map(function(_,i){return'<div><b>'+(i+1)+'</b><span></span></div>'}).join('');
+$('rows').innerHTML=OFF.map(function(o,i){var s='';for(var q=0;q<4;q++){var k=mod(q*180+1-o)/180|0;s+='<span style="--c:var(--s'+k+')"'+(k==2?' class="p"':'')+'>'+STR[k]+'</span>'}return'<div class="row">'+(i+1)+'<div class="seg">'+s+'</div></div>'}).join('')+'<div class="track"><i id="fc"></i></div>';
+
+/* ---------- moving parts ---------- */
+var A=function(e,o){for(var k in o)e.setAttribute(k,o[k])};
+var kids=function(id){return $(id).children};
+var DS=[];for(var q=0;q<4;q++){DS.push(dotsFor(16));$('dots'+q).innerHTML='<circle r="2.600"/>'.repeat(16)}
+var DC=dotsFor(44);$('cd').innerHTML='<circle r="3"/>'.repeat(44);
+$('teeth').innerHTML='<path d=""/>';$('ring').innerHTML='<path d=""/>';
+function coil(x,w,y0,y1){var d='M'+(x-w/2)+' '+y0,n=4;for(var i=0;i<n;i++){var a=y0+(y1-y0)*(i+.5)/n,b=y0+(y1-y0)*(i+1)/n;d+='L'+(x+w/2)+' '+a.toFixed(1)+'L'+(x-w/2)+' '+b.toFixed(1)}return d}
+function putDots(els,ds,ph,x,w,y0,y1){var f=fillFrac(ph),hot=ph>348&&ph<560,j=hot?3:1.2;for(var i=0;i<els.length;i++){var d=ds[i],on=d.n<f;els[i].setAttribute('opacity',on?.9:0);if(!on)continue;var h=Math.max(2,y1-y0-6);A(els[i],{cx:(x+5+d.x*(w-10)+Math.sin(tm*j*2+d.s)*3).toFixed(1),cy:(y0+3+d.y*h+Math.cos(tm*j*2.3+d.s)*Math.min(3,h/6)).toFixed(1),fill:hot?'#fff3c0':ph<345?'#d8ecff':'#d6cfcc'})}}
+function spark(ph){var d=ph-345;return d<-1||d>22?0:1-Math.max(0,d)/22}
+function draw(){
+  theta=mod(theta);var i,k,c,ph,t='',s='';
+  for(i=0;i<4;i++){
+    c=CX[i];ph=mod(theta-OFF[i]);
+    var py=pinY(i),ky=crY(i),top=py-40+8,cs=Math.cos(ph*D);top=py-32;
+    var g=kids('gas'+i),col=gas(ph);A(g[0],{fill:col});A(g[1],{fill:col,height:Math.max(0,top-248+2).toFixed(1)});
+    putDots($('dots'+i).children,DS[i],ph,c-52,104,232,top);
+    A($('pis'+i),{transform:'translate(0 '+(top).toFixed(2)+')'});
+    A(kids('rod'+i)[0],{y:(py+8).toFixed(1),height:(ky-py-12).toFixed(1)});
+    A(kids('big'+i)[0],{y:(ky-23).toFixed(1)});
+    var w=kids('crk'+i),o=YC+62*cs,y0=Math.min(ky-20,o-26,YC-26),y1=Math.max(ky+20,o+26,YC+26);
+    A(w[0],{y:y0.toFixed(1),height:(y1-y0).toFixed(1)});A(w[1],{y:y0.toFixed(1),height:(y1-y0).toFixed(1)});A(w[2],{y:(ky-15).toFixed(1)});
+    A($('spk'+i),{opacity:spark(ph)});
+    for(k=0;k<2;k++){
+      var pk=k?EX:IN,l=lift(LS,ph,pk),u=lift(LS,ph+360,pk),v=kids('v'+i+k),x=c+(k?27:-27);
+      A($('l'+i+k),{y:(118-16-u).toFixed(1),height:(32+l+u).toFixed(1)});
+      A(v[0],{d:coil(x,22,149+l,178)});for(var m=1;m<4;m++)A(v[m],{transform:'translate(0 '+(134+l).toFixed(2)+')'});
+    }
+    var n=$('now').children[i],st=ph/180|0;if(n._s!==st){n._s=st;n.style.setProperty('--c','var(--s'+st+')');n.lastChild.textContent=STR[st]}
+  }
+  var b=(theta/360*150)%14;for(k=80+b-14;k<536;k+=14)if(k>76)t+='M162 '+k.toFixed(1)+'H180';A($('teeth').firstChild,{d:t});
+  for(k=0;k<48;k++){var a=(theta+k*7.5)*D;if(Math.cos(a)>0)s+='M801 '+(520+94*Math.sin(a)).toFixed(1)+'H810'}A($('ring').firstChild,{d:s});
+  if(wide)LAB.forEach(function(l,j){var g=$('labs').children[j],y=typeof l[5]=='function'?l[5]():l[5],lx=l[2]?832:128,mx=l[2]?816:142;A(g.children[0],{d:'M'+lx+' '+l[3]+'H'+mx+'L'+l[4]+' '+y.toFixed(1)});A(g.children[1],{cy:y.toFixed(1)})});
+  // front view
+  ph=theta;var dr=drop(ph,75,245),pn=240+dr,tp=pn-52+8,kx=210+75*Math.sin(ph*D);tp=pn-46;
+  A($('cg'),{fill:gas(ph),height:(tp-178+3).toFixed(1)});putDots($('cd').children,DC,ph,137,146,180,tp);
+  A($('cp'),{transform:'translate(0 '+(tp).toFixed(2)+')'});pn=tp+52;
+  A($('cr'),{transform:'translate(210 '+pn.toFixed(2)+') rotate('+(-Math.asin((kx-210)/245)/D).toFixed(2)+')'});
+  A($('cw'),{transform:'translate(210 560) rotate('+ph.toFixed(2)+')'});A($('cs'),{opacity:spark(ph)});
+  [IN,EX].forEach(function(pk,k){var l=lift(LC,ph,pk),x=k?248:172,v=kids('cv'+k);A(v[0],{d:coil(x,26,80+l,108)});for(var m=1;m<4;m++)A(v[m],{transform:'translate(0 '+(67+l).toFixed(2)+')'});A($('cl'+k),{transform:'translate('+x+' 50) rotate('+((ph-pk)/2).toFixed(2)+')'});A($(k?'pe':'pi'),{opacity:l>.5?1:.45})});
+  var st0=ph/180|0;[].forEach.call($('steps').children,function(e,j){e.classList.toggle('on',j==st0)});
+  // readouts
+  var pi=Math.round(ph),p=P[pi],F=(p-1)*1e5*AREA/9.81;
+  $('rP').textContent=(p<10?p.toFixed(1):Math.round(p))+' bar';
+  $('rF').textContent=F<15?'≈ 0 kg':F>=1000?(F/1000).toFixed(1)+' tonnes':Math.round(F/10)*10+' kg';
+  $('rV').textContent=Math.round(VOL[pi]*1e6)+' cm³';
+  $('fc').style.left=ph/7.2+'%';
+  $('oC').textContent=Math.round(ph)+'°';if(document.activeElement!==$('crank')||playing)$('crank').value=ph;
+  cursor(pi);
+}
+/* ---------- pressure chart ---------- */
+var chart=null;
+var css=function(v){return getComputedStyle(document.documentElement).getPropertyValue(v).trim()};
+function buildChart(){
+  if(typeof Chart==='undefined'){$('cbox').style.display='none';return}
+  if(chart)chart.destroy();
+  var tx=css('--text-secondary'),pts=P.map(function(p,i){return{x:i,y:p}});
+  var zones={id:'zones',beforeDatasetsDraw:function(ch){var c=ch.ctx,a=ch.chartArea,w=(a.right-a.left)/4;c.save();for(var i=0;i<4;i++){c.globalAlpha=.16;c.fillStyle=css('--s'+i);c.fillRect(a.left+i*w,a.top,w,a.bottom-a.top);c.globalAlpha=1;c.fillStyle=css('--text');c.font='600 '+(w<80?12:14)+'px Inter,system-ui,sans-serif';c.textAlign='center';c.fillText(STR[i],a.left+(i+.5)*w,a.top+20)}c.restore()}};
+  chart=new Chart($('pChart'),{type:'line',data:{datasets:[{label:'Pressure',data:pts,borderColor:css('--accent'),borderWidth:3.5,pointRadius:0,pointHoverRadius:0,parsing:false}]},plugins:[zones],
+    options:{responsive:true,maintainAspectRatio:false,animation:false,font:{family:'Inter'},interaction:{mode:'nearest',axis:'x',intersect:false},
+      plugins:{legend:{display:false},tooltip:{enabled:true,displayColors:false,padding:10,callbacks:{title:function(t){return Math.round(t[0].parsed.x)+'° crank angle'},label:function(t){return t.parsed.y.toFixed(1)+' bar'}}}},
+      scales:{x:{type:'linear',min:0,max:720,ticks:{stepSize:180,color:tx,font:{size:13},callback:function(v){return v+'°'}},grid:{display:false},border:{color:tx}},y:{min:0,ticks:{color:tx,font:{size:13},maxTicksLimit:5},grid:{color:css('--border')},border:{display:false},title:{display:true,text:'bar',color:tx,font:{size:13}}}},
+      onClick:function(e){var v=chart.scales.x.getValueForPixel(e.x);if(v>=0&&v<720){setPlay(false);theta=v;draw()}},onResize:function(){requestAnimationFrame(draw)}}});
+}
+function cursor(i){if(!chart||!chart.chartArea)return;var a=chart.chartArea,c=$('cur');c.style.display='block';c.style.left=chart.scales.x.getPixelForValue(i)-1+'px';c.style.top=a.top+'px';c.style.height=a.bottom-a.top+'px';c.firstChild.style.top=chart.scales.y.getPixelForValue(P[i])-a.top+'px'}
+function onThemeChange(){buildChart();draw()}
+$('pk').textContent=Math.round(Math.max.apply(null,P));
+
+/* ---------- controls ---------- */
+function setPlay(v){playing=v;$('play').setAttribute('aria-label',v?'Pause':'Run');$('play').innerHTML='<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="'+(v?'M6 5h4v14H6zM14 5h4v14h-4z':'M7 4.500v15L20 12z')+'"/></svg>'}
+$('play').onclick=function(){setPlay(!playing)};
+$('next').onclick=function(){setPlay(false);theta=(Math.floor(theta/180)+1)*180+90;draw()};
+$('prev').onclick=function(){setPlay(false);theta=(Math.floor(theta/180)-1)*180+90;draw()};
+$('crank').oninput=function(){setPlay(false);theta=+this.value;draw()};
+$('pre').innerHTML=[['Idle',800],['Cruising',2500],['Near redline',6500]].map(function(p){return'<button data-r="'+p[1]+'">'+p[0]+'</button>'}).join('');
+$('pre').onclick=function(e){var b=e.target.closest('button');if(b)setRpm(+b.dataset.r)};
+function setRpm(n){
+  rpm=n;$('rpm').value=n;var f=function(x){return x.toLocaleString('en-GB')},w=n*Math.PI/30;
+  $('oR').textContent=f(n)+' rpm';$('rpmT').textContent=f(n);
+  var put=function(i,v,u){$('n'+i).innerHTML=v+'<small>'+u+'</small>'};
+  put(0,f(Math.round(n/30)),'per second');put(1,(30000/n).toFixed(n<3000?0:1),'ms');put(2,(2*.086*n/60).toFixed(1),'m/s');put(3,f(Math.round(.043*w*w*(1+.043/.1408)/9.81/10)*10),'g');
+  $('pre').querySelectorAll('button').forEach(function(b){b.setAttribute('aria-pressed',+b.dataset.r===n)});
+}
+$('rpm').oninput=function(){setRpm(+this.value)};
+var wide=true;
+function fit(){wide=E.clientWidth>=700;E.setAttribute('viewBox',wide?'0 55 1000 600':'126 58 692 592');$('labs').style.display=wide?'':'none';draw()}
+var ro=new ResizeObserver(fit);
+
+/* ---------- menu and theme ---------- */
+function toggleMenu(){var o=$('vizMenuDropdown').classList.toggle('open');$('menuBtn').setAttribute('aria-expanded',o)}
+function closeMenu(){$('vizMenuDropdown').classList.remove('open');$('menuBtn').setAttribute('aria-expanded','false')}
+document.addEventListener('click',function(e){if(!e.target.closest('.viz-menu'))closeMenu()});
+document.addEventListener('keydown',function(e){if(e.key==='Escape')closeMenu()});
+var theme='light',root=document.documentElement;
+function applyTheme(t){theme=t;root.className='theme-'+t;$('themeLabel').textContent=t==='dark'?'Light theme':'Dark theme';onThemeChange()}
+function cycleTheme(){applyTheme(theme==='dark'?'light':'dark');try{localStorage.setItem('viz-theme',theme)}catch(e){}}
+function startTheme(){var s=null;try{s=localStorage.getItem('viz-theme')}catch(e){}return root.dataset.theme||s||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light')}
+var themeObs=new MutationObserver(function(){if(root.dataset.theme)applyTheme(root.dataset.theme)});themeObs.observe(root,{attributes:true,attributeFilter:['data-theme']});
+if(window.self!==window.top)document.querySelectorAll('.local').forEach(function(b){b.hidden=true}); // printing and downloads are blocked inside a frame
+async function downloadImage(){closeMenu();var hide=[document.querySelector('.viz-menu'),document.querySelector('.dock')];try{var u=await htmlToImage.toPng(document.body,{pixelRatio:2,filter:function(n){return hide.indexOf(n)<0}}),a=document.createElement('a');a.href=u;a.download='car-engine.png';a.click()}catch(e){console.error('PNG export failed',e)}}
+
+/* ---------- go ---------- */
+pick('piston');setRpm(2500);setPlay(playing);applyTheme(startTheme());ro.observe(E);
+var last=0;
+function frame(t){var d=Math.min(.05,(t-last)/1000||0);last=t;if(playing){tm+=d;theta+=d*rpm*.06;draw()}requestAnimationFrame(frame)}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

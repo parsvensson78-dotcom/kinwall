@@ -400,6 +400,9 @@ const DISPLAY_ALLOWED: { method: string; pattern: RegExp }[] = [
   // The screen doing a task the call's voice said it would do but never handed over, and its hourly
   // wake-word count (missing until 12 Dec 2026: a wall screen's rescue was refused).
   { method: 'POST', pattern: /^\/api\/assistant\/voice\/task$/ },
+  // "Hur funkar det?" (routes/explainers.ts): every screen reads, asks for new ones and has them made; deleting: parents.
+  { method: 'GET', pattern: /^\/api\/explainers(\/[^/]+\/page)?$/ },
+  { method: 'POST', pattern: /^\/api\/explainers(\/[^/]+\/make)?$/ },
   { method: 'POST', pattern: /^\/api\/assistant\/wake-report$/ },
   // Surprises after a kid earns points (routes/surprise.ts): the wall asks, and a won game gives its bonus point.
   { method: 'POST', pattern: /^\/api\/assistant\/surprise$/ },
@@ -514,7 +517,7 @@ export function isDisplayAllowed(method: string, path: string): boolean {
 // which opens nothing but them. A full key is never taken from a URL (it would land in browser
 // history and access logs): everything else, the photo zip included, takes the Bearer header (the
 // zip also a one-time ?ticket=, photoExportTicket).
-const MEDIA_PATH = /^\/api\/trips\/stays\/[^/]+\/image$|^\/api\/photos\/[^/]+\/image$|^\/api\/(recipes|meals)\/[^/]+\/image$|^\/api\/recipes\/[^/]+\/steps\/\d+\/image$|^\/api\/trackers\/[^/]+\/cover$|^\/api\/library\/[^/]+\/cover$|^\/api\/books\/covers\/[^/]+$|^\/api\/upkeep\/files\/[^/]+$|^\/api\/countdown\/\d+\/image$/;
+const MEDIA_PATH = /^\/api\/trips\/stays\/[^/]+\/image$|^\/api\/photos\/[^/]+\/image$|^\/api\/(recipes|meals)\/[^/]+\/image$|^\/api\/recipes\/[^/]+\/steps\/\d+\/image$|^\/api\/trackers\/[^/]+\/cover$|^\/api\/library\/[^/]+\/cover$|^\/api\/books\/covers\/[^/]+$|^\/api\/upkeep\/files\/[^/]+$|^\/api\/countdown\/\d+\/image$|^\/api\/explainers\/[^/]+\/page$/;
 // Shared by requireAuth and GET /api/me: resolves the Bearer key (or a media token as ?key= on
 // GET MEDIA_PATH) to its scope. Returns null if the key is missing/unknown.
 export async function resolveKey(c: Context<{ Bindings: Env }>): Promise<ResolvedKey | null> {

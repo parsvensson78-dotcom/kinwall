@@ -150,6 +150,10 @@ export const DropperIcon = (p: P) => (
 export const BrushIcon = (p: P) => (
   <svg {...base(p)}><path d="m11 10 3 3" /><path d="M6.5 21A3.5 3.5 0 1 0 3 17.5a2.62 2.62 0 0 1-.708 1.792A1 1 0 0 0 3 21z" /><path d="M9.969 17.031 21.378 5.624a1 1 0 0 0-3.002-3.002L6.967 14.031" /></svg>
 )
+// How does it work? (explanations): a light bulb (Lucide's "lightbulb" shape, drawn again here).
+export const LightbulbIcon = (p: P) => (
+  <svg {...base(p)}><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5" /><path d="M9 18h6" /><path d="M10 22h4" /></svg>
+)
 // Games: a chess knight (Lucide's "chess-knight" shape, drawn again here).
 export const KnightIcon = (p: P) => (
   <svg {...base(p)}><path d="M5 20a1 1 0 0 1-1-1v-1a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v1a1 1 0 0 1-1 1z" /><path d="M16.5 16c.4-3-1-6.5-3-8.5L15 4l-4 1.5C8 6.5 6 9 6.5 12l3-1-1.5 5" /><path d="M10 8.5h.01" /></svg>

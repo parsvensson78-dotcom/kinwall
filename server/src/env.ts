@@ -31,6 +31,8 @@ export type Env = NativePushEnv & FcmEnv & {
   GITHUB_ISSUES_TOKEN?: string; // a GitHub token that may open issues on ASSISTANT_IDEAS_REPO: the assistant files feature wishes there
   ASSISTANT_IDEAS_REPO?: string; // owner/repo for those wishes, e.g. "family/kinwall"
   ASSISTANT_WAKE_WORDS?: string; // comma-separated phrases that wake it (default "Hej Konrad")
+  EXPLAINER_MODEL?: string; // the Claude model that writes "Hur funkar det?" pages (default claude-opus-5-5)
+  EXPLAINERS_PER_DAY?: string; // new "Hur funkar det?" pages per household day (default 5)
   SYNC_INTERVAL_MINUTES?: string;
   CORS_ORIGINS?: string;
   GOOGLE_CLIENT_ID?: string;

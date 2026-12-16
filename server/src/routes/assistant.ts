@@ -28,6 +28,7 @@ import { SPOTIFY, runSpotify, sonosTakesOver, type HomePlay } from '../assistant
 import { DEFAULT_FIREPLACE, TV, runTv, type HomeCast } from '../assistant-tv.ts';
 import { OPEN_GAME, openGame, GAMES, type OpenGame } from '../assistant-games.ts';
 import { TIMER, runTimer, type TimerCommand } from '../assistant-timer.ts';
+import { MAKE_EXPLAINER, explainersPerDay, makeExplainerTool, type OpenExplainer } from '../assistant-explain.ts';
 import { keepSpokenLine, lineKey, liveLine, spokenLine } from '../assistant-speech.ts';
 import { MEMORY_IN_TALK, memories, memoryOn, memoryPrompt, rememberTalk } from '../assistant-memory.ts';
 import { EARLY_TOOLS, LIVE_GREETING, earlyTaskLog, songOffer, liveBackend, liveSession, liveVoice, liveVoicePrompt, liveFailed, liveNoVoice, missedTaskLog, missedTaskOutput, runMissedTask, speakerNote, savedLiveVoice } from '../assistant-live.ts';
@@ -127,6 +128,9 @@ export const VoiceToolSchema = z
 const OpenGameSchema = z
   .object({ game: z.enum(GAMES), memberId: z.string().nullable().openapi({ description: 'Who plays; null: the screen asks them to tap their name.' }) })
   .openapi({ description: 'A game for the screen that asked to open (Activities, Games): chess, checkers or cards (vändtia).' });
+const OpenExplainerSchema = z
+  .object({ id: z.string() })
+  .openapi({ description: 'A "Hur funkar det?" explanation for the screen that asked to open (Activities, Hur funkar det?): it has it made there if it isn\'t yet (POST /api/explainers/{id}/make).' });
 const TimerSchema = z
   .object({
     action: z.enum(['start', 'stop', 'list']),
@@ -148,6 +152,7 @@ export const VoiceToolResultSchema = z
       .openapi({ description: "What to put on a TV's Chromecast (url empty: stop): a screen with the cast helper on its computer (localhost:5006) does it, and output then no longer applies." }),
     open: OpenGameSchema.optional(),
     timer: TimerSchema.optional(),
+    explain: OpenExplainerSchema.optional(),
   })
   .openapi('AssistantVoiceToolResult');
 export const VoiceTaskSchema = z
@@ -167,6 +172,7 @@ export const AssistantAnswerSchema = z
       .openapi({ description: 'Chores the assistant ticked off while answering ("It\'s Maya, I made my bed").' }),
     open: OpenGameSchema.optional(),
     timer: TimerSchema.optional(),
+    explain: OpenExplainerSchema.optional(),
   })
   .openapi('AssistantAnswer');
 
@@ -256,9 +262,10 @@ export async function prepareTurn(call: AppCaller, env: Env, auth: string, lang:
   let cast: HomeCast | null = null; // what the screen should put on a TV's Chromecast
   let open: OpenGame | null = null; // a game for the screen to open
   let timer: TimerCommand | null = null; // a timer for the screen to start, stop or read
+  let explain: OpenExplainer | null = null; // a "Hur funkar det?" page for the screen to open (and have made)
   const api: ApiCall = (method, path, body) => call(env, auth, 'en', method, path, body);
   const ideas = env.GITHUB_ISSUES_TOKEN && /^[\w.-]+\/[\w.-]+$/.test(env.ASSISTANT_IDEAS_REPO ?? '') ? { token: env.GITHUB_ISSUES_TOKEN, repo: env.ASSISTANT_IDEAS_REPO! } : null;
-  const tools = [COMPLETE_CHORE, ADD_EVENT, ADD_TO_LIST, REPORT_GRADE, WISH_REWARD, SET_FEATURE, REVIEW_CALENDAR, CHANGE_EVENT, LOG_REFUSAL, OPEN_GAME, TIMER, ...(env.OPENAI_API_KEY ? [TV] : []), ...(music ? [SONOS] : []), ...(spotify ? [SPOTIFY] : []), ...(lights ? [LIGHTS] : []), ...(ideas ? [SUGGEST_FEATURE] : []), ...(transit ? [DEPARTURES] : [])];
+  const tools = [COMPLETE_CHORE, ADD_EVENT, ADD_TO_LIST, REPORT_GRADE, WISH_REWARD, SET_FEATURE, REVIEW_CALENDAR, CHANGE_EVENT, LOG_REFUSAL, OPEN_GAME, TIMER, ...(env.ANTHROPIC_API_KEY ? [MAKE_EXPLAINER] : []), ...(env.OPENAI_API_KEY ? [TV] : []), ...(music ? [SONOS] : []), ...(spotify ? [SPOTIFY] : []), ...(lights ? [LIGHTS] : []), ...(ideas ? [SUGGEST_FEATURE] : []), ...(transit ? [DEPARTURES] : [])];
   // Grades become a chore for a grown-up to confirm; wall screens can't add chores, so the server adds it.
   const admin: ApiCall | null = env.ADMIN_API_KEY ? (method, path, body) => call(env, 'Bearer ' + env.ADMIN_API_KEY, lang, method, path, body) : null;
   const logged: { action: string; detail: string }[] = [];
@@ -320,12 +327,13 @@ export async function prepareTurn(call: AppCaller, env: Env, auth: string, lang:
     else if (name === 'tv' && env.OPENAI_API_KEY) { const r = runTv(env, input); out = r.out; cast = r.cast; }
     else if (name === 'open_game') { const r = openGame(input, members); out = r.out; open = r.open ?? open; }
     else if (name === 'timer') { const r = runTimer(input); out = r.out; timer = r.timer ?? timer; }
+    else if (name === 'make_explainer' && env.ANTHROPIC_API_KEY) { const r = await makeExplainerTool(db, input, members, today, explainersPerDay(env)); out = r.out; explain = r.open ?? explain; }
     const line = logLine(doneBy, input, out);
     if (line) logged.push(line);
     return out;
   }
   const flushLog = async () => { if (logged.length) await writeLog(db, device, logged.splice(0)); };
-  return { context, tools, ticked, run, flushLog, today, tz, home: () => home, cast: () => cast, open: () => open, timer: () => timer };
+  return { context, tools, ticked, run, flushLog, today, tz, home: () => home, cast: () => cast, open: () => open, timer: () => timer, explain: () => explain };
 }
 
 type Asked = z.infer<typeof AssistantAskSchema>;
@@ -350,7 +358,7 @@ async function beginQuestion(env: Env, lang: Lang, auth: string, body: Asked, ca
 async function answerQuestion(r: Ready, onText?: (text: string) => void): Promise<z.infer<typeof AssistantAnswerSchema> | { error: string; status: 429 | 502 }> {
   const { env, t, settings, turn, question, history } = r;
   const { tools, ticked, context } = turn;
-  const opened = () => { const open = turn.open(), timer = turn.timer(); return { ...(open ? { open } : {}), ...(timer ? { timer } : {}) }; };
+  const opened = () => { const open = turn.open(), timer = turn.timer(), explain = turn.explain(); return { ...(open ? { open } : {}), ...(timer ? { timer } : {}), ...(explain ? { explain } : {}) }; };
   const turns = history.slice(-MAX_TURNS);
   while (turns.length && turns[0].role !== 'user') turns.shift(); // the conversation starts with a question
   const messages: Anthropic.Beta.BetaMessageParam[] = [
@@ -682,7 +690,8 @@ export function createAssistantRoutes(call: AppCaller) {
       const cast = turn.cast();
       const open = turn.open();
       const timer = turn.timer();
-      return c.json({ output, ticked: turn.ticked, ...(home ? { home } : {}), ...(cast ? { cast } : {}), ...(open ? { open } : {}), ...(timer ? { timer } : {}) }, 200);
+      const explain = turn.explain();
+      return c.json({ output, ticked: turn.ticked, ...(home ? { home } : {}), ...(cast ? { cast } : {}), ...(open ? { open } : {}), ...(timer ? { timer } : {}), ...(explain ? { explain } : {}) }, 200);
     },
   );
   routes.openapi(
@@ -731,7 +740,8 @@ export function createAssistantRoutes(call: AppCaller) {
       const cast = turn.cast();
       const open = turn.open();
       const timer = turn.timer();
-      return c.json({ output: missedTaskOutput(r), done: r.done.map((d) => d.name), ticked: turn.ticked, ...(home ? { home } : {}), ...(cast ? { cast } : {}), ...(open ? { open } : {}), ...(timer ? { timer } : {}) }, 200);
+      const explain = turn.explain();
+      return c.json({ output: missedTaskOutput(r), done: r.done.map((d) => d.name), ticked: turn.ticked, ...(home ? { home } : {}), ...(cast ? { cast } : {}), ...(open ? { open } : {}), ...(timer ? { timer } : {}), ...(explain ? { explain } : {}) }, 200);
     },
   );
   routes.openapi(

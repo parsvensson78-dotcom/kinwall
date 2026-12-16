@@ -1169,5 +1169,9 @@
   "Talking mode is off.": "Samtalsläget är avstängt.",
   "That's all the talking for today. Try again tomorrow!": "Nu har vi pratat klart för idag. Försök igen i morgon!",
   "{name} couldn't start. OpenAI said: {reason}": "{name} kunde inte starta. OpenAI svarade: {reason}",
-  "error|Spotify isn't set up on this server": "Spotify är inte inställt på den här servern"
+  "error|Spotify isn't set up on this server": "Spotify är inte inställt på den här servern",
+  "New explanations need an Anthropic API key on the server.": "Nya förklaringar kräver en Anthropic-API-nyckel på servern.",
+  "That explanation is gone.": "Den förklaringen finns inte längre.",
+  "That's all the new explanations for today. Try again tomorrow!": "Det var alla nya förklaringar för i dag. Försök igen i morgon!",
+  "Write what to explain, and an age.": "Skriv vad som ska förklaras, och en ålder."
 }

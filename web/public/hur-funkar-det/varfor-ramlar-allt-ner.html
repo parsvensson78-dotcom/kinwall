@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Varför ramlar allt ner?</title>
+<meta name="claude:search" content="Picture-book page about gravity for children around six, in Swedish with an English switch. Lift and drop an apple, a ball, a teddy and an elephant, spin a round Earth to see that nobody falls off, and jump on the Moon, Mars and Jupiter. Bright flat illustrations, large buttons, notes for the adult reading aloud.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--ink:#16233f;--sun:#ffd43b;--red:#ee4b3a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#8fd9ff;color:var(--ink);font:500 20px/1.4 Fredoka,"Trebuchet MS",sans-serif;overflow-x:clip}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(2.5rem,9vw,3.5rem);line-height:1.02;font-weight:700}h2{font-size:clamp(2rem,7vw,2.6rem);line-height:1.05;font-weight:700}h3{font-size:1.4rem;font-weight:600;line-height:1.2}
+section{padding:40px max(5vw,16px) 0;overflow:clip;text-align:center;position:relative}
+section>p{max-width:30em;margin:10px auto 0}
+svg{display:block;width:100%;max-width:520px;margin:0 auto;overflow:visible;user-select:none;-webkit-user-select:none}
+svg text{font-family:Fredoka,"Trebuchet MS",sans-serif;font-weight:700}
+button{font:600 20px/1.1 Fredoka,"Trebuchet MS",sans-serif;min-height:54px;padding:0 22px;border-radius:27px;border:0;background:#fff;color:var(--ink);cursor:pointer;box-shadow:0 4px 0 #16233f40}
+button:active{transform:translateY(3px);box-shadow:none}:focus-visible{outline:4px solid var(--ink);outline-offset:3px}
+.hit{cursor:pointer;outline:none}.hit:focus-visible rect{stroke:#fff;stroke-width:3;stroke-dasharray:6 6}.row{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin-top:18px}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<style>
+#s1{background:#8fd9ff;padding-top:20px}#lang{min-height:44px;font-size:16px;padding:0 16px;display:block;margin:0 0 8px auto}
+#play .hit{cursor:grab;touch-action:none}.pop{animation:pop .8s ease-out both}@keyframes pop{0%{opacity:1;transform:scale(.4)}40%{opacity:1;transform:scale(1.15)}100%{opacity:0;transform:scale(1.2)}}
+</style>
+<section id="s1">
+  <button id="lang">In English</button>
+  <h1 data-t="h1">Varför ramlar allt ner?</h1>
+  <p data-t="p1">För att jorden drar i allting! Lyft upp en sak och släpp den.</p>
+  <svg id="play" viewBox="0 0 400 400" role="group"></svg>
+</section>
+
+<style>
+#s2{background:#22306b;color:#fff;padding-bottom:44px}#s2 svg{margin-top:8px}#world{transition:transform 1.4s cubic-bezier(.5,0,.3,1);transform-origin:200px 205px}
+.say{min-height:2.9em}.y{background:var(--sun)}
+</style>
+<section id="s2">
+  <h2 data-t="h2">Jorden är rund som en boll</h2>
+  <p data-t="p2">Ramlar pingvinen av där nere? Nej! Jorden drar alla in mot mitten. Tryck på någon!</p>
+  <svg id="round" viewBox="12 18 376 374" role="group"></svg>
+  <p class="say" id="top" aria-live="polite"></p>
+  <div class="row"><button class="y" id="spin" data-t="spin">Snurra jorden</button></div>
+</section>
+
+<style>
+#s3{background:var(--sk);color:var(--tx);transition:background .5s}#worlds button[aria-pressed=true]{background:var(--ink);color:#fff;box-shadow:0 0 0 3px #fff}
+#go{background:var(--red);color:#fff;font-size:28px;min-height:68px;padding:0 44px;border-radius:34px;position:relative}
+#s3 .under{background:var(--gr);margin:-1px calc(-1*max(5vw,16px)) 0;padding:6px 16px 40px;color:var(--ink);transition:background .5s}
+</style>
+<section id="s3">
+  <h2 data-t="h3">Hur högt kan du hoppa?</h2>
+  <p data-t="p3">Stora världar drar mycket. Små världar drar lite.</p>
+  <div class="row" id="worlds"></div>
+  <p class="say" id="feel" aria-live="polite"></p>
+  <svg id="jump" viewBox="0 0 400 400" role="img"></svg>
+  <div class="under"><button id="go" data-t="go">Hoppa!</button><p class="say" id="res" style="margin-top:14px" aria-live="polite"></p></div>
+</section>
+
+<style>
+#s4{background:var(--sun);padding-bottom:48px}.try{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:32px;max-width:1000px;margin:20px auto 0}.try svg{height:130px;width:200px}
+#s5{background:#fff;text-align:left;padding-bottom:56px;font-size:17px;font-weight:400;line-height:1.5}#s5>*{max-width:1000px;margin-inline:auto}.qa{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:24px 40px;margin-top:20px}.qa h3{font-size:1.2rem;margin-bottom:4px}
+</style>
+<section id="s4">
+  <h2 data-t="h4">Prova hemma!</h2>
+  <div class="try">
+    <div><svg viewBox="0 0 200 130" aria-hidden="true"><path d="M40 72V36h26l8 18 34 8q12 4 12 18v6H40z" transform="translate(-18 -8)" fill="#ee4b3a"/><path d="M22 70h80v8H22z" fill="#16233f"/><rect x="138" y="44" width="34" height="34" rx="5" fill="#2f7de1"/><path d="M62 90v26m-8-8 8 9 8-9M155 90v26m-8-8 8 9 8-9" fill="none" stroke="#16233f" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <h3 data-t="a1">Släpp en sko och en kloss samtidigt</h3><p data-t="b1">Vilken landar först? Lyssna på dunsen!</p></div>
+    <div><svg viewBox="0 0 200 130" aria-hidden="true"><path d="M60 12h52l-6 40H66z" fill="#fff" transform="rotate(62 86 32)"/><path d="M98 48Q120 56 120 84V104" fill="none" stroke="#2f7de1" stroke-width="11" stroke-linecap="round"/><path d="M84 104h76l-8 24H92z" fill="#16233f"/></svg>
+    <h3 data-t="a2">Häll vatten i badet</h3><p data-t="b2">Kan vattnet rinna uppåt?</p></div>
+    <div><svg viewBox="0 0 200 130" aria-hidden="true" id="jk"></svg>
+    <h3 data-t="a3">Hoppa så högt du kan</h3><p data-t="b3">Vem drar ner dig igen?</p></div>
+  </div>
+</section>
+<section id="s5">
+  <h2 data-t="h5">Till dig som läser högt</h2>
+  <div class="qa" id="qa"></div>
+</section>
+</main>
+<script>
+{
+const $=i=>document.getElementById(i),L={
+sv:{title:'Varför ramlar allt ner?',lang:'In English',h1:'Varför ramlar allt ner?',p1:'För att jorden drar i allting! Lyft upp en sak och släpp den.',
+h2:'Jorden är rund som en boll',p2:'Ramlar pingvinen av där nere? Nej! Jorden drar alla in mot mitten. Tryck på någon!',spin:'Snurra jorden',
+h3:'Hur högt kan du hoppa?',p3:'Stora världar drar mycket. Små världar drar lite.',go:'Hoppa!',
+h4:'Prova hemma!',a1:'Släpp en sko och en kloss samtidigt',b1:'Vilken landar först? Lyssna på dunsen!',a2:'Häll vatten i badet',b2:'Kan vattnet rinna uppåt?',a3:'Hoppa så högt du kan',b3:'Vem drar ner dig igen?',h5:'Till dig som läser högt',
+pull:'Jorden drar!',items:['Äpplet','Bollen','Nallen','Elefanten'],pops:['Plopp!','Boing!','Puff!','DUNS!'],
+who:['Flickan','Katten','Pingvinen','Pojken'],top:w=>w+' är högst upp nu. Ingen ramlar av!',
+w:['Jorden','Månen','Mars','Jupiter'],
+feel:['Här väger du som vanligt.','Här känns du lika lätt som en katt!','Här känns du lätt som en liten hund.','Här känns det som att bära en stor kompis på ryggen!'],
+res:['Lika högt som en linjal!','Lika högt som en vuxen är lång!','Lika högt som ett köksbord!','Bara lika högt som ett glas!'],
+qa:[['Kraften har ett namn','Den heter tyngdkraft. Säg gärna att jorden är så stor att den drar i allt, hela tiden, utan att man ser det.'],
+['”Varför ramlar inte de på undersidan av?”','För att ner inte är ett håll i rymden. Ner betyder in mot jordens mitt, var man än står. Snurra på jorden och fråga vem som är upp och ner.'],
+['”Varför landade skon och klossen samtidigt?”','Jorden drar hårdare i den tunga skon, men den är också trögare att få fart på. Det tar ut varandra. En fjäder eller ett papper faller långsammare bara för att luften bromsar.'],
+['”Varför ramlar inte månen ner?”','Den faller hela tiden, men den åker så fort åt sidan att den missar jorden. Därför går den runt, runt.'],
+['”Varför flyger en ballong?”','Jorden drar i den också. Men gasen i ballongen är lättare än luften, så luften knuffar upp den.'],
+['Så riktiga är hoppen','De går i verklig tid och höjd för ett hopp på 30 cm hemma: 1,8 m på månen, 80 cm på Mars och 12 cm på Jupiter. Jupiter är egentligen av gas och har ingen mark, så där låtsas vi.']]},
+en:{title:'Why does everything fall down?',lang:'På svenska',h1:'Why does everything fall down?',p1:'Because the Earth pulls on everything! Lift something up and let go.',
+h2:'The Earth is round like a ball',p2:'Does the penguin fall off down there? No! The Earth pulls everyone towards the middle. Tap someone!',spin:'Spin the Earth',
+h3:'How high can you jump?',p3:'Big worlds pull a lot. Small worlds pull a little.',go:'Jump!',
+h4:'Try it at home!',a1:'Drop a shoe and a toy block together',b1:'Which lands first? Listen for the thump!',a2:'Pour water in the bath',b2:'Can the water run upwards?',a3:'Jump as high as you can',b3:'Who pulls you back down?',h5:'For the grown-up reading aloud',
+pull:'The Earth pulls!',items:['Apple','Ball','Teddy','Elephant'],pops:['Plop!','Boing!','Poof!','THUMP!'],
+who:['The girl','The cat','The penguin','The boy'],top:w=>w+' is at the top now. Nobody falls off!',
+w:['Earth','Moon','Mars','Jupiter'],
+feel:['Here you weigh what you always do.','Here you feel as light as a cat!','Here you feel as light as a little dog.','Here it feels like carrying a big friend on your back!'],
+res:['As high as a ruler is long!','As high as a grown-up is tall!','As high as a kitchen table!','Only as high as a drinking glass!'],
+qa:[['The pull has a name','It is called gravity. You can say the Earth is so big that it pulls on everything, all the time, without anyone seeing it.'],
+['“Why don’t people underneath fall off?”','Because down is not one direction in space. Down means towards the middle of the Earth, wherever you stand. Spin the Earth and ask who is upside down.'],
+['“Why did the shoe and the block land together?”','The Earth pulls harder on the heavy shoe, but the shoe is also harder to get moving. The two cancel out. A feather or a sheet of paper is slower only because air holds it back.'],
+['“Why doesn’t the Moon fall down?”','It is falling all the time, but it moves sideways so fast that it misses the Earth. That is why it goes round and round.'],
+['“Why does a balloon fly?”','The Earth pulls on it too. But the gas in the balloon is lighter than air, so the air pushes it up.'],
+['How real the jumps are','They run in real time and height for a 30 cm jump at home: 1.8 m on the Moon, 80 cm on Mars and 12 cm on Jupiter. Jupiter is really made of gas and has no ground, so there we pretend.']]}};
+let lg='sv';try{lg=localStorage.getItem('grav-lang')||'sv'}catch(e){}if(!L[lg])lg='sv';
+
+/* characters: feet at 0,0, girl and boy 130 units tall */
+const face=(y,s=1)=>`<g transform="translate(0 ${y}) scale(${s})"><circle cx="-9" r="3.4" fill="#16233f"/><circle cx="9" r="3.4" fill="#16233f"/><path d="M-8 8Q0 17 8 8" fill="none" stroke="#16233f" stroke-width="3" stroke-linecap="round"/><circle cx="-17" cy="7" r="4.5" fill="#ff8f7a" opacity=".6"/><circle cx="17" cy="7" r="4.5" fill="#ff8f7a" opacity=".6"/></g>`;
+const kid=(c,h,sk,girl,up)=>`<path d="M-10-40V-8M10-40V-8" stroke="${sk}" stroke-width="10" stroke-linecap="round"/><ellipse cx="-13" cy="-5" rx="11" ry="5.5" fill="#16233f"/><ellipse cx="13" cy="-5" rx="11" ry="5.5" fill="#16233f"/>
+<path d="${up?'M-15-70Q-34-82-40-104M15-70Q34-82 40-104':'M-15-70Q-30-62-34-44M15-70Q30-62 34-44'}" fill="none" stroke="${sk}" stroke-width="9" stroke-linecap="round"/>
+<path d="${girl?'M-16-77Q0-84 16-77L28-34Q0-25-28-34Z':'M-18-77Q0-84 18-77L19-32H-19Z'}" fill="${c}"/>${girl?`<circle cx="-31" cy="-98" r="11" fill="${h}"/><circle cx="31" cy="-98" r="11" fill="${h}"/>`:''}<circle cy="-103" r="26" fill="${sk}"/><path d="M-27-101A27 27 0 0 1 27-101Q16-117 ${girl?'0-117':'-6-113'}Q-16-117-27-101Z" fill="${h}"/>${face(-99)}`;
+const cat=`<path d="M22-12Q52-10 44-44" fill="none" stroke="#f08a24" stroke-width="10" stroke-linecap="round"/><ellipse cy="-30" rx="26" ry="30" fill="#f08a24"/><ellipse cy="-24" rx="14" ry="20" fill="#ffe3bd"/><path d="M-26-92-22-64-4-82ZM26-92 22-64 4-82Z" fill="#f08a24"/><circle cy="-68" r="26" fill="#f08a24"/>${face(-70)}<path d="M-4-64h8l-4 5z" fill="#16233f"/><ellipse cx="-12" cy="-3" rx="10" ry="5" fill="#ffe3bd"/><ellipse cx="12" cy="-3" rx="10" ry="5" fill="#ffe3bd"/>`;
+const peng=`<ellipse cx="-13" cy="-3" rx="13" ry="6" fill="#ff9d1c"/><ellipse cx="13" cy="-3" rx="13" ry="6" fill="#ff9d1c"/><path d="M-28-60Q-46-40-38-20M28-60Q46-40 38-20" stroke="#7d95ea" stroke-width="12" stroke-linecap="round" fill="none"/><path d="M-32-40Q-32-108 0-108Q32-108 32-40Q32-4 0-4Q-32-4-32-40Z" fill="#7d95ea"/><path d="M-23-36Q-26-88 0-80Q26-88 23-36Q22-8 0-8Q-22-8-23-36Z" fill="#fff"/><circle cx="-9" cy="-76" r="3.6" fill="#16233f"/><circle cx="9" cy="-76" r="3.6" fill="#16233f"/><path d="M-9-69H9L0-58Z" fill="#ff9d1c"/>`;
+const apple=`<path d="M0-30Q-8-38-18-34Q-28-28-24-12Q-18 2-6 0H6Q18 2 24-12Q28-28 18-34Q8-38 0-30Z" fill="#e8392b"/><path d="M0-30Q0-40 5-45" stroke="#6b3a1c" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M4-38Q14-50 24-42Q16-32 4-38Z" fill="#4aa83d"/><ellipse cx="-13" cy="-23" rx="4" ry="7" fill="#fff" opacity=".5"/>`;
+const ball=`<circle cy="-24" r="24" fill="#fff"/><path d="M0-24-12-44.800A24 24 0 0 1 12-44.800ZM0-24 24-24A24 24 0 0 1 12-3.200ZM0-24-12-3.200A24 24 0 0 1-24-24Z" fill="#2f7de1"/><circle cy="-24" r="5" fill="#ffd43b"/>`;
+const teddy=`<ellipse cx="-16" cy="-9" rx="12" ry="9" fill="#a4683a"/><ellipse cx="16" cy="-9" rx="12" ry="9" fill="#a4683a"/><path d="M-18-38-31-24M18-38 31-24" stroke="#a4683a" stroke-width="12" stroke-linecap="round"/><ellipse cy="-27" rx="21" ry="23" fill="#b97a47"/><circle cx="-18" cy="-78" r="9" fill="#a4683a"/><circle cx="18" cy="-78" r="9" fill="#a4683a"/><circle cy="-62" r="23" fill="#b97a47"/><ellipse cy="-54" rx="11" ry="9" fill="#f0cfa5"/>${face(-65,.8)}`;
+const eleph=`<path d="M-34-10V-40M-12-10V-40M12-10V-40M34-10V-40" stroke="#7d8db3" stroke-width="19" stroke-linecap="square"/><path d="M-48-52Q-60-44-57-28" stroke="#7d8db3" stroke-width="5" fill="none" stroke-linecap="round"/><ellipse cy="-58" rx="50" ry="36" fill="#93a3c9"/><circle cx="46" cy="-76" r="28" fill="#93a3c9"/><path d="M66-70Q84-60 78-34Q77-24 88-25" stroke="#93a3c9" stroke-width="13" fill="none" stroke-linecap="round"/><path d="M34-100Q4-104 8-76Q12-52 34-60Z" fill="#7d8db3"/><circle cx="54" cy="-82" r="3.8" fill="#16233f"/><path d="M50-62Q58-56 64-62" stroke="#16233f" stroke-width="3" fill="none" stroke-linecap="round"/>`;
+const girl=(up)=>kid('#ee4b3a','#7a4420','#f6c9a0',1,up),boy=kid('#2f9e6b','#2a1a14','#b97a4e',0,1);
+
+/* 1. lift and drop */
+const GY=345;
+$('play').innerHTML=`<circle cx="345" cy="50" r="30" fill="#ffd43b"/><g fill="#fff"><ellipse cx="225" cy="62" rx="38" ry="15"/><circle cx="215" cy="50" r="17"/><circle cx="238" cy="53" r="13"/><ellipse cx="-190" cy="90" rx="46" ry="17"/><circle cx="-195" cy="76" r="20"/><ellipse cx="560" cy="110" rx="50" ry="18"/><circle cx="552" cy="94" r="21"/></g>
+<path d="M-1500 345V300Q-300 250 0 300T420 290T1900 300V345Z" fill="#8bd06a"/><rect x="-1500" y="${GY-14}" width="3400" height="400" fill="#58b947"/>
+<path d="M44 ${GY-4}Q54 260 46 190H78Q72 260 84 ${GY-4}Z" fill="#8a5429"/><g fill="#3f9a3a"><circle cx="20" cy="160" r="46"/><circle cx="62" cy="122" r="54"/><circle cx="104" cy="162" r="44"/><circle cx="62" cy="176" r="44"/></g><g fill="#58b947"><circle cx="50" cy="112" r="28"/><circle cx="14" cy="148" r="18"/></g>
+<g id="arrow" opacity="0"><line id="al" stroke="#16233f" stroke-width="7" stroke-linecap="round" stroke-dasharray="2 15"/><path id="ah" d="M-13-13 0 0 13-13" fill="none" stroke="#16233f" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><text id="at" font-size="20" fill="#16233f"></text></g><g id="things"></g><g id="pops"></g>`;
+const its=[[3,eleph,290,GY+14,.12,[-60,-108,155,112]],[0,apple,104,214,.3,[-32,-52,64,60]],[1,ball,166,GY+16,.72,[-32,-56,64,64]],[2,teddy,42,GY+20,.2,[-36,-92,72,98]]].map(([i,art,x,y,b,h])=>({i,x,y,b,f:i===0?GY+30:y,vx:0,vy:0,hang:i===0,w:i===3?62:26,on:false,sq:0,art,h}));
+$('things').innerHTML=its.map(o=>`<g class="hit" tabindex="0" role="button"><g><rect x="${o.h[0]}" y="${o.h[1]}" width="${o.h[2]}" height="${o.h[3]}" fill="transparent"/>${o.art}</g></g>`).join('');
+let held=null,run=false,last=0,shake=0;
+const pt=e=>{const p=new DOMPoint(e.clientX,e.clientY).matrixTransform($('play').getScreenCTM().inverse());return p};
+function place(o){o.el.setAttribute('transform',`translate(${o.x.toFixed(1)} ${(o.y).toFixed(1)}) scale(${1+o.sq*.25} ${1-o.sq*.25})`)}
+function arrow(o){const a=$('arrow');if(!o||o.f-o.y<70){a.setAttribute('opacity',0);return}a.setAttribute('opacity',1);const y2=o.f-6;$('al').setAttribute('x1',o.x);$('al').setAttribute('x2',o.x);$('al').setAttribute('y1',o.y+18);$('al').setAttribute('y2',y2-8);$('ah').setAttribute('transform',`translate(${o.x} ${y2})`);const r=o.x>235;$('at').setAttribute('x',o.x+(r?-20:20));$('at').setAttribute('text-anchor',r?'end':'start');$('at').setAttribute('y',(o.y+o.f)/2+10)}
+function pop(o){const g=document.createElementNS('http://www.w3.org/2000/svg','g');g.setAttribute('transform',`translate(${Math.max(60,Math.min(340,o.x))} ${o.y+o.h[1]-12})`);const t=document.createElementNS(g.namespaceURI,'text');t.setAttribute('class','pop');t.setAttribute('text-anchor','middle');t.setAttribute('font-size',o.i===3?40:26);t.setAttribute('fill','#ee4b3a');t.setAttribute('stroke','#fff');t.setAttribute('stroke-width',7);t.setAttribute('paint-order','stroke');t.textContent=L[lg].pops[o.i];g.append(t);$('pops').append(g);setTimeout(()=>g.remove(),820)}
+function tick(n){const dt=Math.min(.032,(n-last)/1000||.016);last=n;let busy=false;
+  for(const o of its){if(o===held||o.hang)continue;if(o.y<o.f||o.vy<0){busy=true;o.vy+=1300*dt;o.y+=o.vy*dt;o.x+=o.vx*dt;if(o.x<o.w||o.x>400-o.w){o.x=Math.max(o.w,Math.min(400-o.w,o.x));o.vx*=-.5}
+    if(o.y>=o.f){o.y=o.f;const v=o.vy;if(o.big){pop(o);o.big=false;if(o.i===3&&v>350)shake=1}o.sq=Math.min(1,v/700);o.vy=v*o.b>90?-v*o.b:0;o.vx*=.5}}
+    if(o.sq>.01){o.sq*=Math.exp(-dt*12);busy=true}else o.sq=0;place(o)}
+  if(shake>.02){shake*=Math.exp(-dt*6);busy=true;$('things').setAttribute('transform',`translate(0 ${(Math.sin(n/18)*7*shake).toFixed(1)})`)}else $('things').removeAttribute('transform');
+  if(busy)requestAnimationFrame(tick);else run=false}
+const wake=()=>{if(!run){run=true;last=performance.now();requestAnimationFrame(tick)}};
+const hop=o=>{o.big=true;if(o.hang)o.hang=false;else if(o.y>=o.f)o.vy=o.i===3?-380:-640;wake()};
+its.forEach((o,n)=>{o.el=$('things').children[n];const el=o.el;let mv=0,dx=0,dy=0,px=0,py=0,pt0=0;
+  el.onpointerdown=e=>{e.preventDefault();el.setPointerCapture(e.pointerId);const p=pt(e);held=o;mv=0;dx=o.x-p.x;dy=o.y-p.y;px=p.x;py=p.y;pt0=e.timeStamp;o.sx=o.sy=0};
+  el.onpointermove=e=>{if(held!==o)return;const p=pt(e);mv+=Math.abs(p.x-px)+Math.abs(p.y-py);const d=Math.max(8,e.timeStamp-pt0)/1000;o.sx=(p.x-px)/d;o.sy=(p.y-py)/d;px=p.x;py=p.y;pt0=e.timeStamp;if(mv>6){o.hang=false;o.x=Math.max(o.w,Math.min(400-o.w,p.x+dx));o.y=Math.max(-o.h[1]-40,Math.min(o.f,p.y+dy));place(o);arrow(o)}};
+  el.onpointerup=el.onpointercancel=e=>{if(held!==o)return;held=null;arrow(null);if(mv<=6)hop(o);else{const c=(v,m)=>Math.max(-m,Math.min(m,v||0)),st=e.timeStamp-pt0>80;o.vx=st?0:c(o.sx,260);o.vy=st?0:c(o.sy,420);if(o.y>=o.f&&o.vy>0)o.vy=0;o.big=o.f-o.y>25;wake()}};
+  el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();hop(o)}};place(o)});
+
+/* 2. round Earth */
+const RR=86,figs=[girl(1),cat,peng,boy];let rot=0;
+$('round').innerHTML=Array.from({length:46},(_,i)=>`<circle cx="${(i*97.3)%1400-500}" cy="${(i*53.7+i*i*3.1)%410}" r="${1+i%3*.7}" fill="#fff" opacity=".7"/>`).join('')+
+`<g id="world"><circle cx="200" cy="205" r="${RR+7}" fill="#8fd9ff" opacity=".45"/><circle cx="200" cy="205" r="${RR}" fill="#2f9be8"/><g fill="#58b947"><path d="M140 141Q170 112 206 118Q222 134 198 146Q190 168 164 166Q144 186 124 168Q128 152 140 141Z"/><path d="M262 190Q286 196 287 218Q276 258 250 264Q236 248 250 230Q244 204 262 190Z"/><path d="M150 244Q178 240 192 264Q186 286 168 287Q140 276 132 258Q138 246 150 244Z"/></g>
+${figs.map((f,i)=>`<g transform="rotate(${i*90} 200 205) translate(200 ${205-RR+2})"><g class="hit fig" tabindex="0" role="button" data-i="${i}"><rect x="-58" y="-92" width="116" height="98" fill="transparent"/><g transform="scale(.64)">${f}</g><g class="b" transform="translate(40 0)"><g transform="scale(.42)">${ball}</g></g></g><path d="M-46-50V-16M-54-25-46-15-38-25" fill="none" stroke="#ffd43b" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></g>`).join('')}</g><g transform="translate(200 202) scale(1.5)">${face(0)}</g>`;
+const fig=[...document.querySelectorAll('.fig')];
+fig.forEach(el=>{const b=el.querySelector('.b');let on=false;const toss=()=>{if(on)return;on=true;let t0=0;const f=n=>{t0=t0||n;const t=(n-t0)/1000,h=200*t-130*t*t;if(h<0&&t>.1){b.setAttribute('transform','translate(40 0)');on=false;return}b.setAttribute('transform',`translate(40 ${(-Math.max(0,h)).toFixed(1)})`);requestAnimationFrame(f)};requestAnimationFrame(f)};
+  el.onclick=toss;el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();toss()}};el._toss=toss});
+const topSay=()=>{$('top').textContent=L[lg].top(L[lg].who[((-rot/90)%4+4)%4])};
+$('spin').onclick=()=>{rot+=90;$('world').style.transform=`rotate(${rot}deg)`;topSay()};
+
+/* 3. jump: real time, 113 units per metre */
+const W=[[9.81,'#8fd9ff','#58b947','#16233f'],[1.62,'#1b2340','#c9ced6','#fff'],[3.71,'#f6bd97','#cf6a3f','#16233f'],[24.79,'#f7e0b8','#dba468','#16233f']],V=Math.sqrt(2*9.81*.3),JY=385;
+let wi=0,jumping=false;const done=[true,false,false,false],hi=i=>V*V/2/W[i][0]*113;
+$('worlds').innerHTML=W.map((_,i)=>`<button data-i="${i}"></button>`).join('');
+function jscene(){const w=W[wi],c=w[3];$('s3').style.setProperty('--sk',w[1]);$('s3').style.setProperty('--gr',w[2]);$('s3').style.setProperty('--tx',c);
+  const back=[`<circle cx="60" cy="90" r="28" fill="#ffd43b"/><g fill="#fff"><ellipse cx="-160" cy="120" rx="44" ry="16"/><ellipse cx="520" cy="90" rx="50" ry="18"/></g>`,
+  `${Array.from({length:40},(_,i)=>`<circle cx="${(i*97.3)%1400-500}" cy="${(i*61.7)%330}" r="${1+i%3*.6}" fill="#fff"/>`).join('')}<circle cx="60" cy="90" r="32" fill="#2f9be8"/><path d="M38 78Q52 60 72 66Q76 82 58 88Q48 98 38 78ZM66 102Q80 94 88 102Q80 118 68 116Z" fill="#58b947"/>`,
+  `<circle cx="60" cy="90" r="16" fill="#fff4d0"/><path d="M-1500 400V340L-300 300L-120 350L60 310L150 350L330 290L480 350L700 310L1900 350V400Z" fill="#e08a5c"/>`,
+  `<g opacity=".55"><rect x="-1500" y="60" width="3400" height="34" fill="#e3b684"/><rect x="-1500" y="140" width="3400" height="22" fill="#fff"/><rect x="-1500" y="214" width="3400" height="44" fill="#e3b684"/></g>`][wi];
+  const marks=W.map((_,i)=>done[i]?i:-1).filter(i=>i>=0).map(i=>`<g transform="translate(300 ${JY-hi(i)})"><path d="M-12 0H14" stroke="${i===wi?'#ee4b3a':c}" stroke-width="5" stroke-linecap="round"/><text x="22" y="6" font-size="17" fill="${c}">${L[lg].w[i]}</text></g>`).join('');
+  $('jump').innerHTML=`${back}<rect x="-1500" y="${JY-4}" width="3400" height="60" fill="${w[2]}"/>${wi===1?'<g fill="#aab1bd"><ellipse cx="70" cy="393" rx="30" ry="5"/><ellipse cx="520" cy="392" rx="50" ry="5"/><ellipse cx="-160" cy="392" rx="40" ry="5"/></g>':''}<path d="M300 ${JY}V150" stroke="${c}" stroke-width="4" stroke-linecap="round"/>${marks}<ellipse id="sh" cx="180" cy="${JY+3}" rx="34" ry="6" fill="#16233f" opacity=".3"/><g id="j" transform="translate(180 ${JY})">${art(0)}</g>`;
+  document.querySelectorAll('#worlds button').forEach((b,i)=>{b.textContent=L[lg].w[i];b.setAttribute('aria-pressed',i===wi)});$('feel').textContent=L[lg].feel[wi]}
+const art=u=>girl(u)+(wi?`<circle cy="-103" r="42" fill="#fff" opacity=".22"/><circle cy="-103" r="42" fill="none" stroke="#fff" stroke-width="5"/>`:'');
+$('worlds').onclick=e=>{const b=e.target.closest('button');if(b&&!jumping){wi=+b.dataset.i;$('res').textContent='';jscene()}};
+$('go').onclick=()=>{if(jumping)return;jumping=true;$('res').textContent='';$('j').innerHTML=art(1);const a=W[wi][0],T=2*V/a;let t0=0;
+  const f=n=>{t0=t0||n;const t=(n-t0)/1000;if(t>=T){jumping=false;done[wi]=true;jscene();$('res').textContent=L[lg].res[wi];return}const h=(V*t-a*t*t/2)*113;$('j').setAttribute('transform',`translate(180 ${JY-h})`);$('sh').setAttribute('rx',34-h*.09);requestAnimationFrame(f)};requestAnimationFrame(f)};
+
+$('jk').innerHTML=`<g transform="translate(100 104) scale(.78)">${girl(1)}</g><ellipse cx="100" cy="122" rx="30" ry="5" fill="#16233f" opacity=".3"/>`;
+function words(){const t=L[lg];document.documentElement.lang=lg;document.title=t.title;document.querySelectorAll('[data-t]').forEach(e=>e.textContent=t[e.dataset.t]);$('lang').textContent=t.lang;$('at').textContent=t.pull;
+  its.forEach(o=>o.el.setAttribute('aria-label',t.items[o.i]));fig.forEach((e,i)=>e.setAttribute('aria-label',t.who[i]));$('jump').setAttribute('aria-label',t.h3);
+  $('qa').innerHTML=t.qa.map(q=>`<div><h3>${q[0]}</h3>${q[1]}</div>`).join('');topSay();if(!jumping)jscene();$('res').textContent=''}
+$('lang').onclick=()=>{lg=lg==='sv'?'en':'sv';try{localStorage.setItem('grav-lang',lg)}catch(e){}words()};
+words();
+}
+</script>
+</body>
+</html>

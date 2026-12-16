@@ -72,6 +72,8 @@ import { reconcileMilestones } from './milestones.ts';
 import { rewardsRoutes } from './routes/rewards.ts';
 import { bonusPointsRoutes } from './routes/bonus-points.ts';
 import { surpriseRoutes } from './routes/surprise.ts';
+import { explainerRoutes } from './routes/explainers.ts';
+import { explainerCsp } from './assistant-explain.ts';
 import { photosRoutes, MAX_ZIP_BYTES as MAX_PHOTO_ZIP_BYTES } from './routes/photos.ts';
 import { googlePhotosRoutes } from './routes/google-photos.ts';
 import { photoFolderRoutes } from './routes/photo-folder.ts';
@@ -154,6 +156,9 @@ export function createApp() {
     c.header('X-Content-Type-Options', 'nosniff');
     c.header('Referrer-Policy', 'no-referrer');
     if (c.req.path.startsWith('/plugins/')) return; // plugin files carry their own, stricter policy (routes/plugins.ts)
+    // The family's own "Hur funkar det?" pages that ship with the app (web/public/hur-funkar-det, like web/public/_headers).
+    if (c.req.path.startsWith('/hur-funkar-det/')) { c.header('Content-Security-Policy', explainerCsp(new URL(c.req.url).origin)); return; }
+    if (/^\/api\/explainers\/[^/]+\/page$/.test(c.req.path)) return; // a "Hur funkar det?" page carries its own sandbox (routes/explainers.ts)
     if (c.req.path.startsWith('/r/')) return; // shared recipe pages set their own, stricter one (routes/recipe-share.ts)
     if (/^\/api\/oauth\/[^/]+\/callback$/.test(c.req.path)) return; // its hand-back page sets its own, stricter one (routes/oauth.ts)
     const isDocs = c.req.path === '/docs' || c.req.path.startsWith('/docs/') || c.req.path === '/openapi.json';
@@ -255,6 +260,7 @@ export function createApp() {
   app.route('/', rewardsRoutes);
   app.route('/', bonusPointsRoutes);
   app.route('/', surpriseRoutes);
+  app.route('/', explainerRoutes);
   app.route('/', photosRoutes);
   app.route('/', googlePhotosRoutes);
   app.route('/', photoFolderRoutes);

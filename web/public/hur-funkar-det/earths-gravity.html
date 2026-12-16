@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en" class="theme-light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Earth's gravity</title>
+<meta name="claude:search" content="Interactive explainer about Earth's gravity. Drag a probe from the centre of the Earth out into space and watch the pull change, drop a ball on four worlds, fire Newton's cannon into orbit, and compare gravity by latitude. Sky-blue page with a cutaway Earth in red, orange and yellow. Physics visualization, gravity simulator.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root,.theme-light{color-scheme:light;--bg:#ffffff;--surface:#eef6fb;--surface-hover:#dfeef8;--border:#b9d3e2;--text:#06202f;--text-secondary:#3f5a69;--accent:#c92f16;--accent-secondary:#0b6fb8;--positive:#0b6fb8;--negative:#c92f16;--warning:#a85a00;--sky:#62b9f2;--skyline:#06202f}
+.theme-dark{color-scheme:dark;--bg:#0d1418;--surface:#17232a;--surface-hover:#20313a;--border:#35505e;--text:#eef6fa;--text-secondary:#a9bfcb;--accent:#ff7a5c;--accent-secondary:#62b9f2;--positive:#62b9f2;--negative:#ff7a5c;--warning:#ffb55c;--sky:#0c3a57;--skyline:#eef6fa}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(2.5rem,6vw,3.25rem);font-weight:800;line-height:1.05;letter-spacing:-.03em}
+h2{font-size:2rem;font-weight:700;line-height:1.1;letter-spacing:-.025em}h3{font-size:1.5rem;font-weight:600;line-height:1.2}
+.band{padding:clamp(48px,6vw,80px) max(5vw,16px)}.in{max-width:1180px;margin:auto}.lead{max-width:62ch;margin-top:12px}.sec{color:var(--text-secondary)}
+button{font:600 15px/1.2 Inter,system-ui,sans-serif;min-height:44px;padding:0 16px;border-radius:22px;border:1.5px solid currentColor;background:none;color:inherit;cursor:pointer}
+button:hover{background:color-mix(in srgb,currentColor 12%,transparent)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--accent);cursor:pointer}
+svg{display:block;width:100%}svg text{font-family:Inter,system-ui,sans-serif}.num{font-variant-numeric:tabular-nums}
+.skip{position:absolute;left:-999px}.skip:focus{left:16px;top:16px;background:var(--bg);padding:12px;z-index:9}
+@keyframes up{from{opacity:0;transform:translateY(16px)}}.animate{animation:up .6s ease-out both}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media print{.viz-menu,button,input[type=range]{display:none!important}.band{break-inside:avoid;padding-block:24px}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+</style>
+</head>
+<body>
+<a class="skip" href="#main-content">Skip to content</a>
+<style>
+.viz-menu{position:absolute;top:14px;right:max(5vw,16px);z-index:5;color:var(--skyline)}
+.viz-menu-toggle{width:44px;padding:0;display:grid;place-items:center}
+.viz-menu-dropdown{display:none;position:absolute;right:0;top:52px;background:var(--bg);color:var(--text);border-radius:12px;padding:6px;width:190px;box-shadow:0 8px 28px #0005}
+.viz-menu-dropdown.open{display:grid}.viz-menu-dropdown button{border:0;border-radius:8px;text-align:left}
+</style>
+<nav class="viz-menu" aria-label="Page options">
+  <button class="viz-menu-toggle" id="menuBtn" onclick="toggleMenu()" aria-label="Page options" aria-expanded="false"><svg width="20" height="20" style="width:20px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  <div class="viz-menu-dropdown" id="vizMenuDropdown">
+    <button onclick="cycleTheme()" id="themeLabel">Dark theme</button>
+    <button class="solo" onclick="downloadImage()" hidden>Download PNG</button>
+    <button class="solo" onclick="window.print()" hidden>Print</button>
+  </div>
+</nav>
+<main id="main-content">
+<style>
+.hero{background:var(--sky);color:var(--skyline);padding-top:clamp(28px,4vw,48px);padding-bottom:40px}
+.hero h1{max-width:calc(100% - 60px)}.hero .lead{font-size:17px}
+#plot{margin-top:20px;touch-action:pan-y;cursor:ew-resize}
+.read{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:12px 40px;align-items:end;margin-top:12px}
+.big{font-size:clamp(2.5rem,7vw,4rem);font-weight:800;line-height:1;letter-spacing:-.04em;white-space:nowrap}.big small{font-size:1rem;font-weight:600;letter-spacing:0}
+.read span{display:block;font-size:15px;font-weight:500}
+.say{font-size:17px;max-width:56ch;min-height:4.7em}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.chips button[aria-pressed=true]{background:var(--skyline);color:var(--sky);border-color:var(--skyline)}
+.mass{display:flex;align-items:center;gap:10px;margin-top:18px;font-weight:500}.mass input{width:92px;height:44px;font:600 16px Inter,sans-serif;color:inherit;background:transparent;border:1.5px solid currentColor;border-radius:10px;padding:0 10px}
+.hero input[type=range]{accent-color:var(--skyline)}
+@media(min-width:700px){.stage{position:relative}.read{position:absolute;left:41%;right:0;bottom:8px;pointer-events:none}}
+.read{grid-template-columns:auto auto;justify-content:start}.say{grid-column:1/-1}.mass{white-space:nowrap}
+@media(max-width:699px){.read{justify-content:space-between;margin:16px 0 4px}}
+</style>
+<section class="band hero" aria-labelledby="t1"><div class="in">
+  <h1 id="t1" class="animate">Gravity peaks 2,900 km under your feet</h1>
+  <p class="lead">Drag from the centre of the Earth out into space. The curve shows how hard you would be pulled at each point.</p>
+  <div class="stage"><svg id="plot" role="img" aria-label="Strength of gravity by distance from Earth's centre. Zero at the centre, 10.7 metres per second squared at the edge of the core, 9.8 at the surface, and fading with the square of distance in space."></svg>
+  <div class="read num">
+    <div><span id="where"></span><div class="big"><b id="gval"></b> <small>m/s²</small></div></div>
+    <div><span>Scale would read</span><div class="big"><b id="kg"></b> <small>kg</small></div></div>
+    <p class="say" id="say" aria-live="polite"></p>
+  </div>
+  </div>
+  <input type="range" id="dist" min="0" max="19000" step="1" value="6771" aria-label="Distance from Earth's centre in kilometres">
+  <div class="chips" id="spots"></div>
+  <label class="mass" for="mass">Your mass <input type="number" id="mass" min="1" max="500" value="70"> kg, standing still</label>
+</div></section>
+
+<style>
+.dropgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(8px,2vw,24px);margin-top:28px}
+.lane{height:280px;position:relative;background:var(--surface);border-bottom:14px solid var(--c)}
+.ball{position:absolute;left:50%;top:0;width:34px;height:34px;margin-left:-17px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ff8a6e,#c92f16 60%);will-change:transform}
+.dropgrid h3{margin-top:12px;font-size:clamp(1.1rem,4vw,1.5rem)}.dropgrid p{font-size:15px;line-height:1.4}.dropgrid b{font-size:clamp(1.15rem,4.6vw,2rem);font-weight:700;display:block;line-height:1.2}
+.ctl{display:flex;flex-wrap:wrap;align-items:center;gap:8px 24px;margin-top:20px}.ctl label{flex:1 1 260px;font-weight:500}.go{background:var(--accent);border-color:var(--accent);color:var(--bg);padding:0 26px}.go:hover{background:color-mix(in srgb,var(--accent) 85%,var(--text))}
+</style>
+<section class="band" aria-labelledby="t2"><div class="in">
+  <h2 id="t2">The same drop on four worlds</h2>
+  <p class="lead sec">No air, real time. What the ball weighs makes no difference, only the world it falls on.</p>
+  <div class="dropgrid num" id="lanes"></div>
+  <div class="ctl"><button class="go" id="drop">Drop the balls</button>
+  <label for="ht">Drop height: <b id="hv" class="num">10 m</b><input type="range" id="ht" min="1" max="100" value="10"></label></div>
+  <p class="sec" id="dropnote" style="margin-top:8px;min-height:3.1em">Frozen at the moment Earth's ball lands.</p>
+</div></section>
+
+<style>
+.night{background:#07161f;color:#eef6fa;--accent:#ff7a5c;--skyline:#eef6fa;--sky:#07161f}
+.cannon{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:center}
+.night .lead{color:#b5cad5}.night .big{margin-top:24px}.night h3{margin-top:20px}.night .out{min-height:5em;margin-top:8px}
+@media(max-width:760px){.cannon{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band night" aria-labelledby="t3"><div class="in cannon">
+  <svg id="orb" viewBox="-100 -100 200 200" role="img" aria-label="Path of a cannonball fired sideways from 400 kilometres above the Earth"></svg>
+  <div>
+    <h2 id="t3">An orbit is a fall that keeps missing</h2>
+    <p class="lead">Newton's thought experiment: fire a cannonball sideways from 400 km up, above the air. Gravity always bends its path. Go fast enough and the ground curves away just as quickly.</p>
+    <div class="big num"><b id="vv"></b> <small>km/s</small></div>
+    <input type="range" id="vel" min="1" max="12" step="0.01" value="9" aria-label="Launch speed in kilometres per second">
+    <div class="chips" id="vs"></div>
+    <h3 id="oh"></h3><p class="out num" id="ot" aria-live="polite"></p>
+  </div>
+</div></section>
+
+<style>
+.lat{display:grid;grid-template-columns:8.6em minmax(0,1fr) 5.2em;gap:10px 14px;align-items:center;margin-top:28px}
+.lat i{display:block;height:26px;background:var(--accent-secondary);min-width:2px}.lat span:nth-child(3n){text-align:right;font-weight:600}
+.lat em{font-style:normal;color:var(--text-secondary);font-size:14px;margin-left:4px}
+</style>
+<section class="band" aria-labelledby="t4"><div class="in">
+  <h2 id="t4">You weigh more the closer you get to a pole</h2>
+  <p class="lead sec">Extra pull compared with the equator, at sea level. About two thirds of it comes from Earth's spin, which slightly lightens you at the equator. The rest is shape: the planet bulges, so the poles sit about 21 km closer to the centre.</p>
+  <div class="lat num" id="lat"></div>
+  <p class="sec" id="latnote" style="margin-top:18px"></p>
+</div></section>
+
+<style>
+.eq{background:var(--sky);color:var(--skyline)}.eq .f{font-size:clamp(2rem,7vw,4rem);font-weight:800;letter-spacing:-.03em;line-height:1.1;margin-top:16px}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:24px;margin-top:32px}.facts b{display:block;font-size:1.5rem;font-weight:700;white-space:nowrap}
+.src{font-size:14px;margin-top:40px;max-width:90ch}
+</style>
+<section class="band eq" aria-labelledby="t5"><div class="in">
+  <h2 id="t5">One line of maths explains it</h2>
+  <p class="f">g = GM ÷ r²</p>
+  <p class="lead">Pull grows with the mass beneath you and fades with the square of your distance from its centre. Double the distance and a quarter is left. Below ground only the mass deeper than you counts, so the pull ends at zero in the centre.</p>
+  <div class="facts num">
+    <div><b>5.97 × 10²⁴ kg</b>Earth's mass, M</div><div><b>6,371 km</b>Mean radius</div><div><b>7.9 km/s</b>Orbit speed at ground level, without air</div><div><b>11.2 km/s</b>Escape speed from the surface</div>
+  </div>
+  <p class="src">Interior curve computed from the PREM Earth model (Dziewonski and Anderson, 1981). Latitude values from the WGS 84 gravity formula. Moon, Mars and Jupiter use standard surface values, with Jupiter's taken at its cloud tops.</p>
+</div></section>
+</main>
+<script>
+var currentTheme='light',solo=false;
+try{solo=window.self===window.top}catch(e){}
+function setTheme(t){currentTheme=t;document.documentElement.className='theme-'+t;document.getElementById('themeLabel').textContent=t==='dark'?'Light theme':'Dark theme'}
+function hostTheme(){return document.documentElement.dataset.theme||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')}
+function cycleTheme(){var t=currentTheme==='dark'?'light':'dark';setTheme(t);try{localStorage.setItem('viz-theme',t)}catch(e){}}
+function toggleMenu(){var o=document.getElementById('vizMenuDropdown').classList.toggle('open');document.getElementById('menuBtn').setAttribute('aria-expanded',o)}
+function closeMenu(){document.getElementById('vizMenuDropdown').classList.remove('open');document.getElementById('menuBtn').setAttribute('aria-expanded',false)}
+document.addEventListener('click',function(e){if(!e.target.closest('.viz-menu'))closeMenu()});
+document.addEventListener('keydown',function(e){if(e.key==='Escape')closeMenu()});
+var savedTheme=null;try{savedTheme=localStorage.getItem('viz-theme')}catch(e){}
+setTheme(savedTheme||hostTheme());
+var themeObs=new MutationObserver(function(){setTheme(hostTheme())});themeObs.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+if(solo){document.querySelectorAll('.solo').forEach(function(b){b.hidden=false});var hs=document.createElement('script');hs.src='https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.js';document.head.appendChild(hs)}
+function downloadImage(){closeMenu();htmlToImage.toPng(document.body,{pixelRatio:2,filter:function(n){return !n.classList||!n.classList.contains('viz-menu')}}).then(function(u){var a=document.createElement('a');a.href=u;a.download='earth-gravity.png';a.click()}).catch(function(e){console.error(e)})}
+{
+const $=i=>document.getElementById(i),R=6371,GM=398600.4418,still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const nf=(n,d=0)=>n.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+/* gravity inside Earth: integrate PREM density outwards */
+const P=[[1221.5,13.0885,0,-8.8381,0],[3480,12.5815,-1.2638,-3.6426,-5.5281],[5701,7.9565,-6.4761,5.5283,-3.0807],[5771,5.3197,-1.4836,0,0],[5971,11.2494,-8.0298,0,0],[6151,7.1089,-3.8045,0,0],[6346.6,2.691,.6924,0,0],[6356,2.9,0,0,0],[6368,2.6,0,0,0],[6372,1.02,0,0,0]];
+const G=[0];let m=0;
+for(let r=0;r<R;r++){const c=r+.5,x=c/R,p=P.find(q=>c<q[0]);m+=(p[1]+p[2]*x+p[3]*x*x+p[4]*x*x*x)*c*c;G.push(m/((r+1)*(r+1)))}
+const gs=GM/(R*R)*1000,k=gs/G[R];for(let i=0;i<=R;i++)G[i]*=k;
+const g=r=>r>=R?GM/(r*r)*1000:G[Math.floor(r)]+(G[Math.min(R,Math.floor(r)+1)]-G[Math.floor(r)])*(r%1);
+window.__g=g;
+
+const MAX=19000,spots=[['Centre',0],['Core edge',3480],['Surface',6371],['Everest',6380],['Space station',6771],['One Earth radius up',12742]];
+$('spots').innerHTML=spots.map(s=>`<button data-r="${s[1]}">${s[0]}</button>`).join('');
+let X=0,AX=0,T=0;
+function draw(){
+  const W=$('plot').clientWidth,s=W<600;X=W/MAX;const E=R*X;T=26;AX=(s?170:210)+T;const H=AX+E+2,y=v=>AX-v/11.5*(AX-T);
+  const q=(r,c)=>`<circle cx="0" cy="${AX}" r="${r*X}" fill="${c}"/>`;
+  let d='';for(let r=0;r<=MAX;r+=40)d+=(r?'L':'M')+(r*X).toFixed(1)+' '+y(g(r)).toFixed(1);
+  const f=s?13:15,t=(x,yy,c,w,a)=>`<text x="${x}" y="${yy}" fill="${c}" font-size="${f}" font-weight="600" text-anchor="${a||'start'}">${w}</text>`;
+  $('plot').setAttribute('viewBox',`0 0 ${W} ${H}`);$('plot').style.height=H+'px';
+  $('plot').innerHTML=`<defs><clipPath id="cp"><rect x="0" y="${AX}" width="${W}" height="${H}"/></clipPath></defs>
+  <g clip-path="url(#cp)">${q(6471,'#ffffff66')}${q(R,'#5a1a10')}${q(6330,'#a82816')}${q(5701,'#cf3a1c')}${q(3480,'#ff8f26')}${q(1221.5,'#ffe070')}
+  <path d="M0 ${AX}H${E}A${E} ${E} 0 0 1 ${E*.5} ${AX+E*.866}Z" fill="#000" opacity=".1"/></g>
+  <path d="${d}L${W} ${AX}L0 ${AX}Z" fill="var(--skyline)" opacity=".13"/><path d="${d}" fill="none" stroke="var(--skyline)" stroke-width="3" stroke-linejoin="round"/>
+  <line x1="0" x2="${W}" y1="${AX}" y2="${AX}" stroke="var(--skyline)" stroke-width="2"/>
+  <line x1="${E}" x2="${E}" y1="${y(g(R))}" y2="${AX}" stroke="var(--skyline)" stroke-dasharray="3 4"/>
+  ${s?t(3480*X*.46,AX+38,'#3a1200','Core','middle')+t(4400*X,AX+38,'#fff','Mantle','middle'):t(6,AX+28,'#3a1200','Inner core')+t(2350*X,AX+60,'#3a1200','Outer core','middle')+t(4600*X,AX+90,'#fff','Mantle','middle')}
+  ${t(E+14,AX+24,'var(--skyline)','Surface')}${t(W-2,AX+24,'var(--skyline)',s?'3 radii':'3 Earth radii from the centre','end')}
+  <g id="pr"><line id="pl" stroke="var(--skyline)" stroke-width="2"/><circle id="pa" r="8" fill="#fff" stroke="#06202f" stroke-width="3"/><circle id="pc" r="9" fill="#fff" stroke="var(--accent)" stroke-width="5"/><text id="pt" font-size="16" font-weight="700" fill="var(--skyline)"></text></g>`;
+  $('plot')._y=y;probe();
+}
+function say(r){const h=r-R;
+  if(r<60)return 'At the very centre, mass surrounds you evenly. Every pull is cancelled by one from the opposite side, so you would float.';
+  if(r<3400)return 'You are inside the iron core. Only the mass deeper than you still counts, so gravity keeps shrinking towards the centre.';
+  if(r<3600)return 'The strongest pull anywhere on or in Earth. The dense iron core is right below you, as close as you can get with all of it still beneath.';
+  if(h<-20)return 'Going down through the mantle barely changes the pull. You lose mass overhead, but you get closer to the heavy core.';
+  if(h<4)return 'The everyday value. It is usually rounded to 9.8, meaning a falling object gains 9.8 m/s of speed every second.';
+  if(h<90)return 'Even on the highest summit you lose only about 0.3% of your weight.';
+  if(h<1200)return `Gravity here is still ${Math.round(g(r)/gs*100)}% of its surface strength. Astronauts float because they and their station are falling around Earth together.`;
+  return `Out here ${Math.round(g(r)/gs*100)}% of the surface pull remains. It keeps fading with distance but never reaches zero.`}
+function probe(){const r=+$('dist').value,x=Math.max(9,Math.min(r*X,$('plot').clientWidth-9)),y=$('plot')._y(g(r)),M=Math.max(0,+$('mass').value||0),h=r-R;
+  $('pl').setAttribute('x1',x);$('pl').setAttribute('x2',x);$('pl').setAttribute('y1',y);$('pl').setAttribute('y2',AX);
+  $('pa').setAttribute('cx',x);$('pa').setAttribute('cy',AX);$('pc').setAttribute('cx',x);$('pc').setAttribute('cy',y);
+  $('pt').textContent=nf(g(r),2);const end=x>$('plot').clientWidth-60;$('pt').setAttribute('x',x+(end?-14:14));$('pt').setAttribute('text-anchor',end?'end':'start');$('pt').setAttribute('y',Math.max(16,y-10));
+  $('gval').textContent=nf(g(r),2);$('kg').textContent=nf(M*g(r)/9.80665,1);
+  $('where').textContent=r===0?'Centre of the Earth':h===0?'At the surface':h<0?nf(-h)+' km deep':nf(h)+' km up';$('say').textContent=say(r);
+  document.querySelectorAll('#spots button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.r===r))}
+$('dist').oninput=probe;$('mass').oninput=()=>{probe();lat()};
+$('spots').onclick=e=>{const b=e.target.closest('button');if(b){$('dist').value=b.dataset.r;probe()}};
+const drag=e=>{const b=$('plot').getBoundingClientRect();$('dist').value=Math.max(0,Math.min(MAX,(e.clientX-b.left)/X));probe()};
+$('plot').addEventListener('pointerdown',e=>{$('plot').setPointerCapture(e.pointerId);drag(e)});$('plot').addEventListener('pointermove',e=>{if(e.buttons)drag(e)});
+
+/* drop test */
+const worlds=[['Moon',1.62,'#9aa3a8'],['Mars',3.71,'#b5522f'],['Earth',9.81,'#2f8f4e'],['Jupiter',24.79,'#c79a6b']];
+$('lanes').innerHTML=worlds.map(w=>`<div><div class="lane" style="--c:${w[2]}"><div class="ball"></div></div><h3>${w[0]}</h3><b></b><p class="sec"></p></div>`).join('');
+let raf=0;const cols=[...$('lanes').children],hgt=()=>+$('ht').value;
+function at(t){cols.forEach((c,i)=>{c.querySelector('.ball').style.transform=`translateY(${Math.min(1,.5*worlds[i][1]*t*t/hgt())*232}px)`})}
+function stats(){const h=hgt();$('hv').textContent=h+' m';cols.forEach((c,i)=>{const a=worlds[i][1];c.querySelector('b').textContent=nf(Math.sqrt(2*h/a),2)+' s';c.querySelector('p').textContent=`hits at ${nf(Math.sqrt(2*h*a)*3.6)} km/h`})}
+function freeze(){cancelAnimationFrame(raf);stats();at(Math.sqrt(2*hgt()/9.81));$('dropnote').textContent="Frozen at the moment Earth's ball lands."}
+$('ht').oninput=freeze;
+$('drop').onclick=()=>{cancelAnimationFrame(raf);const end=Math.sqrt(2*hgt()/1.62);if(still){freeze();return}
+  let t0=0;const f=n=>{t0=t0||n;const t=(n-t0)/1000;at(t);$('dropnote').textContent=nf(Math.min(t,end),2)+' s';if(t<end)raf=requestAnimationFrame(f);else $('dropnote').textContent=`All down. The Moon's ball took ${nf(Math.sqrt(9.81/1.62),1)} times as long as Earth's.`};raf=requestAnimationFrame(f)};
+
+/* Newton's cannon */
+const r0=R+400,vc=Math.sqrt(GM/r0),ve=vc*Math.SQRT2,vmin=vc*Math.sqrt(2*R/(r0+R));
+const shots=[['Falls back',6],['Circular orbit',+vc.toFixed(2)],['Stretched orbit',9],['Escapes',11.2]];
+$('vs').innerHTML=shots.map(s=>`<button data-v="${s[1]}">${s[0]}</button>`).join('');
+let path=[],sc=1,tEnd=0,t00=0,seen=false;
+const dots=Array.from({length:60},(_,i)=>`<circle cx="${(i*73.7)%200-100}" cy="${(i*41.3+i*i*7.1)%200-100}" r="${.2+(i%3)*.15}" fill="#fff" opacity=".6"/>`).join('');
+function orbit(){let v=+$('vel').value;const circ=Math.abs(v-vc)<.006;if(circ)v=vc;
+  const h=r0*v,p=h*h/GM,e=p/r0-1;path=[];let t=0,hit=false,esc=e>=1;const apo=e>0&&!esc?p/(1-e):r0,view=Math.min(Math.max(apo*1.08,9200),esc?42000:90000);
+  for(let i=0;i<=1440;i++){const a=i/1440*2*Math.PI,d=1+e*Math.cos(a);if(d<=.001)break;const r=p/d;if(r>view*1.6&&esc)break;if(i)t+=r*r/h*(2*Math.PI/1440);path.push([r*Math.sin(a),-r*Math.cos(a),t]);if(r<=R){hit=a;break}}
+  sc=92/view;tEnd=t;t00=0;const pts=path.map(q=>(q[0]*sc).toFixed(2)+' '+(q[1]*sc).toFixed(2)).join('L'),e1=R*sc;
+  $('orb').innerHTML=`<defs><radialGradient id="eg" cx=".32" cy=".28" r=".85"><stop offset="0" stop-color="#7cc8f7"/><stop offset=".55" stop-color="#1f7fc4"/><stop offset="1" stop-color="#0a3d66"/></radialGradient></defs>${dots}
+  <circle r="${e1*1.025}" fill="#62b9f2" opacity=".35"/><circle r="${e1}" fill="url(#eg)"/>
+  <path d="M${pts}" fill="none" stroke="#ff7a5c" stroke-width="1.1" stroke-linejoin="round"/>
+  <path d="M-1.6 ${-R*sc}L0 ${-r0*sc}L1.6 ${-R*sc}Z" fill="#eef6fa"/><circle id="cb" r="2.4" fill="#fff"/>`;
+  $('vv').textContent=nf(v,2);let H,O;const dur=s=>s<5400?Math.round(s/60)+' minutes':s<172800?nf(s/3600,1)+' hours':nf(s/86400,1)+' days';
+  if(hit){H='It falls back to Earth';O=`It lands ${nf(hit*R)} km away after ${dur(t)}. It needs ${nf(vmin,2)} km/s to clear the ground all the way round.`}
+  else if(esc){H='It escapes';O=`Above ${nf(ve,2)} km/s from this height, gravity keeps slowing it down but can never turn it around.`}
+  else if(circ){H='A circular orbit';O=`It circles at a steady 400 km, once every ${dur(t)}. This is about what the International Space Station does.`}
+  else if(e<0){H='It just misses the ground';O=`It dips to ${nf(p/(1-e)-R)} km on the far side, then climbs back, once every ${dur(t)}. Real air would soon drag it down.`}
+  else{H='A stretched orbit';O=`It climbs to ${nf(apo-R)} km on the far side, slows, and falls back, once every ${dur(t)}.`}
+  $('oh').textContent=H;$('ot').textContent=O;ball(still?.0:0);
+  document.querySelectorAll('#vs button').forEach(b=>b.setAttribute('aria-pressed',Math.abs(+b.dataset.v-$('vel').value)<.006))}
+function ball(u){const t=u*tEnd;let a=0,b=path.length-1;while(a<b){const c=a+b>>1;path[c][2]<t?a=c+1:b=c}const q=path[a];$('cb').setAttribute('cx',q[0]*sc);$('cb').setAttribute('cy',q[1]*sc)}
+$('vel').oninput=orbit;$('vs').onclick=e=>{const b=e.target.closest('button');if(b){$('vel').value=b.dataset.v;orbit()}};
+const loop=n=>{if(!seen)return;t00=t00||n;ball(((n-t00)/1000/Math.min(14,Math.max(2,tEnd/1100)))%1);requestAnimationFrame(loop)};
+const seeObs=new IntersectionObserver(x=>{const on=x[0].isIntersecting;if(on&&!seen&&!still){seen=true;requestAnimationFrame(loop)}else if(!on)seen=false});seeObs.observe($('orb'));
+
+/* latitude */
+const gl=d=>{const s=Math.sin(d*Math.PI/180)**2;return 9.7803253359*(1+.00193185265241*s)/Math.sqrt(1-.00669437999013*s)};
+const pl=[['North Pole',90],['Longyearbyen',78.2],['Stockholm',59.3],['London',51.5],['New York',40.7],['Sydney',33.9],['Mumbai',19.1],['Singapore',1.35]];
+function lat(){const M=Math.max(0,+$('mass').value||0),g0=gl(0),mx=gl(90)-g0;
+  $('lat').innerHTML=pl.map(p=>`<span>${p[0]}</span><i style="width:${(gl(p[1])-g0)/mx*100}%"></i><span>+${nf((gl(p[1])/g0-1)*100,2)}%</span>`).join('');
+  $('latnote').textContent=`From ${nf(g0,2)} m/s² at the equator to ${nf(gl(90),2)} at the poles. For someone of ${nf(M)} kg, a bathroom scale would show about ${nf(M*(gl(90)-g0)/9.80665*1000)} grams more at the pole.`}
+freeze();orbit();lat();const ro=new ResizeObserver(()=>draw());ro.observe($('plot').parentElement);draw();
+}
+</script>
+</body>
+</html>

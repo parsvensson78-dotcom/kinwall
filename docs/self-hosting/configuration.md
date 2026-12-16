@@ -12,6 +12,8 @@ Kinwall is configured with environment variables. On Docker and Node they're pro
 | `OPEN_METEO_URL` | Open-Meteo's public API | Your own [Open-Meteo](https://open-meteo.com/) server for the weather, such as `https://meteo.example.com` (with or without `/v1/forecast`). Town search for the family's location still uses Open-Meteo's public geocoding. On Cloudflare the server must be reachable from the internet. |
 | `OPEN_METEO_API_KEY` | none | Sent as `apikey` with every forecast request, for Open-Meteo's paid API or a server of your own that asks for one. Keep it as a secret. |
 | `ANTHROPIC_API_KEY` | none | Turns on the [voice assistant](../using/assistant.md). An API key from [platform.claude.com](https://platform.claude.com); the family pays Anthropic per question. Keep it as a secret. |
+| `EXPLAINER_MODEL` | `claude-opus-5-5` | The Claude model that draws "How does it work?" pages ([explainers](../using/explainers.md)). |
+| `EXPLAINERS_PER_DAY` | `5` | New "How does it work?" pages a household day. Each costs roughly 0.3 to 0.6 US dollars with the default model. |
 | `ASSISTANT_MODEL` | `claude-sonnet-5-5` | The Claude model the assistant asks. `claude-haiku-5-5` is much cheaper and faster. |
 | `ASSISTANT_DAILY_LIMIT` | `100` | Questions per day for the whole family; after that it says to try again tomorrow. |
 | `ASSISTANT_NAME` | `Konrad` | What the assistant is called, unless the family names it in **Settings → General → Voice assistant**. |

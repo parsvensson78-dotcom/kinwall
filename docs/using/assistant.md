@@ -86,6 +86,10 @@ With [Spotify connected](../integrations/spotify.md), it can play anything on Sp
 
 "Hej Konrad, jag vill spela schack" (or dam, or vändtia) opens that game on the screen for whoever asked, ready to play against Konrad, the same as picking them and the game under [Activities → Games](activities.md#games). If Konrad can't tell who's asking, the games page opens and they tap their own face. Works in a call and when asked in words.
 
+## How does it work?
+
+"Hej Konrad, hur funkar det att ett flygplan lyfter?" Konrad asks how old you are, then has a picture explanation made for that age: an interactive page to tap and play with, drawn by Claude. It opens on the screen that asked and takes a few minutes; you can leave and come back. It's kept under [Activities → How does it work?](explainers.md) for the whole family. Needs an Anthropic API key on the server.
+
 ## Surprises
 
 Now and then, right after a kid ticks off a chore on a wall screen, Konrad pops up with a surprise: rock, paper, scissors (best of three) or tic-tac-toe for **one bonus point**, or "tell me your favorite song and I'll play it". Tap **Yes!** to play or **No thanks**; unanswered, it goes away after a minute.

@@ -6,6 +6,8 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { api, type AssistantStatus, type TalkLine } from './api.ts'
 import { gameLink } from './gameLink.ts'
+import { explainLink } from './explainers.ts'
+import { makeExplainer } from './explainerMaking.ts'
 import { VOICE_TIMER_KEY, ownName, planTimer, type TimerCommand } from './timerVoice.ts'
 import { say as sayLine } from './gameTalk.ts'
 import { start as startTimerSound } from './Timers.tsx'
@@ -54,6 +56,12 @@ const Recognizer = (): RecognitionCtor | undefined => {
 }
 const SPEECH_LANG: Record<string, string> = { sv: 'sv-SE', en: 'en-US', de: 'de-DE', fr: 'fr-FR', es: 'es-ES' }
 const speechLang = () => SPEECH_LANG[lang()] ?? 'en-US'
+/** "Hur funkar det att…": the assistant asked for an explanation. This screen has it made (a few
+ *  minutes, carried on whatever page is showing) and opens it, where it shows how far it has come. */
+const openExplainer = (id: string) => {
+  void makeExplainer(id).catch(() => { /* the page says so and offers to try again */ })
+  location.hash = explainLink(id)
+}
 
 /** While a call connects, the browser's own speech recognition shows what's said straight away (the
  *  call hears it too, a moment later: catchUp.ts). Returns how to stop it. */
@@ -386,6 +394,7 @@ export default function Assistant() {
       if (!openRef.current || run !== talkRun.current) { voice.end(); return }
       setTurns(nextHistory(prior, q, res.answer, 12))
       if (res.open) location.hash = gameLink(res.open)
+      if (res.explain) openExplainer(res.explain.id)
       if (res.timer) runVoiceTimer(res.timer)
       // Pieces the stream didn't carry (a refusal, or "Sorry, I didn't get that") are said whole.
       const left = written.trim() ? split.end() : [res.answer]
@@ -505,6 +514,7 @@ export default function Assistant() {
     const doTask = async (request: string, early = false) => {
       const r = await api.voiceTask(request, early)
       if (r.open) location.hash = gameLink(r.open)
+      if (r.explain) openExplainer(r.explain.id)
       let output = r.timer ? runVoiceTimer(r.timer) : r.output
       if (r.home || r.cast) {
         const done = r.home ? await playAtHome(r.home) : await castAtHome(r.cast!)
@@ -557,6 +567,7 @@ export default function Assistant() {
         tool: async (name, input) => {
           const r = await api.voiceTool(name, input)
           if (r.open) location.hash = gameLink(r.open) // "jag vill spela schack": the game opens on this screen
+          if (r.explain) openExplainer(r.explain.id) // "hur funkar det att…": made and shown on this screen
           if (r.timer) return runVoiceTimer(r.timer) // the timers are on this screen: it answers
           if (!r.home && !r.cast) { if (!r.output.startsWith('Error')) wakeTally.did(Date.now()); return r.output }
           const done = r.home ? await playAtHome(r.home) : await castAtHome(r.cast!)

@@ -11,6 +11,7 @@ import type { Plugin } from './types.ts'
 import { t, tm } from './i18n.ts'
 
 const Games = lazy(() => import('./Games.tsx')) // chess.js and the bots load only when someone plays
+const Explainers = lazy(() => import('./Explainers.tsx'))
 
 export default function Activities({ sub, rest }: { sub?: string; rest?: string }) {
   const { settings, refreshTick } = useApp()
@@ -28,7 +29,7 @@ export default function Activities({ sub, rest }: { sub?: string; rest?: string 
   }, [])
   if (sub === 'plugin' && rest) return <PluginPlayer id={rest} />
   // A sub-page that's turned off renders nothing while App.tsx redirects away from it.
-  if (sub) return !shown.some(a => a.key === sub) ? null : sub === 'paint' ? <Paint /> : sub === 'stickers' ? <Stickers /> : sub === 'photos' ? <Photos /> : sub === 'games' ? <Suspense fallback={null}><Games /></Suspense> : null
+  if (sub) return !shown.some(a => a.key === sub) ? null : sub === 'paint' ? <Paint /> : sub === 'stickers' ? <Stickers /> : sub === 'photos' ? <Photos /> : sub === 'games' ? <Suspense fallback={null}><Games /></Suspense> : sub === 'explain' ? <Suspense fallback={null}><Explainers /></Suspense> : null
   return (
     <div className="activities scroll-y">
       <ul className="activity-grid" aria-label={t('Activities')}>

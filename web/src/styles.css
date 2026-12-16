@@ -5219,6 +5219,33 @@ body:has(.assistant-backdrop) .sheet-backdrop { z-index: 160; }
 .surprise-ttt { --board: min(320px, 70vw, 50dvh); }
 .surprise-close { align-self: center; flex: none; min-width: 160px; }
 
+/* "Hur funkar det?" (Explainers.tsx): explanations of how things work, each a page in a sandboxed frame. */
+.explainers { flex: 1; padding: var(--pad); display: flex; flex-direction: column; gap: var(--gap); }
+.explainers-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.explainers-heading { margin: 0 0 4px; font-size: 1.5rem; }
+.explainers-head .field-hint { margin: 0; max-width: 60ch; }
+.explainers-new { flex: none; }
+.explain-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--gap); }
+.explain-card { width: 100%; height: 100%; min-height: 180px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 18px; border-radius: var(--radius); border: 0; background: var(--card); box-shadow: var(--shadow); color: var(--text); font: inherit; text-align: left; }
+.explain-card:active { transform: scale(0.98); }
+.explain-card-art { width: 64px; height: 64px; border-radius: 20px; display: grid; place-items: center; font-size: 34px; background: color-mix(in srgb, #7AB8FF 35%, var(--card)); margin-bottom: 4px; }
+.explain-card-title { font-weight: 800; font-size: 1.2rem; line-height: 1.2; }
+.explain-card-sub { color: var(--text-dim); font-size: 0.9375rem; }
+.explain-card-state { display: flex; align-items: center; gap: 8px; margin-top: auto; color: var(--text-dim); font-weight: 700; font-size: 0.9375rem; }
+.explain-view { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.explain-bar { flex: none; display: flex; align-items: center; gap: 12px; padding: 8px var(--pad); }
+.explain-back { flex: none; }
+.explain-title { margin: 0; font-size: 1.25rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.explain-frame { flex: 1; min-height: 0; width: 100%; border: 0; background: #fff; }
+.explain-danger { flex: none; margin: 0; padding: 4px var(--pad) 8px; }
+.explain-making { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: var(--pad); text-align: center; }
+.explain-making > .explain-back { align-self: flex-start; }
+.explain-making .explain-title { white-space: normal; font-size: 1.5rem; }
+.explain-making p { max-width: 46ch; margin: 0; display: flex; gap: 8px; align-items: center; justify-content: center; }
+.explain-retry { flex: none; }
+.explain-form .games-players { margin-top: 2px; }
+@media (max-width: 600px) { .explain-back-word { display: none; } }
+
 /* ---------- Pointer and hover ----------
    Anything clickable shows a pointer; a disabled control shows not-allowed. :where() keeps this at
    zero specificity, so a component's own cursor (a grab handle, a crosshair) still wins. */
@@ -5239,7 +5266,7 @@ body:has(.assistant-backdrop) .sheet-backdrop { z-index: 160; }
   :where(.leaderboard-pill, a.chores-away-line, .btn-primary, .btn-danger, .swipe-delete, .icon-btn, .fab, .assistant-fab, .assistant-orb, .today-btn, .segmented button, .tab-btn, .nav-rail-btn, .who-btn,
     .family-row, .family-pick, .board-tile, .kids-tile, .fw-group-tile, .kids-missed, .snap-row, .shop-row, .board-empty-tap, .notif-item, .member-list-item, .cal-edit-btn,
     .schedule-item, .month-cell, .list-item-row, .lists-section-head, .add-row-btn, .trk-book-main, .trk-visit-main, .trk-memory, .lib-book,
-    .activity-card, .games-player, .games-mode-btn, .games-pick-card, .games-sq, .surprise-hand, .vt-slot, .cd-gift, .rw-person, .school-work-main, .school-work.compact, button.school-plan-day, .school-kid-toggle, .chore-card-edit, .list-card-edit, button.plugin-chore-chip, .recipe-step, .menu-pick, .order-tick, .order-row, .note, .more-row, .setup-chore-tap, .board-poll-btn, .board-slot-row, .board-slot-chip, a.board-slot-full, button.board-slot-full, .board-slot-head-link, .fw-chip, .fw-dinner, .catalog-row-main, .paint-btn, .trip-plan-link, .paint-brush-tile, .paint-stamp, .paint-size, .settings-acc-btn, button.profile-bonus-row, .toast-action, .outing-pile-head, .outing-pile-item, .sonos-chip-open, .sonos-play, button.board-weather, button.fw-weather):not(:disabled, .active):hover {
+    .activity-card, .explain-card, .games-player, .games-mode-btn, .games-pick-card, .games-sq, .surprise-hand, .vt-slot, .cd-gift, .rw-person, .school-work-main, .school-work.compact, button.school-plan-day, .school-kid-toggle, .chore-card-edit, .list-card-edit, button.plugin-chore-chip, .recipe-step, .menu-pick, .order-tick, .order-row, .note, .more-row, .setup-chore-tap, .board-poll-btn, .board-slot-row, .board-slot-chip, a.board-slot-full, button.board-slot-full, .board-slot-head-link, .fw-chip, .fw-dinner, .catalog-row-main, .paint-btn, .trip-plan-link, .paint-brush-tile, .paint-stamp, .paint-size, .settings-acc-btn, button.profile-bonus-row, .toast-action, .outing-pile-head, .outing-pile-item, .sonos-chip-open, .sonos-play, button.board-weather, button.fw-weather):not(:disabled, .active):hover {
     background-image: linear-gradient(color-mix(in srgb, var(--text) 8%, transparent) 0 0);
   }
   /* Switches: a soft accent ring (the "off" track keeps its own inset ring). */

@@ -158,7 +158,7 @@ test("asks Claude with the family's day and answers in plain speakable text", as
   assert.match(body.system, /Always answer in Swedish/);
   assert.match(body.system, /Our Family/);
   assert.match(body.system, /Your name is Konrad/);
-  assert.deepEqual(body.tools.map((x: any) => x.name), ['complete_chore', 'add_event', 'add_to_list', 'report_grade', 'wish_reward', 'set_feature', 'review_calendar', 'change_event', 'log_refusal', 'open_game', 'timer']);
+  assert.deepEqual(body.tools.map((x: any) => x.name), ['complete_chore', 'add_event', 'add_to_list', 'report_grade', 'wish_reward', 'set_feature', 'review_calendar', 'change_event', 'log_refusal', 'open_game', 'timer', 'make_explainer']);
   // History starts with a question, then the new question carries the family's day.
   assert.deepEqual(body.messages.map((m: any) => m.role), ['user', 'assistant', 'user']);
   const last = body.messages.at(-1).content as string;
@@ -302,7 +302,7 @@ test('without Sonos connected, Konrad gets no music tool', async (t) => {
   t.after(() => { mock.restoreAll(); mock.timers.reset(); });
   const { req, sent } = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake' });
   await req('/api/assistant', 'POST', { question: 'Spela musik' });
-  assert.deepEqual(sent[0].body.tools.map((x: any) => x.name), ['complete_chore', 'add_event', 'add_to_list', 'report_grade', 'wish_reward', 'set_feature', 'review_calendar', 'change_event', 'log_refusal', 'open_game', 'timer']);
+  assert.deepEqual(sent[0].body.tools.map((x: any) => x.name), ['complete_chore', 'add_event', 'add_to_list', 'report_grade', 'wish_reward', 'set_feature', 'review_calendar', 'change_event', 'log_refusal', 'open_game', 'timer', 'make_explainer']);
 });
 
 test('"Lägg in tandläkaren på tisdag klockan tre": Konrad puts it on the family calendar at 15:00 Stockholm time', async (t) => {

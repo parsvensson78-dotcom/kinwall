@@ -423,7 +423,9 @@ export type AssistantLogEntry = { at: string; device: string | null; action: str
 /** Something the assistant noted from a talk, to remember next time (GET /api/assistant/memory). */
 export type AssistantNote = { id: string; at: string; about: string | null; note: string; until: string | null }
 export type TalkLine = { role: 'user' | 'assistant'; text: string }
-export type AssistantAnswer = { answer: string; ticked: { choreId: string; memberId: string; pending: boolean }[]; open?: import('./gameLink.ts').GameLink; timer?: import('./timerVoice.ts').TimerCommand }
+export type AssistantAnswer = { answer: string; ticked: { choreId: string; memberId: string; pending: boolean }[]; open?: import('./gameLink.ts').GameLink; timer?: import('./timerVoice.ts').TimerCommand; explain?: { id: string } }
+/** A "Hur funkar det?" explanation (server/src/routes/explainers.ts): a page Claude made for one age. */
+export type Explainer = { id: string; question: string; age: number; memberId: string | null; status: 'waiting' | 'making' | 'ready' | 'failed'; title: string | null; createdAt: string }
 const sonosRoom = (roomId: string, what: string) => 'api/sonos/rooms/' + encodeURIComponent(roomId) + '/' + what
 
 const linesUnderway = new Map<string, Promise<Blob>>()
@@ -481,10 +483,10 @@ export const api = {
     let done: AssistantAnswer | null = null
     const line = (l: string) => {
       if (!l.trim()) return
-      const msg = JSON.parse(l) as { text?: string; answer?: string; ticked?: AssistantAnswer['ticked']; open?: AssistantAnswer['open']; timer?: AssistantAnswer['timer']; error?: string }
+      const msg = JSON.parse(l) as { text?: string; answer?: string; ticked?: AssistantAnswer['ticked']; open?: AssistantAnswer['open']; timer?: AssistantAnswer['timer']; explain?: AssistantAnswer['explain']; error?: string }
       if (typeof msg.text === 'string') onText(msg.text)
       else if (msg.error) throw new ApiError(502, msg.error)
-      else if (typeof msg.answer === 'string') done = { answer: msg.answer, ticked: msg.ticked ?? [], ...(msg.open ? { open: msg.open } : {}), ...(msg.timer ? { timer: msg.timer } : {}) }
+      else if (typeof msg.answer === 'string') done = { answer: msg.answer, ticked: msg.ticked ?? [], ...(msg.open ? { open: msg.open } : {}), ...(msg.timer ? { timer: msg.timer } : {}), ...(msg.explain ? { explain: msg.explain } : {}) }
     }
     try {
       for (;;) {
@@ -523,11 +525,36 @@ export const api = {
   /** How long a call lasted, and what was said in it for the assistant to note what's worth remembering. */
   voiceEnd: (seconds: number, talk?: TalkLine[], speaker?: string) => req<{ ok: boolean }>('api/assistant/voice/end', { method: 'POST', body: JSON.stringify({ seconds, ...(talk?.length ? { talk: talk.slice(-80).map(l => ({ role: l.role, text: l.text.slice(0, 1000) })) } : {}), ...(speaker ? { speaker } : {}) }), quiet: true }),
   /** `early`: sent as the call starts, so the lights, music or TV change while it still connects. */
-  voiceTask: (request: string, early = false) => req<{ output: string; done: string[]; ticked: AssistantAnswer['ticked']; home?: import('./homeSonos.ts').HomeMusic; cast?: import('./homeSonos.ts').HomeCast; open?: AssistantAnswer['open']; timer?: AssistantAnswer['timer'] }>('api/assistant/voice/task', { method: 'POST', body: JSON.stringify({ request: request.slice(0, 500), ...(early ? { early } : {}) }), quiet: true }),
+  voiceTask: (request: string, early = false) => req<{ output: string; done: string[]; ticked: AssistantAnswer['ticked']; home?: import('./homeSonos.ts').HomeMusic; cast?: import('./homeSonos.ts').HomeCast; open?: AssistantAnswer['open']; timer?: AssistantAnswer['timer']; explain?: AssistantAnswer['explain'] }>('api/assistant/voice/task', { method: 'POST', body: JSON.stringify({ request: request.slice(0, 500), ...(early ? { early } : {}) }), quiet: true }),
   /** The wall screen's hourly wake-word count, for the assistant's log (counts only). */
   wakeReport: (report: import('./wakeStats.ts').WakeReport) => MOCK ? Promise.resolve({ ok: true }) : req<{ ok: boolean }>('api/assistant/wake-report', { method: 'POST', body: JSON.stringify(report), quiet: true }),
   voiceHome: (detail: string) => req<{ ok: boolean }>('api/assistant/voice/home', { method: 'POST', body: JSON.stringify({ detail: detail.slice(0, 300) }), quiet: true }),
-  voiceTool: (name: string, input: unknown) => req<{ output: string; ticked: AssistantAnswer['ticked']; home?: import('./homeSonos.ts').HomeMusic; cast?: import('./homeSonos.ts').HomeCast; open?: AssistantAnswer['open']; timer?: AssistantAnswer['timer'] }>('api/assistant/voice/tool', { method: 'POST', body: JSON.stringify({ name, input }), quiet: true }),
+  voiceTool: (name: string, input: unknown) => req<{ output: string; ticked: AssistantAnswer['ticked']; home?: import('./homeSonos.ts').HomeMusic; cast?: import('./homeSonos.ts').HomeCast; open?: AssistantAnswer['open']; timer?: AssistantAnswer['timer']; explain?: AssistantAnswer['explain'] }>('api/assistant/voice/tool', { method: 'POST', body: JSON.stringify({ name, input }), quiet: true }),
+  // "Hur funkar det?" (Explainers.tsx). The demo has only the ones that ship with the app.
+  getExplainers: () => MOCK ? Promise.resolve([] as Explainer[]) : get<Explainer[]>('api/explainers'),
+  newExplainer: (question: string, age: number, memberId?: string | null) => MOCK
+    ? Promise.reject(new ApiError(503, t('New explanations need an Anthropic API key on the server.')))
+    : req<Explainer>('api/explainers', { method: 'POST', body: JSON.stringify({ question, age, ...(memberId ? { memberId } : {}) }), quiet: true }),
+  /** Has Claude write the page (a few minutes; the server sends a line now and then while it does). Resolves with how it went. */
+  makeExplainer: async (id: string): Promise<Explainer> => {
+    let res: Response
+    try {
+      res = await fetch(apiUrl('api/explainers/' + encodeURIComponent(id) + '/make'), { method: 'POST', headers: { Authorization: 'Bearer ' + (getKey() ?? ''), 'Accept-Language': lang() } })
+    } catch { throw new ApiError(0, tm(OFFLINE_MESSAGE)) }
+    if (!res.ok) {
+      const err = await res.json().catch(() => null) as { error?: string } | null
+      throw new ApiError(res.status, err?.error ?? failureMessage(res.status, res.statusText))
+    }
+    const text = await res.text().catch(() => { throw new ApiError(0, tm(OFFLINE_MESSAGE)) })
+    const last = text.trim().split('\n').filter(l => l.trim()).map(l => { try { return JSON.parse(l) as { explainer?: Explainer; error?: string } } catch { return {} } }).filter(l => l.explainer || l.error).at(-1)
+    if (last?.explainer) return last.explainer
+    throw new ApiError(502, last?.error ?? tm(OFFLINE_MESSAGE))
+  },
+  /** One that ships with the app (web/public/hur-funkar-det): served with the same sandbox. */
+  builtInExplainerUrl: (file: string) => apiUrl(file),
+  deleteExplainer: (id: string) => del<{ ok: boolean }>('api/explainers/' + encodeURIComponent(id)),
+  /** The page for a sandboxed frame, with the media token (a frame can't send a header); '' until it's known. */
+  explainerPageUrl: (id: string) => MOCK ? '' : mediaUrl('api/explainers/' + encodeURIComponent(id) + '/page'),
   getWeeklyPlanning: (weekStart?: string) => get<WeeklyPlanning>('api/weekly-plan' + qs({ weekStart })),
   saveWeeklyDraft: (weekStart: string, revision: number, draft: PlanningDraft) => put<WeeklyPlanning>('api/weekly-plan/' + encodeURIComponent(weekStart), { revision, draft }),
   applyWeeklyPlan: (weekStart: string, input: { revision: number; sourceVersion: number; requestId: string; draft: PlanningDraft }) => post<WeeklyPlanning>('api/weekly-plan/' + encodeURIComponent(weekStart) + '/apply', input),

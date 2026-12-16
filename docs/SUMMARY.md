@@ -42,6 +42,7 @@
   * [School](using/school.md)
   * [Trackers](using/trackers.md)
   * [Activities (Paint)](using/activities.md)
+  * [How does it work?](using/explainers.md)
 * [Add to Kinwall from your phone](using/share-to-kinwall.md)
 * [Timers](using/timers.md)
 * [Voice assistant](using/assistant.md)
