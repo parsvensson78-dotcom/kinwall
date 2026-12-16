@@ -16,6 +16,7 @@
     "@simplewebauthn/browser": "^14.0.0",
     "chess.js": "1.4.0",
     "date-fns": "^4.4.0",
+    "onnxruntime-web": "1.22.0",
     "pdfjs-dist": "^6.5.438",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

@@ -1,5 +1,5 @@
 // The speech features and the learning for the screen's own "Hej Konrad" listener (ownWake.ts), with
-// ONNX Runtime given from outside: the worker (ownWakeWorker.ts) passes the browser's, the tests Node's.
+// ONNX Runtime given from outside: the worker (ownWakeWorker.ts) passes the one that comes with Kinwall (ortRuntime.ts).
 import { DIM, HOP, RATE, SPAN, WINDOW, embeddingEnds, featureAt, mixIn, padFront, partSteps, phraseSteps, pickThreshold, scaled, scoreOf, seeded, speechEnd, train, type WakeModel } from './ownWake.ts'
 
 /** The slice of ONNX Runtime this uses. */

@@ -81,7 +81,7 @@ In the Kinwall phone app this section instead says how the app's own reminders w
 
 ## Latest version
 
-**Reload**: "Loads the latest version of Kinwall. You stay signed in. A wall screen also does this by itself once nobody has used it for two minutes." It clears caches, asks the service worker to update (without removing it, since push depends on it) and reloads from the network. Handy on a wall screen in kiosk mode, which has no reload button of its own.
+**Reload**: "Loads the latest version of Kinwall. You stay signed in. A wall screen also does this by itself once nobody has used it for two minutes." It clears caches (but keeps the assistant's recorded lines and the speech models for knowing who is talking and its own wake-word listener, which aren't part of the app), asks the service worker to update (without removing it, since push depends on it) and reloads from the network. Handy on a wall screen in kiosk mode, which has no reload button of its own.
 
 A wall screen looks for a new version every two minutes and reloads itself after two minutes without a touch, but never in the middle of a call with the assistant, an open sheet, cooking or shopping mode, an activity or a text field. Phones and computers show **Kinwall updated — tap to reload** instead.
 

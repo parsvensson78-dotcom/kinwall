@@ -4,14 +4,16 @@
 // sounds like to learn from. Learning itself runs in a second copy of this worker, so listening goes
 // on meanwhile. Everything is kept in this browser's IndexedDB, never sent anywhere.
 //
-// The models come pinned from the CDN the voice model already uses, checked against their SHA-256.
-import { Engine, learn, type Ort } from './ownWakeEngine.ts'
+// ONNX Runtime comes with Kinwall (ortRuntime.ts); the two small models come pinned from jsDelivr,
+// checked against their SHA-256 and kept in the browser (modelFile.ts).
+import { Engine, learn } from './ownWakeEngine.ts'
+import { ort } from './ortRuntime.ts'
+import { loadModel } from './modelFile.ts'
 import { HOP, RATE, STEPS, WINDOW, featureAt, reservoirSlot, scoreOf, Trigger, type WakeModel } from './ownWake.ts'
 
-const ORT = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/'
 const MODELS = 'https://cdn.jsdelivr.net/npm/openwakeword-wasm-browser@0.1.1/models/'
-const MEL = { file: 'melspectrogram.onnx', sha256: 'ba2b0e0f8b7b875369a2c89cb13360ff53bac436f2895cced9f479fa65eb176f' }
-const EMB = { file: 'embedding_model.onnx', sha256: '70d164290c1d095d1d4ee149bc5e00543250a7316b59f31d056cff7bd3075c1f' }
+const MEL = { url: MODELS + 'melspectrogram.onnx', sha256: 'ba2b0e0f8b7b875369a2c89cb13360ff53bac436f2895cced9f479fa65eb176f' }
+const EMB = { url: MODELS + 'embedding_model.onnx', sha256: '70d164290c1d095d1d4ee149bc5e00543250a7316b59f31d056cff7bd3075c1f' }
 
 /** Room windows (what the room sounds like, as features) and room clips (sound) kept to learn from. */
 const ROOM_WINDOWS = 800
@@ -62,21 +64,9 @@ const fromPcm = (x: Int16Array) => { const o = new Float32Array(x.length); for (
 
 // ---- models ----
 let engine: Promise<Engine> | null = null
-async function fetchChecked(m: { file: string; sha256: string }): Promise<Uint8Array> {
-  const res = await fetch(MODELS + m.file)
-  if (!res.ok) throw new Error(m.file + ': ' + res.status)
-  const bytes = new Uint8Array(await res.arrayBuffer())
-  const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), b => b.toString(16).padStart(2, '0')).join('')
-  if (hash !== m.sha256) throw new Error(m.file + ' is not the expected file')
-  return bytes
-}
 function loadEngine(): Promise<Engine> {
   engine ??= (async () => {
-    const ort = (await import(/* @vite-ignore */ ORT + 'ort.wasm.min.mjs')) as Ort & { env: { wasm: { numThreads?: number; wasmPaths?: string; proxy?: boolean } } }
-    ort.env.wasm.numThreads = 1 // no worker threads without cross-origin isolation
-    ort.env.wasm.proxy = false
-    ort.env.wasm.wasmPaths = ORT
-    const [mel, emb] = await Promise.all([fetchChecked(MEL), fetchChecked(EMB)])
+    const [mel, emb] = await Promise.all([loadModel(MEL), loadModel(EMB)])
     return Engine.create(ort, mel, emb)
   })()
   engine.catch(() => { engine = null })

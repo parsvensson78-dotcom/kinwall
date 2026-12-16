@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { cameBackQuietly, dropsOnReload, reloadsItself, retryBoot, shellIsNewer, updateCheckEvery } from '../src/appUpdate.ts'
+import { MODEL_CACHE } from '../src/modelFile.ts'
 import { VOICE_STORE } from '../src/voiceCache.ts'
 
 const shell = (name: string) => `<!doctype html><script type="module" crossorigin src="./assets/${name}"></script>`
@@ -56,4 +57,9 @@ test("Reload empties the stored files but keeps the assistant's recorded lines (
   assert.equal(dropsOnReload('workbox-precache-v2'), true)
   assert.equal(dropsOnReload('kinwall-voice-v2'), true, 'an old recording store goes')
   assert.equal(dropsOnReload(VOICE_STORE), false)
+})
+
+test('Reload keeps the speech models (about 100 MB, a fixed version, not part of the app)', () => {
+  assert.equal(dropsOnReload(MODEL_CACHE), false)
+  assert.equal(dropsOnReload('transformers-cache'), true, 'the old library store goes once moved over')
 })

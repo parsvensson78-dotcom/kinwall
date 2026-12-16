@@ -1,4 +1,5 @@
 import { VOICE_STORE } from './voiceCache.ts'
+import { MODEL_CACHE } from './modelFile.ts'
 import { isOpen } from './screenState.ts'
 
 /** Is a freshly fetched app shell a newer build than the page showing? Only when it is Kinwall's
@@ -45,8 +46,9 @@ export function screenBusy(): boolean {
 }
 
 /** Cache Storage that Reload empties: everything but the assistant's recorded lines (voiceCache.ts),
- * which aren't part of the build and each took seconds to make. */
-export const dropsOnReload = (name: string) => name !== VOICE_STORE
+ * which aren't part of the build and each took seconds to make, and the speech models (modelFile.ts),
+ * a fixed version checked on every load, about 100 MB to fetch again. */
+export const dropsOnReload = (name: string) => name !== VOICE_STORE && name !== MODEL_CACHE
 
 /** Loads the latest build now, also on a device stuck on an old one: iOS can keep the page alive in
  * memory, and a plain reload may be served from HTTP cache. Drops Cache Storage (all but the recorded

@@ -75,8 +75,10 @@ export default defineConfig({
   // (inset -> top/right/bottom/left, -webkit- prefixes, ...). Modern browsers ignore the extras.
   // Never inline a font as a data: URL: the CSP's font-src is 'self' only.
   build: { assetsInlineLimit: (file) => (file.endsWith('.woff2') ? false : undefined), cssTarget: ['safari12', 'chrome111', 'firefox114', 'edge111'] },
-  // The voice-recognition worker (voiceWorker.ts) loads its library with import(): a module worker.
+  // The speech-model workers (voiceWorker.ts, ownWakeWorker.ts) are module workers.
   worker: { format: 'es' },
+  // ONNX Runtime finds its own files next to it; pre-bundling it for the dev server breaks that.
+  optimizeDeps: { exclude: ['onnxruntime-web'] },
   server: {
     host: true,
     fs: { allow: ['.', '../server/src/nudges.ts', '../server/src/chore-goal.ts', '../server/src/routine-websites.ts'] }, // web/src/nudges.ts re-exports it

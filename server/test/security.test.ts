@@ -535,6 +535,14 @@ test('the app CSP keeps frames (activity plugins) on Kinwall itself', () => {
   assert.match(CSP_DEFAULT, /(^|; )frame-src 'self';/);
 });
 
+test('the app CSP runs only code that comes with Kinwall; the speech models are fetched as data', () => {
+  const scripts = CSP_DEFAULT.match(/(?:^|; )script-src ([^;]+)/)?.[1] ?? '';
+  assert.doesNotMatch(scripts, /https?:/, 'no script from another site');
+  assert.match(scripts, /'wasm-unsafe-eval'/, 'the speech models run in WebAssembly');
+  const connect = CSP_DEFAULT.match(/(?:^|; )connect-src ([^;]+)/)?.[1] ?? '';
+  for (const host of ['https://cdn.jsdelivr.net', 'https://huggingface.co', 'https://*.hf.co']) assert.ok(connect.includes(host), host);
+});
+
 test('the app CSP loads fonts only from Kinwall itself, never Google', () => {
   assert.doesNotMatch(CSP_DEFAULT, /fonts\.googleapis\.com|fonts\.gstatic\.com/);
   assert.match(CSP_DEFAULT, /font-src 'self';/);

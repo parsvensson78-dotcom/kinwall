@@ -138,7 +138,7 @@ Listening needs Chrome or Edge (Windows, Android). Other browsers get a box to t
 
 ### The screen's own listener (test)
 
-The browser's speech service writes down everything it hears and then looks for the name in the text, which goes wrong when music or a TV plays in the kitchen. So a screen that listens for the wake word also runs a small listener of its own beside it, on the screen itself: it only listens for "Hej Konrad", never sends sound anywhere, and costs nothing. It uses openWakeWord's speech features and learns the phrase on that screen.
+The browser's speech service writes down everything it hears and then looks for the name in the text, which goes wrong when music or a TV plays in the kitchen. So a screen that listens for the wake word also runs a small listener of its own beside it, on the screen itself: it only listens for "Hej Konrad", never sends sound anywhere, and costs nothing. It uses openWakeWord's speech features (two small models, one fixed version, checked before they're used) and learns the phrase on that screen.
 
 To teach it, open ⚙ → **Know who is talking** and tap **Teach "Hej Konrad"** next to a family member: Konrad says "Säg: Hej Konrad" and the person says it after him, five times, standing where they usually stand. Learning takes a minute or two. Each time the browser wakes on a plain "Hej Konrad", the screen also keeps that moment to learn from (at most 40), and it keeps a little of what the room sounds like (a few seconds now and then, never around a wake word) so it learns what isn't the phrase. All of it stays in that browser; **Forget** removes a person's takes.
 
@@ -152,7 +152,7 @@ On a screen where **Stop me by saying “stop” or “Konrad”** is on (in the
 
 ## Knowing who is talking (test)
 
-On a wall screen, open the assistant's ⚙ settings and, under **Know who is talking (test)**, tap **Learn the voice** beside a family member. The assistant says a sentence and the person says it after, three times, so it also works for children who can't read yet. The first time, the screen downloads a speaker-recognition model (about 100 MB) and keeps it.
+On a wall screen, open the assistant's ⚙ settings and, under **Know who is talking (test)**, tap **Learn the voice** beside a family member. The assistant says a sentence and the person says it after, three times, so it also works for children who can't read yet. The first time, the screen downloads a speaker-recognition model (about 100 MB, WavLM from Hugging Face) and keeps it. The code that runs it comes with Kinwall; the model is one fixed version, checked before it's used.
 
 After that, when someone wakes the assistant on that screen, it compares the voice heard right after the wake word (and, when that was too short to tell, the first things said in the conversation) with the ones it has learned and is told who is probably talking (the panel shows "🎙 Sounds like Maya." in gray: a guess, not a warning). It uses that for things like ticking off their chores, asked "do you know who I am?" it says who it thinks it is, and if they say they're someone else, it believes them. When two voices sound alike, it makes no guess. Only the talking counts: the quiet before and after is left out.
 
