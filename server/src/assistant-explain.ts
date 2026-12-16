@@ -9,6 +9,8 @@ import type { Env } from './env.ts';
 import type { KinwallDb } from './db.ts';
 import { LANG_NAMES } from './assistant-prompt.ts';
 import type { Lang } from './i18n.ts';
+// The family's own pages (web/public/hur-funkar-det), copied by scripts/explainer-examples.mjs.
+import examples from './explainer-examples.json' with { type: 'json' };
 
 /** The model that writes the pages (EXPLAINER_MODEL overrides it). */
 export const DEFAULT_EXPLAINER_MODEL = 'claude-opus-5-5';
@@ -160,6 +162,28 @@ export function explainerPrompt(lang: Lang): string {
   ].join('\n');
 }
 
+/** One of the family's own pages, as an example of the look: the picture-book one for small children. */
+function examplePage(age: number): { html: string; age: number } {
+  return age <= 9 ? { html: examples['varfor-ramlar-allt-ner.html'], age: 6 } : { html: examples['jordens-gravitation.html'], age: 12 };
+}
+
+/** The system prompt: the rules, then an example page; cached whole (there are two, by age). */
+export function explainerSystem(lang: Lang, age: number): { type: 'text'; text: string; cache_control?: { type: 'ephemeral' } }[] {
+  const example = examplePage(age);
+  return [
+    { type: 'text', text: explainerPrompt(lang) },
+    {
+      type: 'text',
+      text: [
+        `An example: a page this family loves, made for a ${example.age}-year-old about another question. Match its look and feel: the kind of illustrations, colors, layout, things to touch, tone and quality. Do not copy its topic, text or code; make yours for the question and age you are given.`,
+        '',
+        example.html,
+      ].join('\n'),
+      cache_control: { type: 'ephemeral' },
+    },
+  ];
+}
+
 /** The page in Claude's answer: the HTML document and its title, or null when there isn't one. */
 export function pageFrom(text: string): { html: string; title: string } | null {
   const start = text.search(/<!DOCTYPE html|<html[\s>]/i);
@@ -195,7 +219,7 @@ export const explainerMaker = {
       model,
       max_tokens: 64_000,
       stream: true as const,
-      system: [{ type: 'text' as const, text: explainerPrompt(opts.lang), cache_control: { type: 'ephemeral' as const } }],
+      system: explainerSystem(opts.lang, opts.age),
       output_config: { effort: 'medium' as const },
       messages: [{ role: 'user' as const, content: `Make the page for ${ageWords} (${opts.age} years old). They asked:\n\n${opts.question}` }],
     };

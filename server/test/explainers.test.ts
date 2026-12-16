@@ -8,7 +8,8 @@ import { readFileSync } from 'node:fs';
 import { createApp } from '../src/app.ts';
 import { openDb, applyMigrations } from '../src/d1-sqlite.ts';
 import type { Env } from '../src/env.ts';
-import { explainerCsp, explainerMaker, makeExplainerTool, pageFrom, shownStatus, STUCK_MS, textFromStream } from '../src/assistant-explain.ts';
+import { explainerCsp, explainerMaker, explainerSystem, makeExplainerTool, pageFrom, shownStatus, STUCK_MS, textFromStream } from '../src/assistant-explain.ts';
+import examples from '../src/explainer-examples.json' with { type: 'json' };
 
 const MIGRATIONS = path.join(import.meta.dirname, '..', 'migrations');
 const ADMIN = 'kw_test_admin';
@@ -205,4 +206,19 @@ test('the pages that ship with the app get the same sandbox (web/public/_headers
   const csp = /Content-Security-Policy: (.+)/.exec(block)?.[1].trim();
   // The same, but for frame-ancestors (the origin isn't known there).
   assert.equal(csp, explainerCsp('https://x').replace(/; frame-ancestors .*$/, ''));
+});
+
+test("Claude gets one of the family's own pages as an example of the look: the young one for small children", () => {
+  const shipped = (file: string) => readFileSync(path.join(import.meta.dirname, '..', '..', 'web', 'public', 'hur-funkar-det', file), 'utf8');
+  // The copies the server sends are the pages that ship (regenerate: node scripts/explainer-examples.mjs).
+  for (const [file, html] of Object.entries(examples)) assert.equal(html, shipped(file), file);
+  const text = (age: number) => explainerSystem('sv', age).map((b) => b.text).join('\n');
+  assert.ok(text(6).includes(shipped('varfor-ramlar-allt-ner.html')));
+  assert.ok(!text(6).includes(shipped('jordens-gravitation.html')));
+  assert.ok(text(12).includes(shipped('jordens-gravitation.html')));
+  assert.ok(text(40).includes(shipped('jordens-gravitation.html')));
+  assert.match(text(6), /All text in Swedish/);
+  // The whole prompt, example included, is cached: only the last block marks it.
+  const blocks = explainerSystem('sv', 6);
+  assert.deepEqual(blocks.map((b) => !!b.cache_control), [...blocks.slice(1).map(() => false), true]);
 });

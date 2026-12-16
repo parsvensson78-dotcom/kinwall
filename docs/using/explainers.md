@@ -36,4 +36,6 @@ There are at most 5 new ones a day; the host can change that with `EXPLAINERS_PE
 with `EXPLAINER_MODEL` ([configuration](../self-hosting/configuration.md)).
 
 The first three pages (why things fall down, Earth's gravity and a car engine) ship with the app,
-all in Swedish.
+all in Swedish. Claude gets one of them with every new question as an example of the look: the
+picture-book one for children up to 9, the gravity one for older children and grown-ups. After
+replacing one of those two pages, run `node scripts/explainer-examples.mjs` so the server sends the new one.
