@@ -264,8 +264,8 @@ export async function prepareTurn(call: AppCaller, env: Env, auth: string, lang:
   let timer: TimerCommand | null = null; // a timer for the screen to start, stop or read
   let explain: OpenExplainer | null = null; // a "Hur funkar det?" page for the screen to open (and have made)
   const api: ApiCall = (method, path, body) => call(env, auth, 'en', method, path, body);
-  const ideas = env.GITHUB_ISSUES_TOKEN && /^[\w.-]+\/[\w.-]+$/.test(env.ASSISTANT_IDEAS_REPO ?? '') ? { token: env.GITHUB_ISSUES_TOKEN, repo: env.ASSISTANT_IDEAS_REPO! } : null;
-  const tools = [COMPLETE_CHORE, ADD_EVENT, ADD_TO_LIST, REPORT_GRADE, WISH_REWARD, SET_FEATURE, REVIEW_CALENDAR, CHANGE_EVENT, LOG_REFUSAL, OPEN_GAME, TIMER, ...(env.ANTHROPIC_API_KEY ? [MAKE_EXPLAINER] : []), ...(env.OPENAI_API_KEY ? [TV] : []), ...(music ? [SONOS] : []), ...(spotify ? [SPOTIFY] : []), ...(lights ? [LIGHTS] : []), ...(ideas ? [SUGGEST_FEATURE] : []), ...(transit ? [DEPARTURES] : [])];
+  const github = env.GITHUB_ISSUES_TOKEN && /^[\w.-]+\/[\w.-]+$/.test(env.ASSISTANT_IDEAS_REPO ?? '') ? { token: env.GITHUB_ISSUES_TOKEN, repo: env.ASSISTANT_IDEAS_REPO! } : null;
+  const tools = [COMPLETE_CHORE, ADD_EVENT, ADD_TO_LIST, REPORT_GRADE, WISH_REWARD, SUGGEST_FEATURE, SET_FEATURE, REVIEW_CALENDAR, CHANGE_EVENT, LOG_REFUSAL, OPEN_GAME, TIMER, ...(env.ANTHROPIC_API_KEY ? [MAKE_EXPLAINER] : []), ...(env.OPENAI_API_KEY ? [TV] : []), ...(music ? [SONOS] : []), ...(spotify ? [SPOTIFY] : []), ...(lights ? [LIGHTS] : []), ...(transit ? [DEPARTURES] : [])];
   // Grades become a chore for a grown-up to confirm; wall screens can't add chores, so the server adds it.
   const admin: ApiCall | null = env.ADMIN_API_KEY ? (method, path, body) => call(env, 'Bearer ' + env.ADMIN_API_KEY, lang, method, path, body) : null;
   const logged: { action: string; detail: string }[] = [];
@@ -295,9 +295,9 @@ export async function prepareTurn(call: AppCaller, env: Env, auth: string, lang:
       out = r.text;
     } else if (name === 'wish_reward') {
       out = await wishReward(admin ?? api, input, members, wishListName);
-    } else if (name === 'suggest_feature' && ideas) {
+    } else if (name === 'suggest_feature') {
       out = (await checkRate(db, `assistant-ideas:${today}`, IDEAS_PER_DAY, 24 * 60 * 60 * 1000))
-        ? await suggestFeature(ideas.token, ideas.repo, input)
+        ? await suggestFeature(input, { github, api: admin ?? api, listName: t('App wishes') })
         : "Not sent: that's enough wishes for today. Ask them to tell it again tomorrow, or to tell a grown-up.";
     } else if (name === 'review_calendar') {
       out = await reviewCalendar(admin ?? api, tz, input, members);

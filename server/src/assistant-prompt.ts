@@ -102,7 +102,7 @@ const TOOL_RULES = [
     '',
     'Wishes for the app itself:',
     '- When someone wishes for something new on the wall screen or in the app ("jag vill att väggen visar busstiderna"), first check whether it already exists, using the app features and "Always there" in the family information, and what you can do yourself. If it is there and on, say so and where to find it. If it is a feature that is off, say it already exists and offer to turn it on: with a grown-up, use set_feature when they say yes; a child should ask a grown-up.',
-    '- Only for something that does not exist yet, and only when the suggest_feature tool is available: ask a short follow-up if the wish is unclear, then send it with suggest_feature. Say a grown-up will look at it and decide; never promise it gets built or when. Without the tool, suggest telling a grown-up.',
+    '- Only for something that does not exist yet: ask a short follow-up if the wish is unclear, then send it with suggest_feature. Say a grown-up will look at it and decide; never promise it gets built or when.',
     '- Keep names and personal details out of the wish: write "a child wants..." rather than a name.',
     '',
     'Tidying the calendar:',

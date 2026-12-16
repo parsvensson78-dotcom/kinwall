@@ -252,12 +252,13 @@ export const WISH_REWARD: Anthropic.Beta.BetaTool = {
   strict: true,
 };
 
-/** The family's reward wish list (a to-do list named `listName`), made the first time a wish comes. */
-export async function wishList(api: ApiCall, listName: string, create: boolean): Promise<string | null> {
+/** One of the family's wish lists (a to-do list named `listName`: reward wishes, app wishes), made the
+ *  first time a wish comes. */
+export async function wishList(api: ApiCall, listName: string, create: boolean, emoji = '🎁'): Promise<string | null> {
   const lists = await api('GET', '/api/lists');
   const found = lists.status === 200 ? (lists.json as { id: string; name: string }[]).find((l) => l.name === listName) : undefined;
   if (found || !create) return found?.id ?? null;
-  const made = await api('POST', '/api/lists', { name: listName, kind: 'todo', emoji: '🎁' });
+  const made = await api('POST', '/api/lists', { name: listName, kind: 'todo', emoji });
   return made.status === 201 || made.status === 200 ? (made.json.id as string) : null;
 }
 
@@ -315,14 +316,14 @@ export async function addToList(call: ApiCall, input: unknown): Promise<string> 
   return [fresh.length ? `Added to ${list.name}: ${fresh.join(', ')}.` : '', already.length ? `Already on ${list.name}: ${already.join(', ')}.` : ''].filter(Boolean).join(' ');
 }
 
-/** Feature wishes a day, for the whole family: a kid can't fill the issue list in one evening. */
+/** Feature wishes a day, for the whole family: a kid can't fill the wish list in one evening. */
 export const IDEAS_PER_DAY = 5;
 export const IDEA_LABEL = 'konrad-önskemål';
 
 export const SUGGEST_FEATURE: Anthropic.Beta.BetaTool = {
   name: 'suggest_feature',
   description:
-    "Send a wish for a new feature or change to the wall screen app itself (\"jag vill att väggen visar busstiderna\", \"kan du få en knapp för...\") to the family's development to-do list, where a grown-up decides later whether it gets built. Not for rewards, chores, events or list items: those have their own tools. title: short, in the family's language. details: what they want and why, in a few sentences, with NO names, ages, addresses or other personal details (the list may be public). who: 'child' or 'grown-up', your best guess.",
+    "Send a wish for a new feature or change to the wall screen app itself (\"jag vill att väggen visar busstiderna\", \"kan du få en knapp för...\") to the family's wish list for the app, where a grown-up decides later whether it gets built. Not for rewards, chores, events or list items: those have their own tools. title: short, in the family's language. details: what they want and why, in a few sentences, with NO names, ages, addresses or other personal details (it may go to the app's developers). who: 'child' or 'grown-up', your best guess.",
   input_schema: {
     type: 'object',
     properties: {
@@ -336,31 +337,57 @@ export const SUGGEST_FEATURE: Anthropic.Beta.BetaTool = {
   strict: true,
 };
 
-/** Opens a GitHub issue for a feature wish; the answer Claude reads. Never names anyone. */
-export async function suggestFeature(token: string, repo: string, input: unknown): Promise<string> {
-  const i = (input ?? {}) as { title?: unknown; details?: unknown; who?: unknown };
-  const title = typeof i.title === 'string' ? i.title.trim().slice(0, 120) : '';
-  const details = typeof i.details === 'string' ? i.details.trim().slice(0, 2000) : '';
-  if (!title) return 'Error: what is the wish?';
-  const who = i.who === 'grown-up' ? 'a grown-up' : 'a child';
+/** Where feature wishes go: a GitHub repository if one is set up (`ASSISTANT_IDEAS_REPO` with
+ *  `GITHUB_ISSUES_TOKEN`), always the family's own app wish list (`listName`) otherwise. */
+export type IdeasTo = { github: { token: string; repo: string } | null; api: ApiCall; listName: string };
+
+const githubHeaders = (token: string) => ({ Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'User-Agent': 'kinwall-assistant' });
+
+/** Is the repository private? A family's wishes never go on a public one, whatever is set up. */
+async function privateRepo(token: string, repo: string): Promise<boolean> {
+  try {
+    const res = await fetch(`https://api.github.com/repos/${repo}`, { headers: githubHeaders(token) });
+    if (!res.ok) { console.error(`assistant: GitHub answered ${res.status} about the wishes' repository`); return false; }
+    if ((await res.json() as { private?: unknown }).private === true) return true;
+    console.error("assistant: ASSISTANT_IDEAS_REPO is public, so feature wishes go on the family's app wish list instead");
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+/** Opens a GitHub issue for a feature wish; its number, or null when that didn't work. Never names anyone. */
+async function openIssue(token: string, repo: string, title: string, details: string, who: string): Promise<number | null> {
   const body = `${details}\n\n---\nWished by: ${who}, by voice to the family's assistant. Nothing is built until a grown-up decides.`;
   try {
     const res = await fetch(`https://api.github.com/repos/${repo}/issues`, {
       method: 'POST',
-      headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'User-Agent': 'kinwall-assistant', 'Content-Type': 'application/json' },
+      headers: { ...githubHeaders(token), 'Content-Type': 'application/json' },
       body: JSON.stringify({ title, body, labels: [IDEA_LABEL] }),
     });
-    if (res.status === 201) {
-      const issue = (await res.json()) as { number: number };
-      return `Sent as wish #${issue.number}. Tell them a grown-up will look at it and decide; never promise it will be built.`;
-    }
+    if (res.status === 201) return ((await res.json()) as { number: number }).number;
     console.error(`assistant: GitHub answered ${res.status} to a feature wish`);
-    return res.status === 401 || res.status === 403 || res.status === 404 || res.status === 410
-      ? "Not sent: the development to-do list isn't set up right (a grown-up can check the GitHub token and that issues are on). Tell them to tell a grown-up instead."
-      : 'Not sent: something went wrong. Tell them to tell a grown-up instead.';
-  } catch {
-    return 'Not sent: the development to-do list could not be reached. Tell them to tell a grown-up instead.';
+  } catch { /* the wish list instead */ }
+  return null;
+}
+
+/** Saves a feature wish: as an issue on a private repository when one is set up, else (or when GitHub
+ *  fails) on the family's app wish list, once. The answer Claude reads. */
+export async function suggestFeature(input: unknown, to: IdeasTo): Promise<string> {
+  const i = (input ?? {}) as { title?: unknown; details?: unknown; who?: unknown };
+  const title = typeof i.title === 'string' ? i.title.trim().replace(/[.!]+$/, '').slice(0, 120) : '';
+  const details = typeof i.details === 'string' ? i.details.trim().slice(0, 2000) : '';
+  if (!title) return 'Error: what is the wish?';
+  const done = 'Tell them a grown-up will look at it and decide; never promise it will be built.';
+  if (to.github && await privateRepo(to.github.token, to.github.repo)) {
+    const n = await openIssue(to.github.token, to.github.repo, title, details, i.who === 'grown-up' ? 'a grown-up' : 'a child');
+    if (n !== null) return `Sent as wish #${n}. ${done}`;
   }
+  const listId = await wishList(to.api, to.listName, true, '💡');
+  if (!listId) return 'Not saved: the wish list could not be made (lists may be turned off). Tell them to tell a grown-up instead.';
+  const res = await to.api('POST', `/api/lists/${encodeURIComponent(listId)}/items?skipExisting=1`, { title, notes: details || null });
+  if (res.status !== 201 && res.status !== 200) return 'Not saved: something went wrong. Tell them to tell a grown-up instead.';
+  return `Saved on the app wish list for the grown-ups: "${title}". ${done}`;
 }
 
 /** The app's feature switches (Settings → Features), in plain words for Claude. */

@@ -48,7 +48,9 @@ Kids can tell it what they'd like to earn: "Hej Konrad, det är Maya, jag önska
 
 It knows which features the app has and which are switched on (**Settings → Features**). Ask for something that already exists and it says where to find it; if it's switched off, it offers to turn it on, which works when a grown-up asks on their own phone ("Konrad, slå på omröstningar"); a kid is told to ask a grown-up.
 
-With a GitHub repository set up (`GITHUB_ISSUES_TOKEN` and `ASSISTANT_IDEAS_REPO`, see [configuration](../self-hosting/configuration.md)), anyone can wish for a change to the app itself: "Hej Konrad, jag vill att väggen visar busstiderna". It asks a follow-up if the wish is unclear, then opens an issue there with a short title, the details and the label **konrad-önskemål**, signed only "a child" or "a grown-up": no names or personal details, since the repository may be public. It never promises anything: nothing is built until a grown-up decides. The whole family can send five wishes a day. It can't tell voices apart, so every wish is just a suggestion.
+Anyone can wish for a change to the app itself: "Hej Konrad, jag vill att väggen visar busstiderna". It first checks whether the app can already do it, asks a follow-up if the wish is unclear, then puts it on a to-do list called **App wishes** (made the first time, with the wish as the item and what they want in its note), which grown-ups see in Lists; the same wish twice is one item. It never promises anything: nothing is built until a grown-up decides. The whole family can send five wishes a day. It can't tell voices apart, so every wish is just a suggestion.
+
+With a **private** GitHub repository set up (`GITHUB_ISSUES_TOKEN` and `ASSISTANT_IDEAS_REPO`, see [configuration](../self-hosting/configuration.md)), wishes become issues there instead, with a short title, the details and the label **konrad-önskemål**, signed only "a child" or "a grown-up". A public repository never gets them: Kinwall asks GitHub first and uses the App wishes list when the repository is public or can't be reached.
 
 ## Tidying the calendar
 

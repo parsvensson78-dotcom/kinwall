@@ -19,6 +19,8 @@ const NOW = new Date('2026-12-11T09:00:00Z'); // Friday, 10 am in Stockholm
 type Sent = { url: string; headers: Headers; body: any };
 /** Issues made on GitHub by the feature-wish tool, in the order made. */
 const github: Sent[] = [];
+/** Whether the wishes' repository is private, as GitHub tells it. */
+let githubPrivate = true;
 /** Calls set up with OpenAI's realtime voice: the form Kinwall sent, in the order made. */
 const openai: { url: string; headers: Headers; form: FormData }[] = [];
 /** What OpenAI answers a call: a WebRTC answer unless a test says otherwise. */
@@ -46,6 +48,7 @@ async function setup(extra: Partial<Env> = {}, reply: (sent: Sent) => Response =
   mock.method(globalThis, 'fetch', async (input: string | URL | Request, init?: RequestInit) => {
     const req = new Request(input, init);
     if (new URL(req.url).hostname === 'api.github.com') {
+      if (req.method === 'GET') return Response.json({ full_name: new URL(req.url).pathname.slice(7), private: githubPrivate, has_issues: true });
       github.push({ url: req.url, headers: req.headers, body: await req.json() });
       return Response.json({ number: 42, html_url: 'https://github.com/example/kinwall/issues/42' }, { status: 201 });
     }
@@ -158,7 +161,7 @@ test("asks Claude with the family's day and answers in plain speakable text", as
   assert.match(body.system, /Always answer in Swedish/);
   assert.match(body.system, /Our Family/);
   assert.match(body.system, /Your name is Konrad/);
-  assert.deepEqual(body.tools.map((x: any) => x.name), ['complete_chore', 'add_event', 'add_to_list', 'report_grade', 'wish_reward', 'set_feature', 'review_calendar', 'change_event', 'log_refusal', 'open_game', 'timer', 'make_explainer']);
+  assert.deepEqual(body.tools.map((x: any) => x.name), ['complete_chore', 'add_event', 'add_to_list', 'report_grade', 'wish_reward', 'suggest_feature', 'set_feature', 'review_calendar', 'change_event', 'log_refusal', 'open_game', 'timer', 'make_explainer']);
   // History starts with a question, then the new question carries the family's day.
   assert.deepEqual(body.messages.map((m: any) => m.role), ['user', 'assistant', 'user']);
   const last = body.messages.at(-1).content as string;
@@ -302,7 +305,7 @@ test('without Sonos connected, Konrad gets no music tool', async (t) => {
   t.after(() => { mock.restoreAll(); mock.timers.reset(); });
   const { req, sent } = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake' });
   await req('/api/assistant', 'POST', { question: 'Spela musik' });
-  assert.deepEqual(sent[0].body.tools.map((x: any) => x.name), ['complete_chore', 'add_event', 'add_to_list', 'report_grade', 'wish_reward', 'set_feature', 'review_calendar', 'change_event', 'log_refusal', 'open_game', 'timer', 'make_explainer']);
+  assert.deepEqual(sent[0].body.tools.map((x: any) => x.name), ['complete_chore', 'add_event', 'add_to_list', 'report_grade', 'wish_reward', 'suggest_feature', 'set_feature', 'review_calendar', 'change_event', 'log_refusal', 'open_game', 'timer', 'make_explainer']);
 });
 
 test('"Lägg in tandläkaren på tisdag klockan tre": Konrad puts it on the family calendar at 15:00 Stockholm time', async (t) => {
@@ -420,9 +423,10 @@ test('"Lägg till mjölk och bananer på inköpslistan": Konrad adds them to the
   assert.deepEqual(await titles(ikea.id), ['Lampa']);
 });
 
-test('"Jag vill att väggen visar busstiderna": a feature wish becomes a GitHub issue on the family\'s repo, without names, a few a day', async (t) => {
+test('"Jag vill att väggen visar busstiderna": a feature wish becomes a GitHub issue on the family\'s private repo, without names, a few a day', async (t) => {
   t.after(() => { mock.restoreAll(); mock.timers.reset(); });
   github.length = 0;
+  githubPrivate = true;
   const wish = { title: 'Visa busstiderna på väggen', details: 'När nästa buss går från hållplatsen, på tavlan på morgonen.', who: 'child' };
   const { req, sent } = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake', GITHUB_ISSUES_TOKEN: 'github_pat_fake', ASSISTANT_IDEAS_REPO: 'example/kinwall' }, (s) =>
     s.body.messages.at(-1).content[0]?.type === 'tool_result'
@@ -448,11 +452,40 @@ test('"Jag vill att väggen visar busstiderna": a feature wish becomes a GitHub 
   assert.match(capped.json.answer, /enough wishes for today/);
 });
 
-test('without a GitHub token, Konrad gets no feature-wish tool', async (t) => {
+/** A feature wish asked of Konrad, with the given server settings: what he answered and the family's lists. */
+async function wishFor(extra: Partial<Env>) {
+  const wish = { title: 'Visa busstiderna på väggen', details: 'När nästa buss går, på tavlan på morgonen.', who: 'child' };
+  const { req } = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake', ...extra }, (s) =>
+    s.body.messages.at(-1).content[0]?.type === 'tool_result'
+      ? claude(String(s.body.messages.at(-1).content[0].content))
+      : Response.json({ id: 'msg_1', type: 'message', role: 'assistant', model: 'claude-sonnet-5-5', stop_reason: 'tool_use', stop_sequence: null, usage: { input_tokens: 10, output_tokens: 5 },
+          content: [{ type: 'tool_use', id: 'toolu_1', name: 'suggest_feature', input: wish }] }));
+  const answer = async () => (await req('/api/assistant', 'POST', { question: 'Hej Konrad, jag vill att väggen visar busstiderna' })).json.answer as string;
+  const items = async () => {
+    const list = ((await req('/api/lists')).json as any[]).find((l) => l.name === 'Önskemål om appen');
+    return list ? ((await req(`/api/lists/${list.id}?suggestions=false`)).json.items as any[]).map((i) => [i.title, i.notes]) : null;
+  };
+  return { answer, items };
+}
+
+test('without a GitHub repository, a feature wish goes on the family\'s own app wish list, once', async (t) => {
   t.after(() => { mock.restoreAll(); mock.timers.reset(); });
-  const { req, sent } = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake', ASSISTANT_IDEAS_REPO: 'example/kinwall' });
-  await req('/api/assistant', 'POST', { question: 'Hej' });
-  assert.ok(!sent[0].body.tools.some((x: any) => x.name === 'suggest_feature'));
+  github.length = 0;
+  const w = await wishFor({});
+  assert.match(await w.answer(), /saved on the app wish list/i);
+  await w.answer();
+  assert.deepEqual(await w.items(), [['Visa busstiderna på väggen', 'När nästa buss går, på tavlan på morgonen.']], 'the same wish twice is one item');
+  assert.equal(github.length, 0);
+});
+
+test('a public repository never gets the family\'s wishes: they go on the app wish list instead', async (t) => {
+  t.after(() => { mock.restoreAll(); mock.timers.reset(); githubPrivate = true; });
+  github.length = 0;
+  githubPrivate = false;
+  const w = await wishFor({ GITHUB_ISSUES_TOKEN: 'github_pat_fake', ASSISTANT_IDEAS_REPO: 'example/kinwall' });
+  assert.match(await w.answer(), /saved on the app wish list/i);
+  assert.equal(github.length, 0, 'no issue on a public repository');
+  assert.deepEqual(await w.items(), [['Visa busstiderna på väggen', 'När nästa buss går, på tavlan på morgonen.']]);
 });
 
 test("Konrad knows the app's features, and turns an off one on for a grown-up instead of wishing for it", async (t) => {
