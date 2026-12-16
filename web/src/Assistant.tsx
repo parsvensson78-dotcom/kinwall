@@ -109,13 +109,8 @@ const WAKE_KEY = 'kinwall.assistantWake' // this device listens for the wake wor
 const NATURAL_KEY = 'kinwall.assistantNaturalVoice' // '0': this device reads answers in the browser's voice, not the assistant's own
 const BARGE_KEY = 'kinwall.assistantBargeIn' // on this device, saying "stopp" or the name stops an answer: '1'
 const ASK_KEY = 'kinwall.assistantAsk' // '1': this screen asks Claude one question at a time instead of a live call
-const ENGINE_KEY = 'kinwall.assistantEngine' // 'realtime': this screen's live call uses the older voice model; else GPT-Live
-const CALL_VOICE_KEY = 'kinwall.assistantCallVoice' // this screen's OpenAI voice for live calls ('' = the server's)
-// OpenAI's realtime voices, as a family hears them. Ash is the default man's voice for the live call.
-const CALL_VOICES = [
-  { value: 'ash', man: true }, { value: 'ballad', man: true }, { value: 'cedar', man: true }, { value: 'echo', man: true }, { value: 'verse', man: true },
-  { value: 'coral', man: false }, { value: 'marin', man: false }, { value: 'sage', man: false }, { value: 'shimmer', man: false },
-] as const
+/** The older realtime voice, when GPT-Live can't start (the server falls back to it by itself). */
+const FALLBACK_VOICE = 'ash'
 const HEARING_KEY = 'kinwall.assistantHearing' // how far away this screen listens: 'near' (default), 'normal' or 'room'
 type Hearing = 'near' | 'normal' | 'room'
 const savedHearing = (): Hearing => { const v = localStorage.getItem(HEARING_KEY); return v === 'normal' || v === 'room' ? v : 'near' }
@@ -220,12 +215,6 @@ export default function Assistant() {
   const [boostOn, setBoostOn] = useState(() => localStorage.getItem(WAKE_BOOST_KEY) === '1')
   const [hearing, setHearing] = useState<Hearing>(savedHearing)
   const hearingRef = useRef<Hearing>(hearing)
-  const [liveOn, setLiveOn] = useState(() => localStorage.getItem(ENGINE_KEY) !== 'realtime')
-  const liveRef = useRef(liveOn)
-  useEffect(() => { liveRef.current = liveOn }, [liveOn])
-  const [callVoice, setCallVoice] = useState(() => localStorage.getItem(CALL_VOICE_KEY) ?? '')
-  const callVoiceRef = useRef(callVoice)
-  useEffect(() => { callVoiceRef.current = callVoice }, [callVoice])
   useEffect(() => { hearingRef.current = hearing }, [hearing])
   const [inCall, setInCall] = useState(false)
   const [askMode, setAskMode] = useState(() => localStorage.getItem(ASK_KEY) === '1')
@@ -605,7 +594,7 @@ export default function Assistant() {
             void speak(sorry, 1, speechLang(), voiceRef.current).catch(() => {})
           }
         },
-      }, sdp => api.startVoiceCall(sdp, hearingRef.current, callVoiceRef.current || 'ash', liveRef.current ? 'live' : 'realtime', first, undefined, song), first)
+      }, sdp => api.startVoiceCall(sdp, hearingRef.current, FALLBACK_VOICE, 'live', first, undefined, song), first)
       wakeTally.connected(Date.now())
       if (!openRef.current || learningRef.current) { call.hangUp(); return }
       callRef.current = call
@@ -1048,16 +1037,6 @@ export default function Assistant() {
                     <Switch checked={askMode} onChange={on => { hangUp(); stopListening(); setAskMode(on); localStorage.setItem(ASK_KEY, on ? '1' : '0'); setPhase('ready') }}
                       label={t('One question at a time (Claude)')}
                       hint={t('I answer one question at a time with Claude instead of talking with you live. Slower; the live call is the fastest.')} />
-                  )}
-                  {onlyCall && (
-                    <Switch checked={liveOn} onChange={on => { hangUp(); setLiveOn(on); localStorage.setItem(ENGINE_KEY, on ? 'live' : 'realtime') }}
-                      label={t('Swedish voice (GPT-Live)')}
-                      hint={t('OpenAI’s newer voice, made for {name} in Swedish. Off: the older voices below.', { name: mainName })} />
-                  )}
-                  {onlyCall && !liveOn && (
-                    <Choose label={t('Voice')} sheet value={callVoice || 'ash'} hint={t('Pick one, then call me to hear it. It’s saved on this screen.')}
-                      onChange={v => { hangUp(); setCallVoice(String(v)); localStorage.setItem(CALL_VOICE_KEY, String(v)) }}
-                      options={CALL_VOICES.map(v => ({ value: v.value, label: v.man ? t('{voice}, a man’s voice', { voice: v.value[0].toUpperCase() + v.value.slice(1) }) : t('{voice}, a woman’s voice', { voice: v.value[0].toUpperCase() + v.value.slice(1) }) }))} />
                   )}
                   {canHear && !onlyCall && (
                     <Switch checked={bargeOn} onChange={on => { setBargeOn(on); localStorage.setItem(BARGE_KEY, on ? '1' : '0') }}
