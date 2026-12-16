@@ -1035,11 +1035,17 @@ test('GPT-Live: Konrad talks in his own Swedish voice, made once, and hands task
   assert.match(s.instructions, /never a real fire: delegate it/);
   assert.match(s.delegation.responses.instructions, /complete_chore tool/);
   assert.match(s.instructions, /^# Voice[\s\S]*# Today\nToday is /);
+  // Each rule and fact once: the date only in "# Today" (the helper, without it, keeps its "Now:"), and
+  // the hello only in the note that starts a call without a question.
+  assert.equal(s.instructions.match(/Today is|Now: /g)?.length, 1, 'the date once');
+  assert.match(s.delegation.responses.instructions, /\nNow: /);
+  assert.doesNotMatch(s.instructions, /short hello/);
   assert.deepEqual(s.input, [{ type: 'message', role: 'user', content: [{ type: 'input_text', text: 'sätt igång The Beatles i köket' }] }]);
   // The voice is made once and kept; woken without a question, he only says hello.
   assert.equal((await req('/api/assistant/voice', 'POST', { sdp: 'v=0\r\no=- offer', as: 'main', engine: 'live' })).status, 200);
   assert.equal(live.filter((x) => x.url.endsWith('/voices')).length, 1);
   assert.equal(live.at(-1)!.body.session.input[0].role, 'developer');
+  assert.match(live.at(-1)!.body.session.input[0].content[0].text, /^The call just started\. Say only a short hello/);
   // A surprise song (routes/surprise.ts): the call opens by asking the kid which song.
   assert.equal((await req('/api/assistant/voice', 'POST', { sdp: 'v=0\r\no=- offer', as: 'main', engine: 'live', song: 'Maya' })).status, 200);
   const offered = live.at(-1)!.body.session;
@@ -1257,6 +1263,7 @@ test("Konrad knows everyone's birthday and today's date first thing in a call", 
   await req('/api/assistant/voice', 'POST', { sdp: 'v=0\r\no=- offer', as: 'main', engine: 'realtime' });
   const instructions = JSON.parse(openai[0].form.get('session') as string).instructions as string;
   assert.match(instructions, /^# Today\nToday is Friday 11 December 2026, and the time is 10:00\. Yesterday was Thursday 10 December; tomorrow is Saturday 12 December\./, 'the date before anything else, in the family\'s timezone');
+  assert.doesNotMatch(instructions, /\nNow: /, 'and only there');
 });
 
 test('a February 29 birthday is celebrated on February 28 in other years', () => {

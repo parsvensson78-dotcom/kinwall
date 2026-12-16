@@ -81,7 +81,7 @@ export default defineConfig({
   optimizeDeps: { exclude: ['onnxruntime-web'] },
   server: {
     host: true,
-    fs: { allow: ['.', '../server/src/nudges.ts', '../server/src/chore-goal.ts', '../server/src/routine-websites.ts'] }, // web/src/nudges.ts re-exports it
+    fs: { allow: ['.', '../server/src/nudges.ts', '../server/src/chore-goal.ts', '../server/src/routine-websites.ts', '../server/src/assistant-notes.ts'] }, // web/src/nudges.ts re-exports it
     proxy: {
       '/api': 'http://localhost:8080',
       '/docs': 'http://localhost:8080',

@@ -7,6 +7,7 @@ import { addDays } from './routes/snapshot.ts';
 import type { Lang } from './i18n.ts';
 import type { Milestone } from './milestones.ts';
 import { ALWAYS_THERE, FEATURES } from './assistant-tools.ts';
+import { fireplaceRule, musicRule } from './assistant-notes.ts';
 import type { Env } from './env.ts';
 
 type AssistantEnv = Pick<Env, 'ASSISTANT_NAME' | 'ASSISTANT_ABOUT_FAMILY' | 'ASSISTANT_WAKE_WORDS'>;
@@ -172,6 +173,8 @@ export const WEEK_AHEAD = 7;
 
 /** What the family's day looks like, as compact text for the model. Pure: tested on its own. */
 export function familyContext(opts: {
+  /** Leave out the "Now:" line: a call's voice has the date already, first thing (dayNote). */
+  undated?: boolean;
   now: Date;
   tz: string;
   lang: Lang;
@@ -194,7 +197,7 @@ export function familyContext(opts: {
   const name = (id: string | null) => (id ? members.find((m) => m.id === id)?.name : undefined) ?? null;
   const locale = lang === 'en' ? 'en-GB' : lang;
   const nowText = new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: tz }).format(now);
-  const lines: string[] = [`Now: ${nowText} (${tz}).`];
+  const lines: string[] = opts.undated ? [] : [`Now: ${nowText} (${tz}).`];
 
   const who = (m: { name: string; grownUp: boolean }) => `${m.name}${m.grownUp ? ' (grown-up)' : ''}`;
   lines.push(`Family: ${members.map(who).join(', ') || 'unknown'}.`);
@@ -364,15 +367,14 @@ export const voiceNotes = (lang: Lang = 'en', live = false) => [
   '',
   '# Conversation',
   'This is a live spoken conversation: you hear the person and talk back in your own voice.',
-  '- When the call starts without a question, say only a short hello and ask what they want help with, in one short sentence (like "Hej! Vad kan jag hjälpa till med?"), then wait. Never start by telling them about the day, the calendar, the weather or anything else nobody asked about.',
   '- Answer only clear speech meant for you. If what you heard is unclear, noisy or seems to come from a TV or people talking to each other, don\'t guess: stay quiet, or ask briefly what they meant.',
   '- If someone talks while you are talking, stop and listen. If it is quiet for a while, say a short goodbye.',
   '- Several people may talk to you in one conversation; listen for names to know who is talking.',
   '- "Play your favorite song" (or music you like) is a music request: play your own favorite song right away, with one short happy line about why you love it.',
-  ...(live ? [] : ['- Music or the TV: never ask whether you should. ALWAYS call the tool (spotify, sonos or tv) in that same turn: saying you put something on does nothing unless you call the tool. Say at most one short sentence with the call (like "Okej, jag drar igång The Beatles i köket."). Once it plays, say nothing more; speak again only if it didn\'t work.']),
+  ...(live ? [] : ['- ' + musicRule('ALWAYS call the tool (spotify, sonos or tv) in that same turn (saying you put something on does nothing unless you call it)')]),
   '- Greetings: when someone greets you or says goodbye ("God morgon!", "Tjena!", "God natt!", "Hej då!", with your name), answer with one short, warm and a bit playful line that fits the time of day, by name if you know who it is. A goodbye gets a quick, cheerful goodbye. Nothing more, unless they ask something.',
   '- Children talk to you a lot: answer at once in simple words, with no preamble ("Bra fråga!", "Absolut!"), and keep it short so it feels like talking to a person.',
-  ...(live ? [] : ['- "Brasan" (tänd/släck brasan) means the fireplace video on the TV, never a real fire: use the tv tool, with no safety warnings.']),
+  ...(live ? [] : ['- ' + fireplaceRule('use the tv tool')]),
 ].join('\n');
 
 /** How the assistant's own voice (OpenAI text-to-speech) should sound. Model-facing, so English. */

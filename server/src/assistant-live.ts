@@ -7,6 +7,7 @@
 import type Anthropic from '@anthropic-ai/sdk';
 import type { Env } from './env.ts';
 import type { Lang } from './i18n.ts';
+import { fireplaceRule, musicRule } from './assistant-notes.ts';
 
 export const DEFAULT_LIVE_MODEL = 'gpt-live-1.1';
 export const DEFAULT_LIVE_BACKEND = 'gpt-5.4-mini';
@@ -95,9 +96,6 @@ export async function liveVoice(env: Env, lang: Lang, name: string): Promise<str
   return (await readSaved(env))?.id ?? id;
 }
 
-/** Woken without a question: only a hello, then wait (no news about the day). */
-export const LIVE_GREETING = 'The call just started. Say only a short hello and ask what they want help with, in one short sentence. Nothing about the day, the calendar or the weather. Then wait. If they are already talking, skip the hello: let them finish and answer what they said.';
-
 /** A surprise (routes/surprise.ts): the screen offered a kid their favorite song for the points they just earned. */
 export const songOffer = (name: string) =>
   `A surprise for ${name}: they just earned points for their chores, and the screen offered to play their favorite song as a reward. ${name} is the one talking. Start the call by asking ${name}, in one short cheerful sentence, which song they want. When they name one, play it right away, then say one short happy line. If they don't know, suggest a fun one and ask if that's okay. No points for this one.`;
@@ -112,8 +110,8 @@ export const LIVE_DELEGATION = [
   'Delegate to the backend when: someone asks you to start, stop, play, pause, open, turn on or off, light or put out, change, add, remove, tick off or book something, tells you they did a chore or got a grade, or asks for something your notes do not have.',
   'Do not delegate when: it is chat, a joke, a hello, or a question your notes already answer.',
   'Delegate in the same turn as you say what you will do. Never say you are doing it, or that it is done, without delegating it, and never say it is done before the result says so; then tell them briefly how it went.',
-  'Music or the TV: never ask whether you should; delegate it at once, with one short sentence of what you are putting on ("Okej, jag drar igång The Beatles i köket."). Once it plays, say nothing more.',
-  '"Brasan" (tänd/släck brasan) is the fireplace video on the TV, never a real fire: delegate it, with no safety warnings.',
+  musicRule('delegate it at once'),
+  fireplaceRule('delegate it'),
 ].join('\n');
 
 /** The helper model's instructions: the assistant's own, and that it does what the voice hands it. */
@@ -160,10 +158,6 @@ export const liveFailed = (status: number, why: string) =>
 
 /** The assistant log's line when OpenAI wouldn't make the family's own GPT-Live voice. */
 export const liveNoVoice = () => "GPT-Live couldn't make the assistant's own voice (" + lastVoiceError + '), so the call used a stock voice.';
-
-/** Who is probably talking, recognized by voice on the screen (web/src/voiceId.ts). */
-export const speakerNote = (name: string) =>
-  'The person talking is probably ' + name + ' (recognized by their voice on this screen). Use it when it matters, such as ticking off their chores, without remarking on it. If they ask whether you know who they are, say who you think it is. If they say they are someone else, believe them.';
 
 /** A task the Live model said it would do but never handed over (it happens: the voice agrees and
  *  nothing follows). The screen notices and asks the same helper model directly, which calls the tools

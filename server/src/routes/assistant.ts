@@ -31,7 +31,8 @@ import { TIMER, runTimer, type TimerCommand } from '../assistant-timer.ts';
 import { MAKE_EXPLAINER, explainersPerDay, makeExplainerTool, type OpenExplainer } from '../assistant-explain.ts';
 import { keepSpokenLine, lineKey, liveLine, spokenLine } from '../assistant-speech.ts';
 import { MEMORY_IN_TALK, memories, memoryOn, memoryPrompt, rememberTalk } from '../assistant-memory.ts';
-import { EARLY_TOOLS, LIVE_GREETING, earlyTaskLog, songOffer, liveBackend, liveSession, liveVoice, liveVoicePrompt, liveFailed, liveNoVoice, missedTaskLog, missedTaskOutput, runMissedTask, speakerNote, savedLiveVoice } from '../assistant-live.ts';
+import { EARLY_TOOLS, earlyTaskLog, songOffer, liveBackend, liveSession, liveVoice, liveVoicePrompt, liveFailed, liveNoVoice, missedTaskLog, missedTaskOutput, runMissedTask, savedLiveVoice } from '../assistant-live.ts';
+import { GREETING_NOTE, speakerNote } from '../assistant-notes.ts';
 import { spotifyState } from '../spotify.ts';
 import { loadAway } from '../away.ts';
 import type { Milestone } from '../milestones.ts';
@@ -253,10 +254,13 @@ export async function prepareTurn(call: AppCaller, env: Env, auth: string, lang:
     call(env, auth, lang, 'GET', '/api/me').then((r) => (r.status === 200 && typeof r.json?.keyName === 'string' ? (r.json.keyName as string) : null)).catch(() => null),
     wanted('spotify') ? spotifyState(env).then((s) => s === 'ready', () => false) : false,
   ]);
-  const context = light ? '' : familyContext({
+  const facts: Parameters<typeof familyContext>[0] = {
     now, tz, lang, today, members, board, points, ladder, wishes, features: settings.features,
     awayOn: (date) => new Set(members.filter((m) => away!.isAway(m.id, date)).map((m) => m.id)),
-  });
+  };
+  const context = light ? '' : familyContext(facts);
+  // For a call's voice, which gets the date first thing (dayNote): the same without its own date line.
+  const talkContext = light ? '' : familyContext({ ...facts, undated: true });
   const ticked: { choreId: string; memberId: string; pending: boolean }[] = [];
   let home: HomePlay | null = null; // music for the screen to start on a Sonos speaker itself
   let cast: HomeCast | null = null; // what the screen should put on a TV's Chromecast
@@ -333,7 +337,7 @@ export async function prepareTurn(call: AppCaller, env: Env, auth: string, lang:
     return out;
   }
   const flushLog = async () => { if (logged.length) await writeLog(db, device, logged.splice(0)); };
-  return { context, tools, ticked, run, flushLog, today, tz, home: () => home, cast: () => cast, open: () => open, timer: () => timer, explain: () => explain };
+  return { context, talkContext, tools, ticked, run, flushLog, today, tz, home: () => home, cast: () => cast, open: () => open, timer: () => timer, explain: () => explain };
 }
 
 type Asked = z.infer<typeof AssistantAskSchema>;
@@ -584,7 +588,7 @@ export function createAssistantRoutes(call: AppCaller) {
       const session = {
         type: 'realtime',
         model: env.ASSISTANT_VOICE_MODEL || DEFAULT_VOICE_MODEL,
-        instructions: `${dayNote(now, settings.timezone ?? hostTimezone())}\n\n${voiceNotes(lang).trim()}\n\n${systemPrompt(settings.familyName || 'Kinwall', lang, callName, aboutFamily(env, settings))}\n\n<family_information>\n${turn.context}\n</family_information>${remembered ? '\n\n' + remembered : ''}${speaker ? '\n\n' + speakerNote(speaker) : ''}${offer}`,
+        instructions: `${dayNote(now, settings.timezone ?? hostTimezone())}\n\n${voiceNotes(lang).trim()}\n\n${systemPrompt(settings.familyName || 'Kinwall', lang, callName, aboutFamily(env, settings))}\n\n<family_information>\n${turn.talkContext}\n</family_information>${remembered ? '\n\n' + remembered : ''}${speaker ? '\n\n' + speakerNote(speaker) : ''}${offer}`,
         tools: turn.tools.map((x) => ({ type: 'function', name: x.name, description: x.description ?? '', parameters: x.input_schema })),
         tool_choice: 'auto',
         max_output_tokens: 1024,
@@ -607,13 +611,13 @@ export function createAssistantRoutes(call: AppCaller) {
           // it doesn't have (those go to the helper model that has them).
           const live = liveSession({
             env,
-            instructions: `${dayNote(now, settings.timezone ?? hostTimezone())}\n\n${voiceNotes(lang, true).trim()}\n\n${livePrompt(settings.familyName || 'Kinwall', lang, callName, aboutFamily(env, settings))}\n\n<family_information>\n${turn.context}\n</family_information>${remembered ? '\n\n' + remembered : ''}${speaker ? '\n\n' + speakerNote(speaker) : ''}${offer}`,
+            instructions: `${dayNote(now, settings.timezone ?? hostTimezone())}\n\n${voiceNotes(lang, true).trim()}\n\n${livePrompt(settings.familyName || 'Kinwall', lang, callName, aboutFamily(env, settings))}\n\n<family_information>\n${turn.talkContext}\n</family_information>${remembered ? '\n\n' + remembered : ''}${speaker ? '\n\n' + speakerNote(speaker) : ''}${offer}`,
             backend: liveBackend(systemPrompt(settings.familyName || 'Kinwall', lang, callName, aboutFamily(env, settings)), turn.context),
             tools: turn.tools,
             voice: voiceId,
             voicePrompt: liveVoicePrompt(lang, callName),
             first,
-            greeting: song ? songOffer(song) : LIVE_GREETING,
+            greeting: song ? songOffer(song) : GREETING_NOTE,
           });
           const res = await fetch('https://api.openai.com/v1/live/sessions', {
             method: 'POST',
