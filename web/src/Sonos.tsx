@@ -4,6 +4,7 @@
 // connected Sonos in Settings → Calendars.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Sheet from './Sheet.tsx'
+import { idleCloser, MUSIC_SHEET_IDLE_MS } from './idleClose.ts'
 import { Choose } from './PickField.tsx'
 import { announce } from './a11y.tsx'
 import { api } from './api.ts'
@@ -117,6 +118,7 @@ function SonosSheet({ status, controls, onClose }: { status: SonosStatus; contro
   const [favorites, setFavorites] = useState<SonosFavorite[] | null>(null)
   const [target, setTarget] = useState(() => mainRoom(status.rooms, savedRoomName())?.id ?? '')
   useEffect(() => { api.getSonosFavorites().then(f => setFavorites(f.favorites), () => setFavorites([])) }, [])
+  useCloseWhenIdle(onClose)
   const targetRoom = status.rooms.find(r => r.id === target) ?? status.rooms[0]
   return (
     <Sheet title={t('Music')} onClose={onClose} className="sonos-sheet">
@@ -140,6 +142,23 @@ function SonosSheet({ status, controls, onClose }: { status: SonosStatus; contro
       {favorites && favorites.length === 0 && <p className="settings-row-sub">{t('Save favorites in the Sonos app (a station, a playlist) and they show up here.')}</p>}
     </Sheet>
   )
+}
+
+/** Closes the sheet once nobody has tapped, scrolled or typed for a few seconds (anywhere, so a
+ * picker opened from it counts too); every touch starts the wait again. */
+function useCloseWhenIdle(onClose: () => void) {
+  const close = useRef(onClose)
+  close.current = onClose
+  useEffect(() => {
+    const closer = idleCloser(MUSIC_SHEET_IDLE_MS, () => close.current())
+    const events = ['pointerdown', 'keydown', 'wheel', 'touchmove'] as const
+    const poke = () => closer.poke()
+    for (const e of events) document.addEventListener(e, poke, { capture: true, passive: true })
+    return () => {
+      closer.stop()
+      for (const e of events) document.removeEventListener(e, poke, { capture: true })
+    }
+  }, [])
 }
 
 function RoomCard({ room, controls }: { room: SonosRoom; controls: Controls }) {

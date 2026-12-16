@@ -5,7 +5,8 @@ the favorites you saved in the Sonos app (a radio station, a playlist). Once Son
 small music card shows the song that's playing with a big play/pause button: on the
 [Family screen](../using/calendar.md#family-screen) under tonight's dinner, and on the Board in the
 clock card. Tap the card for every room: play and pause, previous and next song, quieter and louder,
-mute, and your favorites.
+mute, and your favorites. The sheet closes by itself 5 seconds after the last tap, so it never
+closes while you're still using it.
 
 Kinwall uses Sonos's cloud [Control API](https://docs.sonos.com/docs/control), so it works wherever
 Kinwall runs, including Cloudflare Workers, without reaching your home network.
