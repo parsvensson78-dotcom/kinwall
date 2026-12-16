@@ -36,4 +36,4 @@ There are at most 5 new ones a day; the host can change that with `EXPLAINERS_PE
 with `EXPLAINER_MODEL` ([configuration](../self-hosting/configuration.md)).
 
 The first three pages (why things fall down, Earth's gravity and a car engine) ship with the app;
-two of them are in English.
+one of them (Earth's gravity) is in English.

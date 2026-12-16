@@ -10,7 +10,7 @@ export type BuiltIn = { id: string; title: string; question: string; age: number
 export const BUILT_IN: BuiltIn[] = [
   { id: 'varfor-ramlar-allt-ner', title: 'Varför ramlar allt ner?', question: 'Varför ramlar allt ner?', age: 6, file: 'hur-funkar-det/varfor-ramlar-allt-ner.html', lang: 'sv' },
   { id: 'earths-gravity', title: "Earth's gravity", question: 'How does gravity work?', age: 12, file: 'hur-funkar-det/earths-gravity.html', lang: 'en' },
-  { id: 'inside-a-car-engine', title: 'Inside a car engine', question: 'How does a car engine work?', age: 12, file: 'hur-funkar-det/inside-a-car-engine.html', lang: 'en' },
+  { id: 'inuti-en-bilmotor', title: 'Inuti en bilmotor', question: 'Hur funkar en bilmotor?', age: 12, file: 'hur-funkar-det/inuti-en-bilmotor.html', lang: 'sv' },
 ]
 
 export const EXPLAIN_PATH = '#/activities/explain'

@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="en" class="theme-light">
+<html lang="sv" class="theme-light">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Inside a car engine</title>
-<meta name="claude:search" content="An interactive, animated cutaway of a four-cylinder petrol car engine on an engine-red ground. Run it, slow it down or drag the crankshaft by hand, tap parts to see what they do, and follow the four strokes, cylinder pressure, firing order and where the fuel energy goes. Also known as an Otto cycle or four-stroke engine explainer.">
+<title>Inuti en bilmotor</title>
+<meta name="claude:search" content="En interaktiv, animerad genomskärning på svenska av en fyrcylindrig bensinmotor mot motorröd bakgrund. Kör den, sänk farten eller vrid vevaxeln för hand, tryck på delarna för att se vad de gör och följ de fyra takterna, cylindertrycket, tändföljden och vart bränslets energi tar vägen. Kallas även ottomotor eller fyrtaktsmotor.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -37,7 +37,7 @@ svg{display:block;max-width:100%}
 <script defer src="https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.js"></script>
 </head>
 <body>
-<a class="skip" href="#main-content">Skip to content</a>
+<a class="skip" href="#main-content">Hoppa till innehållet</a>
 
 <style>
 .viz-menu{position:absolute;top:14px;right:max(5vw,16px);z-index:20}
@@ -46,13 +46,14 @@ svg{display:block;max-width:100%}
 .viz-menu-dropdown.open{display:block}
 .viz-menu-dropdown button{width:100%;text-align:left;background:none;padding:0 12px}.viz-menu-dropdown button:hover{background:var(--surface-hover)}
 [hidden]{display:none!important}
+em{font-style:normal}.sm{display:none}@media(max-width:560px){.lg{display:none}.sm{display:inline}}
 </style>
 <div class="viz-menu">
-  <button class="viz-menu-toggle" id="menuBtn" onclick="toggleMenu()" aria-label="Page menu" aria-expanded="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  <button class="viz-menu-toggle" id="menuBtn" onclick="toggleMenu()" aria-label="Sidans meny" aria-expanded="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
   <div class="viz-menu-dropdown" id="vizMenuDropdown">
-    <button onclick="cycleTheme()" id="themeLabel">Dark theme</button>
-    <button class="local" onclick="downloadImage()">Save as PNG</button>
-    <button class="local" onclick="window.print()">Print or PDF</button>
+    <button onclick="cycleTheme()" id="themeLabel">Mörkt tema</button>
+    <button class="local" onclick="downloadImage()">Spara som PNG</button>
+    <button class="local" onclick="window.print()">Skriv ut eller PDF</button>
   </div>
 </div>
 
@@ -78,14 +79,14 @@ svg{display:block;max-width:100%}
 </style>
 <section class="band hero" aria-labelledby="t">
   <div class="in">
-    <div class="animate"><h1 id="t">Inside a car engine</h1>
-      <p class="lead">A four-cylinder petrol engine, cut open along the crankshaft and running 100 times slower than life. Tap a part to see what it does.</p></div>
+    <div class="animate"><h1 id="t">Inuti en bilmotor</h1>
+      <p class="lead">En fyrcylindrig bensinmotor, uppskuren längs vevaxeln och körd 100 gånger långsammare än i verkligheten. Tryck på en del för att se vad den gör.</p></div>
     <div class="pic animate delay-1">
-      <svg id="engine" viewBox="0 55 1000 600" role="img" aria-label="Animated cutaway of a four-cylinder engine: camshaft and valves on top, four pistons in their cylinders, connecting rods, crankshaft and flywheel below"></svg>
-      <div class="now" id="now" aria-label="What each cylinder is doing now"></div>
+      <svg id="engine" viewBox="0 55 1000 600" role="img" aria-label="Animerad genomskärning av en fyrcylindrig motor: kamaxel och ventiler överst, fyra kolvar i sina cylindrar, och vevstakar, vevaxel och svänghjul därunder"></svg>
+      <div class="now" id="now" aria-label="Vad varje cylinder gör just nu"></div>
     </div>
     <div class="info" id="info" aria-live="polite"></div>
-    <div class="chips" id="chips" role="group" aria-label="Engine parts"></div>
+    <div class="chips" id="chips" role="group" aria-label="Motorns delar"></div>
   </div>
 </section>
 
@@ -110,16 +111,16 @@ svg{display:block;max-width:100%}
 </style>
 <section class="band" aria-labelledby="t2">
   <div class="in four">
-    <header><h2 id="t2">Four strokes make one push</h2>
-      <p>Follow cylinder 1 from the front. The crankshaft turns twice for every firing, and only one of the four strokes delivers power. Tap a stroke to stop there.</p></header>
-    <div class="closeup"><svg id="close" viewBox="56 8 308 700" role="img" aria-label="Animated cross-section of cylinder 1 with cams, valves, piston, connecting rod and crankshaft"></svg></div>
+    <header><h2 id="t2">Fyra takter ger en kraftstöt</h2>
+      <p>Följ cylinder 1 framifrån. Vevaxeln snurrar två varv för varje tändning, och bara en av de fyra takterna ger kraft. Tryck på en takt för att stanna där.</p></header>
+    <div class="closeup"><svg id="close" viewBox="56 8 308 700" role="img" aria-label="Animerat tvärsnitt av cylinder 1 med kammar, ventiler, kolv, vevstake och vevaxel"></svg></div>
     <div class="steps" id="steps"></div>
     <div class="plot">
-      <h3>Pressure in the cylinder</h3>
-      <p>At full throttle the burning charge peaks near <span id="pk"></span> bar just after the piston has passed the top. Click the curve to move the crankshaft there.</p>
-      <div class="read"><div><b id="rP"></b>pressure now</div><div><b id="rF"></b>push on the piston</div><div><b id="rV"></b>space above the piston</div></div>
-      <div class="chart-container" id="cbox"><canvas id="pChart" role="img" aria-label="Line chart of cylinder pressure over two crankshaft turns: near one bar during intake, rising through compression, a sharp peak just after ignition, then falling through the power stroke and exhaust"></canvas><div id="cur"><i></i></div></div>
-      <p style="font-size:14px;margin-top:8px">Calculated with a simplified model of a 2.0-litre engine (86 × 86 mm cylinders, 10:1 compression), not measured.</p>
+      <h3>Trycket i cylindern</h3>
+      <p>Vid full gas når den brinnande blandningen som mest omkring <span id="pk"></span> bar, strax efter att kolven har passerat toppen. Klicka på kurvan för att vrida vevaxeln dit.</p>
+      <div class="read"><div><b id="rP"></b>tryck just nu</div><div><b id="rF"></b>kraft på kolven</div><div><b id="rV"></b>utrymme ovanför kolven</div></div>
+      <div class="chart-container" id="cbox"><canvas id="pChart" role="img" aria-label="Linjediagram över cylindertrycket under två vevaxelvarv: nära en bar under insuget, stigande under kompressionen, en skarp topp strax efter tändningen och sedan fallande under arbetstakten och utblåset"></canvas><div id="cur"><i></i></div></div>
+      <p style="font-size:14px;margin-top:8px">Beräknat med en förenklad modell av en tvålitersmotor (cylindrar på 86 × 86 mm, kompression 10:1), inte uppmätt.</p>
     </div>
   </div>
 </section>
@@ -139,10 +140,10 @@ svg{display:block;max-width:100%}
 </style>
 <section class="band fire" aria-labelledby="t3">
   <div class="in fgrid">
-    <div><h2 id="t3">One cylinder is always pushing</h2>
-      <p>The cylinders fire in the order 1, 3, 4, 2, half a crankshaft turn apart. As one power stroke ends the next begins, and the flywheel evens out the pulses.</p>
-      <p>Pistons 1 and 4 rise while 2 and 3 fall, so their weight mostly cancels out. A smaller shake at twice engine speed remains, which is why many larger fours carry balance shafts.</p></div>
-    <div><div class="rows" id="rows"></div><div class="axis"><span>0°</span><span>One turn</span><span>Two turns</span></div></div>
+    <div><h2 id="t3">Någon cylinder ger alltid kraft</h2>
+      <p>Cylindrarna tänder i ordningen 1, 3, 4, 2, med ett halvt vevaxelvarv emellan. När en arbetstakt slutar börjar nästa, och svänghjulet jämnar ut pulserna.</p>
+      <p>Kolv 1 och 4 går upp medan 2 och 3 går ner, så deras rörelser tar till största delen ut varandra. Kvar blir en mindre vibration med dubbla varvtalet, och därför har många större fyrcylindriga motorer balansaxlar.</p></div>
+    <div><div class="rows" id="rows"></div><div class="axis"><span>0°</span><span>Ett varv</span><span>Två varv</span></div></div>
   </div>
 </section>
 
@@ -157,13 +158,13 @@ svg{display:block;max-width:100%}
 </style>
 <section class="band speed" aria-labelledby="t4">
   <div class="in">
-    <div class="top"><h2 id="t4">At <span id="rpmT"></span> rpm, in real time</h2>
-      <div class="chips" id="pre" role="group" aria-label="Engine speed presets"></div></div>
+    <div class="top"><h2 id="t4">Så går det till vid <span id="rpmT"></span> varv/min</h2>
+      <div class="chips" id="pre" role="group" aria-label="Förvalda varvtal"></div></div>
     <dl class="nums">
-      <div><dt id="n0"></dt><dd>ignitions across the four cylinders</dd></div>
-      <div><dt id="n1"></dt><dd>for a piston to travel from top to bottom</dd></div>
-      <div><dt id="n2"></dt><dd>average piston speed, stopping dead at both ends</dd></div>
-      <div><dt id="n3"></dt><dd>peak piston acceleration, in multiples of gravity</dd></div>
+      <div><dt id="n0"></dt><dd>tändningar i de fyra cylindrarna tillsammans</dd></div>
+      <div><dt id="n1"></dt><dd>för en kolv att gå från toppen till botten</dd></div>
+      <div><dt id="n2"></dt><dd>medelhastighet för kolven, som stannar helt i båda ändlägena</dd></div>
+      <div><dt id="n3"></dt><dd>kolvens högsta acceleration, räknat i antal gånger tyngdkraften</dd></div>
     </dl>
   </div>
 </section>
@@ -178,15 +179,15 @@ svg{display:block;max-width:100%}
 </style>
 <section class="band" aria-labelledby="t5">
   <div class="in">
-    <h2 id="t5">About a quarter of the fuel moves the car</h2>
-    <p class="lead2">Share of the fuel energy in a conventional petrol car on the highway. Heat is the big loss: it leaves through the exhaust pipe and the radiator.</p>
+    <h2 id="t5">Ungefär en fjärdedel av bränslet driver bilen</h2>
+    <p class="lead2">Så fördelas bränslets energi i en vanlig bensinbil vid landsvägskörning. Värmen är den stora förlusten: den försvinner ut genom avgasröret och kylaren.</p>
     <div class="en">
-      <div><b>Lost in the engine<span>Heat, friction, pumping air and incomplete burning</span></b><strong>64–69%</strong><i style="--w:66.5%;--c:var(--s3)"></i></div>
-      <div><b>Reaches the wheels<span>Overcomes air drag and rolling resistance</span></b><strong>22–30%</strong><i style="--w:26%;--c:var(--red)"></i></div>
-      <div><b>Lost in the drivetrain<span>Gearbox, shafts and differential</span></b><strong>3–5%</strong><i style="--w:4%;--c:var(--s3)"></i></div>
-      <div><b>Runs the accessories<span>Water pump, oil pump, alternator and similar</span></b><strong>3–4%</strong><i style="--w:3.5%;--c:var(--s3)"></i></div>
+      <div><b>Förloras i motorn<span>Värme, friktion, luftpumpning och ofullständig förbränning</span></b><strong>64–69 %</strong><i style="--w:66.5%;--c:var(--s3)"></i></div>
+      <div><b>Når hjulen<span>Övervinner luftmotstånd och rullmotstånd</span></b><strong>22–30 %</strong><i style="--w:26%;--c:var(--red)"></i></div>
+      <div><b>Förloras i drivlinan<span>Växellåda, axlar och differential</span></b><strong>3–5 %</strong><i style="--w:4%;--c:var(--s3)"></i></div>
+      <div><b>Driver kringutrustning<span>Vattenpump, oljepump, generator och liknande</span></b><strong>3–4 %</strong><i style="--w:3.5%;--c:var(--s3)"></i></div>
     </div>
-    <p class="note">Energy figures: <a href="https://www.fueleconomy.gov/feg/atv.shtml">fueleconomy.gov, Where the Energy Goes</a>; bars show the middle of each range. Drawings are simplified: valve lift and the gap above the piston are exaggerated, and the single-cylinder view spreads the two valves sideways so both ports show. Speed figures assume the same 2.0-litre engine as the pressure curve.</p>
+    <p class="note">Energisiffror: <a href="https://www.fueleconomy.gov/feg/atv.shtml">fueleconomy.gov, Where the Energy Goes</a> (amerikanska myndighetsdata, på engelska). Staplarna visar mitten av varje intervall. Ritningarna är förenklade: ventilernas rörelse och utrymmet ovanför kolven är överdrivna, och vyn med en cylinder flyttar isär de två ventilerna i sidled så att båda kanalerna syns. Hastighetssiffrorna gäller samma tvålitersmotor som tryckkurvan.</p>
   </div>
 </section>
 </main>
@@ -200,16 +201,18 @@ input[type=range]{width:100%;height:28px;margin:0;accent-color:#ffd21f;font-size
 @media(max-width:560px){.dock .in{gap:4px 14px;grid-template-columns:auto minmax(0,1fr) minmax(0,1fr)}.dock label{white-space:nowrap}.read{gap:6px 18px}.read b{font-size:1.4rem}.dock .step{display:none}.dock label span{display:none}}
 </style>
 <div class="dock"><div class="in">
-  <div class="b"><button class="step" id="prev" aria-label="Back one stroke"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M19 5v14L8 12zM5 5h2.5v14H5z"/></svg></button><button id="play" aria-label="Pause"></button><button class="step" id="next" aria-label="Forward one stroke"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M5 5v14l11-7zM16.500 5H19v14h-2.500z"/></svg></button></div>
-  <label for="crank">Crank<span>shaft angle</span> <output id="oC"></output><input type="range" id="crank" min="0" max="719" step="1"></label>
-  <label for="rpm">Speed <output id="oR"></output><input type="range" id="rpm" min="800" max="6500" step="100" value="2500"></label>
+  <div class="b"><button class="step" id="prev" aria-label="Tillbaka en takt"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M19 5v14L8 12zM5 5h2.5v14H5z"/></svg></button><button id="play" aria-label="Pausa"></button><button class="step" id="next" aria-label="Framåt en takt"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M5 5v14l11-7zM16.500 5H19v14h-2.500z"/></svg></button></div>
+  <label for="crank">Vevaxel<span>vinkel</span> <output id="oC"></output><input type="range" id="crank" min="0" max="719" step="1"></label>
+  <label for="rpm">Varvtal <output id="oR"></output><span> varv/min</span><input type="range" id="rpm" min="800" max="6500" step="100" value="2500"></label>
 </div></div>
 
 <script>
 var $=function(i){return document.getElementById(i)};
+var sv=function(x,d){return x.toLocaleString('sv-SE',{minimumFractionDigits:d||0,maximumFractionDigits:d||0})};
 var mod=function(a){return((a%720)+720)%720};
 var D=Math.PI/180;
-var STR=['Intake','Compress','Power','Exhaust'];
+var STR=['Insug','Kompression','Arbete','Utblås'],SHORT=['Insug','Kompr.','Arbete','Utblås'];
+var nm=function(i){return'<em class="lg">'+STR[i]+'</em><em class="sm">'+SHORT[i]+'</em>'};
 var OFF=[0,540,180,360];           // firing order 1-3-4-2
 var theta=40,rpm=2500,playing=!matchMedia('(prefers-reduced-motion:reduce)').matches,tm=0;
 var rnd=(function(s){return function(){s=(s*16807)%2147483647;return s/2147483647}})(77);
@@ -282,21 +285,21 @@ var DEFS=function(p){return'<defs><linearGradient id="'+p+'al"><stop offset="0" 
   E.innerHTML=h;
 })();
 var PARTS=[
- ['piston','Piston','Takes the push of the burning gas and passes it to the connecting rod. Three rings around the top seal in the pressure and scrape oil off the cylinder wall.'],
- ['rod','Connecting rod','Links piston to crankshaft. Its top end only goes up and down, its bottom end travels in a circle, and that is how straight-line motion becomes rotation.'],
- ['crank','Crankshaft','Collects the push from all four pistons and turns it into rotation for the gearbox. The heavy counterweights opposite each crankpin balance the moving parts.'],
- ['cam','Camshaft','A shaft of egg-shaped lobes that press the valves open. It turns at exactly half crankshaft speed, so each valve opens once every two crankshaft turns.'],
- ['valve','Valves','One lets fresh air and fuel in, the other lets burnt gas out. A cam opens each valve, and a stiff spring snaps it shut again.'],
- ['plug','Spark plug','Ignites the charge just before the piston reaches the top, because the flame needs a moment to spread. Pressure then peaks as the piston starts down.'],
- ['belt','Timing belt','Keeps camshaft and crankshaft in step. If it snaps, pistons can strike open valves in many engines, so it has a fixed replacement interval. Some engines use a chain.'],
- ['fly','Flywheel','A heavy disc that stores energy from each power stroke and carries the engine smoothly to the next. The starter motor turns the engine by the teeth on its rim.'],
- ['head','Cylinder head','Closes the top of the cylinders and holds the valves, spark plugs, camshaft and the ports that gas flows through. The head gasket seals it to the block.'],
- ['block','Engine block','The main casting. It holds the cylinders and carries the crankshaft in five main bearings.'],
- ['coolant','Coolant jacket','Passages around the hottest areas. Pumped coolant carries heat to the radiator and keeps the engine near 90 °C.'],
- ['sump','Oil sump','The oil reservoir. A pump sends oil through drilled channels to the bearings and camshaft, and it drains back down here.']];
+ ['piston','Kolv','Tar emot trycket från den brinnande gasen och för det vidare till vevstaken. Tre ringar runt överdelen håller tätt mot trycket och skrapar bort olja från cylinderväggen.'],
+ ['rod','Vevstake','Länkar kolven till vevaxeln. Övre änden går bara upp och ner medan den nedre går runt i en cirkel, och det är så en rak rörelse blir till rotation.'],
+ ['crank','Vevaxel','Samlar kraften från alla fyra kolvarna och gör den till rotation för växellådan. De tunga motvikterna mitt emot varje vevtapp balanserar de rörliga delarna.'],
+ ['cam','Kamaxel','En axel med äggformade kammar som trycker upp ventilerna. Den snurrar med exakt halva vevaxelns fart, så varje ventil öppnar en gång på två vevaxelvarv.'],
+ ['valve','Ventiler','En släpper in luft och bränsle, den andra släpper ut avgaserna. En kam öppnar varje ventil och en styv fjäder stänger den igen.'],
+ ['plug','Tändstift','Tänder blandningen strax innan kolven når toppen, eftersom lågan behöver en stund för att sprida sig. Då blir trycket som högst när kolven just börjat gå ner.'],
+ ['belt','Kamrem','Håller kamaxeln och vevaxeln i takt. Om den går av kan kolvarna i många motorer slå i öppna ventiler, så den ska bytas med bestämda intervall. Vissa motorer har kedja i stället.'],
+ ['fly','Svänghjul','En tung skiva som lagrar energi från varje arbetstakt och bär motorn jämnt vidare till nästa. Startmotorn drar runt motorn via kuggarna på kanten.'],
+ ['head','Topplock','Stänger cylindrarna upptill och rymmer ventiler, tändstift, kamaxel och kanalerna som gasen strömmar genom. Topplockspackningen tätar mot motorblocket.'],
+ ['block','Motorblock','Den stora gjutna stommen. Här sitter cylindrarna, och vevaxeln bärs upp av fem ramlager.'],
+ ['coolant','Kylkanaler','Kanaler runt de hetaste delarna. Kylvätska pumpas runt, för värmen till kylaren och håller motorn nära 90 °C.'],
+ ['sump','Oljetråg','Här samlas oljan. En pump skickar den genom borrade kanaler till lager och kamaxel, och sedan rinner den tillbaka hit.']];
 // label: part, text, side, label y, anchor x, anchor y (or function of time)
 var pinY=function(i){return YC-55-180+drop(theta-OFF[i],55,180)},crY=function(i){return YC-55*Math.cos((theta-OFF[i])*D)};
-var LAB=[['cam','Camshaft',1,118,744,118],['valve','Valves',1,164,717,196],['plug','Spark plug',1,208,690,215],['piston','Piston',1,290,728,function(){return pinY(3)-4}],['rod','Connecting rod',1,372,690,function(){return pinY(3)+70}],['fly','Flywheel',1,470,806,470],['crank','Crankshaft',1,560,722,function(){return crY(3)+6}],['sump','Oil sump',1,622,735,616],['belt','Timing belt',0,300,164,300],['coolant','Coolant',0,366,340,340],['block','Block',0,440,194,470],['head','Cylinder head',0,214,206,214]];
+var LAB=[['cam','Kamaxel',1,118,744,118],['valve','Ventiler',1,164,717,196],['plug','Tändstift',1,208,690,215],['piston','Kolv',1,290,728,function(){return pinY(3)-4}],['rod','Vevstake',1,372,690,function(){return pinY(3)+70}],['fly','Svänghjul',1,470,806,470],['crank','Vevaxel',1,560,722,function(){return crY(3)+6}],['sump','Oljetråg',1,622,735,616],['belt','Kamrem',0,300,164,300],['coolant','Kylkanal',0,366,340,340],['block','Motorblock',0,440,194,470],['head','Topplock',0,214,206,214]];
 $('labs').innerHTML=LAB.map(function(l){return'<g class="lab" data-part="'+l[0]+'"><path/><circle r="4" cx="'+l[4]+'"/><text x="'+(l[2]?838:122)+'" y="'+(l[3]+6)+'" text-anchor="'+(l[2]?'start':'end')+'">'+l[1]+'</text></g>'}).join('');
 $('chips').innerHTML=PARTS.map(function(p){return'<button data-p="'+p[0]+'" aria-pressed="false">'+p[1]+'</button>'}).join('');
 function pick(id){
@@ -324,10 +327,10 @@ var C=$('close');
   h+='<g id="cp">'+r(136,0,148,82,p+'al)',5)+r(136,9,148,5,'#3a3230')+r(136,19,148,5,'#3a3230')+r(136,29,148,5,'#3a3230')+'<circle cx="210" cy="52" r="15" fill="#5f6568"/><circle cx="210" cy="52" r="8" fill="#e6e9ea"/></g>';
   C.innerHTML=h;
 })();
-$('steps').innerHTML=[['Intake','The piston moves down with the intake valve open and draws in air and fuel.'],['Compression','Both valves shut. The piston squeezes the mixture to about a tenth of its volume, which heats it.'],['Power','The spark lights the mixture. Hot gas expands and drives the piston down.'],['Exhaust','The exhaust valve opens and the rising piston pushes the burnt gas out.']].map(function(s,i){return'<button style="--c:var(--s'+i+')" data-i="'+i+'"><strong>'+s[0]+'</strong>'+s[1]+'</button>'}).join('');
+$('steps').innerHTML=[['Insug','Kolven går ner med insugsventilen öppen och suger in luft och bränsle.'],['Kompression','Båda ventilerna är stängda. Kolven pressar ihop blandningen till ungefär en tiondel av volymen, vilket hettar upp den.'],['Arbete','Gnistan tänder blandningen. Den heta gasen utvidgas och driver kolven nedåt.'],['Utblås','Avgasventilen öppnar och den uppåtgående kolven trycker ut de brända gaserna.']].map(function(s,i){return'<button style="--c:var(--s'+i+')" data-i="'+i+'"><strong>'+s[0]+'</strong>'+s[1]+'</button>'}).join('');
 $('steps').onclick=function(e){var b=e.target.closest('button');if(b){setPlay(false);theta=[95,290,400,630][+b.dataset.i];draw()}};
 $('now').innerHTML=OFF.map(function(_,i){return'<div><b>'+(i+1)+'</b><span></span></div>'}).join('');
-$('rows').innerHTML=OFF.map(function(o,i){var s='';for(var q=0;q<4;q++){var k=mod(q*180+1-o)/180|0;s+='<span style="--c:var(--s'+k+')"'+(k==2?' class="p"':'')+'>'+STR[k]+'</span>'}return'<div class="row">'+(i+1)+'<div class="seg">'+s+'</div></div>'}).join('')+'<div class="track"><i id="fc"></i></div>';
+$('rows').innerHTML=OFF.map(function(o,i){var s='';for(var q=0;q<4;q++){var k=mod(q*180+1-o)/180|0;s+='<span style="--c:var(--s'+k+')"'+(k==2?' class="p"':'')+'>'+nm(k)+'</span>'}return'<div class="row">'+(i+1)+'<div class="seg">'+s+'</div></div>'}).join('')+'<div class="track"><i id="fc"></i></div>';
 
 /* ---------- moving parts ---------- */
 var A=function(e,o){for(var k in o)e.setAttribute(k,o[k])};
@@ -356,7 +359,7 @@ function draw(){
       A($('l'+i+k),{y:(118-16-u).toFixed(1),height:(32+l+u).toFixed(1)});
       A(v[0],{d:coil(x,22,149+l,178)});for(var m=1;m<4;m++)A(v[m],{transform:'translate(0 '+(134+l).toFixed(2)+')'});
     }
-    var n=$('now').children[i],st=ph/180|0;if(n._s!==st){n._s=st;n.style.setProperty('--c','var(--s'+st+')');n.lastChild.textContent=STR[st]}
+    var n=$('now').children[i],st=ph/180|0;if(n._s!==st){n._s=st;n.style.setProperty('--c','var(--s'+st+')');n.lastChild.innerHTML=nm(st)}
   }
   var b=(theta/360*150)%14;for(k=80+b-14;k<536;k+=14)if(k>76)t+='M162 '+k.toFixed(1)+'H180';A($('teeth').firstChild,{d:t});
   for(k=0;k<48;k++){var a=(theta+k*7.5)*D;if(Math.cos(a)>0)s+='M801 '+(520+94*Math.sin(a)).toFixed(1)+'H810'}A($('ring').firstChild,{d:s});
@@ -371,8 +374,8 @@ function draw(){
   var st0=ph/180|0;[].forEach.call($('steps').children,function(e,j){e.classList.toggle('on',j==st0)});
   // readouts
   var pi=Math.round(ph),p=P[pi],F=(p-1)*1e5*AREA/9.81;
-  $('rP').textContent=(p<10?p.toFixed(1):Math.round(p))+' bar';
-  $('rF').textContent=F<15?'≈ 0 kg':F>=1000?(F/1000).toFixed(1)+' tonnes':Math.round(F/10)*10+' kg';
+  $('rP').textContent=sv(p,p<10?1:0)+' bar';
+  $('rF').textContent=F<15?'≈ 0 kg':F>=1000?sv(F/1000,1)+' ton':Math.round(F/10)*10+' kg';
   $('rV').textContent=Math.round(VOL[pi]*1e6)+' cm³';
   $('fc').style.left=ph/7.2+'%';
   $('oC').textContent=Math.round(ph)+'°';if(document.activeElement!==$('crank')||playing)$('crank').value=ph;
@@ -385,10 +388,10 @@ function buildChart(){
   if(typeof Chart==='undefined'){$('cbox').style.display='none';return}
   if(chart)chart.destroy();
   var tx=css('--text-secondary'),pts=P.map(function(p,i){return{x:i,y:p}});
-  var zones={id:'zones',beforeDatasetsDraw:function(ch){var c=ch.ctx,a=ch.chartArea,w=(a.right-a.left)/4;c.save();for(var i=0;i<4;i++){c.globalAlpha=.16;c.fillStyle=css('--s'+i);c.fillRect(a.left+i*w,a.top,w,a.bottom-a.top);c.globalAlpha=1;c.fillStyle=css('--text');c.font='600 '+(w<80?12:14)+'px Inter,system-ui,sans-serif';c.textAlign='center';c.fillText(STR[i],a.left+(i+.5)*w,a.top+20)}c.restore()}};
-  chart=new Chart($('pChart'),{type:'line',data:{datasets:[{label:'Pressure',data:pts,borderColor:css('--accent'),borderWidth:3.5,pointRadius:0,pointHoverRadius:0,parsing:false}]},plugins:[zones],
+  var zones={id:'zones',beforeDatasetsDraw:function(ch){var c=ch.ctx,a=ch.chartArea,w=(a.right-a.left)/4;c.save();for(var i=0;i<4;i++){c.globalAlpha=.16;c.fillStyle=css('--s'+i);c.fillRect(a.left+i*w,a.top,w,a.bottom-a.top);c.globalAlpha=1;c.fillStyle=css('--text');c.font='600 '+(w<80?12:14)+'px Inter,system-ui,sans-serif';c.textAlign='center';c.fillText((w<100?SHORT:STR)[i],a.left+(i+.5)*w,a.top+20)}c.restore()}};
+  chart=new Chart($('pChart'),{type:'line',data:{datasets:[{label:'Tryck',data:pts,borderColor:css('--accent'),borderWidth:3.5,pointRadius:0,pointHoverRadius:0,parsing:false}]},plugins:[zones],
     options:{responsive:true,maintainAspectRatio:false,animation:false,font:{family:'Inter'},interaction:{mode:'nearest',axis:'x',intersect:false},
-      plugins:{legend:{display:false},tooltip:{enabled:true,displayColors:false,padding:10,callbacks:{title:function(t){return Math.round(t[0].parsed.x)+'° crank angle'},label:function(t){return t.parsed.y.toFixed(1)+' bar'}}}},
+      plugins:{legend:{display:false},tooltip:{enabled:true,displayColors:false,padding:10,callbacks:{title:function(t){return Math.round(t[0].parsed.x)+'° vevaxelvinkel'},label:function(t){return sv(t.parsed.y,1)+' bar'}}}},
       scales:{x:{type:'linear',min:0,max:720,ticks:{stepSize:180,color:tx,font:{size:13},callback:function(v){return v+'°'}},grid:{display:false},border:{color:tx}},y:{min:0,ticks:{color:tx,font:{size:13},maxTicksLimit:5},grid:{color:css('--border')},border:{display:false},title:{display:true,text:'bar',color:tx,font:{size:13}}}},
       onClick:function(e){var v=chart.scales.x.getValueForPixel(e.x);if(v>=0&&v<720){setPlay(false);theta=v;draw()}},onResize:function(){requestAnimationFrame(draw)}}});
 }
@@ -397,18 +400,18 @@ function onThemeChange(){buildChart();draw()}
 $('pk').textContent=Math.round(Math.max.apply(null,P));
 
 /* ---------- controls ---------- */
-function setPlay(v){playing=v;$('play').setAttribute('aria-label',v?'Pause':'Run');$('play').innerHTML='<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="'+(v?'M6 5h4v14H6zM14 5h4v14h-4z':'M7 4.500v15L20 12z')+'"/></svg>'}
+function setPlay(v){playing=v;$('play').setAttribute('aria-label',v?'Pausa':'Kör');$('play').innerHTML='<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="'+(v?'M6 5h4v14H6zM14 5h4v14h-4z':'M7 4.500v15L20 12z')+'"/></svg>'}
 $('play').onclick=function(){setPlay(!playing)};
 $('next').onclick=function(){setPlay(false);theta=(Math.floor(theta/180)+1)*180+90;draw()};
 $('prev').onclick=function(){setPlay(false);theta=(Math.floor(theta/180)-1)*180+90;draw()};
 $('crank').oninput=function(){setPlay(false);theta=+this.value;draw()};
-$('pre').innerHTML=[['Idle',800],['Cruising',2500],['Near redline',6500]].map(function(p){return'<button data-r="'+p[1]+'">'+p[0]+'</button>'}).join('');
+$('pre').innerHTML=[['Tomgång',800],['Landsväg',2500],['Nära max',6500]].map(function(p){return'<button data-r="'+p[1]+'">'+p[0]+'</button>'}).join('');
 $('pre').onclick=function(e){var b=e.target.closest('button');if(b)setRpm(+b.dataset.r)};
 function setRpm(n){
-  rpm=n;$('rpm').value=n;var f=function(x){return x.toLocaleString('en-GB')},w=n*Math.PI/30;
-  $('oR').textContent=f(n)+' rpm';$('rpmT').textContent=f(n);
+  rpm=n;$('rpm').value=n;var f=function(x){return x.toLocaleString('sv-SE')},w=n*Math.PI/30;
+  $('oR').textContent=f(n);$('rpmT').textContent=f(n);
   var put=function(i,v,u){$('n'+i).innerHTML=v+'<small>'+u+'</small>'};
-  put(0,f(Math.round(n/30)),'per second');put(1,(30000/n).toFixed(n<3000?0:1),'ms');put(2,(2*.086*n/60).toFixed(1),'m/s');put(3,f(Math.round(.043*w*w*(1+.043/.1408)/9.81/10)*10),'g');
+  put(0,f(Math.round(n/30)),'per sekund');put(1,sv(30000/n,n<3000?0:1),'ms');put(2,sv(2*.086*n/60,1),'m/s');put(3,f(Math.round(.043*w*w*(1+.043/.1408)/9.81/10)*10),'g');
   $('pre').querySelectorAll('button').forEach(function(b){b.setAttribute('aria-pressed',+b.dataset.r===n)});
 }
 $('rpm').oninput=function(){setRpm(+this.value)};
@@ -422,12 +425,12 @@ function closeMenu(){$('vizMenuDropdown').classList.remove('open');$('menuBtn').
 document.addEventListener('click',function(e){if(!e.target.closest('.viz-menu'))closeMenu()});
 document.addEventListener('keydown',function(e){if(e.key==='Escape')closeMenu()});
 var theme='light',root=document.documentElement;
-function applyTheme(t){theme=t;root.className='theme-'+t;$('themeLabel').textContent=t==='dark'?'Light theme':'Dark theme';onThemeChange()}
+function applyTheme(t){theme=t;root.className='theme-'+t;$('themeLabel').textContent=t==='dark'?'Ljust tema':'Mörkt tema';onThemeChange()}
 function cycleTheme(){applyTheme(theme==='dark'?'light':'dark');try{localStorage.setItem('viz-theme',theme)}catch(e){}}
 function startTheme(){var s=null;try{s=localStorage.getItem('viz-theme')}catch(e){}return root.dataset.theme||s||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light')}
 var themeObs=new MutationObserver(function(){if(root.dataset.theme)applyTheme(root.dataset.theme)});themeObs.observe(root,{attributes:true,attributeFilter:['data-theme']});
 if(window.self!==window.top)document.querySelectorAll('.local').forEach(function(b){b.hidden=true}); // printing and downloads are blocked inside a frame
-async function downloadImage(){closeMenu();var hide=[document.querySelector('.viz-menu'),document.querySelector('.dock')];try{var u=await htmlToImage.toPng(document.body,{pixelRatio:2,filter:function(n){return hide.indexOf(n)<0}}),a=document.createElement('a');a.href=u;a.download='car-engine.png';a.click()}catch(e){console.error('PNG export failed',e)}}
+async function downloadImage(){closeMenu();var hide=[document.querySelector('.viz-menu'),document.querySelector('.dock')];try{var u=await htmlToImage.toPng(document.body,{pixelRatio:2,filter:function(n){return hide.indexOf(n)<0}}),a=document.createElement('a');a.href=u;a.download='bilmotor.png';a.click()}catch(e){console.error('PNG export failed',e)}}
 
 /* ---------- go ---------- */
 pick('piston');setRpm(2500);setPlay(playing);applyTheme(startTheme());ro.observe(E);
