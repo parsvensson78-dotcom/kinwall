@@ -35,5 +35,5 @@ assistant uses). Each costs roughly 0.3 to 0.6 US dollars with the default model
 There are at most 5 new ones a day; the host can change that with `EXPLAINERS_PER_DAY`, and the model
 with `EXPLAINER_MODEL` ([configuration](../self-hosting/configuration.md)).
 
-The first three pages (why things fall down, Earth's gravity and a car engine) ship with the app;
-one of them (Earth's gravity) is in English.
+The first three pages (why things fall down, Earth's gravity and a car engine) ship with the app,
+all in Swedish.

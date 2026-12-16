@@ -9,7 +9,7 @@ export type BuiltIn = { id: string; title: string; question: string; age: number
 // Content, not UI copy: each page is in its own language (the first ones were drawn in claude.ai).
 export const BUILT_IN: BuiltIn[] = [
   { id: 'varfor-ramlar-allt-ner', title: 'Varför ramlar allt ner?', question: 'Varför ramlar allt ner?', age: 6, file: 'hur-funkar-det/varfor-ramlar-allt-ner.html', lang: 'sv' },
-  { id: 'earths-gravity', title: "Earth's gravity", question: 'How does gravity work?', age: 12, file: 'hur-funkar-det/earths-gravity.html', lang: 'en' },
+  { id: 'jordens-gravitation', title: 'Jordens gravitation', question: 'Hur funkar gravitationen?', age: 12, file: 'hur-funkar-det/jordens-gravitation.html', lang: 'sv' },
   { id: 'inuti-en-bilmotor', title: 'Inuti en bilmotor', question: 'Hur funkar en bilmotor?', age: 12, file: 'hur-funkar-det/inuti-en-bilmotor.html', lang: 'sv' },
 ]
 
