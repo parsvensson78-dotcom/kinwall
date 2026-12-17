@@ -9,7 +9,7 @@
 
 export type WakeResult = 'woke' | 'unclear' | 'missed'
 export type CallSteps = { askMs: number; connectMs: number; answerMs: number }
-export type WakeReport = { woke: number; unclear: number; missed: number; missedHello: number; missedName: number; phrases: number; own: OwnCounts; listened: number | null; firstSoundMs: number[]; stepsMs: CallSteps[]; redials: number; didMs: number[] }
+export type WakeReport = { woke: number; unclear: number; missed: number; missedHello: number; missedName: number; phrases: number; own: OwnCounts; listened: number | null; firstSoundMs: number[]; stepsMs: CallSteps[]; redials: number; didMs: number[]; starts: CallStarts; ahead: SentAhead }
 
 /** The screen's own listener beside the browser's (ownWakeEar.ts): how often it thought it heard the
  *  phrase, how many of those the browser also woke for, how many it heard alone, and how many wakes
@@ -17,8 +17,20 @@ export type WakeReport = { woke: number; unclear: number; missed: number; missed
 export type OwnCounts = { fired: number; agreed: number; alone: number; missed: number }
 const noOwn = (): OwnCounts => ({ fired: 0, agreed: 0, alone: 0, missed: 0 })
 
+/** How the calls the wake word started began: with only a hello, with a question, or with a request
+ *  for the lights, music or TV (which the screen sends ahead while the call connects). */
+export type CallStarts = { hello: number; question: number; action: number }
+/** How what was sent ahead went: done, nothing for it to do, a tool that didn't work (`error`), or no
+ *  answer from the server (`failed`). */
+export type SentAhead = { did: number; nothing: number; error: number; failed: number }
+const noStarts = (): CallStarts => ({ hello: 0, question: 0, action: 0 })
+const noAhead = (): SentAhead => ({ did: 0, nothing: 0, error: 0, failed: 0 })
+
 export class WakeTally {
   private own = noOwn()
+  private starts = noStarts()
+  private ahead = noAhead()
+  private fresh = false // the wake word was heard and its call hasn't started yet
   private counts = { woke: 0, unclear: 0, missed: 0, missedHello: 0, missedName: 0 }
   private phrases = 0
   private sounds: number[] = []
@@ -46,7 +58,13 @@ export class WakeTally {
   phrase() { this.phrases++ }
 
   /** The wake word was heard at `at` (ms): the clock to the first sound starts. */
-  woke(at: number) { this.heardAt = this.doFrom = at; this.askedAt = 0; this.connectedAt = 0 }
+  woke(at: number) { this.heardAt = this.doFrom = at; this.askedAt = 0; this.connectedAt = 0; this.fresh = true }
+
+  /** A call started: counted once for each wake word, by how it began (a tapped call isn't counted). */
+  started(how: keyof CallStarts) { if (this.fresh) { this.fresh = false; this.starts[how]++ } }
+
+  /** What the screen sent ahead for the lights, music or TV came back like this. */
+  sentAhead(how: keyof SentAhead) { this.ahead[how]++ }
 
   /** The question went to the call at `at`: they had finished saying it. */
   asked(at: number) { if (this.heardAt) this.askedAt = at }
@@ -80,7 +98,9 @@ export class WakeTally {
 
   /** The report since the last one, and a fresh start. `listened`: the share of the time it listened. */
   take(listened: number | null): WakeReport {
-    const report = { ...this.counts, phrases: this.phrases, own: this.own, listened: listened === null ? null : Math.min(1, Math.max(0, listened)), firstSoundMs: this.sounds, stepsMs: this.steps, redials: this.redials, didMs: this.did_ }
+    const report = { ...this.counts, phrases: this.phrases, own: this.own, listened: listened === null ? null : Math.min(1, Math.max(0, listened)), firstSoundMs: this.sounds, stepsMs: this.steps, redials: this.redials, didMs: this.did_, starts: this.starts, ahead: this.ahead }
+    this.starts = noStarts()
+    this.ahead = noAhead()
     this.counts = { woke: 0, unclear: 0, missed: 0, missedHello: 0, missedName: 0 }
     this.phrases = 0
     this.own = noOwn()

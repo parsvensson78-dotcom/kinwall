@@ -13,10 +13,10 @@ test('WakeTally counts an hour of wake words and starts again after each report'
   tally.woke(10_000)
   tally.firstSound(9_000) // before it: not counted
   const r = tally.take(0.93)
-  assert.deepEqual(r, { woke: 2, unclear: 1, missed: 3, missedHello: 1, missedName: 1, phrases: 2, own: { fired: 2, agreed: 1, alone: 1, missed: 1 }, listened: 0.93, firstSoundMs: [2100], stepsMs: [], redials: 0, didMs: [] })
+  assert.deepEqual(r, { woke: 2, unclear: 1, missed: 3, missedHello: 1, missedName: 1, phrases: 2, own: { fired: 2, agreed: 1, alone: 1, missed: 1 }, listened: 0.93, firstSoundMs: [2100], stepsMs: [], redials: 0, didMs: [], starts: { hello: 0, question: 0, action: 0 }, ahead: { did: 0, nothing: 0, error: 0, failed: 0 } })
   assert.equal(worthSending(r), true)
   const next = tally.take(null)
-  assert.deepEqual(next, { woke: 0, unclear: 0, missed: 0, missedHello: 0, missedName: 0, phrases: 0, own: { fired: 0, agreed: 0, alone: 0, missed: 0 }, listened: null, firstSoundMs: [], stepsMs: [], redials: 0, didMs: [] })
+  assert.deepEqual(next, { woke: 0, unclear: 0, missed: 0, missedHello: 0, missedName: 0, phrases: 0, own: { fired: 0, agreed: 0, alone: 0, missed: 0 }, listened: null, firstSoundMs: [], stepsMs: [], redials: 0, didMs: [], starts: { hello: 0, question: 0, action: 0 }, ahead: { did: 0, nothing: 0, error: 0, failed: 0 } })
   assert.equal(worthSending(next), false)
 })
 
@@ -49,4 +49,26 @@ test('WakeTally times how long from the wake word until it did what was asked, o
   const r = tally.take(null)
   assert.deepEqual(r.didMs, [3_600])
   assert.equal(worthSending({ ...tally.take(null), didMs: [1_000] }), true)
+})
+
+test('WakeTally counts how calls from the wake word started, and how what was sent ahead went', () => {
+  const tally = new WakeTally()
+  tally.started('hello') // tapped: no wake word, not counted
+  tally.woke(1_000)
+  tally.started('action')
+  tally.started('action') // the same call dialed again: once
+  tally.sentAhead('did')
+  tally.woke(20_000)
+  tally.started('hello')
+  tally.woke(40_000)
+  tally.started('question')
+  tally.woke(60_000)
+  tally.started('action')
+  tally.sentAhead('nothing')
+  tally.sentAhead('error')
+  tally.sentAhead('failed')
+  const r = tally.take(null)
+  assert.deepEqual(r.starts, { hello: 1, question: 1, action: 2 })
+  assert.deepEqual(r.ahead, { did: 1, nothing: 1, error: 1, failed: 1 })
+  assert.deepEqual(tally.take(null).starts, { hello: 0, question: 0, action: 0 })
 })

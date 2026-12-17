@@ -225,7 +225,7 @@ export default function Assistant() {
     // A task the screen has the helper model do (what the voice asked for, or didn't hand over).
     // `early`: only the lights, music or TV, and only when it surely worked.
     const doTask = async (request: string, early = false) => {
-      const r = await api.voiceTask(request, early)
+      const r = await api.voiceTask(request, early).catch(e => { if (early) wakeTally.sentAhead('failed'); throw e })
       if (r.open) location.hash = gameLink(r.open)
       if (r.explain) openExplainer(r.explain.id)
       let output = r.timer ? runVoiceTimer(r.timer) : r.output
@@ -235,6 +235,7 @@ export default function Assistant() {
         output = done ?? r.output
       }
       const worked = !output.startsWith('Error')
+      if (early) wakeTally.sentAhead(!r.done.length ? 'nothing' : worked ? 'did' : 'error')
       if (r.done.length && worked) wakeTally.did(Date.now())
       return { output, done: early && !worked ? [] : r.done, quiet: r.done.length > 0 && r.done.every(name => quietAfter(name, output)) }
     }
@@ -244,6 +245,8 @@ export default function Assistant() {
       ? (retry && earlyRef.current?.asked === first.trim() ? earlyRef.current.task : doTask(first.trim(), true).catch(() => null))
       : null
     earlyRef.current = doneEarly && first ? { asked: first.trim(), task: doneEarly } : null
+    // For the hourly line: how the call began, so it shows why something asked for wasn't sent ahead.
+    if (!retry) wakeTally.started(doneEarly ? 'action' : first?.trim() ? 'question' : 'hello')
     try {
       const call = await startTalk({
         mood: m => {

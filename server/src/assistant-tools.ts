@@ -664,6 +664,14 @@ export const WakeReportSchema = z
       .openapi({ description: 'The same calls in three steps: until the question was said, connecting the call, and the voice’s own wait for its first word.' }),
     redials: z.number().int().min(0).max(10_000).default(0).openapi({ description: 'Calls that stayed silent and were dialed again.' }),
     didMs: z.array(z.number().int().min(0).max(120_000)).max(200).default([]).openapi({ description: 'For each call started by the wake word that changed the lights, music or TV: how long from the wake word until it was done.' }),
+    starts: z
+      .object({ hello: z.number().int().min(0).max(10_000), question: z.number().int().min(0).max(10_000), action: z.number().int().min(0).max(10_000) })
+      .optional()
+      .openapi({ description: 'How the calls the wake word started began: with only a hello, with a question, or with a request for the lights, music or TV (which the screen sends ahead while the call connects).' }),
+    ahead: z
+      .object({ did: z.number().int().min(0).max(10_000), nothing: z.number().int().min(0).max(10_000), error: z.number().int().min(0).max(10_000), failed: z.number().int().min(0).max(10_000) })
+      .optional()
+      .openapi({ description: 'How those requests sent ahead went: done, nothing for the helper to do, a tool that did not work, or no answer from the server.' }),
   })
   .openapi('AssistantWakeReport');
 
@@ -695,5 +703,9 @@ export function wakeReportLine(sent: z.input<typeof WakeReportSchema>): string |
     parts.push(`Did what was asked ${(sorted[Math.floor(sorted.length / 2)] / 1000).toFixed(1)} s after the wake word (middle of ${sorted.length} call${sorted.length === 1 ? '' : 's'}).`);
   }
   if (r.redials) parts.push(`${r.redials} call${r.redials === 1 ? '' : 's'} stayed silent and ${r.redials === 1 ? 'was' : 'were'} dialed again.`);
+  const s = r.starts;
+  if (s && s.hello + s.question + s.action) parts.push(`Calls from the wake word: ${s.hello} with only a hello, ${s.question} with a question, ${s.action} asking for the lights, music or TV.`);
+  const a = r.ahead;
+  if (a && a.did + a.nothing + a.error + a.failed) parts.push(`Sent ahead: ${a.did} done, ${a.nothing} with nothing to do, ${a.error} that did not work, ${a.failed} without an answer.`);
   return parts.join(' ');
 }

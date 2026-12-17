@@ -1279,6 +1279,12 @@ test('the wake report says how many missed names came right after a hello', () =
   assert.equal(wakeReportLine({ woke: 1, unclear: 0, missed: 2, listened: null, firstSoundMs: [] }), 'Last hour: woke 1, too unclear 0, name not heard 2.');
   // The screen's own listener, beside the browser's.
   assert.match(wakeReportLine({ woke: 2, unclear: 0, missed: 0, own: { fired: 3, agreed: 2, alone: 1, missed: 0 }, listened: null, firstSoundMs: [] })!, /Own listener: heard it 3 times \(2 with the browser, 1 alone\), missed 0 of the browser's\./);
+  // How the calls it started began, and how what the screen sent ahead went.
+  assert.equal(
+    wakeReportLine({ woke: 4, unclear: 0, missed: 0, listened: null, firstSoundMs: [], starts: { hello: 1, question: 1, action: 2 }, ahead: { did: 1, nothing: 0, error: 1, failed: 0 } }),
+    'Last hour: woke 4, too unclear 0, name not heard 0. Calls from the wake word: 1 with only a hello, 1 with a question, 2 asking for the lights, music or TV. Sent ahead: 1 done, 0 with nothing to do, 1 that did not work, 0 without an answer.',
+  );
+  assert.equal(wakeReportLine({ woke: 1, unclear: 0, missed: 0, listened: null, firstSoundMs: [], starts: { hello: 1, question: 0, action: 0 }, ahead: { did: 0, nothing: 0, error: 0, failed: 0 } }), 'Last hour: woke 1, too unclear 0, name not heard 0. Calls from the wake word: 1 with only a hello, 0 with a question, 0 asking for the lights, music or TV.');
   // How many misses had the name in them, and how much the microphone heard at all.
   assert.equal(wakeReportLine({ woke: 0, unclear: 0, missed: 5, missedHello: 1, missedName: 2, phrases: 140, listened: 1, firstSoundMs: [] }), 'Last hour: woke 0, too unclear 0, name not heard 5 (1 right after a hello, 2 with the name in passing). Heard 140 phrases in all. Listened 100 % of the time.');
 });
