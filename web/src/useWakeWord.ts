@@ -15,7 +15,7 @@ import { WakeTally, worthSending } from './wakeStats.ts'
 import { boostedMic, type BoostedMic } from './wakeEar.ts'
 import { keepTake, ownWakeLearned, startOwnEar, type OwnEar } from './ownWakeEar.ts'
 import { wavOf } from './ownWake.ts'
-import { hasName, helloAtEnd, helloBefore, sinceWake, waitAfterWake, wakeHow, wakeish } from './assistant.ts'
+import { hasName, helloAtEnd, helloBefore, questionAfterWake, sinceWake, waitAfterWake, wakeHow, wakeish } from './assistant.ts'
 import { Recognizer, speechLang, type Hearing, type Phase, type Recognition } from './assistantShared.ts'
 
 /** Chrome 135+ on a computer hears a given track instead of the default microphone (wakeEar.ts). */
@@ -116,6 +116,7 @@ export function useWakeWord({ status, wakeOn, open, holder, learning, onlyCall, 
       if (r) { r.onend = null; try { r.abort() } catch { /* already stopped */ } }
     }
     let wakeAt = -1
+    let wokenAt = 0 // when the wake word was heard: the call starts within a fixed time of it
     let parts: string[] = []
     let greeted = false // a hello or goodbye said in its own right, answered as said
     let onlyHello = false // nothing but the wake phrase so far, and it ended: a short wait for more
@@ -147,7 +148,7 @@ export function useWakeWord({ status, wakeOn, open, holder, learning, onlyCall, 
       if (own && heyWake && !ownAt && ownWakeLearned()) wakeTally.ownHeard('missed')
       wakeTally.asked(Date.now())
       const said = heardSince()
-      openPanel(greeted || said.split(' ').length >= 2 ? said : undefined)
+      openPanel(questionAfterWake(said, greeted))
       setWoke(false)
     }
     let lastEvent = Date.now() // anything from the listening session: one that goes silent for good is stuck
@@ -206,7 +207,8 @@ export function useWakeWord({ status, wakeOn, open, holder, learning, onlyCall, 
               // Heard the name: show the panel at once, with the words as they come, so it's clear
               // it's listening.
               wakeAt = i
-              wakeTally.woke(Date.now())
+              wokenAt = Date.now()
+              wakeTally.woke(wokenAt)
               own?.heardElsewhere()
               if (ownAt && Date.now() - ownAt < AGREE_MS) { clearTimeout(ownAlone); wakeTally.ownHeard('agreed') } else browserAt = Date.now()
               if (onlyCall) warmTalk() // the microphone gets ready while they finish
@@ -230,9 +232,10 @@ export function useWakeWord({ status, wakeOn, open, holder, learning, onlyCall, 
         if (wakeAt < 0) return
         setHeard(heardSince())
         // It starts after a short pause, so "Hej Konrad, … vad blir det för mat?" is one question and
-        // goes to the call whole (waitAfterWake).
+        // goes to the call whole; never long after the wake word, whatever the room goes on saying
+        // (waitAfterWake).
         clearTimeout(giveUp)
-        giveUp = setTimeout(() => { if (!stopped) go() }, waitAfterWake(onlyHello && !parts.slice(1).some(Boolean)))
+        giveUp = setTimeout(() => { if (!stopped) go() }, waitAfterWake(onlyHello && !parts.slice(1).some(Boolean), Date.now() - wokenAt))
       }
       r.onerror = (e) => {
         lastEvent = Date.now()

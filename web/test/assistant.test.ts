@@ -1,7 +1,7 @@
 // The voice assistant's wake word and speech pieces (src/assistant.ts).
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { hasName, helloAtEnd, helloBefore, sinceWake, spelledAtHome, waitAfterWake, wakeish, wakeHow, nextHistory, speechChunks, wakeNames, interruptedBy, sentenceSplitter, speakable } from '../src/assistant.ts'
+import { LONGEST_AFTER_WAKE_MS, hasName, helloAtEnd, helloBefore, questionAfterWake, sinceWake, spelledAtHome, waitAfterWake, wakeish, wakeHow, nextHistory, speechChunks, wakeNames, interruptedBy, sentenceSplitter, speakable } from '../src/assistant.ts'
 
 // What the wake word was followed by, and the greeting said with it (wakeHow, without the hello flag).
 const wakeHeard = (heard: string, words: string[]) => { const w = wakeHow(heard, words); return w && { rest: w.rest, greeting: w.greeting } }
@@ -181,6 +181,30 @@ test('waitAfterWake: "Hej Konrad" alone waits a moment for the question said in 
   assert.ok(waitAfterWake(true) >= 700 && waitAfterWake(true) <= 1000)
   // Words came after the name: wait for a pause, a little longer than a breath.
   assert.ok(waitAfterWake(false) > waitAfterWake(true) && waitAfterWake(false) <= 1500)
+})
+
+test('waitAfterWake: music or talk in the room never holds the call back for long', () => {
+  // Every word the browser hears starts the pause again; with a radio on it never comes. So the wait
+  // also ends a fixed time after the wake word, whatever is still being heard.
+  assert.equal(waitAfterWake(false, 0), waitAfterWake(false))
+  assert.equal(waitAfterWake(false, LONGEST_AFTER_WAKE_MS - 400), 400)
+  assert.equal(waitAfterWake(true, LONGEST_AFTER_WAKE_MS - 400), 400)
+  assert.equal(waitAfterWake(false, LONGEST_AFTER_WAKE_MS), 0)
+  assert.equal(waitAfterWake(false, LONGEST_AFTER_WAKE_MS + 5000), 0)
+  // Long enough for a child's whole question, short enough not to feel broken.
+  assert.ok(LONGEST_AFTER_WAKE_MS >= 6000 && LONGEST_AFTER_WAKE_MS <= 10_000)
+})
+
+test('questionAfterWake: one word after the wake word is asked when it is a command', () => {
+  assert.equal(questionAfterWake('vad blir det för mat', false), 'vad blir det för mat')
+  // "Hej Konrad, pausa": done, not answered with a hello.
+  for (const word of ['pausa', 'stopp', 'Stopp', 'tyst', 'nästa', 'spela', 'fortsätt', 'högre', 'lägre']) assert.equal(questionAfterWake(word, false), word)
+  // A stray word the browser added isn't a question: he says hello.
+  assert.equal(questionAfterWake('du', false), undefined)
+  assert.equal(questionAfterWake('tack', false), undefined)
+  assert.equal(questionAfterWake('', false), undefined)
+  // A greeting said in its own right goes to him as said.
+  assert.equal(questionAfterWake('God morgon Konrad!', true), 'God morgon Konrad!')
 })
 
 test('spelledAtHome: the call writes the name the family way, and a Swedish hello as one', () => {

@@ -69,7 +69,27 @@ export function wakeHow(heard: string, wakeWords: string[]): { rest: string; gre
  *  question that usually follows in the same breath, so the whole sentence goes to the assistant and
  *  it doesn't stop to say hello first. Once words follow, it waits for a pause a little longer than a
  *  breath; anything said after that is still heard by the call itself. */
-export const waitAfterWake = (onlyHello: boolean) => onlyHello ? 900 : 1300
+export const waitAfterWake = (onlyHello: boolean, sinceWakeMs = 0) =>
+  Math.max(0, Math.min(onlyHello ? 900 : 1300, LONGEST_AFTER_WAKE_MS - sinceWakeMs))
+
+/** The call starts at most this long after the wake word, pause or not. Every word the browser hears
+ *  starts the pause again, so with music, a TV or others talking it never came: the call started many
+ *  seconds late (or when the browser stopped listening), with the room's words in the question. A
+ *  child's whole question fits; what's said after it is still heard by the call itself. */
+export const LONGEST_AFTER_WAKE_MS = 8000
+
+// One word after the wake word that is a whole request: "Hej Konrad, pausa".
+const ONE_WORD = new Set(['stopp', 'stop', 'stoppa', 'tyst', 'paus', 'pausa', 'nästa', 'förra', 'fortsätt', 'spela', 'starta', 'sluta', 'högre', 'lägre', 'play', 'pause', 'next'])
+
+/** What goes to the assistant as the first question, from what was heard after the wake word, or
+ *  undefined: then it says hello. `greeted`: a hello said in its own right ("God morgon Konrad"),
+ *  passed on as said. A single word is asked only when it's a command; any other lone word is more
+ *  often something the browser added than a question. */
+export function questionAfterWake(said: string, greeted: boolean): string | undefined {
+  if (greeted) return said
+  const words = normalizeSpeech(said).split(' ').filter(Boolean)
+  return words.length >= 2 || (words.length === 1 && ONE_WORD.has(words[0])) ? said : undefined
+}
 
 /** What was heard since the wake word, as the browser's results now stand. `parts[k]` is the text of
  *  result `wakeAt + k`. While it is still hearing a phrase, Chrome gives it in pieces ("Hej Konrad
