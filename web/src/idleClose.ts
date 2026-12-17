@@ -1,8 +1,8 @@
-// Sheets that close themselves once nobody has touched them for a while (the music sheet on the
-// wall screen): every tap starts the wait again, so it never closes under someone's finger.
+// Sheets that close themselves once nobody has touched them for a while (the music, lights and
+// fireplace sheets on the wall screen): every tap starts the wait again, so it never closes under someone's finger.
 
-/** How long the music sheet waits after the last tap before it closes itself. */
-export const MUSIC_SHEET_IDLE_MS = 5000
+/** How long those sheets wait after the last tap before it closes itself. */
+export const SHEET_IDLE_MS = 5000
 
 /** Calls `onIdle` once `ms` pass without a `poke()`. `stop()` cancels it for good. */
 export function idleCloser(ms: number, onIdle: () => void) {

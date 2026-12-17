@@ -4,6 +4,7 @@
 // connected Hue in Settings → Calendars.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Sheet from './Sheet.tsx'
+import { useCloseWhenIdle } from './useCloseWhenIdle.ts'
 import { announce } from './a11y.tsx'
 import { api } from './api.ts'
 import { useApp } from './AppContext.tsx'
@@ -100,6 +101,7 @@ export function HueChip({ className = '' }: { className?: string }) {
 function HueSheet({ status, controls, onClose }: { status: HueStatus; controls: Controls; onClose: () => void }) {
   const home = status.groups.find(g => g.kind === 'home')
   const rooms = status.groups.filter(g => g.kind !== 'home')
+  useCloseWhenIdle(onClose)
   return (
     <Sheet title={t('Lights')} onClose={onClose} className="hue-sheet">
       {status.unreachable && <p className="settings-row-sub" role="status">⚠️ {t("Hue didn't answer just now. Trying again…")}</p>}

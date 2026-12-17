@@ -4,6 +4,7 @@
 // one; phones never try to reach the home network.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Sheet from './Sheet.tsx'
+import { useCloseWhenIdle } from './useCloseWhenIdle.ts'
 import { api } from './api.ts'
 import { useApp } from './AppContext.tsx'
 import { t } from './i18n.ts'
@@ -20,6 +21,7 @@ export function FireplaceChip({ className = '' }: { className?: string }) {
   const [busy, setBusy] = useState(false)
   const [picking, setPicking] = useState<null | 'pick' | 'light'>(null)
   const url = useRef(DEFAULT_FIREPLACE)
+  useCloseWhenIdle(() => setPicking(null), picking !== null)
 
   useEffect(() => {
     if (!wall) return

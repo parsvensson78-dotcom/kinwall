@@ -82,7 +82,8 @@ later. Each screen remembers its own TV, and "Hej Konrad, sätt på brasan" with
 too. The card only shows on a wall screen whose helper answers, so phones never try to reach the
 home network. After eight hours the card offers to light it again. If the fireplace burns without
 the screen knowing (lit from a phone, or before the card came), tap the card's name: under the TVs,
-**Put out the fireplace on …** always stops it.
+**Put out the fireplace on …** always stops it. The list of TVs closes by itself 5 seconds after
+the last tap.
 
 ## For developers
 

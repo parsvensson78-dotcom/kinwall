@@ -5,7 +5,8 @@ screens, or ask the [voice assistant](../using/assistant.md#lights): "Hej Konrad
 "släck allt". Once Hue is connected, a small **Lights** card says which rooms have the lights on: on
 the [Family screen](../using/calendar.md#family-screen) under tonight's dinner, and on the Board in
 the clock card. Tap it for every room: a big on/off button, dimmer and brighter, the room's scenes,
-and **Turn all on** / **Turn all off** at the top.
+and **Turn all on** / **Turn all off** at the top. Like the music sheet, it closes by itself 5
+seconds after the last tap.
 
 Kinwall uses the Hue Remote API ([developers.meethue.com](https://developers.meethue.com))
 (through Hue's cloud), so it works wherever Kinwall runs, including Cloudflare Workers, without
