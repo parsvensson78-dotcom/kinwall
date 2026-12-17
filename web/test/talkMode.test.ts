@@ -1,7 +1,7 @@
 // Talking mode: what the model's events mean for the panel (src/talkMode.ts).
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { UNMUTE_AFTER_MS, doneAlready, firstWordsMs, muteAtStart, nudges, quietAfter, quietFor, readVoiceEvent, readLiveEvent, unmuteOn, wentSilent } from '../src/talkMode.ts'
+import { UNMUTE_AFTER_MS, contextEvent, doneAlready, firstWordsMs, muteAtStart, nudges, quietAfter, quietFor, readVoiceEvent, readLiveEvent, unmuteOn, wentSilent } from '../src/talkMode.ts'
 import { asksAction, claimsAction } from '../src/assistant.ts'
 import { earlyDoneNote } from '../src/talkPrompts.ts'
 
@@ -165,4 +165,12 @@ test('doneAlready: a hand-over of what the screen did as the call started answer
 test('earlyDoneNote: the voice hears it is done already, so it hands nothing over again', () => {
   assert.match(earlyDoneNote('The lights in the whole home are now off.', false), /already did .*now off\. Do not hand it over\. Tell them in a few words/)
   assert.match(earlyDoneNote('Playing playlist "Barnlåtar" in Kök.', true), /at most one short sentence/)
+})
+
+test('contextEvent: who is talking reaches GPT-Live as silent context, never as an instruction', () => {
+  // OpenAI: session.instructions.append "can interrupt speech in progress"; session.thinking.append is
+  // for silent context. Who is talking is found out just as the answer starts, so it must not cut it off.
+  assert.deepEqual(contextEvent('live', 'The person talking is probably Maya.'), { type: 'session.thinking.append', delegation_id: null, content: 'The person talking is probably Maya.' })
+  // The older realtime voice takes a system message, which doesn't make it speak.
+  assert.deepEqual(contextEvent('realtime', 'x'), { type: 'conversation.item.create', item: { type: 'message', role: 'system', content: [{ type: 'input_text', text: 'x' }] } })
 })

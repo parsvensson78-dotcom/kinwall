@@ -124,6 +124,14 @@ export function doneAlready(recent: { at: number; tools: string[]; output: strin
   return recent && now - recent.at < DONE_RECENTLY_MS && recent.tools.includes(tool) ? recent.output : null
 }
 
+/** Quiet context for the call (who is talking), as the event that carries it. For GPT-Live it is
+ *  session.thinking.append (silent context): session.instructions.append can interrupt speech in
+ *  progress (OpenAI's server-side controls guide), and who is talking is found out just as the
+ *  answer starts, so it cut the answer off. */
+export const contextEvent = (engine: 'realtime' | 'live', text: string) => engine === 'live'
+  ? { type: 'session.thinking.append', delegation_id: null, content: text }
+  : { type: 'conversation.item.create', item: { type: 'message', role: 'system', content: [{ type: 'input_text', text }] } }
+
 /** `tell`: quiet context for the assistant mid-call (who is talking), not something to answer. */
 export type TalkCall = { hangUp: () => void; tell: (text: string) => void }
 
@@ -496,9 +504,6 @@ export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promi
   h.mood('listening')
   return {
     hangUp: () => end(),
-    tell: text => {
-      if (engine === 'live') send({ type: 'session.instructions.append', content: text, delegation_id: null })
-      else send({ type: 'conversation.item.create', item: { type: 'message', role: 'system', content: [{ type: 'input_text', text }] } })
-    },
+    tell: text => send(contextEvent(engine, text)),
   }
 }
