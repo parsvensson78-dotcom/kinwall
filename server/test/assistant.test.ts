@@ -1033,16 +1033,17 @@ test('GPT-Live: Konrad talks in his own Swedish voice, made once, and hands task
   assert.deepEqual(s.audio.output.voice, { id: 'voice_fake_konrad' });
   assert.match(s.instructions, /^# Voice\nA warm, friendly grandfather/);
   // When to hand a task over comes first, before the family's week.
-  assert.ok(s.instructions.indexOf('# Delegation policy') > 0 && s.instructions.indexOf('# Delegation policy') < s.instructions.indexOf('<family_information>'));
-  // A Swedish family: what the voice itself reads is in Swedish (OpenAI's guide), under the guide's own
-  // headings and with its words for handing over.
+  assert.ok(s.instructions.indexOf('# Överlämning') > 0 && s.instructions.indexOf('# Överlämning') < s.instructions.indexOf('<family_information>'));
+  // A Swedish family: what the voice itself reads is all in Swedish (OpenAI's guide), its three
+  // sections and its words for handing over too.
   assert.match(s.instructions, /Säg aldrig att du gör något, eller att det är klart, utan att lämna över det/);
-  assert.match(s.instructions, /^Delegate to the backend när: /m);
-  assert.match(s.instructions, /^Do not delegate när: /m);
+  assert.match(s.instructions, /^Lämna över till hjälparen när: /m);
+  assert.match(s.instructions, /^Lämna inte över när: /m);
+  assert.doesNotMatch(s.instructions, /Delegate|Do not delegate|Backend tools|policy/);
   assert.match(s.instructions, /^# Idag\nIdag är det /m);
   assert.match(s.instructions, /Du heter Konrad/);
-  assert.match(s.instructions, /^# Backchannel policy$/m);
-  assert.match(s.instructions, /^# Interruption policy$/m);
+  assert.match(s.instructions, /^# Småljud$/m);
+  assert.match(s.instructions, /^# Avbrott$/m);
   assert.match(s.instructions, /Ta inte en hostning, musik eller prat bredvid som en ny fråga/);
   assert.doesNotMatch(s.instructions, /Your name is Konrad/);
   assert.equal(s.delegation.type, 'responses');
