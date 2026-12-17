@@ -368,13 +368,30 @@ export const voiceNotes = (lang: Lang = 'en', live = false) => [
   '# Conversation',
   'This is a live spoken conversation: you hear the person and talk back in your own voice.',
   '- Answer only clear speech meant for you. If what you heard is unclear, noisy or seems to come from a TV or people talking to each other, don\'t guess: stay quiet, or ask briefly what they meant.',
-  '- If someone talks while you are talking, stop and listen. If it is quiet for a while, say a short goodbye.',
+  ...(live
+    ? [
+        '- Keep listening while the person pauses to think: children take a moment to find their words.',
+        '- Do not treat a cough, music, or nearby conversation as a new request.',
+        '- If it is quiet for a while, say a short goodbye.',
+      ]
+    : ['- If someone talks while you are talking, stop and listen. If it is quiet for a while, say a short goodbye.']),
   '- Several people may talk to you in one conversation; listen for names to know who is talking.',
   '- "Play your favorite song" (or music you like) is a music request: play your own favorite song right away, with one short happy line about why you love it.',
   ...(live ? [] : ['- ' + musicRule('ALWAYS call the tool (spotify, sonos or tv) in that same turn (saying you put something on does nothing unless you call it)')]),
   '- Greetings: when someone greets you or says goodbye ("God morgon!", "Tjena!", "God natt!", "Hej då!", with your name), answer with one short, warm and a bit playful line that fits the time of day, by name if you know who it is. A goodbye gets a quick, cheerful goodbye. Nothing more, unless they ask something.',
   '- Children talk to you a lot: answer at once in simple words, with no preamble ("Bra fråga!", "Absolut!"), and keep it short so it feels like talking to a person.',
   ...(live ? [] : ['- ' + fireplaceRule('use the tv tool')]),
+  // GPT-Live's prompting guide keeps these two headings beside its delegation policy (assistant-live.ts).
+  ...(live
+    ? [
+        '',
+        '# Backchannel policy',
+        'Use few backchannels. Acknowledge naturally without competing with the main response.',
+        '',
+        '# Interruption policy',
+        'Stop speaking when the person interrupts. Listen to what they say.',
+      ]
+    : []),
 ].join('\n');
 
 /** How the assistant's own voice (OpenAI text-to-speech) should sound. Model-facing, so English. */

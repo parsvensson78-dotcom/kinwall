@@ -218,7 +218,7 @@ export default function Assistant() {
       told = true
       toldName = who.name
       setWho(who.name)
-      call.tell(speakerNote(who.name))
+      call.tell(speakerNote(who.name, lang()))
     }
     // What was said with the wake word goes to the call as text, so it never comes back as heard speech.
     if (first?.trim() && !retry) add('user', first.trim())

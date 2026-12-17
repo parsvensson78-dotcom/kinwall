@@ -33,6 +33,7 @@ import { keepSpokenLine, lineKey, liveLine, spokenLine } from '../assistant-spee
 import { MEMORY_IN_TALK, memories, memoryOn, memoryPrompt, rememberTalk } from '../assistant-memory.ts';
 import { EARLY_TOOLS, earlyTaskLog, songOffer, liveBackend, liveSession, liveVoice, liveVoicePrompt, liveFailed, liveNoVoice, missedTaskLog, missedTaskOutput, runMissedTask, savedLiveVoice } from '../assistant-live.ts';
 import { GREETING_NOTE, speakerNote } from '../assistant-notes.ts';
+import { FAMILY_INFO_SV, GREETING_NOTE_SV, LIVE_DELEGATION_SV, VOICE_NOTES_SV, dayNoteSv, liveInSwedish, livePromptSv, songOfferSv } from '../assistant-live-sv.ts';
 import { spotifyState } from '../spotify.ts';
 import { loadAway } from '../away.ts';
 import type { Milestone } from '../milestones.ts';
@@ -609,15 +610,24 @@ export function createAssistantRoutes(call: AppCaller) {
           if (!voiceId) await writeLog(env.DB, null, [{ action: 'voice', detail: liveNoVoice() }]);
           // Its own, shorter instructions: who it is and the family's week, without the rules for tools
           // it doesn't have (those go to the helper model that has them).
+          // In a Swedish family the voice's own instructions are in Swedish (assistant-live-sv.ts):
+          // OpenAI's guide says to write them in the language it speaks.
+          const swedish = liveInSwedish(env, lang);
+          const tz = settings.timezone ?? hostTimezone();
+          const family = settings.familyName || 'Kinwall';
+          const facts = `<family_information>\n${turn.talkContext}\n</family_information>${remembered ? '\n\n' + remembered : ''}`;
           const live = liveSession({
             env,
-            instructions: `${dayNote(now, settings.timezone ?? hostTimezone())}\n\n${voiceNotes(lang, true).trim()}\n\n${livePrompt(settings.familyName || 'Kinwall', lang, callName, aboutFamily(env, settings))}\n\n<family_information>\n${turn.talkContext}\n</family_information>${remembered ? '\n\n' + remembered : ''}${speaker ? '\n\n' + speakerNote(speaker) : ''}${offer}`,
+            instructions: swedish
+              ? `${dayNoteSv(now, tz)}\n\n${VOICE_NOTES_SV}\n\n${livePromptSv(family, callName, aboutFamily(env, settings))}\n\n${FAMILY_INFO_SV}\n${facts}${speaker ? '\n\n' + speakerNote(speaker, 'sv') : ''}${song ? '\n\n' + songOfferSv(song) : ''}`
+              : `${dayNote(now, tz)}\n\n${voiceNotes(lang, true).trim()}\n\n${livePrompt(family, lang, callName, aboutFamily(env, settings))}\n\n${facts}${speaker ? '\n\n' + speakerNote(speaker) : ''}${offer}`,
+            delegation: swedish ? LIVE_DELEGATION_SV : undefined,
             backend: liveBackend(systemPrompt(settings.familyName || 'Kinwall', lang, callName, aboutFamily(env, settings)), turn.context),
             tools: turn.tools,
             voice: voiceId,
             voicePrompt: liveVoicePrompt(lang, callName),
             first,
-            greeting: song ? songOffer(song) : GREETING_NOTE,
+            greeting: swedish ? (song ? songOfferSv(song) : GREETING_NOTE_SV) : song ? songOffer(song) : GREETING_NOTE,
           });
           const res = await fetch('https://api.openai.com/v1/live/sessions', {
             method: 'POST',

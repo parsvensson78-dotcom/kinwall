@@ -1003,6 +1003,19 @@ test('Talking mode as the only assistant: the call is Konrad himself, a grandpa 
   assert.equal((await req('/api/assistant/voice', 'POST', { sdp: 'v=0\r\no=- offer', as: 'main', voice: 'nobody' })).status, 400);
 });
 
+test('GPT-Live: ASSISTANT_LIVE_PROMPT=en keeps the voice\'s own instructions in English', async (t) => {
+  t.after(() => { mock.restoreAll(); mock.timers.reset(); openai.length = 0; live.length = 0; });
+  const { req } = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake', OPENAI_API_KEY: 'sk-openai-test-fake', ASSISTANT_LIVE_PROMPT: 'en' });
+  const r = await req('/api/assistant/voice', 'POST', { sdp: 'v=0\r\no=- offer', as: 'main', engine: 'live' });
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  const s = live.at(-1)!.body.session;
+  assert.match(s.instructions, /Never say you are doing it, or that it is done, without delegating it/);
+  assert.match(s.instructions, /Your name is Konrad/);
+  assert.match(s.instructions, /^# Backchannel policy$/m);
+  assert.doesNotMatch(s.instructions, /Du heter Konrad/);
+  assert.match(s.input[0].content[0].text, /^The call just started/);
+});
+
 test('GPT-Live: Konrad talks in his own Swedish voice, made once, and hands tasks to a model with his tools', async (t) => {
   t.after(() => { mock.restoreAll(); mock.timers.reset(); openai.length = 0; live.length = 0; liveAnswer = () => Response.json({ transport: { type: 'webrtc', sdp: 'v=0\r\no=- live answer' } }, { status: 201 }); });
   const { req } = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake', OPENAI_API_KEY: 'sk-openai-test-fake' });
@@ -1021,8 +1034,17 @@ test('GPT-Live: Konrad talks in his own Swedish voice, made once, and hands task
   assert.match(s.instructions, /^# Voice\nA warm, friendly grandfather/);
   // When to hand a task over comes first, before the family's week.
   assert.ok(s.instructions.indexOf('# Delegation policy') > 0 && s.instructions.indexOf('# Delegation policy') < s.instructions.indexOf('<family_information>'));
-  assert.match(s.instructions, /Never say you are doing it, or that it is done, without delegating it/);
-  assert.match(s.instructions, /Your name is Konrad/);
+  // A Swedish family: what the voice itself reads is in Swedish (OpenAI's guide), under the guide's own
+  // headings and with its words for handing over.
+  assert.match(s.instructions, /Säg aldrig att du gör något, eller att det är klart, utan att lämna över det/);
+  assert.match(s.instructions, /^Delegate to the backend när: /m);
+  assert.match(s.instructions, /^Do not delegate när: /m);
+  assert.match(s.instructions, /^# Idag\nIdag är det /m);
+  assert.match(s.instructions, /Du heter Konrad/);
+  assert.match(s.instructions, /^# Backchannel policy$/m);
+  assert.match(s.instructions, /^# Interruption policy$/m);
+  assert.match(s.instructions, /Ta inte en hostning, musik eller prat bredvid som en ny fråga/);
+  assert.doesNotMatch(s.instructions, /Your name is Konrad/);
   assert.equal(s.delegation.type, 'responses');
   assert.ok(s.delegation.responses.tools.some((x: any) => x.type === 'function' && x.name === 'complete_chore'));
   assert.match(s.delegation.responses.instructions, /<family_information>/);
@@ -1032,25 +1054,25 @@ test('GPT-Live: Konrad talks in his own Swedish voice, made once, and hands task
   // over), and the music rule is said once, in the delegation policy. The helper model gets the rules.
   assert.doesNotMatch(s.instructions, /complete_chore|call the tool|use the tv tool|# Doing things/);
   assert.equal(s.instructions.match(/Okej, jag drar igång The Beatles/g)?.length, 1);
-  assert.match(s.instructions, /never a real fire: delegate it/);
+  assert.match(s.instructions, /aldrig en riktig eld: lämna över det/);
   assert.match(s.delegation.responses.instructions, /complete_chore tool/);
-  assert.match(s.instructions, /^# Voice[\s\S]*# Today\nToday is /);
+  assert.match(s.instructions, /^# Voice[\s\S]*# Idag\nIdag är det /);
   // Each rule and fact once: the date only in "# Today" (the helper, without it, keeps its "Now:"), and
   // the hello only in the note that starts a call without a question.
-  assert.equal(s.instructions.match(/Today is|Now: /g)?.length, 1, 'the date once');
+  assert.equal(s.instructions.match(/Idag är det|Today is|Now: /g)?.length, 1, 'the date once');
   assert.match(s.delegation.responses.instructions, /\nNow: /);
-  assert.doesNotMatch(s.instructions, /short hello/);
+  assert.doesNotMatch(s.instructions, /short hello|Säg bara ett kort hej/);
   assert.deepEqual(s.input, [{ type: 'message', role: 'user', content: [{ type: 'input_text', text: 'sätt igång The Beatles i köket' }] }]);
   // The voice is made once and kept; woken without a question, he only says hello.
   assert.equal((await req('/api/assistant/voice', 'POST', { sdp: 'v=0\r\no=- offer', as: 'main', engine: 'live' })).status, 200);
   assert.equal(live.filter((x) => x.url.endsWith('/voices')).length, 1);
   assert.equal(live.at(-1)!.body.session.input[0].role, 'developer');
-  assert.match(live.at(-1)!.body.session.input[0].content[0].text, /^The call just started\. Say only a short hello/);
+  assert.match(live.at(-1)!.body.session.input[0].content[0].text, /^Samtalet har precis börjat\. Säg bara ett kort hej/);
   // A surprise song (routes/surprise.ts): the call opens by asking the kid which song.
   assert.equal((await req('/api/assistant/voice', 'POST', { sdp: 'v=0\r\no=- offer', as: 'main', engine: 'live', song: 'Maya' })).status, 200);
   const offered = live.at(-1)!.body.session;
-  assert.match(offered.input[0].content[0].text, /^A surprise for Maya: .*asking Maya.*which song/);
-  assert.match(offered.instructions, /A surprise for Maya/);
+  assert.match(offered.input[0].content[0].text, /^En överraskning till Maya: .*fråga Maya.*vilken låt/);
+  assert.match(offered.instructions, /En överraskning till Maya/);
   // When GPT-Live can't start, the realtime call takes over.
   liveAnswer = () => Response.json({ error: { message: 'model not available' } }, { status: 403 });
   const r3 = await req('/api/assistant/voice', 'POST', { sdp: 'v=0\r\no=- offer', as: 'main', engine: 'live' });
@@ -1301,6 +1323,17 @@ test('the call hears the family as speaking their language from the first word, 
   assert.match(sv, /Everyone in the family speaks Swedish/);
   assert.match(sv, /even a word or a name that sounds English/);
   assert.doesNotMatch(voiceNotes('en', true), /sounds English/);
+});
+
+test("GPT-Live gets its guide's sections for small sounds and interruptions, and keeps listening through pauses and noise", () => {
+  const live = voiceNotes('sv', true);
+  assert.match(live, /^# Backchannel policy$/m);
+  assert.match(live, /^# Interruption policy$/m);
+  assert.match(live, /Keep listening while the person pauses to think/);
+  assert.match(live, /Do not treat a cough, music, or nearby conversation as a new request/);
+  // The older realtime voice keeps its own rules.
+  assert.doesNotMatch(voiceNotes('sv'), /Backchannel policy/);
+  assert.match(voiceNotes('sv'), /If someone talks while you are talking, stop and listen/);
 });
 
 test('a wall screen reports once an hour how its wake word went: counts only, never words', async (t) => {

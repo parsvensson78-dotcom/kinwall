@@ -1,6 +1,7 @@
 // What both the server and the screen tell the assistant's voice, written once. The web app re-exports
 // this file (web/src/talkPrompts.ts) and the Docker web stage copies it in, so it imports nothing.
-// Model-facing, so English and not translated.
+// Model-facing, so English and not translated; only who is talking has a Swedish form too, for a
+// GPT-Live call whose own instructions are in Swedish (assistant-live-sv.ts).
 
 /** Woken without a question: only a hello, then wait (no news about the day). Sent as the call's
  *  first note: by the server for GPT-Live, by the screen for the older realtime voice. */
@@ -8,8 +9,9 @@ export const GREETING_NOTE = 'The call just started. Say only a short hello and 
 
 /** Who is probably talking, recognized by voice on the screen (web/src/voiceId.ts): in the call's
  *  instructions when known at the start, told mid-call when found out later. Quiet context, not news. */
-export const speakerNote = (name: string) =>
-  `The person talking is probably ${name} (recognized by their voice on this screen). Use it when it matters, such as ticking off their chores, without remarking on it. If they ask whether you know who they are, say who you think it is. If they say they are someone else, believe them.`;
+export const speakerNote = (name: string, lang?: string) => lang === 'sv'
+  ? `Den som pratar är troligen ${name} (igenkänd på rösten av den här skärmen). Använd det när det spelar roll, till exempel för att bocka av just deras sysslor, utan att kommentera det. Om de frågar om du vet vem de är säger du vem du tror att det är. Om de säger att de är någon annan tror du på dem.`
+  : `The person talking is probably ${name} (recognized by their voice on this screen). Use it when it matters, such as ticking off their chores, without remarking on it. If they ask whether you know who they are, say who you think it is. If they say they are someone else, believe them.`;
 
 /** Music or the TV: no asking first. `act` is how this voice gets it done: its own tools (realtime) or
  *  handing it to the helper (GPT-Live). */

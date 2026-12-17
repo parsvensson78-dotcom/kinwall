@@ -128,11 +128,13 @@ export function liveSession(opts: {
   voicePrompt: string;
   first?: string;
   greeting: string;
+  /** The delegation policy in the family's language (assistant-live-sv.ts); else the English one. */
+  delegation?: string;
 }) {
   const { env } = opts;
   return {
     model: env.ASSISTANT_LIVE_MODEL || DEFAULT_LIVE_MODEL,
-    instructions: (opts.voice ? `# Voice\n${opts.voicePrompt}\n\n` : '') + LIVE_DELEGATION + '\n\n' + opts.instructions,
+    instructions: (opts.voice ? `# Voice\n${opts.voicePrompt}\n\n` : '') + (opts.delegation ?? LIVE_DELEGATION) + '\n\n' + opts.instructions,
     audio: { output: { voice: opts.voice ? { id: opts.voice } : LIVE_FALLBACK_VOICE } },
     delegation: {
       type: 'responses',
