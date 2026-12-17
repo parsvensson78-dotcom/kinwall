@@ -59,6 +59,34 @@ export async function homeRooms(): Promise<{ name: string; playing: boolean }[] 
   return null
 }
 
+/** What the room's speaker is doing (PLAYING, TRANSITIONING, STOPPED, PAUSED_PLAYBACK), or null when
+ *  the helper didn't say. */
+async function roomState(room: string): Promise<string | null> {
+  try {
+    const res = await local(`/${encodeURIComponent(room)}/state`, 3000)
+    if (!res.ok) return null
+    const state = ((await res.json()) as { playbackState?: unknown }).playbackState
+    return typeof state === 'string' ? state : null
+  } catch { return null }
+}
+
+/** Asks `read` until the speaker plays, about half a second apart, `tries` times at most. PLAYING as
+ *  soon as it plays; otherwise the last state it said, or null when it never said one. */
+export async function waitUntilPlaying(
+  read: () => Promise<string | null>,
+  tries = 12,
+  sleep: (ms: number) => Promise<unknown> = ms => new Promise(done => setTimeout(done, ms)),
+): Promise<string | null> {
+  let last: string | null = null
+  for (let i = 0; i < tries; i++) {
+    if (i) await sleep(500)
+    const state = await read()
+    if (state === 'PLAYING') return state
+    if (state) last = state
+  }
+  return last
+}
+
 /** Starts the music in the room. What happened, in words for the assistant, or null when this
  *  screen has no helper (the server's answer stands). */
 export async function playAtHome(music: HomeMusic): Promise<string | null> {
@@ -70,6 +98,13 @@ export async function playAtHome(music: HomeMusic): Promise<string | null> {
     const res = await local(`/${encodeURIComponent(room)}/spotify/now/${encodeURIComponent(homeUri(music.uri))}`, 8000)
     if (!res.ok) return 'Error: the speaker in ' + room + " didn't start the music. Is Spotify added in the Sonos app?"
   } catch { return 'Error: the speaker in ' + room + " didn't answer." }
+  // The speaker says ok as soon as it has the music queued, even when Spotify won't stream it (the
+  // account playing somewhere else, or signed out in the Sonos app). Only "playing" counts.
+  const state = await waitUntilPlaying(() => roomState(room))
+  if (state && state !== 'PLAYING') {
+    return 'Error: the speaker in ' + room + ' took the music but stayed silent (it says ' + state + '). ' +
+      'Spotify may be playing on another device with the same account, or Spotify needs signing in again in the Sonos app. Tell them it did not start, and why it might be.'
+  }
   // Model-facing, so English and not translated.
   return 'Playing ' + music.kind + ' "' + music.name + '"' + (music.by ? ' by ' + music.by : '') + ' in ' + room + '.'
 }

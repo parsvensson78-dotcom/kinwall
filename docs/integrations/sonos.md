@@ -62,6 +62,8 @@ What it needs:
 
 How it went on the speaker, or that no helper answered, shows in the assistant's log (**What it has done**), so a grown-up can see why music didn't start.
 
+The screen checks that the speaker really plays, not only that it took the music. If it stays silent for about six seconds, the assistant says the music didn't start. The usual reason is that the same Spotify account is playing somewhere else, such as a phone, since one account plays in one place at a time. Close Spotify there, or sign in to Spotify again in the Sonos app.
+
 ## A fireplace on the TV
 
 The same wall screen can put a video on a TV's Chromecast: "Hej Konrad, tänd brasan på tv:n" plays a fireplace there (`ASSISTANT_FIREPLACE_URL` picks another video), and "släck brasan" stops it. Chromecasts are only reachable on the home network too, so it goes through a second small helper on the screen's computer, `scripts/windows/kinwall-cast.py`. It uses [catt](https://github.com/skorokithakis/catt) (free, open source) and answers only that computer, on `http://localhost:5006`.
