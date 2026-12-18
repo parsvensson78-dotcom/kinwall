@@ -15,7 +15,7 @@ import { WakeTally, worthSending } from './wakeStats.ts'
 import { boostedMic, type BoostedMic } from './wakeEar.ts'
 import { keepTake, ownWakeLearned, startOwnEar, type OwnEar } from './ownWakeEar.ts'
 import { wavOf } from './ownWake.ts'
-import { hasName, helloAtEnd, helloBefore, questionAfterWake, sinceWake, waitAfterWake, wakeHow, wakeish } from './assistant.ts'
+import { hasName, helloAtEnd, helloBefore, plainTalk, questionAfterWake, sinceWake, waitAfterWake, wakeHow, wakeish } from './assistant.ts'
 import { Recognizer, speechLang, type Hearing, type Phase, type Recognition } from './assistantShared.ts'
 
 /** Chrome 135+ on a computer hears a given track instead of the default microphone (wakeEar.ts). */
@@ -198,6 +198,8 @@ export function useWakeWord({ status, wakeOn, open, holder, learning, onlyCall, 
               noteHeard({ text: said.trim(), sure: res[0].confidence ?? 0, result: clear ? 'woke' : woken ? 'unclear' : 'missed', wakeWords: status.wakeWords })
             }
             if (res.isFinal && woken === null) hello = { text: helloAtEnd(res[0].transcript), at: Date.now() }
+            // Plain talk, nothing like the name or a hello in any guess: the own listener learns it isn't the phrase.
+            if (res.isFinal && woken === null && wakeAt < 0 && plainTalk(Array.from({ length: res.length }, (_, k) => res[k].transcript), status.wakeWords)) own?.talk()
             if (woken === null) continue
             if (!clear) { // a TV or someone across the room
               if (res.isFinal && wakeAt >= 0) { wakeAt = -1; parts = []; clearTimeout(giveUp); stopEar(); setHeard(''); setWoke(false) }

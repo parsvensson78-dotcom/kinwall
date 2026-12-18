@@ -180,6 +180,29 @@ export function reservoirSlot(seen: number, max: number, rand: () => number): nu
   return j < max ? j : null
 }
 
+/** Talk the browser heard without the name ("vad blir det för mat?") is "not the phrase": the
+ *  listener's last TALK_BACK steps (about five seconds) when the browser writes down such a phrase, one
+ *  window in TALK_EVERY, at most TALK_WINDOWS of them kept. Without these it only knew a quiet kitchen
+ *  and woke on almost anything anyone said. */
+export const TALK_BACK = 60
+export const TALK_EVERY = 2
+export const TALK_WINDOWS = 1500
+
+/** Which of the last `have` steps (0 = oldest) to keep as talk: every TALK_EVERY-th, newest first. */
+export function talkPicks(have: number): number[] {
+  const out: number[] = []
+  for (let i = have - 1; i >= Math.max(0, have - TALK_BACK); i -= TALK_EVERY) out.push(i)
+  return out
+}
+
+/** It learns again on its own, with what it has heard since: once this much new talk has been kept,
+ *  and at most once every RELEARN_GAP_MS. */
+export const RELEARN_AFTER = 150
+export const RELEARN_GAP_MS = 3 * 60 * 60_000
+export function relearnDue(newTalk: number, lastLearned: number, now: number): boolean {
+  return newTalk >= RELEARN_AFTER && now - lastLearned >= RELEARN_GAP_MS
+}
+
 /** After a wake, it doesn't wake again for a moment (the same phrase is heard in several steps). */
 export const REST_MS = 3000
 

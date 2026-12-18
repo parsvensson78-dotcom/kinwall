@@ -1,7 +1,7 @@
 // The screen's own "Hej Konrad" listener: its pure parts (src/ownWake.ts).
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { DIM, FEATURES, HOP, RATE, STEPS, WINDOW, Trigger, embeddingEnds, featureAt, mixIn, partSteps, phraseSteps, pickThreshold, reservoirSlot, rms, scoreOf, seeded, speechEnd, train, wavOf } from '../src/ownWake.ts'
+import { DIM, FEATURES, HOP, RATE, RELEARN_AFTER, RELEARN_GAP_MS, STEPS, TALK_BACK, TALK_EVERY, WINDOW, Trigger, relearnDue, talkPicks, embeddingEnds, featureAt, mixIn, partSteps, phraseSteps, pickThreshold, reservoirSlot, rms, scoreOf, seeded, speechEnd, train, wavOf } from '../src/ownWake.ts'
 
 test('embeddingEnds: one step every 80 ms once a whole window fits', () => {
   assert.deepEqual(embeddingEnds(WINDOW - 1), [])
@@ -86,4 +86,33 @@ test('wavOf: a playable 16-bit mono WAV', () => {
   assert.equal(v.getUint32(24, true), RATE)
   assert.equal(v.getInt16(46, true), Math.round(0.5 * 32767))
   assert.equal(v.getInt16(48, true), -32767)
+})
+
+test('talkPicks: every other one of the last TALK_BACK steps, newest first', () => {
+  assert.deepEqual(talkPicks(0), [])
+  assert.deepEqual(talkPicks(5), [4, 2, 0])
+  const many = talkPicks(TALK_BACK + 10)
+  assert.equal(many[0], TALK_BACK + 9)
+  assert.equal(many.length, TALK_BACK / TALK_EVERY)
+  assert.ok(many.every(i => i >= 10))
+})
+
+test('relearnDue: only with enough new talk, and not too often', () => {
+  const now = 10 * RELEARN_GAP_MS
+  assert.equal(relearnDue(RELEARN_AFTER - 1, 0, now), false)
+  assert.equal(relearnDue(RELEARN_AFTER, 0, now), true)
+  assert.equal(relearnDue(RELEARN_AFTER * 5, now - RELEARN_GAP_MS + 1, now), false)
+})
+
+test('learned talk raises the bar: a model that knows talk is surer what the phrase is not', () => {
+  // The phrase: a tone pattern; talk: other patterns; a model learned with talk scores talk lower.
+  const rand = seeded(3)
+  const vec = (base: number) => { const v = new Float32Array(FEATURES); for (let i = 0; i < FEATURES; i++) v[i] = Math.sin(i * base) + (rand() - 0.5) * 0.3; return v }
+  const pos = Array.from({ length: 30 }, () => vec(0.1))
+  const quiet = Array.from({ length: 60 }, () => { const v = new Float32Array(FEATURES); for (let i = 0; i < FEATURES; i++) v[i] = (rand() - 0.5) * 0.1; return v })
+  const talk = Array.from({ length: 60 }, () => vec(0.1 + rand() * 0.02))
+  const unseen = Array.from({ length: 20 }, () => vec(0.1 + rand() * 0.02))
+  const without = train(pos, quiet), withTalk = train(pos, [...quiet, ...talk])
+  const mean = (m: ReturnType<typeof train>) => unseen.reduce((s, x) => s + scoreOf(m, x), 0) / unseen.length
+  assert.ok(mean(withTalk) < mean(without), `${mean(withTalk)} < ${mean(without)}`)
 })

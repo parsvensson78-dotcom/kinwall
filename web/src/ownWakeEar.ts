@@ -52,10 +52,15 @@ export function ownWakeSummary(): Promise<OwnWakeSummary> {
 }
 
 let listening: { reload: () => void } | null = null
+let teaching: Promise<OwnWakeSummary['model']> | null = null
 
 /** Learns the phrase from the takes kept (in a worker of its own: a minute or two on the wall screen),
- *  and a running listener starts using what it learned. */
-export async function learnOwnWake(): Promise<OwnWakeSummary['model']> {
+ *  and a running listener starts using what it learned. One lesson at a time. */
+export function learnOwnWake(): Promise<OwnWakeSummary['model']> {
+  teaching ??= teach().finally(() => { teaching = null })
+  return teaching
+}
+async function teach(): Promise<OwnWakeSummary['model']> {
   const teacher = spawn()
   try {
     const m = await teacher.ask<{ at: number; quality: number; takes: number } | null>({ type: 'teach' })
@@ -68,6 +73,8 @@ export async function learnOwnWake(): Promise<OwnWakeSummary['model']> {
 export type OwnEar = {
   /** The browser's speech recognition woke it: what the room sounded like just then isn't learned. */
   heardElsewhere: () => void
+  /** The browser wrote down something said without the name: learned as "not the phrase". */
+  talk: () => void
   /** The last `ms` of sound, at 16 kHz (a take the browser surely heard). */
   last: (ms: number) => Float32Array
   stop: () => void
@@ -77,7 +84,11 @@ export type OwnEar = {
 export async function startOwnEar(onWake: (at: number, score: number) => void): Promise<OwnEar | null> {
   let mic: MediaStream | null = null
   let ctx: AudioContext | null = null
-  const ear = spawn(m => { if (m.type === 'wake' && typeof m.at === 'number') onWake(m.at, m.score ?? 0) })
+  const ear = spawn(m => {
+    if (m.type === 'wake' && typeof m.at === 'number') onWake(m.at, m.score ?? 0)
+    // Enough new talk heard since it last learned: it learns again, in the background.
+    if (m.type === 'relearn') void learnOwnWake().catch(() => {})
+  })
   try {
     mic = await navigator.mediaDevices.getUserMedia(MIC)
     try { ctx = new AudioContext({ sampleRate: RATE }) } catch { ctx = new AudioContext() }
@@ -97,6 +108,7 @@ export async function startOwnEar(onWake: (at: number, score: number) => void): 
     const c = ctx, m = mic
     const own: OwnEar & { reload: () => void } = {
       heardElsewhere: () => ear.w.postMessage({ type: 'heard' }),
+      talk: () => ear.w.postMessage({ type: 'talk' }),
       last: ms => keep.slice(Math.max(0, keep.length - Math.round(RATE * ms / 1000))),
       reload: () => ear.w.postMessage({ type: 'reload' }),
       stop: () => {

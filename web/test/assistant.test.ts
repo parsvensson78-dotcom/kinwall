@@ -1,7 +1,7 @@
 // The voice assistant's wake word and speech pieces (src/assistant.ts).
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { LONGEST_AFTER_WAKE_MS, hasName, helloAtEnd, helloBefore, questionAfterWake, sinceWake, spelledAtHome, waitAfterWake, wakeish, wakeHow, nextHistory, speechChunks, wakeNames, interruptedBy, sentenceSplitter, speakable } from '../src/assistant.ts'
+import { LONGEST_AFTER_WAKE_MS, hasName, helloAtEnd, plainTalk, helloBefore, questionAfterWake, sinceWake, spelledAtHome, waitAfterWake, wakeish, wakeHow, nextHistory, speechChunks, wakeNames, interruptedBy, sentenceSplitter, speakable } from '../src/assistant.ts'
 
 // What the wake word was followed by, and the greeting said with it (wakeHow, without the hello flag).
 const wakeHeard = (heard: string, words: string[]) => { const w = wakeHow(heard, words); return w && { rest: w.rest, greeting: w.greeting } }
@@ -240,4 +240,14 @@ test('sinceWake: a phrase Chrome heard in pieces and then wrote down whole keeps
   assert.deepEqual(sinceWake(2, ['stäng', 'av'], 2, 2), { wakeAt: 2, parts: ['stäng'] })
   // Not woken yet: nothing to keep.
   assert.deepEqual(sinceWake(-1, [], 2, 0), { wakeAt: -1, parts: [] })
+})
+
+test('plainTalk: everyday talk only, never anything like a hello or the name in any guess', () => {
+  assert.equal(plainTalk(['vad blir det för mat ikväll'], WAKE), true)
+  assert.equal(plainTalk(['ska vi gå ut med Viggo', 'ska vi gå ut med vigor'], WAKE), true)
+  assert.equal(plainTalk(['vad blir det för mat', 'hej konrad vad blir det för mat'], WAKE), false)
+  assert.equal(plainTalk(['jag pratade med conrad'], WAKE), false)
+  assert.equal(plainTalk(['kom hit'], WAKE), false) // starts like the name: might be a miss
+  assert.equal(plainTalk(['nu går vi hej'], WAKE), false)
+  assert.equal(plainTalk([' '], WAKE), false)
 })

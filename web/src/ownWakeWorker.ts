@@ -9,7 +9,7 @@
 import { Engine, learn } from './ownWakeEngine.ts'
 import { ort } from './ortRuntime.ts'
 import { loadModel } from './modelFile.ts'
-import { HOP, RATE, STEPS, WINDOW, featureAt, reservoirSlot, scoreOf, Trigger, type WakeModel } from './ownWake.ts'
+import { HOP, RATE, STEPS, TALK_BACK, TALK_WINDOWS, WINDOW, featureAt, relearnDue, reservoirSlot, scoreOf, talkPicks, Trigger, type WakeModel } from './ownWake.ts'
 
 const MODELS = 'https://cdn.jsdelivr.net/npm/openwakeword-wasm-browser@0.1.1/models/'
 const MEL = { url: MODELS + 'melspectrogram.onnx', sha256: 'ba2b0e0f8b7b875369a2c89cb13360ff53bac436f2895cced9f479fa65eb176f' }
@@ -34,13 +34,15 @@ type Clip = { id?: number; kind: 'take' | 'heard' | 'other'; memberId?: string; 
 let dbp: Promise<IDBDatabase> | null = null
 function db(): Promise<IDBDatabase> {
   dbp ??= new Promise((resolve, reject) => {
-    const req = indexedDB.open('kinwall-own-wake', 1)
+    const req = indexedDB.open('kinwall-own-wake', 2)
     req.onupgradeneeded = () => {
       const d = req.result
-      d.createObjectStore('clips', { keyPath: 'id', autoIncrement: true })
-      d.createObjectStore('roomWindows')
-      d.createObjectStore('roomClips')
-      d.createObjectStore('meta')
+      const add = (name: string, opts?: IDBObjectStoreParameters) => { if (!d.objectStoreNames.contains(name)) d.createObjectStore(name, opts) }
+      add('clips', { keyPath: 'id', autoIncrement: true })
+      add('roomWindows')
+      add('roomClips')
+      add('meta')
+      add('talkWindows') // version 2: talk the browser heard without the name
     }
     req.onsuccess = () => resolve(req.result)
     req.onerror = () => reject(req.error ?? new Error('no storage'))
@@ -80,6 +82,8 @@ let unheard = 0 // samples at the end of `ring` not yet made into a step
 const ring = new Float32Array(Math.max(WINDOW, RATE * ROOM_CLIP_S) + HOP) // the latest sound, for room clips
 let ringFill = 0
 const recent: Float32Array[] = [] // the latest embeddings, STEPS of them
+const lately: Float32Array[] = [] // the latest classifier windows, TALK_BACK of them
+let browserWoke = 0 // when the browser's speech recognition last woke: talk near it isn't learned as talk
 let steps = 0
 let busy = Promise.resolve()
 let lastWake = 0
@@ -108,6 +112,8 @@ async function hearSteps() {
     steps++
     const feat = featureAt(recent, recent.length - 1)
     if (!feat) continue
+    lately.push(feat)
+    if (lately.length > TALK_BACK) lately.shift()
     const now = Date.now()
     if (model) {
       const score = scoreOf(model, feat)
@@ -138,6 +144,29 @@ async function keepRoomClip(clip: Float32Array) {
   if (slot !== null) await tx('roomClips', 'readwrite', s => s.put(toPcm(clip), slot))
 }
 
+let seenTalk = 0
+let talking = Promise.resolve()
+/** The browser wrote down something said without the name: what the listener heard just before is
+ *  kept as "not the phrase", and once there's enough new of it, the page is asked to learn again. */
+async function keepTalk() {
+  const now = Date.now()
+  if (now - browserWoke < SETTLE_MS) return
+  const picks = talkPicks(lately.length).map(i => lately[i])
+  if (!picks.length) return
+  seenTalk = (await getMeta<number>('seenTalk')) ?? seenTalk
+  for (const feat of picks) {
+    const slot = reservoirSlot(seenTalk++, TALK_WINDOWS, rand)
+    if (slot !== null) await tx('talkWindows', 'readwrite', s => s.put(feat, slot))
+  }
+  await setMeta('seenTalk', seenTalk)
+  const newTalk = ((await getMeta<number>('newTalk')) ?? 0) + picks.length
+  await setMeta('newTalk', newTalk)
+  if (model && relearnDue(newTalk, Math.max(model.at, (await getMeta<number>('relearnAsked')) ?? 0), now)) {
+    await setMeta('relearnAsked', now)
+    postMessage({ type: 'relearn' })
+  }
+}
+
 // ---- learning ----
 async function teach(): Promise<WakeModel | null> {
   const clips = await allOf<Clip>('clips')
@@ -145,10 +174,10 @@ async function teach(): Promise<WakeModel | null> {
     takes: clips.filter(c => c.kind === 'take' || c.kind === 'heard').map(c => fromPcm(c.pcm)),
     others: clips.filter(c => c.kind === 'other').map(c => fromPcm(c.pcm)),
     rooms: (await allOf<Int16Array>('roomClips')).map(fromPcm),
-    roomWindows: await allOf<Float32Array>('roomWindows'),
+    roomWindows: [...await allOf<Float32Array>('roomWindows'), ...await allOf<Float32Array>('talkWindows')],
   }
   const m = await learn(await loadEngine(), lessons, clips.length + lessons.roomWindows.length)
-  if (m) await setMeta('model', m)
+  if (m) { await setMeta('model', m); await setMeta('newTalk', 0) }
   return m
 }
 
@@ -165,6 +194,7 @@ type In =
   | { type: 'start' }
   | { type: 'audio'; pcm: Float32Array }
   | { type: 'heard' } // the browser's speech recognition woke it: what the room sounded like just then isn't kept
+  | { type: 'talk' } // the browser wrote down something said without the name
   | { type: 'add'; id: number; kind: Clip['kind']; memberId?: string; pcm: Float32Array }
   | { type: 'forget'; id: number; memberId: string }
   | { type: 'teach'; id: number }
@@ -188,8 +218,11 @@ self.onmessage = (e: MessageEvent<In>) => {
       return
     }
     case 'heard':
-      lastWake = Date.now()
+      lastWake = browserWoke = Date.now()
       pending = []
+      return
+    case 'talk':
+      talking = talking.then(keepTalk).catch(() => {})
       return
     case 'add':
       reply(m.id, async () => {

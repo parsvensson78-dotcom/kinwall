@@ -175,6 +175,12 @@ export function wakeish(heard: string, wakeWords: string[]): boolean {
   return words.some(w => (GREETINGS.includes(w) && !['ok', 'okej', 'he', 'ej'].includes(w)) || SOCIAL.includes(w) || names.some(n => foldName(w).slice(0, 2) === n.slice(0, 2) && w.length >= 3))
 }
 
+/** Everyday talk, with nothing like a hello or the name in any of the browser's guesses: what the
+ *  screen's own listener learns is not the wake phrase (ownWake.ts). */
+export function plainTalk(guesses: string[], wakeWords: string[]): boolean {
+  return guesses.some(g => g.trim()) && !guesses.some(g => wakeish(g, wakeWords) || hasName(g, wakeWords) || !!helloAtEnd(g))
+}
+
 function editDistance(a: string, b: string): number {
   const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)])
   for (let j = 1; j <= b.length; j++) d[0][j] = j
