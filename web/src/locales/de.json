@@ -5020,7 +5020,6 @@
   "Add a trip idea": "Reiseidee hinzufügen",
   "Add away days": "Abwesenheitstage hinzufügen",
   "Add each part of the journey: the flight out, the rental car, the drive between stops, the way home.": "Füge jeden Teil der Reise hinzu: den Hinflug, den Mietwagen, die Fahrt zwischen den Stationen, den Heimweg.",
-  "Add someone who’s away": "Jemanden hinzufügen, der weg ist",
   "Add something to do": "Etwas zu tun hinzufügen",
   "Add the first day too, or leave the last day empty.": "Füge auch den ersten Tag hinzu oder lass den letzten Tag leer.",
   "Add the trip’s dates first.": "Trag zuerst die Reisedaten ein.",
@@ -5237,7 +5236,6 @@
   "Pause while away": "Während der Abwesenheit pausieren",
   "Pauses someone’s chores, streaks, schoolwork and bus reminders on the days they’re away. Medicines and bedtimes keep going.": "Pausiert Aufgaben, Serien, Schularbeiten und Buserinnerungen an den Tagen, an denen jemand weg ist. Medikamente und Schlafenszeiten laufen weiter.",
   "Pick a calendar.": "Wähle einen Kalender.",
-  "Pick a person": "Person wählen",
   "Pick someone other than {name}.": "Wähle jemand anderen als {name}.",
   "Pick up": "Abholung",
   "Pick up at": "Abholung in",
@@ -6700,5 +6698,9 @@
   "Until then kids see it as Coming, with the date, and can save for it. When it drops, they get a notification.": "Bis dahin sehen Kinder es mit Datum unter „Kommt bald“ und können darauf sparen. Sobald es da ist, bekommen sie eine Mitteilung.",
   "When it drops": "Wann es kommt",
   "Latest version": "Neueste Version",
-  "Loads the latest version of Kinwall. You stay signed in. A wall screen also does this by itself once nobody has used it for two minutes.": "Lädt die neueste Version von Kinwall. Du bleibst angemeldet. Ein Wandbildschirm macht das auch von selbst, sobald ihn zwei Minuten lang niemand benutzt hat."
+  "Loads the latest version of Kinwall. You stay signed in. A wall screen also does this by itself once nobody has used it for two minutes.": "Lädt die neueste Version von Kinwall. Du bleibst angemeldet. Ein Wandbildschirm macht das auch von selbst, sobald ihn zwei Minuten lang niemand benutzt hat.",
+  "Who’s away?": "Wer ist weg?",
+  "✓ {name}": "✓ {name}",
+  "Same days for everyone": "Gleiche Tage für alle",
+  "Dates for everyone": "Daten für alle"
 }

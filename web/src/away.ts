@@ -13,6 +13,28 @@ export function awayDays(p: AwayPerson): { from: string; to: string } | null {
   return from <= to ? { from, to } : null
 }
 
+/** Everyone in the draft leaves and comes back on the same days, so one set of dates fits all. */
+export function sameDates(people: AwayPerson[]): boolean {
+  const [a, ...rest] = people
+  return !a || rest.every(p => p.startDate === a.startDate && p.endDate === a.endDate && p.leaveDayAway === a.leaveDayAway && p.returnDayAway === a.returnDayAway)
+}
+
+/** Add or take away one person. Someone new gets the others' dates (or today), so picking several
+ * people for the same reason is a tap each. */
+export function togglePerson(people: AwayPerson[], memberId: string, today: string): AwayPerson[] {
+  if (people.some(p => p.memberId === memberId)) return people.filter(p => p.memberId !== memberId)
+  const first = people[0]
+  return [...people, first ? { ...first, memberId } : { memberId, startDate: today, endDate: today, leaveDayAway: true, returnDayAway: true }]
+}
+
+/** One change to the shared dates, for everyone. A leave day after the back day moves the back day. */
+export function setAllDates(people: AwayPerson[], patch: Partial<Omit<AwayPerson, 'memberId'>>): AwayPerson[] {
+  return people.map(p => {
+    const next = { ...p, ...patch }
+    return next.endDate < next.startDate ? { ...next, endDate: next.startDate } : next
+  })
+}
+
 const rangesOf = (periods: Pick<AwayPeriod, 'people'>[], memberId: string) =>
   periods.flatMap(x => x.people.filter(p => p.memberId === memberId).map(awayDays)).filter((r): r is { from: string; to: string } => !!r)
 

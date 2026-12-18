@@ -14,7 +14,7 @@ import { PlusIcon } from './icons.tsx'
 import { t, tn } from './i18n.ts'
 import { hashQuery, withHashParam } from './hashQuery.ts'
 import { tellAppHere } from './native.ts'
-import { awayDays, awayUntil, handoffProblems, personSummary } from './away.ts'
+import { awayDays, awayUntil, handoffProblems, personSummary, sameDates, setAllDates, togglePerson } from './away.ts'
 import { longDay } from './trips.ts'
 import EveryOtherWeek from './EveryOtherWeek.tsx'
 import { Choose, errText, useTripWho } from './tripShared.tsx'
@@ -154,7 +154,16 @@ function AwayEditor({ period, start, others, onClose }: { period: AwayPeriod | n
   const draft: AwayInput = { label: label.trim(), tripId, people, handoffs: handoffs.filter(h => people.some(p => p.memberId === h.fromMemberId)), keepDue: keepDue.filter(k => people.some(p => p.memberId === k.memberId)) }
   const problems = handoffProblems(draft, others, Object.fromEntries(members.map(m => [m.id, m.name])))
   const setPerson = (i: number, patch: Partial<AwayPerson>) => setPeople(ps => ps.map((p, j) => j === i ? { ...p, ...patch, ...(patch.startDate && p.endDate < patch.startDate ? { endDate: patch.startDate } : {}) } : p))
-  const addPerson = (memberId: string) => setPeople(ps => [...ps, { memberId, startDate: ps[0]?.startDate ?? who.today, endDate: ps[0]?.endDate ?? who.today, leaveDayAway: true, returnDayAway: true }])
+  // Several people away for the same reason share one set of dates unless a grown-up splits them.
+  const [same, setSame] = useState(() => sameDates(period?.people ?? start?.people ?? []))
+  const shared = same || people.length < 2
+  const toggle = (memberId: string) => setPeople(ps => togglePerson(ps, memberId, who.today))
+  const setShared = (patch: Partial<Omit<AwayPerson, 'memberId'>>) => setPeople(ps => setAllDates(ps, patch))
+  const setSameDates = (next: boolean) => {
+    setSame(next)
+    const f = people[0]
+    if (next && f) setShared({ startDate: f.startDate, endDate: f.endDate, leaveDayAway: f.leaveDayAway, returnDayAway: f.returnDayAway })
+  }
   const preview = async (body: AwayInput) => {
     setBusy(true); setError('')
     try { return await api.previewAway(period ? { ...body, id: period.id, revision: period.revision } : body) } catch (e) { setError(errText(e, t('Could not check these away days.'))); return null } finally { setBusy(false) }
@@ -216,7 +225,28 @@ function AwayEditor({ period, start, others, onClose }: { period: AwayPeriod | n
       <div className="field"><label htmlFor={`${id}-label`}>{t('Name')}</label><input id={`${id}-label`} type="text" maxLength={120} placeholder={t('Band camp, weekend at Grandma’s…')} value={label} onChange={e => setLabel(e.target.value)} /></div>
       {tripId && <p className="field-hint">{t('Filled in from the trip. Each person can have their own dates.')}</p>}
       <p className="field-hint">{t('Whole days on the family’s home calendar. Choose whether the day someone leaves and the day they’re back count as away.')}</p>
-      {people.map((p, i) => <fieldset key={p.memberId} className="trip-away-edit">
+      <div className="field">
+        <label id={`${id}-who`}>{t('Who’s away?')}</label>
+        <div className="who-grid" role="group" aria-labelledby={`${id}-who`}>
+          {members.map(m => { const on = people.some(p => p.memberId === m.id); return <button key={m.id} type="button" className={`who-btn ${on ? 'active' : ''}`} aria-pressed={on} onClick={() => toggle(m.id)}>
+            <Face m={m} className="who-avatar" aria-hidden="true" />
+            {on ? t('✓ {name}', { name: m.name }) : m.name}
+          </button> })}
+        </div>
+        <p className="field-hint">{t('Tap everyone who’s away for this. Tap again to take someone off.')}</p>
+      </div>
+      {people.length > 1 && <Switch checked={same} onChange={setSameDates} label={t('Same days for everyone')} hint={t('Turn off if someone leaves or comes back on another day.')} />}
+      {shared && people[0] && (() => { const p = people[0]; const r = awayDays(p); return <fieldset className="trip-away-edit">
+        <legend>{people.length > 1 ? t('Dates for everyone') : name(p.memberId)}</legend>
+        <div className="meal-form-row">
+          <div className="field"><label htmlFor={`${id}-all-s`}>{t('Leaves')}</label><input id={`${id}-all-s`} type="date" value={p.startDate} onChange={e => e.target.value && setShared({ startDate: e.target.value })} /></div>
+          <div className="field"><label htmlFor={`${id}-all-e`}>{t('Back')}</label><input id={`${id}-all-e`} type="date" min={p.startDate} value={p.endDate} onChange={e => e.target.value && setShared({ endDate: e.target.value })} /></div>
+        </div>
+        <Switch checked={p.leaveDayAway} onChange={next => setShared({ leaveDayAway: next })} label={t('Away on the day they leave')} />
+        <Switch checked={p.returnDayAway} onChange={next => setShared({ returnDayAway: next })} label={t('Away on the day they’re back')} />
+        <p className={r ? 'field-hint' : 'field-hint trip-warn'}>{r ? t('Away {from} to {to}', { from: longDay(r.from), to: longDay(r.to) }) : t('No away days: both boundary day switches are off.')}</p>
+      </fieldset> })()}
+      {!shared && people.map((p, i) => <fieldset key={p.memberId} className="trip-away-edit">
         <legend><Face m={members.find(m => m.id === p.memberId) ?? { name: '?', color: 'var(--bg-alt)' }} /> {name(p.memberId)}</legend>
         <div className="meal-form-row">
           <div className="field"><label htmlFor={`${id}-${i}-s`}>{t('Leaves')}</label><input id={`${id}-${i}-s`} type="date" value={p.startDate} onChange={e => e.target.value && setPerson(i, { startDate: e.target.value })} /></div>
@@ -225,10 +255,7 @@ function AwayEditor({ period, start, others, onClose }: { period: AwayPeriod | n
         <Switch checked={p.leaveDayAway} onChange={next => setPerson(i, { leaveDayAway: next })} label={t('Away on the day they leave')} />
         <Switch checked={p.returnDayAway} onChange={next => setPerson(i, { returnDayAway: next })} label={t('Away on the day they’re back')} />
         <p className={awayDays(p) ? 'field-hint' : 'field-hint trip-warn'}>{awayDays(p) ? t('Away {from} to {to}', { from: longDay(awayDays(p)!.from), to: longDay(awayDays(p)!.to) }) : t('No away days: both boundary day switches are off.')}</p>
-        <button type="button" className="link-btn" onClick={() => setPeople(ps => ps.filter((_, j) => j !== i))}>{t('Remove {name}', { name: name(p.memberId) })}</button>
       </fieldset>)}
-      {members.some(m => !people.some(p => p.memberId === m.id)) && <Choose label={t('Add someone who’s away')} value="" none={t('Pick a person')} onChange={addPerson}
-        options={members.filter(m => !people.some(p => p.memberId === m.id)).map(m => ({ value: m.id, label: m.name }))} />}
       {people.some(p => p.endDate < who.today) && <p className="field-hint">{t('Some of these days have passed. The review shows what that changes before anything is saved.')}</p>}
     </fieldset>}
     {step === 'chores' && <div>

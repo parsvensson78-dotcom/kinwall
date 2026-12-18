@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { awayDays, awayOn, awayUntil, choreAwayNotice, groupChoreAway, handoffProblems, personSummary } from '../src/away.ts'
+import { awayDays, awayOn, awayUntil, choreAwayNotice, groupChoreAway, handoffProblems, personSummary, sameDates, setAllDates, togglePerson } from '../src/away.ts'
 import type { AwayPeriod, AwayPerson } from '../src/trip-types.ts'
 
 const person = (p: Partial<AwayPerson>): AwayPerson => ({ memberId: 'maya', startDate: '2027-03-03', endDate: '2027-03-05', leaveDayAway: true, returnDayAway: true, ...p })
@@ -69,4 +69,20 @@ test('handoffProblems: to someone away, to themselves, two people for one chore,
   // Someone away in another saved period counts too.
   const other = period({ id: 'other', people: [person({ memberId: 'sam', startDate: '2027-03-05', endDate: '2027-03-09' })] })
   assert.deepEqual(handoffProblems({ ...draft, handoffs: [h('sam')] }, [other], names), ['Sam is away on Fri, Mar 5, so can’t take a chore that day.'])
+})
+
+test('picking several people for the same away days gives each the same dates', () => {
+  const one = togglePerson([], 'maya', '2027-03-01')
+  assert.deepEqual(one, [person({ startDate: '2027-03-01', endDate: '2027-03-01' })])
+  const shared = setAllDates(one, { startDate: '2027-03-03', endDate: '2027-03-05', returnDayAway: false })
+  const two = togglePerson(togglePerson(shared, 'leo', '2027-03-01'), 'sam', '2027-03-01')
+  assert.deepEqual(two.map(p => p.memberId), ['maya', 'leo', 'sam'])
+  assert.ok(two.every(p => p.startDate === '2027-03-03' && p.endDate === '2027-03-05' && !p.returnDayAway))
+  assert.ok(sameDates(two))
+  assert.deepEqual(togglePerson(two, 'leo', '2027-03-01').map(p => p.memberId), ['maya', 'sam'])
+  // A leave day after the back day moves everyone's back day along.
+  assert.ok(setAllDates(two, { startDate: '2027-03-08' }).every(p => p.endDate === '2027-03-08'))
+  assert.ok(sameDates([]))
+  assert.equal(sameDates([person({}), person({ memberId: 'sam', endDate: '2027-03-06' })]), false)
+  assert.equal(sameDates([person({}), person({ memberId: 'sam', leaveDayAway: false })]), false)
 })
