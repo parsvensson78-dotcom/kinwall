@@ -49,6 +49,9 @@ const noteOwn = (clip: Float32Array) => {
  *  adds how long it took (Assistant.tsx). */
 export const wakeTally = new WakeTally()
 const REPORT_EVERY_MS = 60 * 60_000
+/** After a wake word call is answered, its line goes out this much later (time for the music or
+ *  lights to count too), instead of waiting for the hour. */
+const CALL_REPORT_AFTER_MS = 20_000
 let restored = false
 const TALLY_KEY = 'kinwall.wakeTally' // the counts so far, kept on this screen while the page loads again
 
@@ -291,7 +294,7 @@ export function useWakeWord({ status, wakeOn, open, holder, learning, onlyCall, 
     }
   }, [status, wakeOn, open, holder, learning, openPanel, onlyCall, boostOn, hearingRef, speakerRef, setPhase, setWoke, setHeard, setNote])
 
-  // Once an hour, the page that listens tells the assistant's log how the wake word went (counts only),
+  // Once an hour, and 20 s after each call the wake word started, the page that listens tells the assistant's log how the wake word went (counts only),
   // so a grown-up can see whether children go unheard because it wasn't listening or misheard them.
   useEffect(() => {
     if (!status?.enabled || !wakeOn || !holder) return
@@ -312,8 +315,10 @@ export function useWakeWord({ status, wakeOn, open, holder, learning, onlyCall, 
     }
     let hourly: ReturnType<typeof setInterval> | undefined
     const first = setTimeout(() => { send(); hourly = setInterval(send, REPORT_EVERY_MS) }, nextReportIn(since, now, REPORT_EVERY_MS))
+    let soon: ReturnType<typeof setTimeout> | undefined
+    const stopAnswered = wakeTally.onAnswered(() => { clearTimeout(soon); soon = setTimeout(send, CALL_REPORT_AFTER_MS) })
     const keeping = setInterval(keep, 60_000)
     window.addEventListener('pagehide', keep)
-    return () => { clearTimeout(first); clearInterval(hourly); clearInterval(keeping); window.removeEventListener('pagehide', keep); keep() }
+    return () => { clearTimeout(first); clearInterval(hourly); clearTimeout(soon); stopAnswered(); clearInterval(keeping); window.removeEventListener('pagehide', keep); keep() }
   }, [status?.enabled, wakeOn, holder])
 }

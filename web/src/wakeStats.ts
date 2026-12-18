@@ -56,6 +56,14 @@ export class WakeTally {
   private heardAt = 0
   private askedAt = 0
   private connectedAt = 0
+  private answered: (() => void) | null = null
+
+  /** `fn` runs each time a call the wake word started is answered (useWakeWord.ts sends its line
+   *  soon after, so a grown-up can look at one call without waiting for the hour). Returns a stop. */
+  onAnswered(fn: () => void): () => void {
+    this.answered = fn
+    return () => { if (this.answered === fn) this.answered = null }
+  }
 
   /** Something like the wake word was heard, and how it went. `afterHello`: a missed one came right
    *  after a hello ("Hej …"); `withName`: it had the name in it ("Konrad" in passing). */
@@ -101,6 +109,7 @@ export class WakeTally {
     if (ms < 0 || ms > 120_000 || this.sounds.length >= 200) return
     this.sounds.push(ms)
     if (steps && steps.askMs >= 0 && steps.answerMs >= 0) this.steps.push(steps)
+    this.answered?.()
   }
 
   /** The lights, music or TV did what was asked at `at`: the first time after a wake word counts. */

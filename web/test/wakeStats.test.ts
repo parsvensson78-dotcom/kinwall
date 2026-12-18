@@ -102,3 +102,17 @@ test('nextReportIn sends the kept tally an hour after the last report, never at 
   assert.equal(nextReportIn(0, 90 * 60_000, HOUR), 60_000)
   assert.equal(nextReportIn(50_000, 10_000, HOUR), HOUR)
 })
+
+test('WakeTally tells the screen when a wake word call was answered, so its line goes out soon', () => {
+  const tally = new WakeTally()
+  let told = 0
+  const stop = tally.onAnswered(() => { told++ })
+  tally.firstSound(5_000) // a tapped call: no wake word, nothing to tell
+  assert.equal(told, 0)
+  tally.woke(1_000); tally.asked(2_000); tally.connected(3_000); tally.firstSound(8_500)
+  assert.equal(told, 1)
+  stop()
+  tally.woke(10_000); tally.firstSound(12_000)
+  assert.equal(told, 1)
+  assert.deepEqual(tally.take(null).firstSoundMs, [7_500, 2_000])
+})
