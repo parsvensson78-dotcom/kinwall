@@ -8,6 +8,8 @@ clock card. Tap the card for every room: play and pause, previous and next song,
 mute, and your favorites. The sheet closes by itself 5 seconds after the last tap, so it never
 closes while you're still using it.
 
+The quiet clock that a wall screen can show when nobody touches it also shows the song playing in each room with music on (see [Picture frame](../settings/this-display.md#picture-frame)).
+
 Kinwall uses Sonos's cloud [Control API](https://docs.sonos.com/docs/control), so it works wherever
 Kinwall runs, including Cloudflare Workers, without reaching your home network.
 

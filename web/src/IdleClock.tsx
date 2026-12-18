@@ -1,12 +1,15 @@
 // The idle clock: what a wall screen shows instead of pictures when "Show" under Picture frame is
-// Clock (PhotoFrame.tsx). A dim, thin clock on black with the next buses and trains and the weather
-// beside it, drifting a little every minute (idleClock.ts driftFor) so nothing wears into the screen.
+// Clock (PhotoFrame.tsx). A dim, thin clock on black with the next buses and trains, the weather, the
+// song playing on Sonos and the rooms with Hue lights on beside it, drifting a little every minute
+// (idleClock.ts driftFor) so nothing wears into the screen.
 import { useEffect, useState, type CSSProperties } from 'react'
 import { api } from './api.ts'
 import type { Weather } from './types.ts'
 import { useDepartures } from './Departures.tsx'
 import { modeName, stopEmoji, upcoming, minutesUntil, MINUTES_UP_TO } from './departures.ts'
-import { driftFor, leaderboard, leaveIn } from './idleClock.ts'
+import { driftFor, leaderboard, leaveIn, lightsOn, nowPlaying } from './idleClock.ts'
+import type { SonosStatus } from './sonos.ts'
+import type { HueStatus } from './hue.ts'
 import { formatTime } from './timeFormat.ts'
 import { intlLocale, t, tn } from './i18n.ts'
 import { useKidChores } from './useKidChores.ts'
@@ -26,6 +29,23 @@ function useWeather() {
   return w
 }
 
+/** Sonos and Hue on the clock: the board's own cards wait while the screen rests (screenState.ts), so
+ * the clock checks for itself, about as often as they do. Nothing shows until each is connected. */
+const MUSIC_EVERY_MS = 30_000
+const LIGHTS_EVERY_MS = 60_000
+
+function usePoll<T>(load: () => Promise<T>, every: number): T | null {
+  const [v, setV] = useState<T | null>(null)
+  useEffect(() => {
+    let alive = true
+    const run = () => { if (!document.hidden) load().then(x => { if (alive) setV(x) }).catch(() => { /* offline: keep what's shown */ }) }
+    run()
+    const id = setInterval(run, every)
+    return () => { alive = false; clearInterval(id) }
+  }, [load, every])
+  return v
+}
+
 /** The time, with a 12-hour clock's AM/PM smaller beside it so the digits keep the room. */
 function ClockTime({ text }: { text: string }) {
   const m = /^(.*\d)(\s*\D+)$/.exec(text)
@@ -42,7 +62,11 @@ export default function IdleClock({ now, tz }: { now: Date; tz: string | undefin
   const today = weather?.days.find(d => d.date === todayKey)
   const { kids, points } = useKidChores(true)
   const home = kids.filter(k => !k.awayUntil)
-  const side = (stops?.length ?? 0) > 0 || !!weather?.now
+  const sonos = usePoll<SonosStatus>(api.getSonos, MUSIC_EVERY_MS)
+  const hue = usePoll<HueStatus>(api.getHue, LIGHTS_EVERY_MS)
+  const music = sonos?.state === 'ready' ? nowPlaying(sonos.rooms) : []
+  const lights = hue?.state === 'ready' ? lightsOn(hue.groups) : null
+  const side = (stops?.length ?? 0) > 0 || !!weather?.now || music.length > 0 || lights !== null
   return (
     <div className={`idle-clock${side ? '' : ' idle-clock-alone'}`} style={{ '--dx': `${drift.x}vmin`, '--dy': `${drift.y}vmin` } as CSSProperties}>
       <div className="idle-clock-main">
@@ -98,6 +122,23 @@ export default function IdleClock({ now, tz }: { now: Date; tz: string | undefin
           <div className="idle-clock-head"><span aria-hidden="true">{weather.now.emoji}</span> {t('Weather')}</div>
           <div className="idle-clock-value"><span className="idle-clock-next">{weather.now.temp}°</span> <span className="idle-clock-later">{weather.now.text}{today && ` · ${today.high}° / ${today.low}°`}</span></div>
           {today?.rainChance != null && today.rainChance >= 30 && <div className="idle-clock-leave">{t('{n}% rain', { n: today.rainChance })}</div>}
+        </section>}
+        {music.map(m => (
+          <section key={m.room} className="idle-clock-block" aria-label={t('Playing in {room}', { room: m.room })}>
+            <div className="idle-clock-head"><span aria-hidden="true">🎵</span> {m.room}</div>
+            <div className="idle-clock-value idle-clock-line"><span className="idle-clock-next">{m.title ?? t('Music')}</span></div>
+            {m.artist && <div className="idle-clock-leave idle-clock-line idle-clock-artist">{m.artist}</div>}
+          </section>
+        ))}
+        {lights && <section className="idle-clock-block" aria-label={t('Lights')}>
+          <div className="idle-clock-head"><span aria-hidden="true">💡</span> {t('Lights')}</div>
+          {lights.length === 0
+            ? <div className="idle-clock-none">{t('All lights are off')}</div>
+            : <div className="idle-clock-value idle-clock-line idle-clock-rooms">
+              {lights.map((l, i) => (
+                <span key={l.name} className="idle-clock-next">{i > 0 && <span aria-hidden="true" className="idle-clock-later"> · </span>}{l.name}</span>
+              ))}
+            </div>}
         </section>}
       </div>}
     </div>
