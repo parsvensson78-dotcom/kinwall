@@ -1712,6 +1712,7 @@ function ListDetailPane({ listId, lists, isPhone, shopMode, onBack, onArchivedOr
   const [cataloging, setCataloging] = useState(false) // the list type's catalog
   const [showDone, setShowDone] = useState(false)
   const [hideTicked, setHideTicked] = useState(false) // a simple list's checked items, folded away
+  const [renaming, setRenaming] = useState<{ id: string; text: string } | null>(null) // a simple list's item being renamed in place
   const [selectedStore, setSelectedStore] = useState<string | null>(null)
   const [draft, setDraft] = useState('')
   const [scanned, setScanned] = useState<{ code: string; found: BarcodeLookup | null } | null>(null) // a new product's scan sheet
@@ -2253,13 +2254,34 @@ function ListDetailPane({ listId, lists, isPhone, shopMode, onBack, onArchivedOr
       else if (!same.done) toast(t('{item} is already on the list', { item: same.title }))
     }
     const pickUpSuggestions = simpleSuggestions(items, suggestions.items ?? [], t('Checked off'))
+    // Renamed in place, like a note: Enter or leaving the box saves, Escape keeps the old name.
+    const saveRename = async () => {
+      if (!renaming) return
+      const item = items.find(i => i.id === renaming.id), title = renaming.text.trim()
+      setRenaming(null)
+      if (!item || !title || title === item.title) return
+      try { showQueued(await api.queueUpdateListItem(listId, item.id, { title })) }
+      catch (e) { toast(e instanceof ApiError ? e.message : t('Could not update item'), true) }
+    }
+    // The circle ticks; the words open the item for renaming.
     const simpleRow = (item: ListItem) => (
       <div key={item.id} className={`simple-row ${item.done ? 'done' : ''} ${item.pending ? 'pending' : ''}`} title={item.pending ? t('Not synced yet') : undefined}>
-        <button className="simple-tick" onClick={mine(item) ? () => toggle(item) : undefined} role="checkbox" aria-checked={item.done} aria-disabled={!mine(item) || undefined}>
-          <span className={`list-item-check ${item.done ? 'done' : ''}`} aria-hidden="true">{item.done && <CheckIcon width={20} height={20} />}</span>
-          <span className="simple-title">{item.title}</span>
-          {item.quantity && <span className="list-item-chip">{item.quantity}</span>}
+        <button className={`list-item-check ${item.done ? 'done' : ''} ${mine(item) ? '' : 'read-only'}`} onClick={mine(item) ? () => toggle(item) : undefined}
+          role="checkbox" aria-checked={item.done} aria-disabled={!mine(item) || undefined} aria-label={item.title}>
+          {item.done && <CheckIcon width={20} height={20} />}
         </button>
+        {renaming?.id === item.id ? (
+          <input className="simple-rename" type="text" value={renaming.text} autoFocus aria-label={t('Edit {title}', { title: item.title })}
+            autoComplete="off" autoCorrect="on" autoCapitalize="sentences" spellCheck enterKeyHint="done"
+            onChange={e => setRenaming({ id: item.id, text: e.target.value })} onBlur={saveRename}
+            onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); saveRename() } else if (e.key === 'Escape') { e.stopPropagation(); setRenaming(null) } }} />
+        ) : (
+          <button className="simple-text" onClick={mine(item) ? () => setRenaming({ id: item.id, text: item.title }) : undefined} aria-disabled={!mine(item) || undefined}
+            aria-label={t('Edit {title}', { title: item.title })}>
+            <span className="simple-title">{item.title}</span>
+            {item.quantity && <span className="list-item-chip">{item.quantity}</span>}
+          </button>
+        )}
         {mine(item) && <button className="icon-btn simple-remove" onClick={() => swipeDelete(item)} aria-label={t('Remove {item}', { item: item.title })}><span aria-hidden="true">✕</span></button>}
       </div>
     )

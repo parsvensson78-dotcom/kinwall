@@ -48,7 +48,8 @@ A list can also be a chore's **checklist**, so a routine like "Bedtime" has to b
 Turn on **Simple list** in a list's **Edit** sheet (also when you make a new one) and the list works like a note on the fridge:
 
 * A box at the top: type something and press Enter. The keyboard stays open for the next thing.
-* Tap an item, its circle or its words, to tick it off. It moves under the open items, crossed off, in a **N checked items** section you can fold away. Tap it again to bring it back.
+* Tap an item's circle to tick it off. Tap its words to change them right there: Enter (or tapping elsewhere) saves, Escape keeps the old name.
+* A ticked item moves under the open items, crossed off, in a **N checked items** section you can fold away. Tap its circle again to bring it back.
 * Type a name that's already on the list and it's picked up instead of added again, so there's never five milks: a checked item comes back unchecked ("Back on the list: Milk"), and an open one stays where it is. As you type, the list's checked items are suggested first, marked **Checked off**.
 * **✕** beside an item takes it off the list, with **Undo** for a few seconds. **Clear checked** takes all the ticked ones off at once.
 
