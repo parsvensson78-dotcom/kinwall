@@ -1,7 +1,7 @@
 // The voice assistant's wake word and speech pieces (src/assistant.ts).
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { LONGEST_AFTER_WAKE_MS, hasName, helloAtEnd, plainTalk, helloBefore, questionAfterWake, sinceWake, spelledAtHome, waitAfterWake, wakeish, wakeHow, nextHistory, speechChunks, wakeNames, interruptedBy, sentenceSplitter, speakable } from '../src/assistant.ts'
+import { LONGEST_AFTER_WAKE_MS, hasName, helloAtEnd, plainTalk, helloBefore, questionAfterWake, sinceWake, spelledAtHome, waitAfterWake, wakeish, wakeHow, nextHistory, speechChunks, wakeNames, interruptedBy, sentenceSplitter, speakable, usedMicName } from '../src/assistant.ts'
 
 // What the wake word was followed by, and the greeting said with it (wakeHow, without the hello flag).
 const wakeHeard = (heard: string, words: string[]) => { const w = wakeHow(heard, words); return w && { rest: w.rest, greeting: w.greeting } }
@@ -250,4 +250,13 @@ test('plainTalk: everyday talk only, never anything like a hello or the name in 
   assert.equal(plainTalk(['kom hit'], WAKE), false) // starts like the name: might be a miss
   assert.equal(plainTalk(['nu går vi hej'], WAKE), false)
   assert.equal(plainTalk([' '], WAKE), false)
+})
+
+test('usedMicName: the microphone the computer has picked, by its own name', () => {
+  const mic = (deviceId: string, label: string) => ({ kind: 'audioinput', deviceId, label })
+  assert.equal(usedMicName([{ kind: 'audiooutput', deviceId: 'default', label: 'Default - Speakers' }, mic('default', 'Default - XS LAV USB-C (1377:6004)'), mic('abc', 'Microphone Array (Realtek)')]), 'XS LAV USB-C')
+  assert.equal(usedMicName([mic('default', 'Standard – Mikrofonmatris (Realtek(R) Audio)')]), 'Mikrofonmatris (Realtek(R) Audio)')
+  assert.equal(usedMicName([mic('abc', 'Microphone Array (Realtek)')]), 'Microphone Array (Realtek)', 'no default entry (not Chrome): the first one')
+  assert.equal(usedMicName([mic('default', '')]), '', 'not allowed to see names yet')
+  assert.equal(usedMicName([]), '')
 })

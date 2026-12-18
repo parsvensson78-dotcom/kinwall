@@ -1,7 +1,7 @@
 // The assistant's ⚙ settings for this screen (docs/using/assistant.md): the few a family needs (the
 // wake word, how far away it wakes, learning voices), the rest under More settings, with what the
 // wake word heard just now for when a child isn't heard.
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { t } from './i18n.ts'
 import { formatTime } from './timeFormat.ts'
 import { Segmented, Switch } from './a11y.tsx'
@@ -11,6 +11,23 @@ import { voiceCheckWords } from './voiceCheck.ts'
 import { lastVoiceCheck } from './voiceId.ts'
 import { HEARD_KEEP_MS, heardLately } from './useWakeWord.ts'
 import type { Hearing } from './assistantShared.ts'
+import { usedMicName } from './assistant.ts'
+
+/** Which microphone the computer has picked, so a grown-up can see that a new one is really used. */
+function UsedMic() {
+  const [name, setName] = useState('')
+  useEffect(() => {
+    const media = typeof navigator !== 'undefined' ? navigator.mediaDevices : undefined
+    if (!media?.enumerateDevices) return
+    let gone = false
+    const look = () => { void media.enumerateDevices().then(d => { if (!gone) setName(usedMicName(d)) }).catch(() => {}) }
+    look()
+    media.addEventListener?.('devicechange', look)
+    return () => { gone = true; media.removeEventListener?.('devicechange', look) }
+  }, [])
+  if (!name) return null
+  return <p className="settings-row-sub">{t('I’m listening with this microphone: {name}. To use another one, pick it in the computer’s sound settings and start the app again.', { name })}</p>
+}
 
 export function AssistantSettings(p: {
   name: string
@@ -59,6 +76,7 @@ export function AssistantSettings(p: {
           options={[{ key: 'near', label: t('Close by') }, { key: 'normal', label: t('Normal') }, { key: 'room', label: t('Whole room') }]} />
         <p className="settings-row-sub">{t('How sure I must be that I heard my name. Close by: only someone at the screen wakes me, not a TV or people further away.')}</p>
       </>}
+      {canHear && <UsedMic />}
       {canHear && p.wakeOn && (
         <Switch checked={p.boostOn} onChange={p.onBoost}
           label={t('Hear children better (test)')}
