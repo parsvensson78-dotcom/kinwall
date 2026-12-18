@@ -17,32 +17,36 @@ export type AwayPerson = {
   member_id: string;
   start_date: string;
   end_date: string;
+  /** A part of the day they're still home for on these days (an every-other-week kid who leaves after
+   * the morning, rotation.ts): that part's chores stay due. Unset: away all day. */
+  home_part?: string | null;
 };
+type DutyRow = Pick<ChoreRow, 'id' | 'member_id' | 'eligible_member_ids'> & { time_of_day?: string | null };
 export function awayContext(
   people: AwayPerson[],
   rules: AwayRule[],
   memberIds: string[],
 ) {
-  const isAway = (memberId: string, date: string) =>
+  // `part`: the part of the day asked about (a chore's time of day); without one, any away row counts.
+  const isAway = (memberId: string, date: string, part?: string | null) =>
     people.some(
       (p) =>
-        p.member_id === memberId && p.start_date <= date && p.end_date >= date,
+        p.member_id === memberId && p.start_date <= date && p.end_date >= date &&
+        !(part && p.home_part === part),
     );
   const activeRules = (row: Pick<ChoreRow, 'id'>, date: string) =>
     rules.filter(
       (r) =>
         r.chore_id === row.id && r.start_date <= date && r.end_date >= date,
     );
-  const duty = (
-    row: Pick<ChoreRow, 'id' | 'member_id' | 'eligible_member_ids'>,
-    date: string,
-  ) => {
+  const duty = (row: DutyRow, date: string) => {
+    const part = row.time_of_day ?? null;
     const rs = activeRules(row, date),
       handoff = rs.find((r) => r.kind === 'handoff' && r.from_member_id === row.member_id);
     if (handoff)
       return {
         memberId: handoff.to_member_id,
-        excused: !!handoff.to_member_id && isAway(handoff.to_member_id, date),
+        excused: !!handoff.to_member_id && isAway(handoff.to_member_id, date, part),
         eligibleMemberIds: null,
         handoff: {
           fromMemberId: handoff.from_member_id,
@@ -53,7 +57,7 @@ export function awayContext(
       return {
         memberId: row.member_id,
         excused:
-          isAway(row.member_id, date) &&
+          isAway(row.member_id, date, part) &&
           !rs.some(
             (r) => r.kind === 'keep' && r.from_member_id === row.member_id,
           ),
@@ -65,7 +69,7 @@ export function awayContext(
       : memberIds;
     const atHome = original.filter(
       (id) =>
-        !isAway(id, date) ||
+        !isAway(id, date, part) ||
         rs.some((r) => r.kind === 'keep' && r.from_member_id === id),
     );
     return {
@@ -84,7 +88,7 @@ export function awayContext(
     isAway,
     duty,
     forMember: (
-      row: Pick<ChoreRow, 'id' | 'member_id' | 'eligible_member_ids'>,
+      row: DutyRow,
       date: string,
       memberId: string,
     ) => {

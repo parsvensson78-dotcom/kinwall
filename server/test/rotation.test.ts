@@ -6,7 +6,7 @@ import { createApp } from '../src/app.ts';
 import { openDb, applyMigrations } from '../src/d1-sqlite.ts';
 import type { Env } from '../src/env.ts';
 import { parseRotations, rotationPeople } from '../src/rotation.ts';
-import { loadAway } from '../src/away.ts';
+import { awayContext, loadAway } from '../src/away.ts';
 
 // Maya is home Fri 2026-12-11 to Thu 2026-12-17, away the next week, and so on.
 const maya = { memberId: 'm_maya', homeFrom: '2026-12-11', label: null, allHome: [] };
@@ -30,6 +30,24 @@ test('rotation: all-home exceptions cut the away weeks, and nothing comes before
   ]);
   assert.deepEqual(spans(rotationPeople([maya], '1926-01-01', '2026-12-12')), [['2026-12-04', '2026-12-10']]);
   assert.deepEqual(rotationPeople([maya], '2026-12-11', '2026-12-17'), [], 'a week at home has no away rows');
+});
+
+test('rotation: leaving after the morning, the leave day is its own row with the morning at home', () => {
+  const rows = rotationPeople([{ ...maya, leaveAfterMorning: true }], '2026-12-15', '2026-12-31');
+  assert.deepEqual(rows.map((r) => [r.start_date, r.end_date, r.home_part ?? null]), [
+    ['2026-12-18', '2026-12-18', 'morning'],
+    ['2026-12-19', '2026-12-24', null],
+  ]);
+  const away = awayContext(rows, [], ['m_maya']);
+  const chore = (time_of_day: string | null) => ({ id: 'c', member_id: 'm_maya', eligible_member_ids: null, time_of_day });
+  assert.equal(away.forMember(chore('morning'), '2026-12-18', 'm_maya'), true, 'the leave day’s morning chores stay due');
+  assert.equal(away.forMember(chore('evening'), '2026-12-18', 'm_maya'), false);
+  assert.equal(away.forMember(chore(null), '2026-12-18', 'm_maya'), false, 'all-day chores pause');
+  assert.equal(away.forMember(chore('morning'), '2026-12-19', 'm_maya'), false, 'only the leave day');
+  assert.equal(away.isAway('m_maya', '2026-12-18'), true, 'without a part, the leave day still counts as away');
+  const shared = { id: 's', member_id: null, eligible_member_ids: JSON.stringify(['m_maya', 'm_leo']), time_of_day: 'morning' };
+  assert.equal(awayContext(rows, [], ['m_maya', 'm_leo']).forMember(shared, '2026-12-18', 'm_maya'), true, 'a "just one of them" morning chore too');
+  assert.deepEqual(spans(rotationPeople([{ ...maya, leaveAfterMorning: true, allHome: [{ from: '2026-12-18', to: '2026-12-19' }] }], '2026-12-15', '2026-12-31')), [['2026-12-20', '2026-12-24']], 'a week cut short by an exception keeps its first day away');
 });
 
 test('rotation: a saved value that no longer reads is dropped rather than failing', () => {
@@ -72,6 +90,23 @@ test('rotation: saved in settings, it pauses the kid’s chores on their weeks a
   assert.equal(away.isAway(kid.id, '2026-12-17'), false);
   await t.send('PATCH', '/api/settings', { rotations: [] });
   assert.equal(await has('2026-12-18'), true, 'turning it off brings the chores back');
+});
+
+test('rotation: leaving after the morning, the leave day’s morning chores can be ticked', async () => {
+  const t = await setup();
+  const kid = (await t.send('POST', '/api/members', { name: 'Maya', color: '#339966' })).body;
+  const bed = (await t.send('POST', '/api/chores', { title: 'Make the bed', emoji: '🛏️', memberId: kid.id, rrule: 'FREQ=DAILY', dueDate: '2026-12-01', timeOfDay: 'morning' })).body;
+  const teeth = (await t.send('POST', '/api/chores', { title: 'Brush teeth', emoji: '🪥', memberId: kid.id, rrule: 'FREQ=DAILY', dueDate: '2026-12-01', timeOfDay: 'evening' })).body;
+  const rotations = [{ memberId: kid.id, homeFrom: '2026-12-11', label: null, allHome: [], leaveAfterMorning: true }];
+  const saved = await t.send('PATCH', '/api/settings', { rotations });
+  assert.equal(saved.status, 200, JSON.stringify(saved.body));
+  assert.deepEqual(saved.body.rotations, rotations);
+  const ids = async (date: string) => (await t.send('GET', `/api/chores/day?date=${date}`)).body.map((c: any) => c.id);
+  assert.ok((await ids('2026-12-18')).includes(bed.id), 'the morning chore is on the leave day');
+  assert.ok(!(await ids('2026-12-18')).includes(teeth.id), 'the evening one waits');
+  assert.ok(!(await ids('2026-12-19')).includes(bed.id), 'the day after is away');
+  assert.equal((await t.send('POST', `/api/chores/${bed.id}/complete`, { date: '2026-12-18' })).status, 200);
+  assert.equal((await t.send('POST', `/api/chores/${teeth.id}/complete`, { date: '2026-12-18' })).status, 400);
 });
 
 test('rotation: only a parent can change it', async () => {

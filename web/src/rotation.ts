@@ -4,30 +4,39 @@
 // covers it.
 import { addDays } from './upkeep-rules.ts'
 import type { AwayPeriod } from './trip-types.ts'
+import type { TimeOfDay } from './types.ts'
 
-export interface Rotation { memberId: string; homeFrom: string; label: string | null; allHome: { from: string; to: string }[] }
+/** `leaveAfterMorning`: they leave after school, so the leave day's morning is still at home. */
+export interface Rotation { memberId: string; homeFrom: string; label: string | null; allHome: { from: string; to: string }[]; leaveAfterMorning?: boolean }
+
+/** Now, for the leave day's morning: the date it is and the part of the day (timeOfDay.ts). */
+export type RotationNow = { date: string; part: TimeOfDay }
 
 const dayNum = (d: string) => Math.round(Date.parse(`${d}T00:00:00Z`) / 86400000)
 
-/** Away that day by the rotation (the handover day that starts a week away counts as away). */
-export function rotationAwayOn(r: Rotation, date: string): boolean {
+/** Away that day by the rotation (the handover day that starts a week away counts as away). With
+ * `now` on that day's morning, a kid who leaves after the morning is still home on their leave day. */
+export function rotationAwayOn(r: Rotation, date: string, now?: RotationNow): boolean {
   const d = dayNum(date) - dayNum(r.homeFrom)
-  if (d < -7 || ((d % 14) + 14) % 14 < 7) return false
+  const week = ((d % 14) + 14) % 14
+  if (d < -7 || week < 7) return false
+  if (week === 7 && r.leaveAfterMorning && now?.date === date && now.part === 'morning') return false
   return !r.allHome.some(x => x.from <= date && date <= x.to)
 }
 
 /** The away runs that touch [from, to], as away periods so the away helpers read them like saved
- * ones. `fallback` is the label when the kid's has none ("At their other home"). */
-export function rotationAway(rotations: Rotation[], from: string, to: string, fallback: string): AwayPeriod[] {
+ * ones. `fallback` is the label when the kid's has none ("At their other home"); `now` as in
+ * rotationAwayOn. */
+export function rotationAway(rotations: Rotation[], from: string, to: string, fallback: string, now?: RotationNow): AwayPeriod[] {
   const out: AwayPeriod[] = []
   for (const r of rotations) {
     // Widen to whole runs, so "back on" and the run's first day are right.
     let start = from, end = to
-    while (rotationAwayOn(r, addDays(start, -1)) && rotationAwayOn(r, start)) start = addDays(start, -1)
-    while (rotationAwayOn(r, addDays(end, 1)) && rotationAwayOn(r, end)) end = addDays(end, 1)
+    while (rotationAwayOn(r, addDays(start, -1), now) && rotationAwayOn(r, start, now)) start = addDays(start, -1)
+    while (rotationAwayOn(r, addDays(end, 1), now) && rotationAwayOn(r, end, now)) end = addDays(end, 1)
     let run: string | null = null
     for (let d = start; d <= addDays(end, 1); d = addDays(d, 1)) {
-      const away = d <= end && rotationAwayOn(r, d)
+      const away = d <= end && rotationAwayOn(r, d, now)
       if (away && !run) run = d
       if (!away && run) {
         out.push({

@@ -70,8 +70,9 @@ function RotationEditor({ kid, today, onClose }: { kid: Member; today: string; o
   const [homeFrom, setHomeFrom] = useState(saved?.homeFrom ?? nextFriday(today))
   const [label, setLabel] = useState(saved?.label ?? '')
   const [allHome, setAllHome] = useState(saved?.allHome ?? [])
+  const [leaveAfterMorning, setLeaveAfterMorning] = useState(!!saved?.leaveAfterMorning)
   const [busy, setBusy] = useState(false)
-  const draft: Rotation = { memberId: kid.id, homeFrom, label: label.trim() || null, allHome: allHome.map(x => x.from <= x.to ? x : { from: x.to, to: x.from }) }
+  const draft: Rotation = { memberId: kid.id, homeFrom, label: label.trim() || null, allHome: allHome.map(x => x.from <= x.to ? x : { from: x.to, to: x.from }), ...(leaveAfterMorning ? { leaveAfterMorning: true } : {}) }
   const setRange = (i: number, patch: Partial<{ from: string; to: string }>) => setAllHome(list => list.map((x, j) => j === i ? { ...x, ...patch } : x))
   const save = async () => {
     setBusy(true)
@@ -101,6 +102,8 @@ function RotationEditor({ kid, today, onClose }: { kid: Member; today: string; o
           <p className="field-hint">{t('Usually the day they arrive. The weeks after follow by themselves, every other week. The day they leave counts as away.')}</p>
           {homeFrom && <p className="field-hint" role="status">{rotationLine(draft, today)}</p>}
         </div>
+        <Switch checked={leaveAfterMorning} onChange={setLeaveAfterMorning} label={t('Leaves after the morning')}
+          hint={t('For a kid who leaves after school: on the day they leave, the morning’s chores are still theirs. The rest of that day counts as away.')} />
         <div className="field">
           <label htmlFor={`${id}-label`}>{t('While away, screens say')}</label>
           <input id={`${id}-label`} type="text" maxLength={60} placeholder={t('At their other home')} value={label} onChange={e => setLabel(e.target.value)} />

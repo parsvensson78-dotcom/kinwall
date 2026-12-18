@@ -51,7 +51,7 @@ export function useKidChores(onTop = false) {
   useEffect(() => (onTop ? undefined : whenAwake(load)), [load, onTop])
 
   // Every-other-week kids are away on their weeks at the other home without a saved away period.
-  const away = [...saved, ...rotationAway(settings.rotations ?? [], yesterday, tomorrow, t('At their other home'))]
+  const away = [...saved, ...rotationAway(settings.rotations ?? [], yesterday, tomorrow, t('At their other home'), { date: today, part })]
   const lastNight = night?.date === yesterday ? night : undefined
   const kids = kidColumns(members, chores, away, today, part, lastNight)
   // The Family screen lists "just one of them" chores with a category on a card of their own instead.

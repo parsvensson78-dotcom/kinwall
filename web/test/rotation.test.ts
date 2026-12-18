@@ -29,3 +29,17 @@ test('rotation: the next switch, past any exception', () => {
   assert.deepEqual(rotationNext(maya, '2026-12-11'), { away: false, date: '2026-12-18' })
   assert.deepEqual(rotationNext({ ...maya, allHome: [{ from: '2026-12-18', to: '2026-12-24' }] }, '2026-12-11'), { away: false, date: '2027-01-01' })
 })
+
+test('rotation: leaving after the morning, the leave day is home until the morning is over', () => {
+  const late = { ...maya, leaveAfterMorning: true }
+  assert.equal(rotationAwayOn(late, '2026-12-18', { date: '2026-12-18', part: 'morning' }), false, 'the leave day’s morning')
+  assert.equal(rotationAwayOn(late, '2026-12-18', { date: '2026-12-18', part: 'afternoon' }), true, 'gone after school')
+  assert.equal(rotationAwayOn(late, '2026-12-18'), true, 'without a time, the leave day is away')
+  assert.equal(rotationAwayOn(late, '2026-12-19', { date: '2026-12-19', part: 'morning' }), true, 'only the leave day')
+  assert.equal(rotationAwayOn(maya, '2026-12-18', { date: '2026-12-18', part: 'morning' }), true, 'only when turned on')
+  const morning = rotationAway([late], '2026-12-17', '2026-12-19', 'x', { date: '2026-12-18', part: 'morning' })
+  assert.equal(awayUntil(morning, 'maya', '2026-12-18'), null, 'home on the leave day’s morning')
+  assert.equal(awayUntil(morning, 'maya', '2026-12-19'), '2026-12-24')
+  const afternoon = rotationAway([late], '2026-12-17', '2026-12-19', 'x', { date: '2026-12-18', part: 'afternoon' })
+  assert.equal(awayUntil(afternoon, 'maya', '2026-12-18'), '2026-12-24')
+})

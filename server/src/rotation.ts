@@ -3,7 +3,8 @@ import type { AwayPerson } from './away.ts';
 
 // Every-other-week custody: a kid is home for seven days from `homeFrom` (and every 14 days after),
 // and away the seven days in between. The handover day that starts a week away counts as away, so a
-// kid dropped off on a Friday morning has nothing due that Friday. `allHome` ranges (holidays) are home.
+// kid dropped off on a Friday morning has nothing due that Friday; with `leaveAfterMorning` (a kid who
+// leaves after school) that day's morning chores are still theirs. `allHome` ranges (holidays) are home.
 // The setting is the whole rule; the away days it makes are never stored.
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const day = z.string().regex(DATE).refine((d) => !Number.isNaN(Date.parse(`${d}T00:00:00Z`)), 'not a date');
@@ -16,6 +17,10 @@ export const RotationSchema = z
       .array(z.object({ from: day, to: day }).refine((r) => r.from <= r.to, 'an exception ends before it starts'))
       .max(50)
       .openapi({ description: 'Date ranges (inclusive) when the kid is home anyway, such as school holidays.' }),
+    leaveAfterMorning: z
+      .boolean()
+      .optional()
+      .openapi({ description: 'They leave after the morning (after school): on the day a week away starts, the morning’s chores are still due. Left out: that whole day is away.' }),
   })
   .openapi('Rotation');
 export type Rotation = z.infer<typeof RotationSchema>;
@@ -54,8 +59,15 @@ export function rotationPeople(rotations: Rotation[], from: string, to: string):
       let pieces: [number, number][] = [[start, end]];
       for (const [a, b] of ranges)
         pieces = pieces.flatMap(([s, e]) => (b < s || a > e ? [[s, e]] : [...(s < a ? [[s, a - 1]] : []), ...(e > b ? [[b + 1, e]] : [])]) as [number, number][]);
-      for (const [s, e] of pieces)
-        if (s <= hi && e >= lo) rows.push({ period_id: `rotation:${r.memberId}`, member_id: r.memberId, start_date: toDate(s), end_date: toDate(e) });
+      for (const [s, e] of pieces) {
+        if (s > hi || e < lo) continue;
+        const row = { period_id: `rotation:${r.memberId}`, member_id: r.memberId };
+        // Leaving after the morning: the leave day is its own row, with the morning at home.
+        if (r.leaveAfterMorning && s === start) {
+          rows.push({ ...row, start_date: toDate(s), end_date: toDate(s), home_part: 'morning' });
+          if (e > s) rows.push({ ...row, start_date: toDate(s + 1), end_date: toDate(e) });
+        } else rows.push({ ...row, start_date: toDate(s), end_date: toDate(e) });
+      }
     }
   }
   return rows;
