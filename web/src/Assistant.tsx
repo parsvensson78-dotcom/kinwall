@@ -18,8 +18,8 @@ import { speak, stopSpeaking } from './pluginSpeech.ts'
 import { FRAME_WAKE_EVENT } from './PhotoFrame.tsx'
 import { canTalk, quietAfter, startTalk, type TalkCall } from './talkMode.ts'
 import { NO_HELPER, castAtHome, playAtHome } from './homeSonos.ts'
-import { speakerNote } from './talkPrompts.ts'
-import { VoiceEar, voiceprints, whoIsTalking, type Voiceprint } from './voiceId.ts'
+import { newSpeakerNote, otherSpeakerNote, speakerNote } from './talkPrompts.ts'
+import { VoiceEar, checkVoice, heardClipMs, speakerTurn, voiceprints } from './voiceId.ts'
 import { WAKE_BOOST_KEY } from './wakeEar.ts'
 import { opened } from './screenState.ts'
 import { AssistantLog, AssistantMemory } from './AssistantSheets.tsx'
@@ -207,18 +207,30 @@ export default function Assistant() {
     }
     const speaker = speakerRef.current
     speakerRef.current = null
-    let told = false
-    let toldName: string | undefined // who the screen thinks is talking, by voice
-    // Not known from the wake word (said alone, or too short to tell): what's said in the call tells,
-    // the first two things said, until one of them is sure.
+    let toldName: string | undefined // who the screen first thought was talking, by voice
+    let current: string | null = null // who is talking now, as far as the screen can tell
+    // Every thing said in the call is checked by voice, so when someone else takes over ("first one parent talks,
+    // then the other asks"), the assistant is told it's a new person. Checks run one at a time, in order.
     let callEar: VoiceEar | null = null
-    let tries = 0
-    const tellWho = (who: Voiceprint | null, call: TalkCall | null) => {
-      if (!who || told || !call || callRef.current !== call) return
-      told = true
-      toldName = who.name
-      setWho(who.name)
-      call.tell(speakerNote(who.name, lang()))
+    let checking: Promise<void> = Promise.resolve()
+    let turnStart = 0 // when the person started saying what's being heard now
+    const tellWho = (found: Awaited<ReturnType<typeof checkVoice>>, call: TalkCall | null) => {
+      if (!call || callRef.current !== call) return
+      const turn = speakerTurn(current, found.who, found.scores)
+      if (turn.kind === 'unsure' || turn.kind === 'same') return
+      if (turn.kind === 'other') {
+        current = null
+        setWho('')
+        call.tell(otherSpeakerNote(turn.before, lang()))
+        return
+      }
+      toldName ??= turn.name
+      setWho(turn.name)
+      call.tell(turn.kind === 'first' ? speakerNote(turn.name, lang()) : newSpeakerNote(turn.name, current!, lang()))
+      current = turn.name
+    }
+    const check = (clip: Float32Array, call: TalkCall | null) => {
+      checking = checking.then(() => checkVoice(clip).catch(() => ({ who: null, scores: [] })).then(found => tellWho(found, call ?? callRef.current)))
     }
     // What was said with the wake word goes to the call as text, so it never comes back as heard speech.
     if (first?.trim() && !retry) add('user', first.trim())
@@ -256,25 +268,21 @@ export default function Assistant() {
         // What it hears shows while the person talks, then becomes their turn: never only "listening".
         // The call's own words take over from the early ones, without showing less than was already there.
         // The call's transcript guesses the language word by word ("Hey Conrad"): written the family's way.
-        hearing: text => { stopEar(); if (openRef.current) setHeard(early.length > text.length ? early : spelledAtHome(text, nameRef.current, lang())) },
+        hearing: text => { if (!turnStart) turnStart = Date.now(); stopEar(); if (openRef.current) setHeard(early.length > text.length ? early : spelledAtHome(text, nameRef.current, lang())) },
         heard: text => {
           stopEar()
           early = ''
           setHeard('')
           add('user', spelledAtHome(text, nameRef.current, lang()))
-          if (!callEar) return
-          const clip = callEar.last(4000)
-          if (told || ++tries >= 2) { callEar.stop(); callEar = null }
-          if (told) return
-          void whoIsTalking(clip).catch(() => null).then(who => {
-            tellWho(who, callRef.current)
-            if (told && callEar) { callEar.stop(); callEar = null }
-          })
+          const talked = turnStart ? Date.now() - turnStart : 0
+          turnStart = 0
+          // The ear keeps only what's heard while the assistant is quiet: its last seconds are this turn.
+          if (callEar) check(callEar.last(heardClipMs(talked)), null)
         },
-        mic: stream => {
+        mic: (stream, playing) => {
           // Even when the wake word's clip is being checked: if it can't tell, this one can.
           if (!voiceprints().length) return
-          callEar = new VoiceEar(6000)
+          callEar = new VoiceEar(8000, playing)
           void callEar.start(stream).catch(() => {})
         },
         said: text => add('assistant', spelledAtHome(text, nameRef.current, lang())),
@@ -326,7 +334,7 @@ export default function Assistant() {
       if (!openRef.current || learningRef.current) { call.hangUp(); return }
       callRef.current = call
       // Whose voice it was is told mid-call, once it's worked out: the call never waits for it.
-      if (speaker) void whoIsTalking(speaker).catch(() => null).then(who => tellWho(who, call))
+      if (speaker) check(speaker, call)
     } catch (e) {
       const ear = callEar as VoiceEar | null // set by the call's handlers
       ear?.stop()

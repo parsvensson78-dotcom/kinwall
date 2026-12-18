@@ -64,6 +64,29 @@ export function whoseVoice(vec: number[], prints: Voiceprint[], same = SAME_VOIC
   return scored[0].p
 }
 
+/** Who is talking now, next to who was talking before in the same call (one check per thing said):
+ *  - `first`: the first voice known in this call;
+ *  - `same`: the same person again (nothing to tell);
+ *  - `new`: someone else known: the assistant is told who it is now;
+ *  - `other`: not anyone's voice for sure, and clearly not the one before: someone else is talking,
+ *    and the assistant asks who if it matters, rather than going on as the one before;
+ *  - `unsure`: too little to tell: whoever was talking before still counts. */
+export type SpeakerTurn = { kind: 'first' | 'same' | 'new'; name: string } | { kind: 'other'; before: string } | { kind: 'unsure' }
+/** How far below the line for "the same voice" the one before must score to be sure it isn't them.
+ *  A voice heard over a kitchen often scores a little under the line and is still the same person. */
+export const NOT_THEM = 0.12
+export function speakerTurn(before: string | null, who: Voiceprint | null, scores: { name: string; score: number }[], same = SAME_VOICE): SpeakerTurn {
+  if (who) return !before ? { kind: 'first', name: who.name } : who.name === before ? { kind: 'same', name: who.name } : { kind: 'new', name: who.name }
+  if (!before || !scores.length) return { kind: 'unsure' }
+  const theirs = scores.find(s => s.name === before)?.score ?? 0
+  return theirs < same - NOT_THEM ? { kind: 'other', before } : { kind: 'unsure' }
+}
+
+/** How much of the last sound to check for one thing said in a call: as long as they talked (its
+ *  words are written out a moment after they're said, so a little more), never so little that the
+ *  voice can't be told, and never so much that the person before is in it too. */
+export const heardClipMs = (talkedMs: number) => Math.min(7000, Math.max(2500, talkedMs + 1500))
+
 /** Only the talking in a clip (16 kHz): quiet stretches around and between the words are left out,
  *  so the voice is what gets compared, not the room. Empty when nobody talked. */
 export function voiced(clip: Float32Array, rate = RATE): Float32Array {
@@ -153,7 +176,10 @@ export class VoiceEar {
   private kept = 0
   private owned = true
   private keepMs: number
-  constructor(keepMs = 5000) { this.keepMs = keepMs }
+  private skip: () => boolean
+  /** `skip`: sound heard while it says true isn't kept (the assistant's own voice playing), so the
+   *  last few seconds are the person's. */
+  constructor(keepMs = 5000, skip: () => boolean = () => false) { this.keepMs = keepMs; this.skip = skip }
 
   /** Listens to `stream` (a microphone someone else opened, left open on stop), or opens its own. */
   async start(stream?: MediaStream): Promise<void> {
@@ -169,6 +195,7 @@ export class VoiceEar {
     const node = ctx.createScriptProcessor(4096, 1, 1)
     const max = Math.ceil(ctx.sampleRate * this.keepMs / 1000)
     node.onaudioprocess = e => {
+      if (this.skip()) return
       const data = new Float32Array(e.inputBuffer.getChannelData(0))
       this.chunks.push(data)
       this.kept += data.length
@@ -202,18 +229,22 @@ export type VoiceCheck = { at: number; talkedMs: number; scores: { name: string;
 let lastCheck: VoiceCheck | null = null
 export const lastVoiceCheck = () => lastCheck
 
-/** Who said what was just heard, or null when unsure, when it was too short to tell, or when nobody's
- *  voice is known here. */
-export async function whoIsTalking(clip: Float32Array): Promise<Voiceprint | null> {
+/** Who said what was just heard (null when unsure, when it was too short to tell, or when nobody's
+ *  voice is known here), with how alike each known voice was (empty when nothing was compared). */
+export async function checkVoice(clip: Float32Array): Promise<{ who: Voiceprint | null; scores: { name: string; score: number }[] }> {
   const prints = voiceprints()
-  if (!prints.length) return null
+  if (!prints.length) return { who: null, scores: [] }
   const talk = voiced(clip)
   if (talk.length < RATE * MIN_VOICED_S) {
     lastCheck = { at: Date.now(), talkedMs: Math.round(talk.length / RATE * 1000), scores: [], who: null }
-    return null
+    return { who: null, scores: [] }
   }
   const vec = await voiceVector(talk)
   const who = whoseVoice(vec, prints)
-  lastCheck = { at: Date.now(), talkedMs: Math.round(talk.length / RATE * 1000), scores: scoreVoices(vec, prints).map(({ name, score }) => ({ name, score })), who: who?.name ?? null }
-  return who
+  const scores = scoreVoices(vec, prints).map(({ name, score }) => ({ name, score }))
+  lastCheck = { at: Date.now(), talkedMs: Math.round(talk.length / RATE * 1000), scores, who: who?.name ?? null }
+  return { who, scores }
 }
+
+/** Who said what was just heard, or null when unsure. */
+export const whoIsTalking = async (clip: Float32Array): Promise<Voiceprint | null> => (await checkVoice(clip)).who

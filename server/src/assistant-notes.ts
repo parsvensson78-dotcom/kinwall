@@ -13,6 +13,16 @@ export const speakerNote = (name: string, lang?: string) => lang === 'sv'
   ? `Den som pratar är troligen ${name} (igenkänd på rösten av den här skärmen). Använd det när det spelar roll, till exempel för att bocka av just deras sysslor, utan att kommentera det. Om de frågar om du vet vem de är säger du vem du tror att det är. Om de säger att de är någon annan tror du på dem.`
   : `The person talking is probably ${name} (recognized by their voice on this screen). Use it when it matters, such as ticking off their chores, without remarking on it. If they ask whether you know who they are, say who you think it is. If they say they are someone else, believe them.`;
 
+/** Someone else took over mid-call, recognized by voice: from now on it's them, until told otherwise. */
+export const newSpeakerNote = (name: string, before: string, lang?: string) => lang === 'sv'
+  ? `Nu pratar troligen ${name}, inte ${before} (igenkänd på rösten av den här skärmen). Det som sägs nu kommer från ${name}: svara ${name}, och bocka av ${name}s sysslor, inte ${before}s. Frågar någon vem som pratar nu säger du ${name}. Om de säger att de är någon annan tror du på dem.`
+  : `Now ${name} is probably talking, not ${before} (recognized by their voice on this screen). What is said now comes from ${name}: answer ${name}, and tick off ${name}'s chores, not ${before}'s. If someone asks who is talking now, say ${name}. If they say they are someone else, believe them.`;
+
+/** Someone the screen doesn't know took over (or a voice it can't place): not the one before. */
+export const otherSpeakerNote = (before: string, lang?: string) => lang === 'sv'
+  ? `Nu pratar troligen någon annan än ${before} (rösten låter inte som ${before}s, men den här skärmen vet inte vems den är). Utgå inte från att det är ${before}. Om det spelar roll, som för sysslor och poäng, eller om de frågar om du vet vem de är: fråga kort vem det är som pratar.`
+  : `Someone other than ${before} is probably talking now (the voice doesn't sound like ${before}'s, but this screen doesn't know whose it is). Don't assume it is ${before}. If it matters, such as for chores and points, or if they ask whether you know who they are: briefly ask who is talking.`;
+
 /** Music or the TV: no asking first. `act` is how this voice gets it done: its own tools (realtime) or
  *  handing it to the helper (GPT-Live). */
 export const musicRule = (act: string) =>

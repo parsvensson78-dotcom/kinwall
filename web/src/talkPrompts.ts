@@ -1,6 +1,6 @@
 // What the browser itself tells the talking-mode model. Model-facing, so English and not translated.
 // The hello and who is talking are the same words the server uses, written once there.
-export { GREETING_NOTE, speakerNote } from '../../server/src/assistant-notes.ts'
+export { GREETING_NOTE, newSpeakerNote, otherSpeakerNote, speakerNote } from '../../server/src/assistant-notes.ts'
 
 /** The screen did a task the voice said it would do but never handed over: music or the TV started. */
 export const TASK_DONE_QUIET = (output: string) => `Done (the screen did it for you): ${output} Say nothing more about it.`

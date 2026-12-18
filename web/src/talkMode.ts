@@ -118,8 +118,9 @@ export type TalkHandlers = {
   blocked?: () => void
   /** However it ended: how many seconds the call was connected, for the day's talking minutes. */
   lasted?: (seconds: number) => void
-  /** The call's microphone, once it's open (to tell whose voice it is). */
-  mic?: (stream: MediaStream) => void
+  /** The call's microphone, once it's open (to tell whose voice it is). `playing`: whether the
+   *  assistant's voice is playing right now (what's heard then isn't the person). */
+  mic?: (stream: MediaStream, playing: () => boolean) => void
   /** What the screen already had done as the call started ("släck överallt": the lights, music or
    *  TV, while it connects), or null when nothing was. A hand-over of the same isn't done twice. */
   early?: Promise<{ output: string; quiet: boolean; done: string[] } | null> | null
@@ -187,6 +188,8 @@ export const wentSilent = (c: { spoke: boolean; acted: boolean }) => !c.spoke &&
 /** How long the call waits in silence after the assistant said `last`. */
 export const quietFor = (last: string) => /\?["”»)]?\s*$/.test(last) ? QUIET_AFTER_QUESTION_MS : QUIET_MS
 const VOICE_LEVEL = 0.01 // the assistant's voice is playing above this level (0 to 1)
+// Its voice counts as still playing this long after it was last heard (the level is read 4 times a second).
+const PLAYING_HOLD_MS = 400
 
 /** Whether this browser can hold a talking-mode call. */
 export const canTalk = () =>
@@ -268,7 +271,8 @@ export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promi
   const line = await delayLine(mic, startedAt, !first?.trim())
   const sent = line?.stream ?? mic
   for (const track of sent.getAudioTracks()) pc.addTrack(track, sent)
-  h.mic?.(mic)
+  let playingAt = -Infinity // the assistant's voice was last heard playing then
+  h.mic?.(mic, () => performance.now() - playingAt < PLAYING_HOLD_MS)
   const dc = pc.createDataChannel('oai-events')
   let over = false
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -332,10 +336,13 @@ export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promi
   const hold = () => { waiting = true; clearTimeout(quiet); clearTimeout(holding); holding = setTimeout(() => { if (!over) stillThere() }, LONGEST_TASK_MS) }
   // Its words arrive before its voice has said them, so the quiet count only starts once the voice
   // itself has gone quiet: a child gets the whole pause to answer, not what's left of it.
+  // The same check says when its voice plays, so whose voice it is is told from the person's talk alone.
   const voiceWatch = setInterval(() => {
-    if (over || waiting) return
+    if (over) return
     void pc.getStats().then(stats => stats.forEach((r: { type?: string; kind?: string; audioLevel?: number }) => {
-      if (!over && !waiting && r.type === 'inbound-rtp' && r.kind === 'audio' && (r.audioLevel ?? 0) > VOICE_LEVEL) { spoke = true; stillThere() }
+      if (over || r.type !== 'inbound-rtp' || r.kind !== 'audio' || (r.audioLevel ?? 0) <= VOICE_LEVEL) return
+      playingAt = performance.now()
+      if (!waiting) { spoke = true; stillThere() }
     }), () => {})
   }, 250)
 
