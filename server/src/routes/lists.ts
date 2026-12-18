@@ -54,6 +54,7 @@ export type ListRow = {
   group_by: 'store' | 'category' | 'aisle' | 'none';
   sort_by: 'manual' | 'added' | 'due' | 'priority' | 'alpha' | 'aisle';
   keep_checked: number;
+  simple?: number; // 0182: shown like a note (a box to type in and a tick per item)
   catalog: Catalog | null; // shopping lists: groceries or shopping (0076); null on others
   is_default?: number; // its type's default list (0088)
   sort: number;
@@ -112,6 +113,7 @@ export function toApi(row: ListRow, itemCount: number, openCount: number, overdu
     groupBy: row.kind === 'shopping' && row.group_by === 'category' ? 'aisle' : row.group_by, // groceries group by aisle; a department fills it in
     sortBy: row.sort_by ?? 'manual',
     keepChecked: !!row.keep_checked,
+    simple: !!row.simple,
     catalog: row.kind === 'shopping' ? (row.catalog ?? 'groceries') : null,
     isDefault: row.kind === 'shopping' && !!row.is_default,
     sort: row.sort,
@@ -478,15 +480,16 @@ listsRoutes.openapi(
       group_by: body.groupBy ?? defaultGroupBy(body.kind, purpose),
       sort_by: body.sortBy ?? defaultSortBy(body.kind, purpose),
       keep_checked: body.keepChecked !== undefined ? (body.keepChecked ? 1 : 0) : defaultKeepChecked(body.kind),
+      simple: body.simple ? 1 : 0,
       catalog: await listCatalog(c.env.DB, body.kind, body.name, body.catalog),
       sort: (await c.env.DB.prepare('SELECT COALESCE(MAX(sort), -1) + 1 AS n FROM lists').first<{ n: number }>())?.n ?? 0, // new lists go last
       archived: 0,
       created_at: new Date().toISOString(),
     };
     await c.env.DB.prepare(
-      'INSERT INTO lists (id, name, emoji, color, kind, purpose, restock, member_ids, group_by, sort_by, keep_checked, catalog, sort, archived, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+      'INSERT INTO lists (id, name, emoji, color, kind, purpose, restock, member_ids, group_by, sort_by, keep_checked, simple, catalog, sort, archived, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
     )
-      .bind(row.id, row.name, row.emoji, row.color, row.kind, row.purpose, row.restock, row.member_ids, row.group_by, row.sort_by, row.keep_checked, row.catalog, row.sort, row.archived, row.created_at)
+      .bind(row.id, row.name, row.emoji, row.color, row.kind, row.purpose, row.restock, row.member_ids, row.group_by, row.sort_by, row.keep_checked, row.simple, row.catalog, row.sort, row.archived, row.created_at)
       .run();
     emit(c, 'list.changed', { id: row.id });
     return c.json(toApi(row, 0, 0), 201);
@@ -826,6 +829,7 @@ listsRoutes.openapi(
       sort_by: body.sortBy ?? (pantrySwitch ? defaultSortBy(kind, purpose) : existing.sort_by),
       // A kind change takes that kind's default unless the caller says otherwise.
       keep_checked: body.keepChecked !== undefined ? (body.keepChecked ? 1 : 0) : body.kind && body.kind !== existing.kind ? defaultKeepChecked(body.kind) : existing.keep_checked,
+      simple: body.simple !== undefined ? (body.simple ? 1 : 0) : existing.simple ?? 0,
       // A shopping list keeps its type unless told otherwise; one that becomes a shopping list takes the name rule.
       catalog: await listCatalog(c.env.DB, kind, body.name ?? existing.name, body.catalog ?? (existing.kind === 'shopping' ? existing.catalog : null)),
       sort: body.sort ?? existing.sort,
@@ -841,8 +845,8 @@ listsRoutes.openapi(
         : []),
       // A pantry list doesn't sync with a to-do app (food isn't a to-do): becoming one ends its link.
       ...(purpose === 'pantry' && existing.purpose !== 'pantry' ? [c.env.DB.prepare('DELETE FROM task_links WHERE list_id = ?').bind(id)] : []),
-      c.env.DB.prepare('UPDATE lists SET name=?, emoji=?, color=?, kind=?, purpose=?, restock=?, member_ids=?, group_by=?, sort_by=?, keep_checked=?, catalog=?, sort=?, archived=?, is_default=? WHERE id=?')
-        .bind(updated.name, updated.emoji, updated.color, updated.kind, updated.purpose ?? null, updated.restock ?? 0, updated.member_ids, updated.group_by, updated.sort_by, updated.keep_checked, updated.catalog, updated.sort, updated.archived, updated.is_default, id),
+      c.env.DB.prepare('UPDATE lists SET name=?, emoji=?, color=?, kind=?, purpose=?, restock=?, member_ids=?, group_by=?, sort_by=?, keep_checked=?, simple=?, catalog=?, sort=?, archived=?, is_default=? WHERE id=?')
+        .bind(updated.name, updated.emoji, updated.color, updated.kind, updated.purpose ?? null, updated.restock ?? 0, updated.member_ids, updated.group_by, updated.sort_by, updated.keep_checked, updated.simple ?? 0, updated.catalog, updated.sort, updated.archived, updated.is_default, id),
     ]);
     emit(c, 'list.changed', { id });
     const counts = await c.env.DB.prepare(

@@ -7369,5 +7369,11 @@
   "What do you wonder about?": "Vad undrar du över?",
   "Who is it for?": "Vem är den till?",
   "Leaves after the morning": "Åker efter morgonen",
-  "For a kid who leaves after school: on the day they leave, the morning’s chores are still theirs. The rest of that day counts as away.": "För barn som åker efter skolan: dagen de åker gäller morgonens sysslor fortfarande. Resten av dagen räknas som borta."
+  "For a kid who leaves after school: on the day they leave, the morning’s chores are still theirs. The rest of that day counts as away.": "För barn som åker efter skolan: dagen de åker gäller morgonens sysslor fortfarande. Resten av dagen räknas som borta.",
+  "Simple list": "Enkel lista",
+  "Just type and tick, like a note. Checked items move to the bottom, and ✕ removes one. No stores, aisles or checkout.": "Bara skriv och bocka av, som en lapp. Avbockat hamnar längst ner och ✕ tar bort en sak. Inga butiker, gångar eller kassa.",
+  "Remove {item}": "Ta bort {item}",
+  "Nothing here yet. Type above and press Enter.": "Tomt än så länge. Skriv ovanför och tryck Enter.",
+  "{n} checked item": "{n} avbockad",
+  "{n} checked items": "{n} avbockade"
 }

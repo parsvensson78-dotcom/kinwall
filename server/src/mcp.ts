@@ -2596,7 +2596,7 @@ function registerTools(server: McpServer, app: App, env: Env, auth: string) {
     'update_list',
     {
       title: 'Update list',
-      description: `Change a list: rename it, switch its kind (${KIND_DOC}), emoji, owners, item sort order, grouping, whether checked items stay in place, make it its type's default list, or archive it. Only provided fields change.`,
+      description: `Change a list: rename it, switch its kind (${KIND_DOC}), emoji, owners, item sort order, grouping, whether checked items stay in place, whether it's shown simply like a note, make it its type's default list, or archive it. Only provided fields change.`,
       inputSchema: {
         list: z.string().describe('List id or name.'),
         name: z.string().optional(),
@@ -2606,6 +2606,7 @@ function registerTools(server: McpServer, app: App, env: Env, auth: string) {
         sortBy: z.enum(['manual', 'added', 'due', 'priority', 'alpha', 'aisle']).optional().describe(SORT_BY_DOC),
         groupBy: z.enum(['store', 'category', 'aisle', 'none']).optional().describe('Group items under store, category or aisle headings, or none. Shopping lists group by aisle, store or none (category reads as aisle there); category is for to-do, reusable and pantry lists (on a pantry list, where it\'s kept).'),
         keepChecked: z.boolean().optional().describe('Checked items stay in place, crossed off, until Checkout (or Reset). Default on for shopping and reusable lists, off for to-do (and pantry) lists.'),
+        simple: z.boolean().optional().describe('Show the list simply, like a note: a box to type in and a tick per item, checked items under the open ones. Only changes how the app shows it.'),
         archived: z.boolean().optional(),
         restock: z.boolean().optional().describe("Pantry lists: true adds food to the family's default Groceries list when it's checked off (used up), unless it's already there; unticking takes it back off. Turned off when the list stops being a pantry list."),
         isDefault: z.boolean().optional().describe("Shopping lists: true makes it the family's default list for its type (Groceries or Shopping), which add_list_items, barcode scans, meal ingredients and the app's widgets and Siri use; the type's previous default stops being it. false clears it. Full access only."),
