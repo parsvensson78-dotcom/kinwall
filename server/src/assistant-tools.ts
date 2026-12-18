@@ -294,6 +294,13 @@ export const ADD_TO_LIST: Anthropic.Beta.BetaTool = {
 
 type ListRow = { id: string; name: string; kind: string; catalog: string | null; isDefault?: boolean; archived: boolean };
 
+/** No groceries list: a family's only shopping list is where groceries go (an "Inköpslista" made as a
+ *  plain shopping list). With several, which one is meant isn't known. */
+function shoppingOnly(lists: ListRow[]): ListRow | undefined {
+  const shopping = lists.filter((l) => l.kind === 'shopping');
+  return shopping.find((l) => l.isDefault) ?? (shopping.length === 1 ? shopping[0] : undefined);
+}
+
 /** Adds items to the named list, else the family's default grocery list; the answer Claude reads. */
 export async function addToList(call: ApiCall, input: unknown): Promise<string> {
   const i = (input ?? {}) as { items?: unknown; list?: unknown };
@@ -306,7 +313,7 @@ export async function addToList(call: ApiCall, input: unknown): Promise<string> 
   const groceries = lists.filter((l) => l.kind === 'shopping' && l.catalog === 'groceries');
   const list = want
     ? lists.find((l) => l.name.toLowerCase() === want) ?? lists.find((l) => l.name.toLowerCase().includes(want) || want.includes(l.name.toLowerCase()))
-    : groceries.find((l) => l.isDefault) ?? groceries[0];
+    : groceries.find((l) => l.isDefault) ?? groceries[0] ?? shoppingOnly(lists);
   if (!list) return want ? `Error: there is no list called "${i.list}". The lists are: ${lists.map((l) => l.name).join(', ')}.` : 'Error: there is no grocery list yet. A grown-up can make one in Lists.';
   const added = await call('POST', `/api/lists/${encodeURIComponent(list.id)}/items?skipExisting=1`, items.map((title) => ({ title })));
   if (added.status !== 201 && added.status !== 200) return `Not added: ${typeof added.json?.error === 'string' ? added.json.error.replace(/[.]+$/, '') : 'the list said no'}.`;

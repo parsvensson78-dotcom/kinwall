@@ -423,6 +423,20 @@ test('"Lägg till mjölk och bananer på inköpslistan": Konrad adds them to the
   assert.deepEqual(await titles(ikea.id), ['Lampa']);
 });
 
+test('"Lägg till sill": with no groceries list, the family\'s only shopping list is the one', async (t) => {
+  t.after(() => { mock.restoreAll(); mock.timers.reset(); });
+  const input = { items: ['Inläggningssill'], list: '' };
+  const { req } = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake' }, (s) =>
+    s.body.messages.at(-1).content[0]?.type === 'tool_result'
+      ? claude(String(s.body.messages.at(-1).content[0].content))
+      : Response.json({ id: 'msg_1', type: 'message', role: 'assistant', model: 'claude-sonnet-5-5', stop_reason: 'tool_use', stop_sequence: null, usage: { input_tokens: 10, output_tokens: 5 },
+          content: [{ type: 'tool_use', id: 'toolu_1', name: 'add_to_list', input }] }));
+  const shopping = (await req('/api/lists', 'POST', { name: 'Inköpslista', kind: 'shopping', catalog: 'shopping' })).json;
+  const r = await req('/api/assistant', 'POST', { question: 'Lägg till inläggningssill' });
+  assert.match(r.json.answer, /Added to Inköpslista: Inläggningssill/, 'not "there is no grocery list yet"');
+  assert.deepEqual(((await req(`/api/lists/${shopping.id}?suggestions=false`)).json.items as any[]).map((i) => i.title), ['Inläggningssill']);
+});
+
 test('"Jag vill att väggen visar busstiderna": a feature wish becomes a GitHub issue on the family\'s private repo, without names, a few a day', async (t) => {
   t.after(() => { mock.restoreAll(); mock.timers.reset(); });
   github.length = 0;

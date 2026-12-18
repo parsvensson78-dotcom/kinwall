@@ -72,7 +72,7 @@ He keeps at most 40 short notes, and a note about a day goes a day or two after 
 
 ## Adding to a list
 
-"Hej Konrad, lägg till mjölk och bananer på inköpslistan" puts each thing on the family's default grocery list (else the first one); name another list ("lägg en lampa på Ikea-listan") and it goes there. Something already on the list isn't added twice, and it says so. It goes through the same Lists rules as a tap.
+"Hej Konrad, lägg till mjölk och bananer på inköpslistan" puts each thing on the family's default grocery list (else the first one, or the only shopping list when there is no grocery list); name another list ("lägg en lampa på Ikea-listan") and it goes there. Something already on the list isn't added twice, and it says so. It goes through the same Lists rules as a tap.
 
 ## Adding to the calendar
 
