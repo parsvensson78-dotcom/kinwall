@@ -18,7 +18,7 @@ import { MEMBER_EMOJI, rewardsOn } from './types.ts'
 import { dateKey, todayKeyInTz } from './date.ts'
 import Sheet from './Sheet.tsx'
 import PickField, { Choose } from './PickField.tsx'
-import { AFTERNOON_END_TIME, MORNING_END_TIME, TIME_OF_DAY_EMOJI, TIME_OF_DAY_LABEL, TIMES_OF_DAY } from './timeOfDay.ts'
+import { AFTERNOON_END_TIME, MORNING_END_TIME, partOfDay, TIME_OF_DAY_EMOJI, TIME_OF_DAY_LABEL, TIMES_OF_DAY } from './timeOfDay.ts'
 import { AnyEmojiField } from './AnyEmojiField.tsx'
 import { isSingleEmoji } from './emoji.ts'
 import { CheckIcon, ChevronRight, EditIcon, PlusIcon } from './icons.tsx'
@@ -508,8 +508,10 @@ export default function Chores() {
     api.getAway().then(x => { if (!canceled) setAway(x) }).catch(() => { /* say nothing */ })
     return () => { canceled = true }
   }, [refreshTick])
-  // Every-other-week kids' weeks at their other home count too (rotation.ts).
-  const rotation = rotationAway(settings.rotations ?? [], key < today ? key : today, key > today ? key : today, t('At their other home'))
+  // Every-other-week kids' weeks at their other home count too (rotation.ts); one who leaves after
+  // the morning is still home on that morning.
+  const clock = new Date()
+  const rotation = rotationAway(settings.rotations ?? [], key < today ? key : today, key > today ? key : today, t('At their other home'), { date: today, part: partOfDay(clock.getHours() * 60 + clock.getMinutes()) })
   const awayAll = [...away, ...rotation]
   const awayGroups = groupChoreAway(awayAll, members, key, selectedMemberId)
   const everyoneAway = members.length > 0 && members.every(m => awayUntil(awayAll, m.id, key))
