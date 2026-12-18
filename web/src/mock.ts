@@ -2022,7 +2022,7 @@ export const mock = {
     const nl: List = {
       id: uid(), name: body.name ?? 'New list', emoji: body.emoji ?? '📝', color: body.color ?? '#FF9E7A',
       kind: body.kind ?? 'todo', purpose: body.kind === 'todo' || !body.kind ? body.purpose ?? null : null, restock: (body.kind === 'todo' || !body.kind) && body.purpose === 'pantry' && !!body.restock, catalog: body.kind === 'shopping' ? body.catalog ?? 'groceries' : null, memberIds: body.memberIds ?? [], groupBy: body.groupBy ?? (body.kind === 'shopping' ? 'aisle' : body.purpose === 'pantry' ? 'category' : 'none'), sortBy: body.sortBy ?? (body.kind === 'shopping' ? 'aisle' : body.purpose === 'pantry' ? 'due' : 'manual'),
-      keepChecked: body.keepChecked ?? body.kind !== 'todo',
+      keepChecked: body.keepChecked ?? body.kind !== 'todo', simple: !!body.simple,
       sort: Math.max(-1, ...lists.map(l => l.sort)) + 1, archived: false, createdAt: new Date().toISOString(), itemCount: 0, openCount: 0,
     }
     lists.push(nl); bump(); return nl

@@ -734,6 +734,7 @@ export const ChoreDaySchema = ChoreSchema.extend({
 // no aisle last, then A-Z. The default for new shopping lists.
 export const ListSortBySchema = z.enum(['manual', 'added', 'due', 'priority', 'alpha', 'aisle']);
 export const ListGroupBySchema = z.enum(['store', 'category', 'aisle', 'none']);
+const SimpleDoc = 'Shown simply, like a note: a box to type in and a tick per item, with checked items moved under the open ones. No stores, aisles, groups, sorting or checkout on screen; the items themselves are unchanged. Default false.';
 const KeepCheckedDoc = 'Checked items stay in place, crossed off, until Checkout (or Reset on a reusable list). Default: on for shopping and reusable lists, off for to-do lists (which move checked items to a Done section).';
 export const ListItemPrioritySchema = z.enum(['low', 'normal', 'high', 'urgent']);
 // A shopping list's type (0076): groceries or other shopping, each with its own catalog. kind stays 'shopping' for both.
@@ -768,6 +769,7 @@ export const ListSchema = z
     groupBy: ListGroupBySchema,
     sortBy: ListSortBySchema, // item order within each group
     keepChecked: z.boolean().openapi({ description: KeepCheckedDoc }),
+    simple: z.boolean().openapi({ description: SimpleDoc }),
     catalog: ListCatalogSchema.nullable(),
     isDefault: z.boolean().openapi({ description: "The family's default list for its shopping type (catalog): what barcode scans, meal ingredients, widgets, Siri and tiles use. At most one per type; false on other lists." }),
     sort: z.number(),
@@ -794,6 +796,7 @@ export const ListInputSchema = z
     groupBy: ListGroupBySchema.optional(),
     sortBy: ListSortBySchema.optional(),
     keepChecked: z.boolean().optional().openapi({ description: KeepCheckedDoc }),
+    simple: z.boolean().optional().openapi({ description: SimpleDoc }),
     catalog: ListCatalogSchema.optional(),
   })
   .openapi('ListInput');
@@ -810,6 +813,7 @@ export const ListPatchSchema = z
     groupBy: ListGroupBySchema.optional(),
     sortBy: ListSortBySchema.optional(),
     keepChecked: z.boolean().optional().openapi({ description: KeepCheckedDoc }),
+    simple: z.boolean().optional().openapi({ description: SimpleDoc }),
     catalog: ListCatalogSchema.optional(),
     sort: z.number().optional(),
     archived: z.boolean().optional(),

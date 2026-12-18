@@ -1688,6 +1688,15 @@ a.chores-away-line { display: block; min-height: 44px; padding-block: 12px; text
 .list-done-toggle { background: none; border: none; color: var(--text-dim); font-weight: 800; font-size: 0.8125rem; padding: 8px 4px; min-height: 36px; }
 
 .list-done-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+/* A simple list (Lists.tsx, Edit → Simple list): like a note. One big tick per row (the circle and the
+   words are one button), checked ones crossed off under the open ones, and ✕ to take one off. */
+.simple-row { display: flex; align-items: center; gap: 4px; border-top: 1px solid var(--border); }
+.list-items > .simple-row:first-child { border-top: none; }
+.simple-row.pending { opacity: 0.7; }
+.simple-tick { flex: 1; min-width: 0; min-height: 56px; display: flex; align-items: center; gap: 12px; padding: 6px 4px; border: none; background: none; color: inherit; font: inherit; text-align: left; border-radius: var(--radius-sm, 8px); }
+.simple-title { flex: 1; min-width: 0; font-weight: 700; font-size: 1.0625rem; overflow-wrap: anywhere; }
+.simple-row.done .simple-title { text-decoration: line-through; color: var(--text-dim); font-weight: 600; }
+.simple-remove { flex: none; color: var(--text-dim); font-size: 1.125rem; background: none; box-shadow: none; }
 /* Groceries: crossed off in place (still tappable to uncheck), Checkout, undo, Stores & departments */
 .list-item-row.done .list-item-body, .list-item-row.done .list-item-chip { opacity: 0.55; }
 .list-checkout-bar { position: sticky; bottom: 0; z-index: 2; margin-top: auto; padding: 10px 0 4px; background: linear-gradient(to bottom, transparent, var(--card) 35%); }
@@ -5265,7 +5274,7 @@ body:has(.assistant-backdrop) .sheet-backdrop { z-index: 160; }
   /* Everything else: a faint wash of the text color over its own background (darker in light, lighter in dark). */
   :where(.leaderboard-pill, a.chores-away-line, .btn-primary, .btn-danger, .swipe-delete, .icon-btn, .fab, .assistant-fab, .assistant-orb, .today-btn, .segmented button, .tab-btn, .nav-rail-btn, .who-btn,
     .family-row, .family-pick, .board-tile, .kids-tile, .fw-group-tile, .kids-missed, .snap-row, .shop-row, .board-empty-tap, .notif-item, .member-list-item, .cal-edit-btn,
-    .schedule-item, .month-cell, .list-item-row, .lists-section-head, .add-row-btn, .trk-book-main, .trk-visit-main, .trk-memory, .lib-book,
+    .schedule-item, .month-cell, .list-item-row, .simple-tick, .lists-section-head, .add-row-btn, .trk-book-main, .trk-visit-main, .trk-memory, .lib-book,
     .activity-card, .explain-card, .games-player, .games-mode-btn, .games-pick-card, .games-sq, .surprise-hand, .vt-slot, .cd-gift, .rw-person, .school-work-main, .school-work.compact, button.school-plan-day, .school-kid-toggle, .chore-card-edit, .list-card-edit, button.plugin-chore-chip, .recipe-step, .menu-pick, .order-tick, .order-row, .note, .more-row, .setup-chore-tap, .board-poll-btn, .board-slot-row, .board-slot-chip, a.board-slot-full, button.board-slot-full, .board-slot-head-link, .fw-chip, .fw-dinner, .catalog-row-main, .paint-btn, .trip-plan-link, .paint-brush-tile, .paint-stamp, .paint-size, .settings-acc-btn, button.profile-bonus-row, .toast-action, .outing-pile-head, .outing-pile-item, .sonos-chip-open, .sonos-play, button.board-weather, button.fw-weather):not(:disabled, .active):hover {
     background-image: linear-gradient(color-mix(in srgb, var(--text) 8%, transparent) 0 0);
   }

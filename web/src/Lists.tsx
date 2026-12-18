@@ -163,11 +163,12 @@ function ListEditSheet({ list, onClose, onSaved, onDeleted }: {
   const keepChecked = keepTouched ?? (existing && kind === existing.kind ? existing.keepChecked : kind !== 'todo')
   const [isDefault, setDefault] = useState(!!existing?.isDefault)
   const [restock, setRestock] = useState(!!existing?.restock) // pantry lists: used-up food goes on the grocery list
+  const [simple, setSimple] = useState(!!existing?.simple) // shown like a note: type, tick, remove
   const defaultable = !!existing && (type === 'groceries' || type === 'shopping') && type === listType(existing) // a type change clears it on the server
 
   const submit = async () => {
     if (!name.trim() || !isSingleEmoji(emoji)) return
-    const body = { name: name.trim(), ...typeFields(type), ...(type === 'pantry' ? { restock } : {}), emoji, color, memberIds, ...(keepTouched !== null ? { keepChecked } : {}), ...(defaultable && isDefault !== !!existing?.isDefault ? { isDefault } : {}) }
+    const body = { name: name.trim(), ...typeFields(type), ...(type === 'pantry' ? { restock } : {}), emoji, color, memberIds, ...(simple !== !!existing?.simple ? { simple } : {}), ...(keepTouched !== null && !simple ? { keepChecked } : {}), ...(defaultable && isDefault !== !!existing?.isDefault ? { isDefault } : {}) }
     try {
       if (existing) { await api.updateList(existing.id, body); onSaved() }
       else onSaved(await api.createList(body)) // opened next
@@ -207,11 +208,16 @@ function ListEditSheet({ list, onClose, onSaved, onDeleted }: {
         {type === 'pantry' && <p className="field-hint">{t('Food you have at home. Give things a use-by date to see what to use first, and Meals suggests recipes that use it up.')}</p>}
       </div>
       <div className="field">
-        <Switch checked={keepChecked} onChange={() => setKeep(!keepChecked)} label={t('Keep checked items in place')} id="list-keep-checked" hint={keepChecked
-          ? t('Checked items stay where they are, crossed off, until you tap {button}.', { button: tm(CHECKOUT_LABEL[type === 'pantry' ? 'pantry' : kind]) })
-          : t('Checked items move to a Done section at the bottom.')} />
-
+        <Switch checked={simple} onChange={() => setSimple(!simple)} label={t('Simple list')} id="list-simple"
+          hint={t('Just type and tick, like a note. Checked items move to the bottom, and ✕ removes one. No stores, aisles or checkout.')} />
       </div>
+      {!simple && (
+        <div className="field">
+          <Switch checked={keepChecked} onChange={() => setKeep(!keepChecked)} label={t('Keep checked items in place')} id="list-keep-checked" hint={keepChecked
+            ? t('Checked items stay where they are, crossed off, until you tap {button}.', { button: tm(CHECKOUT_LABEL[type === 'pantry' ? 'pantry' : kind]) })
+            : t('Checked items move to a Done section at the bottom.')} />
+        </div>
+      )}
       {type === 'pantry' && (
         <div className="field">
           <Switch checked={restock} onChange={() => setRestock(!restock)} label={t('Add used-up food to the grocery list')} id="list-restock" hint={t('Checking something off adds it to your default Groceries list, unless it’s already there. Untick it by mistake and it comes back off.')} />
@@ -1704,6 +1710,7 @@ function ListDetailPane({ listId, lists, isPhone, shopMode, onBack, onArchivedOr
   const [viewing, setViewing] = useState(false) // the View sheet: group, sort, show store
   const [cataloging, setCataloging] = useState(false) // the list type's catalog
   const [showDone, setShowDone] = useState(false)
+  const [hideTicked, setHideTicked] = useState(false) // a simple list's checked items, folded away
   const [selectedStore, setSelectedStore] = useState<string | null>(null)
   const [draft, setDraft] = useState('')
   const [scanned, setScanned] = useState<{ code: string; found: BarcodeLookup | null } | null>(null) // a new product's scan sheet
@@ -2003,7 +2010,7 @@ function ListDetailPane({ listId, lists, isPhone, shopMode, onBack, onArchivedOr
     catch (e) { toast(e instanceof ApiError ? e.message : t('Could not change grouping'), true) }
   }
 
-  const shopping = shopMode && detail?.list.kind === 'shopping'
+  const shopping = shopMode && detail?.list.kind === 'shopping' && !detail.list.simple // a simple list has no shopping mode
   // Opened on its heading (announced as the view's name), and where the aisles were left.
   useLayoutEffect(() => {
     if (!shopping) return
@@ -2191,6 +2198,88 @@ function ListDetailPane({ listId, lists, isPhone, shopMode, onBack, onArchivedOr
       document.body)
   }
 
+  const header = (
+    <div className="list-detail-header">
+      {isPhone && <button className="icon-btn" onClick={onBack} aria-label={t('Back to lists')}><ChevronLeft width={20} height={20} /></button>}
+      <div className="list-detail-emoji" aria-hidden="true">{list.emoji || '📝'}</div>
+      <div className="list-detail-title">
+        <h2 className="list-detail-name">{list.name}</h2>
+        <div className="list-detail-sub">{tm(TYPE_LABEL[listType(list)])} · <CountLine list={list} /></div>
+        {lastDoneLine(list, members) && <div className="list-detail-sub list-last-done">{lastDoneLine(list, members)}</div>}
+        {taskLink && <TaskSyncLine link={taskLink} />}
+      </div>
+      {parentDevice && <button className="btn btn-secondary" onClick={() => setEditList(true)} aria-label={t('Edit list {name}', { name: list.name })}>{t('Edit')}</button>} {/* a list's settings, archive and delete are for parent devices; View stays */}
+    </div>
+  )
+  const undoToasts = (
+    <>
+      {checkout && (
+        <div className="toast list-undo-toast" role="status">
+          <span>{checkout.reset ? tn(checkout.ids.length, 'Reset {n} item', 'Reset {n} items') : checkout.trip ? `${tn(checkout.ids.length, 'Took {n} item off the list.', 'Took {n} items off the list.')}${checkout.left ? ` ${tn(checkout.left, '{n} is left for next time.', '{n} are left for next time.')}` : ''}` : tn(checkout.ids.length, 'Cleared {n} item', 'Cleared {n} items')}</span>
+          <button className="list-undo-btn" onClick={undoCheckout}>{t('Undo')}</button>
+        </div>
+      )}
+      {deleting && (
+        <div className="toast list-undo-toast" role="status">
+          <span>{t('Deleted {item}', { item: deleting.title })}</span>
+          <button className="list-undo-btn" onClick={undoDelete}>{t('Undo')}</button>
+        </div>
+      )}
+    </>
+  )
+  const listSheet = (
+    editList && (
+      <ListEditSheet list={list} onClose={() => setEditList(false)}
+        // A save keeps the list open (load() refreshes it, and onLoaded its card); archiving or deleting leaves it.
+        onSaved={() => { setEditList(false); load() }}
+        onDeleted={() => { setEditList(false); onArchivedOrDeleted() }} />
+    )
+  )
+
+  // A simple list (Edit → Simple list): like a note. A box to type in at the top, a big tick per
+  // item, checked items under the open ones, and ✕ to take one off. No stores, groups or checkout.
+  if (list.simple) {
+    const openOnes = items.filter(i => !i.done).sort((a, b) => a.sort - b.sort)
+    const ticked = items.filter(i => i.done).sort((a, b) => (b.doneAt ?? '').localeCompare(a.doneAt ?? ''))
+    const tickedMine = ticked.filter(mine)
+    const simpleRow = (item: ListItem) => (
+      <div key={item.id} className={`simple-row ${item.done ? 'done' : ''} ${item.pending ? 'pending' : ''}`} title={item.pending ? t('Not synced yet') : undefined}>
+        <button className="simple-tick" onClick={mine(item) ? () => toggle(item) : undefined} role="checkbox" aria-checked={item.done} aria-disabled={!mine(item) || undefined}>
+          <span className={`list-item-check ${item.done ? 'done' : ''}`} aria-hidden="true">{item.done && <CheckIcon width={20} height={20} />}</span>
+          <span className="simple-title">{item.title}</span>
+          {item.quantity && <span className="list-item-chip">{item.quantity}</span>}
+        </button>
+        {mine(item) && <button className="icon-btn simple-remove" onClick={() => swipeDelete(item)} aria-label={t('Remove {item}', { item: item.title })}><span aria-hidden="true">✕</span></button>}
+      </div>
+    )
+    return (
+      <div className={`list-detail list-simple ${isPhone ? 'list-detail-phone' : ''}`}>
+        {confetti}
+        {header}
+        <div className="list-add-bar">
+          <ItemAddField id={`list-add-${listId}`} value={draft} onChange={setDraft} onAdd={addItem} suggestions={suggestions.items} onList={onList} inputRef={inputRef}
+            label={t('Add to {list}', { list: list.name })} placeholder={t('Add something…')} />
+          <button className="icon-btn" onClick={() => addItem()} disabled={!draft.trim()} aria-label={t('Add item')}><PlusIcon width={20} height={20} /></button>
+        </div>
+        <div className="list-items scroll-y">
+          {items.length === 0 && <div className="empty-card"><span className="emoji">{list.emoji || '📝'}</span>{t('Nothing here yet. Type above and press Enter.')}</div>}
+          {openOnes.map(simpleRow)}
+          {ticked.length > 0 && (
+            <div className="list-done-section">
+              <div className="list-done-head">
+                <button className="list-done-toggle" onClick={() => setHideTicked(h => !h)} aria-expanded={!hideTicked}><span aria-hidden="true">{hideTicked ? '▸' : '▾'}</span> {tn(ticked.length, '{n} checked item', '{n} checked items')}</button>
+                {tickedMine.length > 0 && <button className="link-btn" onClick={() => startCheckout(tickedMine, list.kind)}>{list.kind === 'reusable' ? t('Reset list') : t('Clear checked')}</button>}
+              </div>
+              {!hideTicked && ticked.map(simpleRow)}
+            </div>
+          )}
+        </div>
+        {undoToasts}
+        {listSheet}
+      </div>
+    )
+  }
+
   // View: group, sort and the store filter behind one button, counted when they differ from a new
   // list's, and summed up in one line under it (the Contacts pattern).
   const viewDef = listViewDefaults(itemKind(list))
@@ -2213,17 +2302,7 @@ function ListDetailPane({ listId, lists, isPhone, shopMode, onBack, onArchivedOr
   return (
     <div className={`list-detail ${isPhone ? 'list-detail-phone' : ''}`}>
       {confetti}
-      <div className="list-detail-header">
-        {isPhone && <button className="icon-btn" onClick={onBack} aria-label={t('Back to lists')}><ChevronLeft width={20} height={20} /></button>}
-        <div className="list-detail-emoji" aria-hidden="true">{list.emoji || '📝'}</div>
-        <div className="list-detail-title">
-          <h2 className="list-detail-name">{list.name}</h2>
-          <div className="list-detail-sub">{tm(TYPE_LABEL[listType(list)])} · <CountLine list={list} /></div>
-          {lastDoneLine(list, members) && <div className="list-detail-sub list-last-done">{lastDoneLine(list, members)}</div>}
-          {taskLink && <TaskSyncLine link={taskLink} />}
-        </div>
-        {parentDevice && <button className="btn btn-secondary" onClick={() => setEditList(true)} aria-label={t('Edit list {name}', { name: list.name })}>{t('Edit')}</button>} {/* a list's settings, archive and delete are for parent devices; View stays */}
-      </div>
+      {header}
       {taskLink && <TaskSyncAlert link={taskLink} />}
 
       {list.kind !== 'shopping' && !isPhone && (
@@ -2344,28 +2423,11 @@ function ListDetailPane({ listId, lists, isPhone, shopMode, onBack, onArchivedOr
 
       {!shopping && storeSheet}
       {leftoversSheet}
-      {checkout && (
-        <div className="toast list-undo-toast" role="status">
-          <span>{checkout.reset ? tn(checkout.ids.length, 'Reset {n} item', 'Reset {n} items') : checkout.trip ? `${tn(checkout.ids.length, 'Took {n} item off the list.', 'Took {n} items off the list.')}${checkout.left ? ` ${tn(checkout.left, '{n} is left for next time.', '{n} are left for next time.')}` : ''}` : tn(checkout.ids.length, 'Cleared {n} item', 'Cleared {n} items')}</span>
-          <button className="list-undo-btn" onClick={undoCheckout}>{t('Undo')}</button>
-        </div>
-      )}
-      {deleting && (
-        <div className="toast list-undo-toast" role="status">
-          <span>{t('Deleted {item}', { item: deleting.title })}</span>
-          <button className="list-undo-btn" onClick={undoDelete}>{t('Undo')}</button>
-        </div>
-      )}
-
+      {undoToasts}
 
       {addSheet}
       {editSheet}
-      {editList && (
-        <ListEditSheet list={list} onClose={() => setEditList(false)}
-          // A save keeps the list open (load() refreshes it, and onLoaded its card); archiving or deleting leaves it.
-          onSaved={() => { setEditList(false); load() }}
-          onDeleted={() => { setEditList(false); onArchivedOrDeleted() }} />
-      )}
+      {listSheet}
       {scanSheet}
       {viewing && (
         <ListViewSheet list={list} stores={stores} store={selectedStore} onStore={setSelectedStore} onGroupBy={setGroupBy} onSortBy={setSortBy} onClose={() => setViewing(false)}
