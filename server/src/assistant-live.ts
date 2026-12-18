@@ -128,6 +128,9 @@ export function liveSession(opts: {
   voicePrompt: string;
   first?: string;
   greeting: string;
+  /** Woken without a question: the person's hello ("Hej Konrad!"), sent as their turn after the
+   *  greeting note so it answers at once. A note alone left it silent for seconds, or for good. */
+  hello?: string;
   /** The delegation policy in the family's language (assistant-live-sv.ts); else the English one. */
   delegation?: string;
 }) {
@@ -150,7 +153,8 @@ export function liveSession(opts: {
     },
     input: [opts.first?.trim()
       ? { type: 'message', role: 'user', content: [{ type: 'input_text', text: opts.first.trim() }] }
-      : { type: 'message', role: 'developer', content: [{ type: 'input_text', text: opts.greeting }] }],
+      : { type: 'message', role: 'developer', content: [{ type: 'input_text', text: opts.greeting }] },
+      ...(!opts.first?.trim() && opts.hello ? [{ type: 'message', role: 'user', content: [{ type: 'input_text', text: opts.hello }] }] : [])],
   };
 }
 

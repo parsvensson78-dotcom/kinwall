@@ -634,6 +634,7 @@ export function createAssistantRoutes(call: AppCaller) {
             voicePrompt: liveVoicePrompt(lang, callName),
             first,
             greeting: swedish ? (song ? songOfferSv(song) : GREETING_NOTE_SV) : song ? songOffer(song) : GREETING_NOTE,
+            hello: song ? undefined : lang === 'sv' ? `Hej ${callName}!` : `Hi ${callName}!`,
           });
           const res = await fetch('https://api.openai.com/v1/live/sessions', {
             method: 'POST',

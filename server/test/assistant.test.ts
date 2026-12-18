@@ -1083,10 +1083,15 @@ test('GPT-Live: Konrad talks in his own Swedish voice, made once, and hands task
   assert.equal(live.filter((x) => x.url.endsWith('/voices')).length, 1);
   assert.equal(live.at(-1)!.body.session.input[0].role, 'developer');
   assert.match(live.at(-1)!.body.session.input[0].content[0].text, /^Samtalet har precis börjat\. Säg bara ett kort hej/);
+  // The hello itself comes as the person's turn, so it answers at once like any question (a note
+  // alone left it 3.6 to 7.2 s silent, or silent until the call was dialed again).
+  assert.deepEqual(live.at(-1)!.body.session.input[1], { type: 'message', role: 'user', content: [{ type: 'input_text', text: 'Hej Konrad!' }] });
+  assert.equal(live.at(-1)!.body.session.input.length, 2);
   // A surprise song (routes/surprise.ts): the call opens by asking the kid which song.
   assert.equal((await req('/api/assistant/voice', 'POST', { sdp: 'v=0\r\no=- offer', as: 'main', engine: 'live', song: 'Maya' })).status, 200);
   const offered = live.at(-1)!.body.session;
   assert.match(offered.input[0].content[0].text, /^En överraskning till Maya: .*fråga Maya.*vilken låt/);
+  assert.equal(offered.input.length, 1, 'a surprise opens with its own question, no hello');
   assert.match(offered.instructions, /En överraskning till Maya/);
   // When GPT-Live can't start, the realtime call takes over.
   liveAnswer = () => Response.json({ error: { message: 'model not available' } }, { status: 403 });
