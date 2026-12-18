@@ -2326,6 +2326,9 @@ a.chores-away-line { display: block; min-height: 44px; padding-block: 12px; text
 .idle-clock-times > span { white-space: pre; }
 .idle-clock-next { color: #8a847c; }
 .idle-clock-later { color: #5f5a54; font-size: 0.72em; }
+/* Now playing and the lights on: a long song fades out on one line; many lit rooms wrap to a second. */
+.idle-clock-line { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.idle-clock-rooms { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .idle-clock-leave, .idle-clock-none { margin-top: 4px; font-size: clamp(0.9rem, 1.5vw, 1.25rem); font-weight: 300; color: #5f5a54; }
 /* The kids at home, a dim row under the date: today's points and chores done. */
 .idle-clock-kids { list-style: none; margin: clamp(16px, 4vh, 40px) 0 0; padding: 0 0 0 0.3em; display: flex; flex-wrap: wrap; gap: 8px clamp(16px, 3vw, 36px); font-size: clamp(0.95rem, 1.7vw, 1.45rem); font-weight: 300; color: #6a655f; }
@@ -2348,7 +2351,12 @@ a.chores-away-line { display: block; min-height: 44px; padding-block: 12px; text
   .idle-clock-side { border-left: 0; padding-left: 0; border-top: 1px solid #1f1d1b; padding-top: clamp(16px, 3vh, 32px); }
   .idle-clock-time { font-size: clamp(4.5rem, 24vw, 12rem); }
 }
-@media (max-height: 500px) and (orientation: landscape) { .idle-clock-time { font-size: clamp(4rem, 14vw, 9rem); } .idle-clock-side { gap: 12px; } }
+@media (max-height: 500px) and (orientation: landscape) {
+  .idle-clock-time { font-size: clamp(4rem, 14vw, 9rem); }
+  .idle-clock-side { gap: 8px; }
+  .idle-clock-head { margin-bottom: 2px; }
+  .idle-clock-artist { display: none; } /* a phone on its side: the song alone, so the lights still fit */
+}
 
 /* ---------- Accessibility (see docs/accessibility.md) ---------- */
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }

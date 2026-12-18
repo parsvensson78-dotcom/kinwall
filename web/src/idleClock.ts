@@ -1,6 +1,8 @@
-// The idle clock (IdleClock.tsx): a dim full-screen clock with the next bus, train and the weather
-// that a wall screen shows instead of pictures when nobody has touched it for a while
-// (Settings → This display → Picture frame → Show). Its small rules live here so they can be tested.
+// The idle clock (IdleClock.tsx): a dim full-screen clock with the next bus, train, the weather, the
+// music playing and the lights on, that a wall screen shows instead of pictures when nobody has
+// touched it for a while (Settings → This display → Picture frame → Show). Its small rules live here so they can be tested.
+import { isPlaying, type SonosRoom } from './sonos.ts'
+import { roomsOn, type HueGroup } from './hue.ts'
 
 /** How far the clock drifts from the middle, in percent of the screen's shorter side (vmin). */
 export const DRIFT_MAX = 2.5
@@ -31,4 +33,19 @@ export function leaveIn(at: string, now: number, walk: number): number | null {
 export function leaderboard<K extends { balance: number }>(kids: K[]): { kid: K; place: number }[] {
   const sorted = kids.map((kid, i) => ({ kid, i })).sort((a, b) => b.kid.balance - a.kid.balance || a.i - b.i).map(x => x.kid)
   return sorted.map(kid => ({ kid, place: sorted.findIndex(k => k.balance === kid.balance) + 1 }))
+}
+
+/** Rooms with music on the idle clock: more would crowd out the buses and the weather. */
+export const MUSIC_ROOMS_MAX = 2
+
+/** The Sonos rooms playing right now, with their song (or none yet while it starts). */
+export function nowPlaying(rooms: SonosRoom[]): { room: string; title: string | null; artist: string | null }[] {
+  return rooms.filter(isPlaying).slice(0, MUSIC_ROOMS_MAX).map(r => ({ room: r.name, title: r.track?.title ?? null, artist: r.track?.artist ?? null }))
+}
+
+/** The Hue rooms with their lights on, brightest first (zones and "all lights" left out). */
+export function lightsOn(groups: HueGroup[]): { name: string; brightness: number | null }[] {
+  return roomsOn(groups)
+    .map(g => ({ name: g.name, brightness: g.brightness }))
+    .sort((a, b) => (b.brightness ?? 100) - (a.brightness ?? 100))
 }

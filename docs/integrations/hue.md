@@ -8,6 +8,8 @@ the clock card. Tap it for every room: a big on/off button, dimmer and brighter,
 and **Turn all on** / **Turn all off** at the top. Like the music sheet, it closes by itself 5
 seconds after the last tap.
 
+The quiet clock that a wall screen can show when nobody touches it also lists the rooms with their lights on (see [Picture frame](../settings/this-display.md#picture-frame)).
+
 Kinwall uses the Hue Remote API ([developers.meethue.com](https://developers.meethue.com))
 (through Hue's cloud), so it works wherever Kinwall runs, including Cloudflare Workers, without
 reaching your home network. Your Hue Bridge needs to be signed in to a Hue account (it is when you

@@ -38,3 +38,24 @@ test('leaderboard: most points first, ties share a place and keep the family ord
   const kids = [{ id: 'a', balance: 10 }, { id: 'b', balance: 30 }, { id: 'c', balance: 10 }, { id: 'd', balance: 0 }]
   assert.deepEqual(leaderboard(kids).map(r => [r.kid.id, r.place]), [['b', 1], ['a', 2], ['c', 2], ['d', 4]])
 })
+
+test('the idle clock shows the rooms where music plays, with the song, at most two', async () => {
+  const { nowPlaying } = await import('../src/idleClock.ts')
+  const room = (name: string, playback: 'playing' | 'paused' | 'idle' | 'buffering', title?: string) => ({
+    id: name, name, playback, volume: 20, muted: false, fixedVolume: false, speakers: [name],
+    track: title ? { title, artist: 'The Band', album: null, image: null, source: null } : null,
+  })
+  assert.deepEqual(nowPlaying([room('Kitchen', 'paused', 'Old'), room('Living room', 'idle')]), [])
+  assert.deepEqual(nowPlaying([room('Kitchen', 'playing', 'Song'), room('Hall', 'paused', 'X')]),
+    [{ room: 'Kitchen', title: 'Song', artist: 'The Band' }])
+  assert.deepEqual(nowPlaying([room('Kitchen', 'buffering')]), [{ room: 'Kitchen', title: null, artist: null }], 'playing with no song yet still shows the room')
+  assert.equal(nowPlaying([room('A', 'playing', 'a'), room('B', 'playing', 'b'), room('C', 'playing', 'c')]).length, 2)
+})
+
+test('the idle clock lists the rooms with lights on, brightest first, or says all are off', async () => {
+  const { lightsOn } = await import('../src/idleClock.ts')
+  const g = (id: string, kind: 'home' | 'room' | 'zone', on: boolean, brightness: number | null) => ({ id, name: id, kind, on, brightness })
+  assert.deepEqual(lightsOn([g('home', 'home', true, null), g('Kitchen', 'room', true, 40), g('Hall', 'room', true, 90), g('Den', 'room', false, 0), g('Upstairs', 'zone', true, 50)]),
+    [{ name: 'Hall', brightness: 90 }, { name: 'Kitchen', brightness: 40 }])
+  assert.deepEqual(lightsOn([g('Den', 'room', false, 0)]), [])
+})
