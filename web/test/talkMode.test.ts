@@ -1,7 +1,7 @@
 // Talking mode: what the model's events mean for the panel (src/talkMode.ts).
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { UNMUTE_AFTER_MS, contextEvent, doneAlready, firstWordsMs, muteAtStart, nudges, quietAfter, quietFor, readVoiceEvent, readLiveEvent, unmuteOn, wentSilent } from '../src/talkMode.ts'
+import { HEARD_SETTLE_MS, UNMUTE_AFTER_MS, contextEvent, stillHearing, doneAlready, firstWordsMs, muteAtStart, nudges, quietAfter, quietFor, readVoiceEvent, readLiveEvent, unmuteOn, wentSilent } from '../src/talkMode.ts'
 import { asksAction, claimsAction } from '../src/assistant.ts'
 import { earlyDoneNote } from '../src/talkPrompts.ts'
 
@@ -173,4 +173,10 @@ test('contextEvent: who is talking reaches GPT-Live as silent context, never as 
   assert.deepEqual(contextEvent('live', 'The person talking is probably Maya.'), { type: 'session.thinking.append', delegation_id: null, content: 'The person talking is probably Maya.' })
   // The older realtime voice takes a system message, which doesn't make it speak.
   assert.deepEqual(contextEvent('realtime', 'x'), { type: 'conversation.item.create', item: { type: 'message', role: 'system', content: [{ type: 'input_text', text: 'x' }] } })
+})
+
+test('stillHearing: the person\'s turn stays open while their words are still coming in', () => {
+  assert.equal(stillHearing(10_000, 10_000 + HEARD_SETTLE_MS - 1), true, '"…transkriber" then its answer starts: "ar saker" still joins the same bubble')
+  assert.equal(stillHearing(10_000, 10_000 + HEARD_SETTLE_MS), false)
+  assert.equal(stillHearing(0, 10_000), false)
 })

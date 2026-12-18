@@ -62,6 +62,12 @@ export function quietAfter(tool: string, output: string): boolean {
   return ['spotify', 'sonos', 'tv'].includes(tool) && /^(Playing|The fireplace is on|Stopped)\b/.test(output)
 }
 
+/** GPT-Live writes the person's words down a little behind what they say, so its own first words can
+ *  come while theirs are still arriving ("…transkriber" then "ar saker"). The person's turn stays open
+ *  until none of their words has come for this long, so a sentence isn't cut into pieces on the screen. */
+export const HEARD_SETTLE_MS = 1000
+export const stillHearing = (lastHeardAt: number, now: number) => now - lastHeardAt < HEARD_SETTLE_MS
+
 /** GPT-Live's events (engine 'live'): transcripts come in pieces, and the tasks it hands off come
  *  back as a Responses model's function calls, wrapped in response.event. */
 export function readLiveEvent(raw: unknown): VoiceAction | { kind: 'saidPiece'; text: string } | null {
@@ -273,6 +279,8 @@ export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promi
   // each side's words gather until the other side talks; the realtime model says when a turn is whole.
   let heardText = ''
   let saidText = ''
+  let heardAt = 0 // the person's last words came then
+  let settle: ReturnType<typeof setTimeout> | undefined // closes the person's turn once their words stop
   let calm: ReturnType<typeof setTimeout> | undefined
   const flush = () => {
     if (heardText.trim()) h.heard(heardText.trim())
@@ -293,6 +301,7 @@ export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promi
     clearTimeout(handOver)
     clearInterval(voiceWatch)
     clearTimeout(calm)
+    clearTimeout(settle)
     clearTimeout(nudge)
     clearTimeout(dropped)
     clearTimeout(unmuteLater)
@@ -433,7 +442,10 @@ export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promi
     if (a.kind === 'heardPiece') {
       lastSaid = ''
       stillThere()
-      if (saidText) { h.said(saidText.trim()); saidText = '' }
+      // Talking after it answered: its answer is done. While their own turn is still open, its words
+      // wait, and theirs go on in the same bubble.
+      if (saidText && !heardText) { h.said(saidText.trim()); saidText = '' }
+      heardAt = Date.now()
       if (!heardText) { handedOver = false; rescued = false; clearTimeout(handOver); if (!early) doneRecently = null } // something new is asked
       heardText += a.text
       asked = heardText.trim()
@@ -442,7 +454,11 @@ export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promi
     } else if (a.kind === 'saidPiece') {
       spoke = true
       stillThere()
-      if (heardText) { h.heard(heardText.trim()); heardText = '' }
+      // The person's turn ends here, unless their last words are still coming in.
+      const closeHeard = () => { if (heardText) { h.heard(heardText.trim()); heardText = '' } }
+      clearTimeout(settle)
+      if (heardText && stillHearing(heardAt, Date.now())) settle = setTimeout(() => { if (!over && !stillHearing(heardAt, Date.now())) closeHeard() }, HEARD_SETTLE_MS)
+      else closeHeard()
       saidText += a.text
       lastSaid = saidText
       h.mood('speaking')
