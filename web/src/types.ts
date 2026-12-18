@@ -1098,6 +1098,8 @@ export interface PushSubscriptionPrefs {
   outingReminders?: boolean // Outings: heads-ups for ⭐ outings, ticket dates and last chances (on unless turned off)
   upkeepReminders?: boolean // Home upkeep: jobs coming up, due and late, warranties ending (on unless turned off)
   medicationNames: boolean // medicine names in medication reminders on this device (off: generic text)
+  approvals?: boolean // a grown-up's device: chores, rewards and chore ideas waiting for their OK (on unless turned off)
+  approvalMuted?: string[] // chores (groupId, else id) this device isn't told about when they wait for an OK
 }
 
 /** One row of the in-app notification feed (GET /api/notifications). */

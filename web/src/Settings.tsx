@@ -44,6 +44,8 @@ import { countDrawings } from './drawings-db.ts'
 import { inFrame, passkeysSupported, registerPasskey } from './webauthn.ts'
 import { QrCode } from './App.tsx'
 import { InstallRow } from './Install.tsx'
+import { pushSupported, subscribeThisDevice } from './pushSetup.ts'
+import { approvalChores } from './approvalPush.ts'
 import { appChoreNudgeAnyone, setAppChoreNudgeAnyone, appNativePush, appPushReady, appPushProblem, setAppPushEnabled, addAppTile, appKidDoses, appLiveActivities, appMedicineNames, appNotificationSettings, appPlatform, appQuickSettingsTiles, appStatusBarHidden, inNativeApp, liveActivitiesLine, openAppNotificationSettings, setAppKidDoses, setAppMedicineNames, setAppStatusBarHidden } from './native.ts'
 import { useDialog } from './dialog.tsx'
 import SonosRows from './SonosSettings.tsx'
@@ -907,10 +909,6 @@ function ChoreSettingsSection({ settings, onSaved, toast }: { settings: Settings
 }
 
 
-function pushSupported(): boolean {
-  return appNativePush() || 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window
-}
-
 // iOS Safari (not yet added to the Home Screen) can't do push at all - detect that specifically
 // so the message tells the user the actual fix instead of a generic "not supported".
 function iosNeedsHomeScreen(): boolean {
@@ -919,14 +917,7 @@ function iosNeedsHomeScreen(): boolean {
   return isIos && !isStandalone
 }
 
-function urlBase64ToUint8Array(base64url: string): Uint8Array {
-  const padded = base64url + '='.repeat((4 - (base64url.length % 4)) % 4)
-  const base64 = padded.replace(/-/g, '+').replace(/_/g, '/')
-  const raw = atob(base64)
-  return Uint8Array.from([...raw].map(c => c.charCodeAt(0)))
-}
-
-const DEFAULT_PUSH_PREFS = { eventReminders: true, dailySummary: false, summaryTime: '07:30', morningCheckIn: false, morningCheckInTime: '07:30', choreNudge: false, choreNudgeAnyone: false, choreNudgeTime: '08:00', newChores: false, listUpdates: false, schoolReminders: true, outingReminders: true, upkeepReminders: true, medicationNames: false }
+const DEFAULT_PUSH_PREFS = { eventReminders: true, dailySummary: false, summaryTime: '07:30', morningCheckIn: false, morningCheckInTime: '07:30', choreNudge: false, choreNudgeAnyone: false, choreNudgeTime: '08:00', newChores: false, listUpdates: false, schoolReminders: true, outingReminders: true, upkeepReminders: true, medicationNames: false, approvals: true, approvalMuted: [] as string[] }
 
 function AnyoneChoreReminder({ on, change }: { on: boolean; change: (on: boolean) => void }) {
   return <Switch checked={on} onChange={() => change(!on)} label={t('Include Anyone chores')} id="push-anyone-label" hint={t('Remind me about shared chores anyone can do.')} />
@@ -952,6 +943,12 @@ function NotificationsSection({ toast }: { toast: (m: string, persist?: boolean)
     return () => window.removeEventListener('kinwallnative', on)
   }, [])
   const { members, settings, parentDevice, meMemberId } = useApp()
+  // A grown-up's phone picks which chores waiting for an OK it hears about (server: wantsApproval).
+  const [okChores, setOkChores] = useState<{ key: string; title: string; emoji: string }[]>([])
+  useEffect(() => {
+    if (!parentDevice || !settings.features.chores) return
+    api.getChores().then(all => setOkChores(approvalChores(all, members))).catch(() => { /* the row just stays hidden */ })
+  }, [parentDevice, settings.features.chores, members])
   // A kid's own device follows only them (the server holds to that), so there's nobody to pick.
   const kid = !parentDevice && meMemberId ? members.find(m => m.id === meMemberId) : undefined // (a grown-up's everyday device too)
   const [appNames, setAppNames] = useState(appMedicineNames) // in the app: this device's own choice (no push subscription)
@@ -992,16 +989,9 @@ function NotificationsSection({ toast }: { toast: (m: string, persist?: boolean)
     setBusy(true)
     try {
       if (appNativePush()) { setAppPushEnabled(true); return }
-      const perm = await Notification.requestPermission() // must run from this tap
-      if (perm !== 'granted') { toast(t('Notifications permission was not granted'), true); return }
-      const { publicKey } = await api.getVapidPublicKey()
-      const reg = await navigator.serviceWorker.ready
-      const pushSub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(publicKey) as BufferSource })
-      const created = await api.subscribePush({ subscription: pushSub.toJSON() as PushSubscriptionJSON, deviceName: navigator.platform || t('This device') })
-      localStorage.setItem(PUSH_SUB_ID_KEY, created.id)
-      setSub(created)
+      setSub(await subscribeThisDevice()) // asks the browser: must run from this tap
     } catch (e) {
-      toast(e instanceof ApiError ? e.message : t('Could not turn on notifications'), true)
+      toast(e instanceof ApiError ? e.message : e instanceof Error && e.message === 'denied' ? t('Notifications permission was not granted') : t('Could not turn on notifications'), true)
     } finally {
       setBusy(false)
     }
@@ -1118,6 +1108,17 @@ function NotificationsSection({ toast }: { toast: (m: string, persist?: boolean)
           {settings.features.chores && prefs.choreNudge && <AnyoneChoreReminder on={prefs.choreNudgeAnyone === true} change={on => savePrefs({ choreNudgeAnyone: on })} />}
           {settings.features.chores && <Switch checked={prefs.newChores === true} onChange={() => savePrefs({ newChores: !prefs.newChores })} label={t('New chores')} id="push-new-chores-label" hint={t('When a chore is added for the people you follow or Anyone. Skips chores you add yourself.')} />}
           {settings.features.lists && <Switch checked={prefs.listUpdates} onChange={() => savePrefs({ listUpdates: !prefs.listUpdates })} label={t('List updates')} />}
+          {parentDevice && settings.features.chores && <>
+            <Switch checked={prefs.approvals !== false} onChange={() => savePrefs({ approvals: prefs.approvals === false })} label={t('Waiting for your OK')} id="push-approvals-label" hint={t('When a kid ticks a chore that needs your OK, asks for a reward or suggests a chore. They are always in the bell.')} />
+            {prefs.approvals !== false && okChores.length > 0 && (() => {
+              const muted = prefs.approvalMuted ?? []
+              const chosen = okChores.filter(c => !muted.includes(c.key)).map(c => c.key)
+              return <PickField multiple label={t('Which chores?')} options={okChores.map(c => ({ value: c.key, label: c.title, lead: c.emoji }))} value={chosen}
+                summary={chosen.length === okChores.length ? t('All chores') : chosen.length === 0 ? t('No chores') : t('{n} of {total} chores', { n: chosen.length, total: okChores.length })}
+                hint={t('Only chores that need a grown-up’s OK. Rewards and chore ideas always come.')}
+                onChange={v => savePrefs({ approvalMuted: [...muted.filter(k => !okChores.some(c => c.key === k)), ...okChores.filter(c => !v.includes(c.key)).map(c => c.key)] })} />
+            })()}
+          </>}
           {settings.features.school && <Switch checked={prefs.schoolReminders !== false} onChange={() => savePrefs({ schoolReminders: prefs.schoolReminders === false })} label={t('School reminders')} id="push-school-label" hint={t('Before the bus and before a school drop-off or pickup, on school days.')} />}
           {settings.features.outings !== false && <Switch checked={prefs.outingReminders !== false} onChange={() => savePrefs({ outingReminders: prefs.outingReminders === false })} label={t('Outing reminders')} id="push-outings-label" hint={t('A week and a day before outings someone ⭐, ticket dates, and last chances.')} />}
           {settings.features.upkeep !== false && <Switch checked={prefs.upkeepReminders !== false} onChange={() => savePrefs({ upkeepReminders: prefs.upkeepReminders === false })} label={t('Home upkeep')} id="push-upkeep-label" hint={t('Jobs coming up, due today and late, and warranties about to end.')} />}
@@ -1652,7 +1653,7 @@ function WallBehaviorRows({ display }: { display: boolean }) {
       </div>
       <div className="settings-row" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 8 }}>
         <Switch checked={idleReset} onChange={() => set({ idleReset: !idleReset })} label={t('Back to Home when idle')} id="idle-reset-label" />
-        <div className="settings-row-sub">{t("After 2 minutes without a tap, this screen closes what's open and shows today's calendar, but never while an activity is open. Handy on the wall; on by default there, off on parents' phones and computers.")}</div>
+        <div className="settings-row-sub">{t("After 5 minutes without a tap, this screen closes what's open and goes back to Home, whatever screen it's on. It waits during shopping, cooking or a talk with the assistant. Handy on the wall; on by default there, off on parents' phones and computers.")}</div>
       </div>
     </>
   )

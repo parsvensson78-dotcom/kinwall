@@ -38,6 +38,8 @@ import { formatTime } from './timeFormat.ts'
 import { durationLabel } from './timers.ts'
 import { PointsStepper, SuggestChoreSheet, SuggestionAnswerSheet, SuggestionCards } from './ChoreSuggest.tsx'
 import { NOT_NOW, suggestionDetails } from './choreSuggest.ts'
+import { APPROVAL_PUSH_DISMISSED_KEY, showApprovalPushNudge, subscribeThisDevice, webPushOn, webPushSupported } from './pushSetup.ts'
+import { inNativeApp } from './native.ts'
 import { shareText } from './rewardSplit.ts'
 import { awayUntil, choreAwayNotice, groupChoreAway } from './away.ts'
 import { rotationAway } from './rotation.ts'
@@ -288,6 +290,56 @@ function activityGoneText(a: NonNullable<ChoreDay['activity']>, parentDevice: bo
     : t("This chore's activity isn't here right now. Do it with a grown-up, and a parent will okay it.")
 }
 
+/** A grown-up's device without notifications: one row offering them, so a kid's tick that waits
+ * for an OK reaches the parents' phones (server: notifyChoreApproval). Gone once on, or after Not now. */
+function ApprovalPushNudge() {
+  const { parentDevice, toast } = useApp()
+  const [show, setShow] = useState(false)
+  const [busy, setBusy] = useState(false)
+  useEffect(() => {
+    let dismissed = false
+    try { dismissed = localStorage.getItem(APPROVAL_PUSH_DISMISSED_KEY) === '1' } catch { /* storage blocked */ }
+    const supported = webPushSupported()
+    const base = { parentDevice, nativeApp: inNativeApp(), supported, permission: supported ? Notification.permission : null, dismissed }
+    if (!showApprovalPushNudge({ ...base, on: false })) return
+    let live = true
+    webPushOn().then(on => { if (live) setShow(showApprovalPushNudge({ ...base, on })) })
+    return () => { live = false }
+  }, [parentDevice])
+  if (!show || !parentDevice) return null
+  const notNow = () => {
+    try { localStorage.setItem(APPROVAL_PUSH_DISMISSED_KEY, '1') } catch { /* storage blocked */ }
+    setShow(false)
+  }
+  const turnOn = async () => {
+    setBusy(true)
+    try {
+      await subscribeThisDevice() // asks the browser: must run from this tap
+      setShow(false)
+      toast(t('Notifications are on for this device'))
+    } catch (e) {
+      toast(e instanceof ApiError ? e.message : e instanceof Error && e.message === 'denied' ? t('Notifications permission was not granted') : t('Could not turn on notifications'), true)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <section className="approve-card" aria-label={t('Notifications')}>
+      <div className="approve-row">
+        <span className="approve-emoji" aria-hidden="true">🔔</span>
+        <div className="approve-info">
+          <div className="approve-title">{t('Get a notification when a kid is waiting for your OK')}</div>
+          <div className="approve-sub">{t('Turn it on for each grown-up on their own phone.')}</div>
+        </div>
+        <div className="approve-actions">
+          <button className="btn btn-secondary" onClick={notNow}>{t('Not now')}</button>
+          <button className="btn btn-primary" onClick={turnOn} disabled={busy}>{t('Turn on notifications')}</button>
+        </div>
+      </div>
+    </section>
+  )
+}
+
 /** Parent devices: chores ticked on a wall screen or kid's device that wait for an OK. Approve
  * awards the points; Not yet sends it back unticked with an optional note the kid sees. Rewards
  * redeemed there wait here too (Approve / Not this time), and approved ones until they're Given.
@@ -358,6 +410,7 @@ export function ApprovalQueue({ onChanged = () => {}, only }: { onChanged?: () =
   }
   return (
     <>
+      {!only && <ApprovalPushNudge />}
       {(items.length > 0 || ideas.length > 0 || rewards.length > 0) && (
         <section className="approve-card" aria-labelledby="approve-heading">
           <h3 id="approve-heading" className="approve-heading">{only ? t('Reward requests') : t('To approve')} {count > 0 && <span className="approve-count">{count}</span>}</h3>

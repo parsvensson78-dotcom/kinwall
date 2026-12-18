@@ -214,7 +214,7 @@ export const warmMic = (): Promise<MediaStream> | null => warm?.mic ?? null
 /** The microphone through a delay (catchUp.ts): what's said while the call connects is kept and
  *  reaches the call once it's there, and the delay drops to zero in the first pause. null: no Web
  *  Audio, or it isn't allowed to run yet; the call then gets the microphone as it is. */
-async function delayLine(mic: MediaStream, startedAt: number) {
+async function delayLine(mic: MediaStream, startedAt: number, replay: boolean) {
   try {
     const ctx = new AudioContext()
     await Promise.race([ctx.resume(), new Promise(r => setTimeout(r, 300))])
@@ -238,7 +238,7 @@ async function delayLine(mic: MediaStream, startedAt: number) {
     return {
       stream: out.stream,
       /** The call is there: it hears from the start, as late as it took to connect. */
-      connected: () => { if (!once) { once = true; delay.delayTime.setValueAtTime(catchUp.connected(performance.now()), ctx.currentTime) } },
+      connected: () => { if (!once) { once = true; delay.delayTime.setValueAtTime(catchUp.connected(performance.now(), replay), ctx.currentTime) } },
       stop: () => { clearInterval(watch); void ctx.close().catch(() => {}) },
     }
   } catch { return null }
@@ -264,7 +264,8 @@ export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promi
     speaker.play().catch(err => { console.warn('talking mode: could not play the voice', err); h.blocked?.() })
   }
   // Heard from the first moment: what's said while it connects goes to the call too, a little late.
-  const line = await delayLine(mic, startedAt)
+  // The question said with the wake word goes as text: nothing of the wait is played to the call late.
+  const line = await delayLine(mic, startedAt, !first?.trim())
   const sent = line?.stream ?? mic
   for (const track of sent.getAudioTracks()) pc.addTrack(track, sent)
   h.mic?.(mic)

@@ -132,6 +132,8 @@ Once an hour, the screen that listens also writes a line in [What Konrad has don
 
 **Hear children better (test)**, under ⚙ while the wake word is on, turns the microphone up (a compressor and extra gain) before the browser listens for the name, so a child a few steps away comes through as clearly as a grown-up at the screen. It needs Chrome 135 or later on a computer; elsewhere it changes nothing. Try it for a day and compare the hourly lines; turn it off if more TV or kitchen noise starts waking him.
 
+Under ⚙ it also says which microphone it's listening with: the one the computer has picked. To use another (a USB microphone, say), pick it in the computer's sound settings and start the app again.
+
 If it hears grown-ups but not children, check the computer's own microphone level. On Windows that's Settings → System → Sound → your microphone → Input volume; set it high (100 on a tablet on the wall). Kinwall no longer lets the browser turn that level down on its own.
 
 While the wake word is on, the microphone stays on and the browser's speech service (Google's, in Chrome and Edge) hears what's said near the screen. Leave it off where that isn't OK; the button always works.
@@ -166,7 +168,7 @@ A voice is kept as a voiceprint (a list of numbers, not a recording) on that scr
 
 ## Talking with Konrad
 
-Tap the panda or say "Hej Konrad" and a live call starts, with Konrad's own voice and manner. He listens from the moment the panel opens: what you say while the call is still connecting shows straight away, and the call hears it as soon as it's there (a second or two late, then live again at your first pause), so you never have to wait for him before you start talking. Whatever you say after "Hej Konrad" is the first question: "Hej Konrad, sätt igång The Beatles i köket". When it asks for the lights, the music or the TV ("Hej Konrad, släck överallt", "stäng av musiken", "tänd brasan"), the screen has it done right away, while the call is still connecting, and Konrad only confirms it. You can talk over him like on the phone.
+Tap the panda or say "Hej Konrad" and a live call starts, with Konrad's own voice and manner. He listens from the moment the panel opens: what you say while the call is still connecting shows straight away, and the call hears it as soon as it's there (a second or two late, then live again at your first pause), so you never have to wait for him before you start talking. Whatever you say after "Hej Konrad" is the first question: "Hej Konrad, sätt igång The Beatles i köket". That question goes to the call as written, so the call is live the moment it's there and hears nothing late. When it asks for the lights, the music or the TV ("Hej Konrad, släck överallt", "stäng av musiken", "tänd brasan"), the screen has it done right away, while the call is still connecting, and Konrad only confirms it. You can talk over him like on the phone.
 
 A call ends after five minutes (`ASSISTANT_CALL_MINUTES`), when it goes quiet for a few seconds (longer after he asked something), or when you tap **End call**. When a call goes quiet the panel closes at once, so "Hej Konrad" is heard again right away. Each call counts as a question toward the day's cap, and `ASSISTANT_VOICE_MINUTES` (60 unless set) caps the day's talking; minutes count the time a call actually lasted.
 

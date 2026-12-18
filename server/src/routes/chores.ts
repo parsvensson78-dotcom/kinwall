@@ -820,6 +820,7 @@ export async function completeChore(c: Context<{ Bindings: Env }>, id: string, d
       },
       url: '/#/chores',
       memberIds: who ? [who] : [],
+      choreKey: chore.group_id ?? chore.id, // a phone can mute one chore (Settings → Notifications)
     });
     return 'pending';
   }

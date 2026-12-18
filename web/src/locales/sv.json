@@ -1336,7 +1336,7 @@
   "Advanced: connected apps, API keys and webhooks": "Avancerat: kopplade appar, API-nycklar och webhooks",
   "After {n} min": "Efter {n} min",
   "After {n} min without a touch": "Efter {n} min utan att någon rört den",
-  "After 2 minutes without a tap, this screen closes what's open and shows today's calendar, but never while an activity is open. Handy on the wall; on by default there, off on parents' phones and computers.": "Efter 2 minuter utan tryck stänger skärmen det som är öppet och visar dagens kalender, men aldrig när en aktivitet är öppen. Praktiskt på väggen; på som standard där, av på föräldrarnas telefoner och datorer.",
+  "After 5 minutes without a tap, this screen closes what's open and goes back to Home, whatever screen it's on. It waits during shopping, cooking or a talk with the assistant. Handy on the wall; on by default there, off on parents' phones and computers.": "Efter 5 minuter utan tryck stänger skärmen det som är öppet och går tillbaka till Hem, vilken skärm den än visar. Den väntar under handling, matlagning eller ett samtal med assistenten. Praktiskt på väggen; på som standard där, av på föräldrarnas telefoner och datorer.",
   "After a number of doses": "Efter ett antal doser",
   "After a number of occurrences": "Efter ett antal gånger",
   "After a time of day": "Efter en viss tid på dagen",
@@ -3555,6 +3555,7 @@
   "I’ll share with Leo…": "Jag delar med Leo…",
   "I’m {name}: show my cards": "Jag är {name}: visa mina kort",
   "I'm all caught up ✓": "Jag är ikapp ✓",
+  "I’m listening with this microphone: {name}. To use another one, pick it in the computer’s sound settings and start the app again.": "Jag lyssnar med den här mikrofonen: {name}. Vill du byta väljer du en annan i datorns ljudinställningar och startar appen igen.",
   "I'm listening…": "Jag lyssnar …",
   "I've saved them": "Jag har sparat dem",
   "Ice cream trip": "Glassutflykt",
@@ -7381,5 +7382,12 @@
   "Tap everyone who’s away for this. Tap again to take someone off.": "Tryck på alla som är borta. Tryck igen för att ta bort någon.",
   "Same days for everyone": "Samma dagar för alla",
   "Turn off if someone leaves or comes back on another day.": "Stäng av om någon åker eller kommer hem en annan dag.",
-  "Dates for everyone": "Datum för alla"
+  "Dates for everyone": "Datum för alla",
+  "Get a notification when a kid is waiting for your OK": "Få en avisering när ett barn väntar på ditt OK",
+  "Turn it on for each grown-up on their own phone.": "Varje vuxen slår på det i sin egen telefon.",
+  "Notifications are on for this device": "Aviseringar är på för den här enheten",
+  "{n} of {total} chores": "{n} av {total} sysslor",
+  "Only chores that need a grown-up’s OK. Rewards and chore ideas always come.": "Bara sysslor som behöver en vuxens OK. Belöningar och förslag på sysslor kommer alltid.",
+  "When a kid ticks a chore that needs your OK, asks for a reward or suggests a chore. They are always in the bell.": "När ett barn bockar av en syssla som behöver ditt OK, ber om en belöning eller föreslår en syssla. De finns alltid i klockan.",
+  "Which chores?": "Vilka sysslor?"
 }

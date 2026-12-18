@@ -331,3 +331,12 @@ const ASK = new RegExp([
 /** Whether what they asked is something to be done (not a question to answer): if the voice hands
  *  nothing over, the screen has it done. */
 export const asksAction = (asked: string) => ASK.test(asked)
+
+/** The name of the microphone this computer has picked (what a call and the wake word hear), from the
+ *  browser's list of devices: Chrome lists it first as "Default - …". '' when the names can't be seen. */
+export function usedMicName(devices: { kind: string; deviceId: string; label: string }[]): string {
+  const mics = devices.filter(d => d.kind === 'audioinput')
+  const picked = mics.find(d => d.deviceId === 'default')
+  const label = picked ? picked.label.replace(/^[^-–—]{1,14}\s[-–—]\s/, '') : mics[0]?.label ?? ''
+  return label.replace(/\s*\([0-9a-f]{4}:[0-9a-f]{4}\)\s*$/i, '').trim() // without the USB id Chrome adds
+}

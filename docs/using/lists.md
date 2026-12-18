@@ -48,7 +48,8 @@ A list can also be a chore's **checklist**, so a routine like "Bedtime" has to b
 Turn on **Simple list** in a list's **Edit** sheet (also when you make a new one) and the list works like a note on the fridge:
 
 * A box at the top: type something and press Enter. The keyboard stays open for the next thing.
-* Tap an item, its circle or its words, to tick it off. It moves under the open items, crossed off, in a **N checked items** section you can fold away. Tap it again to bring it back.
+* Tap an item's circle to tick it off. Tap its words to change them right there: Enter (or tapping elsewhere) saves, Escape keeps the old name.
+* A ticked item moves under the open items, crossed off, in a **N checked items** section you can fold away. Tap its circle again to bring it back.
 * Type a name that's already on the list and it's picked up instead of added again, so there's never five milks: a checked item comes back unchecked ("Back on the list: Milk"), and an open one stays where it is. As you type, the list's checked items are suggested first, marked **Checked off**.
 * **✕** beside an item takes it off the list, with **Undo** for a few seconds. **Clear checked** takes all the ticked ones off at once.
 
@@ -264,7 +265,7 @@ Get stuff done is one checklist, full screen, for working through a routine like
 * When everything's ticked: **All done! 🎉**. On a reusable list, **Reset for next time** unticks it (the same as **Reset list**) and closes; **Finish** just closes, back where you started. **Look over the list** shows the list again.
 * Ticks made on other screens show up within a few seconds, and each screen stays on its own item, so two kids on two screens don't move each other along.
 * What you can tick is the same as on the list: a kid's own device works through their items and nobody's; a wall screen can tick anything (but not rename or delete). A screen set to **Show only** one person shows that person's items and nobody's.
-* The screen stays on, and a wall screen doesn't go back to Home after two idle minutes while it's open (two minutes of brushing teeth isn't idle). If the page reloads (an update, or the app restarting after the screen slept), it opens again where it was. The [Night screen](night.md) still comes on over it during night hours.
+* The screen stays on, and a wall screen doesn't go back to Home after five idle minutes while it's open (two minutes of brushing teeth isn't idle). If the page reloads (an update, or the app restarting after the screen slept), it opens again where it was. The [Night screen](night.md) still comes on over it during night hours.
 * **✕** (or Escape on a keyboard) closes it. Each move is announced to screen readers, and with reduced motion or low-stimulation mode on nothing animates.
 
 ## Offline shopping

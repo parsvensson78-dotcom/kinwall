@@ -1,7 +1,7 @@
 import BirthdayWelcome from './BirthdayWelcome.tsx'
 import { openJournal } from './pageNavigation.ts'
 import { holdAwake } from './wakeLock.ts'
-import { opened } from './screenState.ts'
+import { isOpen, opened } from './screenState.ts'
 import { Suspense, lazy, startTransition, Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { navRailFit } from './navRailFit.ts'
 import { hashPath } from './hashQuery.ts'
@@ -26,7 +26,7 @@ import { SHORT_LANDSCAPE, useIsPhone, useMediaQuery, usePhoneHeader } from './us
 import { useNavMode, type NavMode } from './useNavMode.ts'
 import { readDeviceAppearance, setDeviceAppearance, useDeviceAppearance, useTheme, type LockedView } from './useTheme.ts'
 import { lockedOut, meSlot, navBadgeCount, restingHash } from './calendarViews.ts'
-import { deviceKindHint, idleWaitsForTyping, isWallScreen, nightScreenDue, parseDeviceKind, remoteNightAction, remoteNightKey, wallDefaultsOn, type RemoteNight } from './wallScreen.ts'
+import { deviceKindHint, IDLE_RESET_MS, idleResetWaits, idleWaitsForTyping, isWallScreen, nightScreenDue, parseDeviceKind, remoteNightAction, remoteNightKey, wallDefaultsOn, type RemoteNight } from './wallScreen.ts'
 import { pickAfterIdle } from './actingAs.ts'
 import { PIN_RE, pinWaitMs, pressPinKey } from './quietPin.ts'
 import { inkFor } from './color.ts'
@@ -230,7 +230,6 @@ function Nav({ tab, mode, items, toApprove = 0, rewardRequests = 0 }: { tab: str
   )
 }
 
-const IDLE_MS = 2 * 60 * 1000
 export const IDLE_RESET_EVENT = 'kinwall:idle-reset'
 
 /** Elements whose own fade-in is skipped when the whole screen fades in (styles.css, data-switching). */
@@ -1398,7 +1397,7 @@ function AppRoutes({ urlKey }: { urlKey: string | null }) {
     return () => window.removeEventListener(IDLE_RESET_EVENT, onIdle)
   }, [wall])
 
-  // idle reset: 2 min of no touch/pointer/keyboard activity -> back to Home's Board (or a locked display's calendar view), close sheets.
+  // idle reset: 5 min of no touch/pointer/keyboard activity -> back to Home's Board (or a locked display's calendar view), close sheets.
   // Not while someone is in a text field: a slow typist or a screen-reader user reading a form
   // mustn't lose it; a wall screen waits only 10 minutes for that, then lets go of the field
   // (wallScreen.ts idleWaitsForTyping). Tabbing, typing and wheel-scrolling all count as activity.
@@ -1422,18 +1421,15 @@ function AppRoutes({ urlKey }: { urlKey: string | null }) {
           if (idleWaitsForTyping(wall, Date.now() - last)) { reset(); return }
           field.blur() // the on-screen keyboard goes too
         }
-        // Never out of an open activity (Paint, the sticker book, an added game): a kid mid-picture
-        // pauses, and taps inside an added activity's frame never reach this window anyway.
-        // Nor out of shopping mode (the list is on screen in a store aisle, not on the wall), Get
-        // stuff done (a routine takes a while: two minutes of brushing teeth isn't idle) or cooking
-        // mode (hands in the dough). .cook-mode is both of the last two (GetStuffDone, CookingMode).
-        if (location.hash.startsWith('#/activities/') || /^#\/lists\/[^/]+\/shop/.test(location.hash) || document.querySelector('.cook-mode, .shop-mode')) { reset(); return }
+        // Any screen goes back, built-in activities included; an added activity, shopping, cooking,
+        // Get stuff done (.cook-mode is both of the last two) and a talk with the assistant wait.
+        if (idleResetWaits(location.hash, { cookOrShop: !!document.querySelector('.cook-mode, .shop-mode'), talking: isOpen('talk') })) { reset(); return }
         window.dispatchEvent(new CustomEvent(IDLE_RESET_EVENT))
         // Idle wall display drifts back to Home - but never away from an OAuth consent screen.
         // Already on it: left as is, query and all (an open mode's ?gsd= is Home's own).
         const rest = restingHash(lockView)
         if (hashPath(location.hash) !== rest && location.hash !== '' && !location.hash.startsWith('#/authorize')) location.hash = rest
-      }, IDLE_MS)
+      }, IDLE_RESET_MS)
     }
     reset()
     const events = ['pointerdown', 'touchstart', 'keydown', 'focusin', 'wheel']
