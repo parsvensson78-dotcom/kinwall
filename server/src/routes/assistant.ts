@@ -562,6 +562,11 @@ export function createAssistantRoutes(call: AppCaller) {
       if (!env.OPENAI_API_KEY) return c.json({ error: t('Talking mode is off.') }, 503);
       const db = env.DB;
       const now = new Date();
+      // How long a call takes to start on the server, split in two (numbers only, never what was said):
+      // getting the family's week ready, and OpenAI setting up the call.
+      const began = Date.now();
+      let readyAt = began;
+      const timing = (used: 'live' | 'realtime') => console.info(`assistant voice timing: ready ${readyAt - began} ms, OpenAI ${Date.now() - readyAt} ms (${used})`);
       const settings = await readSettings(db);
       const today = todayInTz(settings.timezone ?? hostTimezone(), now);
       const { sdp, hearing, voice, engine, first, speaker, song } = c.req.valid('json');
@@ -579,6 +584,7 @@ export function createAssistantRoutes(call: AppCaller) {
         memoryOn(env) ? memories(db, today, MEMORY_IN_TALK).then((m) => memoryPrompt(m, today), () => '') : Promise.resolve(''),
         engine === 'live' ? liveVoice(env, lang, callName).catch(() => null) : Promise.resolve(null),
       ]);
+      readyAt = Date.now();
       if (!talkOk || !dayOk) {
         // Only the one that wasn't used up is given back.
         if (talkOk) await refundRate(db, `assistant-voice:${today}`).catch(() => {});
@@ -637,6 +643,7 @@ export function createAssistantRoutes(call: AppCaller) {
           });
           if (res.ok) {
             const answer = (await res.json()) as { transport?: { sdp?: string } };
+            if (answer.transport?.sdp) timing('live');
             if (answer.transport?.sdp) return c.json({ sdp: answer.transport.sdp, maxSeconds: callSeconds(c.env), engine: 'live' as const }, 200);
           }
           const reason = await res.json().then((j: any) => String(j?.error?.message ?? '').slice(0, 300)).catch(() => '');
@@ -656,6 +663,7 @@ export function createAssistantRoutes(call: AppCaller) {
           form.set('sdp', sdp); // plain fields: as a Blob it arrives as a file, and OpenAI says "sdp" is missing
           form.set('session', JSON.stringify({ ...session, model }));
           res = await fetch('https://api.openai.com/v1/realtime/calls', { method: 'POST', headers: { Authorization: 'Bearer ' + env.OPENAI_API_KEY, Accept: 'application/sdp' }, body: form, signal: AbortSignal.timeout(20_000) });
+          if (res.ok) timing('realtime');
           if (res.ok) return c.json({ sdp: await res.text(), maxSeconds: callSeconds(c.env), engine: 'realtime' as const }, 200);
           if (![400, 403, 404].includes(res.status)) break;
         }

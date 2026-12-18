@@ -1367,3 +1367,14 @@ test('a wall screen reports once an hour how its wake word went: counts only, ne
   assert.equal((await req('/api/assistant/wake-report', 'POST', { woke: 1, unclear: 0, missed: 0, listened: null, firstSoundMs: [] }, wall)).status, 200);
   assert.notEqual((await req('/api/assistant/voice/task', 'POST', { request: 'tänd brasan' }, wall)).status, 403);
 });
+
+test('Talking mode: each call start logs how long getting ready and OpenAI took, in numbers only', async (t) => {
+  t.after(() => { mock.restoreAll(); mock.timers.reset(); openai.length = 0; });
+  const { req } = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake', OPENAI_API_KEY: 'sk-openai-test-fake' });
+  const lines: string[] = [];
+  mock.method(console, 'info', (...args: unknown[]) => { lines.push(args.map(String).join(' ')); });
+  assert.equal((await req('/api/assistant/voice', 'POST', { sdp: 'v=0\r\no=- offer', first: 'Hej Konrad, vad blir det för mat?' })).status, 200);
+  const timing = lines.filter((l) => l.startsWith('assistant voice timing:'));
+  assert.equal(timing.length, 1);
+  assert.match(timing[0], /^assistant voice timing: ready \d+ ms, OpenAI \d+ ms \(realtime\)$/);
+});
