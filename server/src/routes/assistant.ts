@@ -229,14 +229,6 @@ export async function prepareTurn(call: AppCaller, env: Env, auth: string, lang:
   const today = todayInTz(tz, now);
   const light = only !== undefined;
   const wanted = (tool: string) => !light || only === tool;
-  const [membersRes, away, board, points, ladder] = await Promise.all([
-    db.prepare('SELECT id, name, grown_up FROM members ORDER BY sort, created_at').all<{ id: string; name: string; grown_up: number }>(),
-    light ? null : loadAway(db, today, addDays(today, WEEK_AHEAD)),
-    light ? null : call(env, auth, lang, 'GET', `/api/board?days=${WEEK_AHEAD + 1}`).then((r) => (r.status === 200 ? (r.json as Board) : null)).catch(() => null),
-    light ? [] : call(env, auth, lang, 'GET', '/api/members').then((r) => (r.status === 200 ? (r.json as MemberPoints[]) : [])).catch(() => []),
-    light ? [] : call(env, auth, lang, 'GET', '/api/reward-milestones').then((r) => (r.status === 200 ? (r.json as Milestone[]) : [])).catch(() => []),
-  ]);
-  const members = membersRes.results.map((m) => ({ id: m.id, name: m.name, grownUp: !!m.grown_up }));
   // The children's own reward ideas, told to Konrad earlier (a list the grown-ups also see in Lists).
   const wishListName = t('Reward wishes');
   const wishesP = light ? Promise.resolve([] as string[]) : (async () => {
@@ -245,8 +237,9 @@ export async function prepareTurn(call: AppCaller, env: Env, auth: string, lang:
     const r = await call(env, auth, lang, 'GET', `/api/lists/${encodeURIComponent(id)}?suggestions=false`);
     return r.status === 200 ? (r.json.items as { title: string; done: boolean }[]).filter((x) => !x.done).map((x) => x.title).slice(0, 30) : [];
   })().catch(() => [] as string[]);
-  // Everything else the turn needs, at the same time: each is a quick look, and they add up.
-  const [wishes, music, lights, transit, device, spotify] = await Promise.all([
+  // Everything else the turn needs, at the same time as the week below: each is a quick look, and
+  // one after the other they added a round of lookups to every call's start.
+  const rest = Promise.all([
     wishesP,
     wanted('sonos') ? sonosState(env).then((s) => s === 'ready', () => false) : false,
     wanted('lights') ? hueState(env).then((s) => s === 'ready', () => false) : false,
@@ -255,6 +248,15 @@ export async function prepareTurn(call: AppCaller, env: Env, auth: string, lang:
     call(env, auth, lang, 'GET', '/api/me').then((r) => (r.status === 200 && typeof r.json?.keyName === 'string' ? (r.json.keyName as string) : null)).catch(() => null),
     wanted('spotify') ? spotifyState(env).then((s) => s === 'ready', () => false) : false,
   ]);
+  const [membersRes, away, board, points, ladder] = await Promise.all([
+    db.prepare('SELECT id, name, grown_up FROM members ORDER BY sort, created_at').all<{ id: string; name: string; grown_up: number }>(),
+    light ? null : loadAway(db, today, addDays(today, WEEK_AHEAD)),
+    light ? null : call(env, auth, lang, 'GET', `/api/board?days=${WEEK_AHEAD + 1}`).then((r) => (r.status === 200 ? (r.json as Board) : null)).catch(() => null),
+    light ? [] : call(env, auth, lang, 'GET', '/api/members').then((r) => (r.status === 200 ? (r.json as MemberPoints[]) : [])).catch(() => []),
+    light ? [] : call(env, auth, lang, 'GET', '/api/reward-milestones').then((r) => (r.status === 200 ? (r.json as Milestone[]) : [])).catch(() => []),
+  ]);
+  const members = membersRes.results.map((m) => ({ id: m.id, name: m.name, grownUp: !!m.grown_up }));
+  const [wishes, music, lights, transit, device, spotify] = await rest;
   const facts: Parameters<typeof familyContext>[0] = {
     now, tz, lang, today, members, board, points, ladder, wishes, features: settings.features,
     awayOn: (date) => new Set(members.filter((m) => away!.isAway(m.id, date)).map((m) => m.id)),
