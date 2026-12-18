@@ -1692,13 +1692,17 @@ a.chores-away-line { display: block; min-height: 44px; padding-block: 12px; text
    item for renaming in place, checked ones are crossed off under the open ones, and ✕ takes one off. */
 .simple-row { display: flex; align-items: center; gap: 4px; border-top: 1px solid var(--border); }
 .list-items > .simple-row:first-child { border-top: none; }
+.list-simple .list-items { gap: 0; }
 .simple-row.pending { opacity: 0.7; }
-.simple-row > .list-item-check { margin: 6px 0 6px 4px; }
-.simple-text { flex: 1; min-width: 0; min-height: 56px; display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: none; background: none; color: inherit; font: inherit; text-align: left; border-radius: var(--radius-sm); }
-.simple-rename { flex: 1; min-width: 0; min-height: 44px; margin: 6px 0; padding: 6px 8px; font: inherit; font-weight: 700; font-size: 1.0625rem; color: var(--text); background: var(--bg-alt); border: 2px solid var(--accent); border-radius: var(--radius-sm); }
+/* A smaller circle so more of the list fits on screen; its tap area still reaches 44px. */
+.simple-row > .list-item-check { position: relative; width: 28px; height: 28px; border-width: 2px; margin: 0 8px 0 12px; }
+.simple-row > .list-item-check::after { content: ''; position: absolute; inset: -9px -12px; }
+.simple-row > .list-item-check svg { width: 16px; height: 16px; }
+.simple-text { flex: 1; min-width: 0; min-height: 44px; display: flex; align-items: center; gap: 8px; padding: 4px 8px; border: none; background: none; color: inherit; font: inherit; text-align: left; border-radius: var(--radius-sm); }
+.simple-rename { flex: 1; min-width: 0; min-height: 44px; margin: 0; padding: 6px 8px; font: inherit; font-weight: 700; font-size: 1.0625rem; color: var(--text); background: var(--bg-alt); border: 2px solid var(--accent); border-radius: var(--radius-sm); }
 .simple-title { flex: 1; min-width: 0; font-weight: 700; font-size: 1.0625rem; overflow-wrap: anywhere; }
 .simple-row.done .simple-title { text-decoration: line-through; color: var(--text-dim); font-weight: 600; }
-.simple-remove { flex: none; color: var(--text-dim); font-size: 1.125rem; background: none; box-shadow: none; }
+.simple-remove { flex: none; width: 44px; height: 44px; min-width: 44px; min-height: 44px; color: var(--text-dim); font-size: 1.125rem; background: none; box-shadow: none; }
 /* Groceries: crossed off in place (still tappable to uncheck), Checkout, undo, Stores & departments */
 .list-item-row.done .list-item-body, .list-item-row.done .list-item-chip { opacity: 0.55; }
 .list-checkout-bar { position: sticky; bottom: 0; z-index: 2; margin-top: auto; padding: 10px 0 4px; background: linear-gradient(to bottom, transparent, var(--card) 35%); }
