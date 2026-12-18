@@ -29,6 +29,17 @@ export const IDLE_CEILING_MS = 10 * 60 * 1000
  * only up to IDLE_CEILING_MS, so one abandoned tap can't leave the kitchen screen on a form. */
 export const idleWaitsForTyping = (wall: boolean, idleFor: number) => !wall || idleFor < IDLE_CEILING_MS
 
+/** How long a screen sits without a touch before "Back to Home when idle" takes it back to Home. */
+export const IDLE_RESET_MS = 5 * 60 * 1000
+
+/** Whether an idle reset waits on this screen instead of going back to Home. Every screen goes back,
+ * built-in activities too (a game and a drawing are saved and pick up where they left off), except:
+ * an added activity (its taps land in its own frame and never reach the page, so a kid playing would
+ * look idle), shopping mode (the list is in a store aisle), cooking mode and Get stuff done
+ * (`cookOrShop`: hands in the dough, two minutes of brushing teeth) and a talk with the assistant. */
+export const idleResetWaits = (hash: string, now: { cookOrShop: boolean; talking: boolean }) =>
+  hash.startsWith('#/activities/plugin/') || /^#\/lists\/[^/]+\/shop/.test(hash) || now.cookOrShop || now.talking
+
 /** Default for "Keep the screen on" and "Back to the calendar when idle" when this device hasn't
  * set them: on for wall screens and kids' devices, off for a parent's own phone or computer. */
 export const wallDefaultsOn = (parentDevice: boolean, device: { wallScreen?: boolean; cast?: boolean }) => !parentDevice || !!device.wallScreen || !!device.cast

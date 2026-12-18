@@ -1,7 +1,7 @@
 // node --test test/ (npm test). Which devices act as a wall screen, and when the night screen shows.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { deviceKindHint, deviceKindOf, deviceKindSaid, deviceKindValue, IDLE_CEILING_MS, idleWaitsForTyping, isNight, isWallScreen, remindersHeld, widgetParent, nightScreenDue, parseDeviceKind, photoFrameDue, remoteNightAction, remoteNightKey, wallDefaultsOn, WAKE_MS } from '../src/wallScreen.ts'
+import { deviceKindHint, deviceKindOf, deviceKindSaid, deviceKindValue, IDLE_CEILING_MS, IDLE_RESET_MS, idleResetWaits, idleWaitsForTyping, isNight, isWallScreen, remindersHeld, widgetParent, nightScreenDue, parseDeviceKind, photoFrameDue, remoteNightAction, remoteNightKey, wallDefaultsOn, WAKE_MS } from '../src/wallScreen.ts'
 
 test('isWallScreen: paired displays always are; other devices only with the switch on', () => {
   assert.equal(isWallScreen('display', {}), true)
@@ -111,6 +111,17 @@ test('idleWaitsForTyping: a wall waits for a focused text field up to 10 minutes
   assert.equal(idleWaitsForTyping(true, 2 * 60 * 1000), true)
   assert.equal(idleWaitsForTyping(true, IDLE_CEILING_MS), false, 'an abandoned form on the wall goes back Home')
   assert.equal(idleWaitsForTyping(false, 60 * 60 * 1000), true, 'a parent typing slowly never loses it')
+})
+
+test('idleResetWaits: back to Home from any screen after 5 minutes, built-in activities too', () => {
+  assert.equal(IDLE_RESET_MS, 5 * 60 * 1000)
+  const quiet = { cookOrShop: false, talking: false }
+  for (const hash of ['#/activities/games', '#/activities/paint', '#/activities/stickers', '#/activities', '#/lists/abc', '#/settings'])
+    assert.equal(idleResetWaits(hash, quiet), false, hash)
+  assert.equal(idleResetWaits('#/activities/plugin/spelling', quiet), true, "an added activity's taps never reach the page")
+  assert.equal(idleResetWaits('#/lists/abc/shop', quiet), true, 'shopping mode')
+  assert.equal(idleResetWaits('#/home', { cookOrShop: true, talking: false }), true, 'cooking mode or Get stuff done')
+  assert.equal(idleResetWaits('#/home', { cookOrShop: false, talking: true }), true, 'mid-talk with the assistant')
 })
 
 test("deviceKindSaid: a role change says what the device is now", () => {

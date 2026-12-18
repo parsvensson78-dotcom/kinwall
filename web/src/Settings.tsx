@@ -1653,7 +1653,7 @@ function WallBehaviorRows({ display }: { display: boolean }) {
       </div>
       <div className="settings-row" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 8 }}>
         <Switch checked={idleReset} onChange={() => set({ idleReset: !idleReset })} label={t('Back to Home when idle')} id="idle-reset-label" />
-        <div className="settings-row-sub">{t("After 2 minutes without a tap, this screen closes what's open and shows today's calendar, but never while an activity is open. Handy on the wall; on by default there, off on parents' phones and computers.")}</div>
+        <div className="settings-row-sub">{t("After 5 minutes without a tap, this screen closes what's open and goes back to Home, whatever screen it's on. It waits during shopping, cooking or a talk with the assistant. Handy on the wall; on by default there, off on parents' phones and computers.")}</div>
       </div>
     </>
   )

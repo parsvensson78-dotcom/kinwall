@@ -289,7 +289,7 @@
   "Admin key": "Clave de administración",
   "Admin key rejected": "Clave de administración rechazada",
   "Advanced: connected apps, API keys and webhooks": "Avanzado: aplicaciones conectadas, claves API y webhooks",
-  "After 2 minutes without a tap, this screen closes what's open and shows today's calendar, but never while an activity is open. Handy on the wall; on by default there, off on parents' phones and computers.": "Tras 2 minutos sin tocarlo, esta pantalla cierra lo abierto y muestra el calendario de hoy, salvo si hay una actividad abierta. Útil en la pared: activado allí por defecto, desactivado en teléfonos y ordenadores de los padres.",
+  "After 5 minutes without a tap, this screen closes what's open and goes back to Home, whatever screen it's on. It waits during shopping, cooking or a talk with the assistant. Handy on the wall; on by default there, off on parents' phones and computers.": "Tras 5 minutos sin tocarla, esta pantalla cierra lo abierto y vuelve a Inicio, esté en la pantalla que esté. Espera mientras se hace la compra, se cocina o se habla con el asistente. Útil en la pared: activado allí por defecto, desactivado en los teléfonos y ordenadores de los padres.",
   "After a number of doses": "Después de un número de dosis",
   "After a number of occurrences": "Después de un número de repeticiones",
   "After hours": "Fuera de horario",
