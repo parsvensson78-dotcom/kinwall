@@ -45,6 +45,7 @@ import { inFrame, passkeysSupported, registerPasskey } from './webauthn.ts'
 import { QrCode } from './App.tsx'
 import { InstallRow } from './Install.tsx'
 import { pushSupported, subscribeThisDevice } from './pushSetup.ts'
+import { approvalChores } from './approvalPush.ts'
 import { appChoreNudgeAnyone, setAppChoreNudgeAnyone, appNativePush, appPushReady, appPushProblem, setAppPushEnabled, addAppTile, appKidDoses, appLiveActivities, appMedicineNames, appNotificationSettings, appPlatform, appQuickSettingsTiles, appStatusBarHidden, inNativeApp, liveActivitiesLine, openAppNotificationSettings, setAppKidDoses, setAppMedicineNames, setAppStatusBarHidden } from './native.ts'
 import { useDialog } from './dialog.tsx'
 import SonosRows from './SonosSettings.tsx'
@@ -916,7 +917,7 @@ function iosNeedsHomeScreen(): boolean {
   return isIos && !isStandalone
 }
 
-const DEFAULT_PUSH_PREFS = { eventReminders: true, dailySummary: false, summaryTime: '07:30', morningCheckIn: false, morningCheckInTime: '07:30', choreNudge: false, choreNudgeAnyone: false, choreNudgeTime: '08:00', newChores: false, listUpdates: false, schoolReminders: true, outingReminders: true, upkeepReminders: true, medicationNames: false }
+const DEFAULT_PUSH_PREFS = { eventReminders: true, dailySummary: false, summaryTime: '07:30', morningCheckIn: false, morningCheckInTime: '07:30', choreNudge: false, choreNudgeAnyone: false, choreNudgeTime: '08:00', newChores: false, listUpdates: false, schoolReminders: true, outingReminders: true, upkeepReminders: true, medicationNames: false, approvals: true, approvalMuted: [] as string[] }
 
 function AnyoneChoreReminder({ on, change }: { on: boolean; change: (on: boolean) => void }) {
   return <Switch checked={on} onChange={() => change(!on)} label={t('Include Anyone chores')} id="push-anyone-label" hint={t('Remind me about shared chores anyone can do.')} />
@@ -942,6 +943,12 @@ function NotificationsSection({ toast }: { toast: (m: string, persist?: boolean)
     return () => window.removeEventListener('kinwallnative', on)
   }, [])
   const { members, settings, parentDevice, meMemberId } = useApp()
+  // A grown-up's phone picks which chores waiting for an OK it hears about (server: wantsApproval).
+  const [okChores, setOkChores] = useState<{ key: string; title: string; emoji: string }[]>([])
+  useEffect(() => {
+    if (!parentDevice || !settings.features.chores) return
+    api.getChores().then(all => setOkChores(approvalChores(all, members))).catch(() => { /* the row just stays hidden */ })
+  }, [parentDevice, settings.features.chores, members])
   // A kid's own device follows only them (the server holds to that), so there's nobody to pick.
   const kid = !parentDevice && meMemberId ? members.find(m => m.id === meMemberId) : undefined // (a grown-up's everyday device too)
   const [appNames, setAppNames] = useState(appMedicineNames) // in the app: this device's own choice (no push subscription)
@@ -1101,6 +1108,17 @@ function NotificationsSection({ toast }: { toast: (m: string, persist?: boolean)
           {settings.features.chores && prefs.choreNudge && <AnyoneChoreReminder on={prefs.choreNudgeAnyone === true} change={on => savePrefs({ choreNudgeAnyone: on })} />}
           {settings.features.chores && <Switch checked={prefs.newChores === true} onChange={() => savePrefs({ newChores: !prefs.newChores })} label={t('New chores')} id="push-new-chores-label" hint={t('When a chore is added for the people you follow or Anyone. Skips chores you add yourself.')} />}
           {settings.features.lists && <Switch checked={prefs.listUpdates} onChange={() => savePrefs({ listUpdates: !prefs.listUpdates })} label={t('List updates')} />}
+          {parentDevice && settings.features.chores && <>
+            <Switch checked={prefs.approvals !== false} onChange={() => savePrefs({ approvals: prefs.approvals === false })} label={t('Waiting for your OK')} id="push-approvals-label" hint={t('When a kid ticks a chore that needs your OK, asks for a reward or suggests a chore. They are always in the bell.')} />
+            {prefs.approvals !== false && okChores.length > 0 && (() => {
+              const muted = prefs.approvalMuted ?? []
+              const chosen = okChores.filter(c => !muted.includes(c.key)).map(c => c.key)
+              return <PickField multiple label={t('Which chores?')} options={okChores.map(c => ({ value: c.key, label: c.title, lead: c.emoji }))} value={chosen}
+                summary={chosen.length === okChores.length ? t('All chores') : chosen.length === 0 ? t('No chores') : t('{n} of {total} chores', { n: chosen.length, total: okChores.length })}
+                hint={t('Only chores that need a grown-up’s OK. Rewards and chore ideas always come.')}
+                onChange={v => savePrefs({ approvalMuted: [...muted.filter(k => !okChores.some(c => c.key === k)), ...okChores.filter(c => !v.includes(c.key)).map(c => c.key)] })} />
+            })()}
+          </>}
           {settings.features.school && <Switch checked={prefs.schoolReminders !== false} onChange={() => savePrefs({ schoolReminders: prefs.schoolReminders === false })} label={t('School reminders')} id="push-school-label" hint={t('Before the bus and before a school drop-off or pickup, on school days.')} />}
           {settings.features.outings !== false && <Switch checked={prefs.outingReminders !== false} onChange={() => savePrefs({ outingReminders: prefs.outingReminders === false })} label={t('Outing reminders')} id="push-outings-label" hint={t('A week and a day before outings someone ⭐, ticket dates, and last chances.')} />}
           {settings.features.upkeep !== false && <Switch checked={prefs.upkeepReminders !== false} onChange={() => savePrefs({ upkeepReminders: prefs.upkeepReminders === false })} label={t('Home upkeep')} id="push-upkeep-label" hint={t('Jobs coming up, due today and late, and warranties about to end.')} />}

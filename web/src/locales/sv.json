@@ -7380,5 +7380,9 @@
   "Checked off": "Avbockad",
   "Get a notification when a kid is waiting for your OK": "Få en avisering när ett barn väntar på ditt OK",
   "Turn it on for each grown-up on their own phone.": "Varje vuxen slår på det i sin egen telefon.",
-  "Notifications are on for this device": "Aviseringar är på för den här enheten"
+  "Notifications are on for this device": "Aviseringar är på för den här enheten",
+  "{n} of {total} chores": "{n} av {total} sysslor",
+  "Only chores that need a grown-up’s OK. Rewards and chore ideas always come.": "Bara sysslor som behöver en vuxens OK. Belöningar och förslag på sysslor kommer alltid.",
+  "When a kid ticks a chore that needs your OK, asks for a reward or suggests a chore. They are always in the bell.": "När ett barn bockar av en syssla som behöver ditt OK, ber om en belöning eller föreslår en syssla. De finns alltid i klockan.",
+  "Which chores?": "Vilka sysslor?"
 }

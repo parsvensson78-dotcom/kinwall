@@ -54,14 +54,14 @@ async function setup() {
   };
   const leoKey = await deviceKey('leo-tablet', 'display', leo.id);
   const mayaKey = await deviceKey('maya-tablet', 'display', maya.id);
-  await deviceKey('parent-phone', 'admin');
+  const parentKey = await deviceKey('parent-phone', 'admin');
   assert.equal((await req('/api/webhooks', 'POST', { url: 'https://hooks.example.com/k', events: [] })).status, 201);
   const today = new Date().toISOString().slice(0, 10);
   const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
   const chore = async (body: Record<string, unknown>) => (await req('/api/chores', 'POST', { rrule: 'FREQ=DAILY', dueDate: yesterday, points: 10, memberId: leo.id, ...body })).json;
   const day = async (id: string, date = today, key = ADMIN) => (await req(`/api/chores/day?date=${date}`, 'GET', undefined, key)).json.find((c: any) => c.id === id);
   const tick = (id: string, key: string, date = today) => req(`/api/chores/${id}/complete`, 'POST', { date }, key);
-  return { db, req, flush, restore, events, pushes, leo, maya, leoKey, mayaKey, today, yesterday, chore, day, tick };
+  return { db, req, flush, restore, events, pushes, leo, maya, leoKey, mayaKey, parentKey, deviceKeyFor: deviceKey, today, yesterday, chore, day, tick };
 }
 
 test('approval: pending vs approved by key scope, chore setting (both ways) and the person default', async () => {
@@ -175,6 +175,33 @@ test('approval: parents are told about a pending chore (once per chore and day);
     // Ticking again clears the note.
     await t.tick(c.id, t.leoKey);
     assert.deepEqual([(await t.day(c.id)).pending, (await t.day(c.id)).rejection], [true, null]);
+  } finally {
+    await t.restore();
+  }
+});
+
+test("approval: each grown-up's phone picks which chores it hears about, or none; the feed still gets every one", async () => {
+  const t = await setup();
+  try {
+    const second = await t.deviceKeyFor('other-parent-phone', 'admin');
+    const subOf = async (key: string, name: string) => (await t.req('/api/push/subscriptions', 'GET', undefined, key)).json.find((x: any) => x.deviceName === name);
+    const bed = await t.chore({ title: 'Make bed', needsApproval: true });
+    const tidy = await t.chore({ title: 'Tidy room', needsApproval: true, memberId: undefined, memberIds: [t.leo.id, t.maya.id] });
+    const tidyKey = tidy.groupId ?? tidy.id; // a chore for several kids is muted once, for all of them
+    // This phone mutes Tidy room; the other turns approval notifications off.
+    const mine = await subOf(t.parentKey, 'parent-phone');
+    assert.deepEqual([mine.prefs.approvals, mine.prefs.approvalMuted], [true, []]);
+    assert.equal((await t.req(`/api/push/subscriptions/${mine.id}`, 'PATCH', { prefs: { approvalMuted: [tidyKey] } }, t.parentKey)).status, 200);
+    const theirs = await subOf(second, 'other-parent-phone');
+    assert.equal((await t.req(`/api/push/subscriptions/${theirs.id}`, 'PATCH', { prefs: { approvals: false } }, second)).status, 200);
+
+    await t.tick(bed.id, t.leoKey);
+    const tidyLeo = (await t.req(`/api/chores/day?date=${t.today}`, 'GET', undefined, t.leoKey)).json.find((c: any) => c.title === 'Tidy room');
+    await t.tick(tidyLeo.id, t.leoKey);
+    await t.flush();
+    assert.deepEqual([t.pushes('parent-phone'), t.pushes('other-parent-phone')], [1, 0]);
+    const feed = JSON.stringify((await t.req('/api/notifications')).json);
+    assert.ok(feed.includes('Leo finished Make bed. Approve?') && feed.includes('Leo finished Tidy room. Approve?'));
   } finally {
     await t.restore();
   }

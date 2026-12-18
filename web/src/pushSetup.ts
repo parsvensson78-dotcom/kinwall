@@ -44,4 +44,4 @@ export async function webPushOn(): Promise<boolean> {
   }
 }
 
-export { APPROVAL_PUSH_DISMISSED_KEY, showApprovalPushNudge } from './approvalPushNudge.ts'
+export { APPROVAL_PUSH_DISMISSED_KEY, showApprovalPushNudge } from './approvalPush.ts'

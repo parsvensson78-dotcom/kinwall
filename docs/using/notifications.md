@@ -17,11 +17,12 @@ On the device that should get notifications, go to **Settings → General → No
 | **Outing reminders** | on | Heads-ups for [outings](outings.md#reminders) someone ⭐ (a week before and the day before), ticket dates ("🎟 Get tickets for the sewing class by Tuesday"), and last chances. Shown while Outings is on. |
 | **Home upkeep** | on | [Upkeep](upkeep.md#reminders) jobs coming up, due today and late, and warranties about to end. |
 | **List updates** | off | "List updated — *Groceries* has new items". At most one per list every 10 minutes. |
+| **Waiting for your OK** | on | Grown-ups' devices only. A chore a kid ticked that [needs a parent's OK](chores.md#parent-approval), a reward they asked for, a chore they suggested. **Which chores?** picks the chores this device hears about (all of them until you change it; a chore shared by several kids is one choice). Chores added later that need an OK are included. Rewards and chore ideas always come while this is on. Everything stays in the bell either way. |
 | **Which family members?** | Everyone | Only events and chores for these people. A device following nobody gets everything. A kid's own device doesn't have this: it follows only that kid (and everything for the whole family), and says so. |
 
 Anyone chores stay visible in the app and the household bell regardless of this choice. Existing devices also start with **Include Anyone chores** off. In native apps using local reminders, the same choice is under **Notifications** after updating the mobile app; enable the daily chore reminder in iPhone Settings → Kinwall, or the Chores notification channel in Android Settings (8:00 AM). Supported iOS builds using server push use the subscription preference above.
 
-Grown-ups' devices with notifications on also get every request that waits for their OK: a chore a kid ticked that [needs a parent's OK](chores.md#parent-approval), a reward, a chore idea. These don't depend on the choices above. Each grown-up turns notifications on on their own phone; Chores offers it on a grown-up's device where it's off.
+Each grown-up turns notifications on on their own phone and picks under **Waiting for your OK** what they want to hear about; Chores offers to turn them on on a grown-up's device where they're off.
 
 **Send test** sends "Notifications are on 🎉" to this device. **Turn off** unsubscribes it. Times use the household timezone.
 
