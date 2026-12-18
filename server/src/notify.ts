@@ -64,6 +64,8 @@ export const DEFAULT_PUSH_PREFS = {
   outingReminders: true, // Outings: heads-ups for ⭐ outings, ticket dates, last chance (notify.ts runOutings)
   upkeepReminders: true, // Home upkeep: jobs coming up, due and late, warranties ending (notify.ts runUpkeep)
   medicationNames: false, // medicine names in medication reminders on this device (push text shows on lock screens)
+  approvals: true, // a grown-up's device: chores, rewards and chore ideas waiting for their OK (notifyChoreApproval)
+  approvalMuted: [] as string[], // chores (group id, else chore id) this device isn't told about when they wait for an OK
 };
 
 const LOOKBACK_MS = 10 * 60 * 1000; // a missed tick still fires once
@@ -1578,6 +1580,13 @@ export async function runNotifications(env: Env, now: Date, _execCtx?: WaitCtx):
   else await cleanup;
 }
 
+/** Does a grown-up's device want this request for their OK? Approvals on, and the chore (when it
+ * is one, by group id else id) not muted. The feed gets every request either way. */
+export function wantsApproval(prefs: Pick<typeof DEFAULT_PUSH_PREFS, 'approvals' | 'approvalMuted'>, choreKey?: string): boolean {
+  if (prefs.approvals === false) return false;
+  return !choreKey || !Array.isArray(prefs.approvalMuted) || !prefs.approvalMuted.includes(choreKey);
+}
+
 // Chore approval (routes/chores.ts), sent right away rather than on the tick: "Leo finished Make
 // bed. Approve?" to parent devices (push subscriptions on admin keys) and a parent's "Not yet" to
 // the kid's own devices (keys owned by that member). Once per dedupe `key`; the in-app feed gets
@@ -1587,7 +1596,7 @@ export function notifyChoreApproval(
   execCtx: WaitCtx | undefined,
   to: 'parents' | { owner: string },
   key: string,
-  n: { text: (lang: Lang) => { title: string; body: string }; url: string; memberIds?: string[] },
+  n: { text: (lang: Lang) => { title: string; body: string }; url: string; memberIds?: string[]; choreKey?: string },
 ): void {
   waitUntil(
     execCtx,
@@ -1598,7 +1607,7 @@ export function notifyChoreApproval(
       if (!claimed.meta.changes) return;
       const text = perLang(n.text);
       await recordNotification(env.DB, { kind: 'chore', ...text(await familyLang(env.DB)), url: n.url, memberIds: n.memberIds, source: 'system', at: now });
-      const results = to === 'parents' ? await loadSubs(env.DB, PARENT_SUBS) : await ownSubs(env.DB, to.owner);
+      const results = to === 'parents' ? (await loadSubs(env.DB, PARENT_SUBS)).filter((s) => wantsApproval(subPrefs(s), n.choreKey)) : await ownSubs(env.DB, to.owner);
       for (const sub of results) await sendToSub(env, env.DB, sub, (lang) => ({ ...text(lang), url: n.url, tag: key }));
     })(),
   );

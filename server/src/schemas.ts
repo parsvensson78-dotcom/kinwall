@@ -1216,6 +1216,8 @@ export const PushSubscriptionPrefsSchema = z
     outingReminders: z.boolean().default(true).openapi({ description: 'Outings: heads-ups for ⭐ outings, ticket dates and last chances.' }),
     upkeepReminders: z.boolean().default(true).openapi({ description: 'Home upkeep: jobs coming up, due and late, and warranties ending.' }),
     medicationNames: z.boolean().openapi({ description: 'Medicine names and doses in medication reminders on this device (off: "Time for Leo\'s medicine" only; push text shows on lock screens).' }),
+    approvals: z.boolean().default(true).openapi({ description: "A parent's device: push for chores, rewards and chore ideas waiting for a parent's OK. On by default. The feed gets them either way." }),
+    approvalMuted: z.array(z.string().max(100)).max(500).default([]).openapi({ description: "Chores (their groupId, else id) this device gets no push for when they wait for a parent's OK." }),
   })
   .openapi('PushSubscriptionPrefs');
 
