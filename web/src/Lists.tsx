@@ -30,6 +30,7 @@ import { holdAwake } from './wakeLock.ts'
 import GetStuffDone from './GetStuffDone.tsx'
 import { shoppingActivity } from './liveActivity.ts'
 import { appBarcodeScanner, endAppActivity, scanBarcode, tellAppActivity, tellAppHere, wallCamera } from './native.ts'
+import { findSame, simpleSuggestions } from './simpleList.ts'
 import { itemKey, matchItems } from './itemSuggest.ts'
 import { SWIPE_REVEAL, swipeAxis, swipeEnd, swipeOffset } from './swipe.ts'
 import { aisleGroup, canChangeItem, groceryListId, itemKind, listSections, listDefaultChanged, listType, reorderWithin, TYPE_LABEL, typeFields, type ItemKind, type ListType } from './listSections.ts'
@@ -2242,6 +2243,16 @@ function ListDetailPane({ listId, lists, isPhone, shopMode, onBack, onArchivedOr
     const openOnes = items.filter(i => !i.done).sort((a, b) => a.sort - b.sort)
     const ticked = items.filter(i => i.done).sort((a, b) => (b.doneAt ?? '').localeCompare(a.doneAt ?? ''))
     const tickedMine = ticked.filter(mine)
+    // Typing a name that's already here picks that one up instead of adding another (no five milks):
+    // a checked one comes back unchecked, an open one stays put. Its checked items are suggested first.
+    const addOrPickUp = (text = draft) => {
+      const same = findSame(items, text)
+      if (!same) { addItem(text); setDraft(''); return }
+      setDraft(''); inputRef.current?.focus()
+      if (same.done && mine(same)) { toggle(same); announce(t('Back on the list: {item}', { item: same.title })) }
+      else if (!same.done) toast(t('{item} is already on the list', { item: same.title }))
+    }
+    const pickUpSuggestions = simpleSuggestions(items, suggestions.items ?? [], t('Checked off'))
     const simpleRow = (item: ListItem) => (
       <div key={item.id} className={`simple-row ${item.done ? 'done' : ''} ${item.pending ? 'pending' : ''}`} title={item.pending ? t('Not synced yet') : undefined}>
         <button className="simple-tick" onClick={mine(item) ? () => toggle(item) : undefined} role="checkbox" aria-checked={item.done} aria-disabled={!mine(item) || undefined}>
@@ -2257,9 +2268,9 @@ function ListDetailPane({ listId, lists, isPhone, shopMode, onBack, onArchivedOr
         {confetti}
         {header}
         <div className="list-add-bar">
-          <ItemAddField id={`list-add-${listId}`} value={draft} onChange={setDraft} onAdd={addItem} suggestions={suggestions.items} onList={onList} inputRef={inputRef}
+          <ItemAddField id={`list-add-${listId}`} value={draft} onChange={setDraft} onAdd={addOrPickUp} suggestions={pickUpSuggestions} onList={onList} inputRef={inputRef}
             label={t('Add to {list}', { list: list.name })} placeholder={t('Add something…')} />
-          <button className="icon-btn" onClick={() => addItem()} disabled={!draft.trim()} aria-label={t('Add item')}><PlusIcon width={20} height={20} /></button>
+          <button className="icon-btn" onClick={() => addOrPickUp()} disabled={!draft.trim()} aria-label={t('Add item')}><PlusIcon width={20} height={20} /></button>
         </div>
         <div className="list-items scroll-y">
           {items.length === 0 && <div className="empty-card"><span className="emoji">{list.emoji || '📝'}</span>{t('Nothing here yet. Type above and press Enter.')}</div>}

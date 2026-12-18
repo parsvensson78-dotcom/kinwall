@@ -7375,5 +7375,7 @@
   "Remove {item}": "Ta bort {item}",
   "Nothing here yet. Type above and press Enter.": "Tomt än så länge. Skriv ovanför och tryck Enter.",
   "{n} checked item": "{n} avbockad",
-  "{n} checked items": "{n} avbockade"
+  "{n} checked items": "{n} avbockade",
+  "Back on the list: {item}": "Tillbaka på listan: {item}",
+  "Checked off": "Avbockad"
 }

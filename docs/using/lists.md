@@ -49,6 +49,7 @@ Turn on **Simple list** in a list's **Edit** sheet (also when you make a new one
 
 * A box at the top: type something and press Enter. The keyboard stays open for the next thing.
 * Tap an item, its circle or its words, to tick it off. It moves under the open items, crossed off, in a **N checked items** section you can fold away. Tap it again to bring it back.
+* Type a name that's already on the list and it's picked up instead of added again, so there's never five milks: a checked item comes back unchecked ("Back on the list: Milk"), and an open one stays where it is. As you type, the list's checked items are suggested first, marked **Checked off**.
 * **✕** beside an item takes it off the list, with **Undo** for a few seconds. **Clear checked** takes all the ticked ones off at once.
 
 There are no stores, aisles, groups, sorting, **Shop** or **Catalog** on a simple list, but its type still counts: a simple Groceries list is still where Meals and the voice assistant add groceries, and names you've added before are still suggested as you type. Turn it off again to get everything back; nothing on the list changes. The API and MCP call it `simple`.
