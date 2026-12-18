@@ -24,10 +24,12 @@ export class CatchUp {
   private readonly startedAt: number
   constructor(startedAt: number) { this.startedAt = startedAt }
 
-  /** The call is there at `at` (ms): it hears from the start, this many seconds late. */
-  connected(at: number): number {
+  /** The call is there at `at` (ms): it hears from the start, this many seconds late. `replay` false:
+   *  what was asked already went to the call as text (said with the wake word), so the call is live at
+   *  once rather than hearing the kitchen of a few seconds ago. */
+  connected(at: number, replay = true): number {
     this.connectedAt = at
-    this.lag = Math.min(MAX_REPLAY_S, Math.max(0, at - this.startedAt) / 1000)
+    this.lag = replay ? Math.min(MAX_REPLAY_S, Math.max(0, at - this.startedAt) / 1000) : 0
     return this.lag
   }
 

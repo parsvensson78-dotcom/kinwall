@@ -41,3 +41,10 @@ test('long talking: the replay goes anyway after a while, so the call never stay
   assert.equal(drop, true)
   assert.ok(at <= 2_000 + 15_050, String(at))
 })
+
+test('a question that came with the wake word went as text: nothing is replayed, the call is live at once', () => {
+  const c = new CatchUp(0)
+  assert.equal(c.connected(4_900, false), 0, 'the room while it connected is not played to the call 4.9 s late')
+  assert.equal(c.lag, 0)
+  assert.equal(c.level(0.002, 5_000), false, 'and there is nothing to drop later')
+})
