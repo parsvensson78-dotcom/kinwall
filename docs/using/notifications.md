@@ -21,6 +21,8 @@ On the device that should get notifications, go to **Settings → General → No
 
 Anyone chores stay visible in the app and the household bell regardless of this choice. Existing devices also start with **Include Anyone chores** off. In native apps using local reminders, the same choice is under **Notifications** after updating the mobile app; enable the daily chore reminder in iPhone Settings → Kinwall, or the Chores notification channel in Android Settings (8:00 AM). Supported iOS builds using server push use the subscription preference above.
 
+Grown-ups' devices with notifications on also get every request that waits for their OK: a chore a kid ticked that [needs a parent's OK](chores.md#parent-approval), a reward, a chore idea. These don't depend on the choices above. Each grown-up turns notifications on on their own phone; Chores offers it on a grown-up's device where it's off.
+
 **Send test** sends "Notifications are on 🎉" to this device. **Turn off** unsubscribes it. Times use the household timezone.
 
 ## New chores
