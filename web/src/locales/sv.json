@@ -7377,5 +7377,8 @@
   "{n} checked item": "{n} avbockad",
   "{n} checked items": "{n} avbockade",
   "Back on the list: {item}": "Tillbaka på listan: {item}",
-  "Checked off": "Avbockad"
+  "Checked off": "Avbockad",
+  "Get a notification when a kid is waiting for your OK": "Få en avisering när ett barn väntar på ditt OK",
+  "Turn it on for each grown-up on their own phone.": "Varje vuxen slår på det i sin egen telefon.",
+  "Notifications are on for this device": "Aviseringar är på för den här enheten"
 }

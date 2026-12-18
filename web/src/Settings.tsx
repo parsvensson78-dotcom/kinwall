@@ -44,6 +44,7 @@ import { countDrawings } from './drawings-db.ts'
 import { inFrame, passkeysSupported, registerPasskey } from './webauthn.ts'
 import { QrCode } from './App.tsx'
 import { InstallRow } from './Install.tsx'
+import { pushSupported, subscribeThisDevice } from './pushSetup.ts'
 import { appChoreNudgeAnyone, setAppChoreNudgeAnyone, appNativePush, appPushReady, appPushProblem, setAppPushEnabled, addAppTile, appKidDoses, appLiveActivities, appMedicineNames, appNotificationSettings, appPlatform, appQuickSettingsTiles, appStatusBarHidden, inNativeApp, liveActivitiesLine, openAppNotificationSettings, setAppKidDoses, setAppMedicineNames, setAppStatusBarHidden } from './native.ts'
 import { useDialog } from './dialog.tsx'
 import SonosRows from './SonosSettings.tsx'
@@ -907,23 +908,12 @@ function ChoreSettingsSection({ settings, onSaved, toast }: { settings: Settings
 }
 
 
-function pushSupported(): boolean {
-  return appNativePush() || 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window
-}
-
 // iOS Safari (not yet added to the Home Screen) can't do push at all - detect that specifically
 // so the message tells the user the actual fix instead of a generic "not supported".
 function iosNeedsHomeScreen(): boolean {
   const isIos = /iPhone|iPad|iPod/.test(navigator.userAgent) && !(window as any).MSStream
   const isStandalone = (navigator as any).standalone === true || window.matchMedia('(display-mode: standalone)').matches
   return isIos && !isStandalone
-}
-
-function urlBase64ToUint8Array(base64url: string): Uint8Array {
-  const padded = base64url + '='.repeat((4 - (base64url.length % 4)) % 4)
-  const base64 = padded.replace(/-/g, '+').replace(/_/g, '/')
-  const raw = atob(base64)
-  return Uint8Array.from([...raw].map(c => c.charCodeAt(0)))
 }
 
 const DEFAULT_PUSH_PREFS = { eventReminders: true, dailySummary: false, summaryTime: '07:30', morningCheckIn: false, morningCheckInTime: '07:30', choreNudge: false, choreNudgeAnyone: false, choreNudgeTime: '08:00', newChores: false, listUpdates: false, schoolReminders: true, outingReminders: true, upkeepReminders: true, medicationNames: false }
@@ -992,16 +982,9 @@ function NotificationsSection({ toast }: { toast: (m: string, persist?: boolean)
     setBusy(true)
     try {
       if (appNativePush()) { setAppPushEnabled(true); return }
-      const perm = await Notification.requestPermission() // must run from this tap
-      if (perm !== 'granted') { toast(t('Notifications permission was not granted'), true); return }
-      const { publicKey } = await api.getVapidPublicKey()
-      const reg = await navigator.serviceWorker.ready
-      const pushSub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(publicKey) as BufferSource })
-      const created = await api.subscribePush({ subscription: pushSub.toJSON() as PushSubscriptionJSON, deviceName: navigator.platform || t('This device') })
-      localStorage.setItem(PUSH_SUB_ID_KEY, created.id)
-      setSub(created)
+      setSub(await subscribeThisDevice()) // asks the browser: must run from this tap
     } catch (e) {
-      toast(e instanceof ApiError ? e.message : t('Could not turn on notifications'), true)
+      toast(e instanceof ApiError ? e.message : e instanceof Error && e.message === 'denied' ? t('Notifications permission was not granted') : t('Could not turn on notifications'), true)
     } finally {
       setBusy(false)
     }
