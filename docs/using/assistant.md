@@ -146,6 +146,8 @@ To teach it, open ⚙ → **Know who is talking** and tap **Teach "Hej Konrad"**
 
 For now it doesn't wake Konrad on its own. It counts how it would have done, in the hourly line ("Own listener: heard it 5 times (4 with the browser, 1 alone), missed 1 of the browser's"), and when it thinks it heard the phrase and the browser didn't wake, **What I heard just now** has a ▶ **Play** button for those few seconds, so a grown-up can hear whether it was right. Once it has proved itself, it can be allowed to wake him.
 
+The counts are kept on the screen while the app loads again (after an update, say), so an hour's line isn't lost with it.
+
 ## Stopping it mid-answer
 
 Tap the panda while it talks: it stops at once, the rest of the answer too, and listens for your next question.

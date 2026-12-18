@@ -11,7 +11,7 @@ import { FRAME_WAKE_EVENT } from './PhotoFrame.tsx'
 import { warmMic, warmTalk } from './talkMode.ts'
 import { VoiceEar, loadVoiceModel, voiceprints } from './voiceId.ts'
 import { closeSpan, listenedShare, openSpan, restartDelay, type Span } from './wakeHealth.ts'
-import { WakeTally, worthSending } from './wakeStats.ts'
+import { WakeTally, nextReportIn, recentTally, worthSending } from './wakeStats.ts'
 import { boostedMic, type BoostedMic } from './wakeEar.ts'
 import { keepTake, ownWakeLearned, startOwnEar, type OwnEar } from './ownWakeEar.ts'
 import { wavOf } from './ownWake.ts'
@@ -49,6 +49,8 @@ const noteOwn = (clip: Float32Array) => {
  *  adds how long it took (Assistant.tsx). */
 export const wakeTally = new WakeTally()
 const REPORT_EVERY_MS = 60 * 60_000
+let restored = false
+const TALLY_KEY = 'kinwall.wakeTally' // the counts so far, kept on this screen while the page loads again
 
 /** What the wake-word listener heard in the last 15 minutes, for ⚙ → What I heard just now. */
 export function heardLately(now: number) {
@@ -293,10 +295,25 @@ export function useWakeWord({ status, wakeOn, open, holder, learning, onlyCall, 
   // so a grown-up can see whether children go unheard because it wasn't listening or misheard them.
   useEffect(() => {
     if (!status?.enabled || !wakeOn || !holder) return
-    const id = setInterval(() => {
+    // The counts are kept on this screen while the page loads again (a new version of the app), so
+    // the hour they belong to still gets its line.
+    const now = Date.now()
+    let saved: ReturnType<typeof recentTally> = null
+    try { saved = recentTally(localStorage.getItem(TALLY_KEY), now); localStorage.removeItem(TALLY_KEY) } catch { /* no storage: the counts start again */ }
+    if (!restored) wakeTally.restore(saved) // once: later it's this page's own counts that were kept
+    restored = true
+    let since = saved?.since ?? now
+    const keep = () => { try { localStorage.setItem(TALLY_KEY, JSON.stringify(wakeTally.save(since))) } catch { /* no storage */ } }
+    const send = () => {
       const report = wakeTally.take(listenedShare(listenHeard, listenWanted, Date.now(), REPORT_EVERY_MS))
+      since = Date.now()
+      keep()
       if (worthSending(report)) void api.wakeReport(report).catch(() => {})
-    }, REPORT_EVERY_MS)
-    return () => clearInterval(id)
+    }
+    let hourly: ReturnType<typeof setInterval> | undefined
+    const first = setTimeout(() => { send(); hourly = setInterval(send, REPORT_EVERY_MS) }, nextReportIn(since, now, REPORT_EVERY_MS))
+    const keeping = setInterval(keep, 60_000)
+    window.addEventListener('pagehide', keep)
+    return () => { clearTimeout(first); clearInterval(hourly); clearInterval(keeping); window.removeEventListener('pagehide', keep); keep() }
   }, [status?.enabled, wakeOn, holder])
 }

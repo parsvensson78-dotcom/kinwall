@@ -26,6 +26,21 @@ export type SentAhead = { did: number; nothing: number; error: number; failed: n
 const noStarts = (): CallStarts => ({ hello: 0, question: 0, action: 0 })
 const noAhead = (): SentAhead => ({ did: 0, nothing: 0, error: 0, failed: 0 })
 
+/** A tally kept while the page loads again (WakeTally.save). */
+export type SavedTally = { since: number; counts: { woke: number; unclear: number; missed: number; missedHello: number; missedName: number }; phrases: number; own: OwnCounts; sounds: number[]; steps: CallSteps[]; redials: number; did: number[]; starts: CallStarts; ahead: SentAhead }
+/** A saved tally older than this is left: its hour was long ago. */
+export const KEEP_SAVED_MS = 2 * 60 * 60_000
+/** When the kept tally's report is due after the page loaded again: an hour after the last one, but
+ *  never at once (the page has only just begun to listen). */
+export const nextReportIn = (since: number, now: number, everyMs: number) => Math.min(everyMs, Math.max(60_000, since + everyMs - now))
+/** The saved tally when it's a recent one, else null. */
+export function recentTally(raw: string | null, now: number): SavedTally | null {
+  try {
+    const s = JSON.parse(raw ?? 'null') as SavedTally | null
+    return s && typeof s.since === 'number' && s.since <= now && now - s.since < KEEP_SAVED_MS ? s : null
+  } catch { return null }
+}
+
 export class WakeTally {
   private own = noOwn()
   private starts = noStarts()
@@ -94,6 +109,31 @@ export class WakeTally {
     const ms = Math.round(at - this.doFrom)
     this.doFrom = 0
     if (ms >= 0 && ms <= 120_000 && this.did_.length < 200) this.did_.push(ms)
+  }
+
+  /** The counts so far, to keep while the page loads again (a new version of the app): `since` is
+   *  when the last report was taken. Not the clocks of a call under way. */
+  save(since: number): SavedTally {
+    return { since, counts: { ...this.counts }, phrases: this.phrases, own: { ...this.own }, sounds: [...this.sounds], steps: [...this.steps], redials: this.redials, did: [...this.did_], starts: { ...this.starts }, ahead: { ...this.ahead } }
+  }
+
+  /** Adds counts kept from before the page loaded again. Anything that isn't a saved tally is left out. */
+  restore(saved: unknown) {
+    const s = saved as Partial<SavedTally> | null
+    if (!s || typeof s !== 'object') return
+    const add = <T extends Record<string, number>>(to: T, from: unknown) => {
+      for (const k of Object.keys(to) as (keyof T)[]) { const n = (from as Record<keyof T, unknown> | undefined)?.[k]; if (typeof n === 'number' && Number.isFinite(n) && n > 0) (to[k] as number) += Math.round(n) }
+    }
+    const times = (list: unknown) => Array.isArray(list) ? list.filter((n): n is number => typeof n === 'number' && n >= 0 && n <= 120_000).slice(0, 200) : []
+    add(this.counts, s.counts); add(this.own, s.own); add(this.starts, s.starts); add(this.ahead, s.ahead)
+    const more = { phrases: 0, redials: 0 }
+    add(more, s)
+    this.phrases += more.phrases
+    this.redials += more.redials
+    this.sounds = [...times(s.sounds), ...this.sounds].slice(0, 200)
+    this.did_ = [...times(s.did), ...this.did_].slice(0, 200)
+    const steps = Array.isArray(s.steps) ? s.steps.filter(x => x && [x.askMs, x.connectMs, x.answerMs].every(n => typeof n === 'number' && n >= 0 && n <= 120_000)).map(x => ({ askMs: x.askMs, connectMs: x.connectMs, answerMs: x.answerMs })) : []
+    this.steps = [...steps, ...this.steps].slice(0, 200)
   }
 
   /** The report since the last one, and a fresh start. `listened`: the share of the time it listened. */
