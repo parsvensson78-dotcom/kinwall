@@ -28,54 +28,13 @@ import { AssistantChat } from './AssistantChat.tsx'
 import Surprise from './Surprise.tsx'
 import { useListenLock } from './useListenLock.ts'
 import { useWakeWord, wakeTally } from './useWakeWord.ts'
+import { listeningTone } from './listenTone.ts'
 import { asksAction, spelledAtHome, type Turn } from './assistant.ts'
-import { HEARING_KEY, Recognizer, browserVoice, naturalVoice, openExplainer, runVoiceTimer, savedHearing, speechLang, type Hearing, type Phase, type Recognition, type RecognitionCtor } from './assistantShared.ts'
+import { HEARING_KEY, Recognizer, browserVoice, naturalVoice, openExplainer, runVoiceTimer, savedHearing, speechLang, type Hearing, type Phase } from './assistantShared.ts'
 
 // One question at a time with Claude: only for a screen that picks it.
 const AskPanel = lazy(() => import('./AskMode.tsx').then(m => ({ default: m.AskPanel })))
 const AskSettings = lazy(() => import('./AskMode.tsx').then(m => ({ default: m.AskSettings })))
-
-/** While a call connects, the browser's own speech recognition shows what's said straight away (the
- *  call hears it too, a moment later: catchUp.ts). Returns how to stop it. */
-function earlyEar(onText: (text: string) => void): () => void {
-  const Ctor = Recognizer()
-  if (!Ctor) return () => {}
-  let stopped = false
-  let r: Recognition | null = null
-  // A moment after the wake-word listener has let go of the microphone (the panel opening stops it),
-  // and never for long: the call's own words take over within seconds.
-  const begin = setTimeout(() => { if (!stopped) r = hear(Ctor, onText) }, 150)
-  const done = setTimeout(() => stop(), 15_000)
-  const stop = () => {
-    if (stopped) return
-    stopped = true
-    clearTimeout(begin)
-    clearTimeout(done)
-    if (r) { r.onresult = null; try { r.abort() } catch { /* already stopped */ } }
-  }
-  return stop
-}
-function hear(Ctor: RecognitionCtor, onText: (text: string) => void): Recognition | null {
-  const r = new Ctor()
-  r.lang = speechLang()
-  r.continuous = true
-  r.interimResults = true
-  r.maxAlternatives = 1
-  let final = ''
-  r.onresult = (e) => {
-    let interim = ''
-    for (let i = e.resultIndex; i < e.results.length; i++) {
-      const res = e.results[i]
-      if (res.isFinal) final += res[0].transcript + ' '
-      else interim += res[0].transcript
-    }
-    onText((final + interim).trim())
-  }
-  r.onerror = () => {}
-  r.onend = null
-  try { r.start() } catch { return null }
-  return r
-}
 
 const WAKE_KEY = 'kinwall.assistantWake' // this device listens for the wake word: '1'
 const ASK_KEY = 'kinwall.assistantAsk' // '1': this screen asks Claude one question at a time instead of a live call
@@ -114,6 +73,7 @@ export default function Assistant() {
   const hearingRef = useRef<Hearing>(hearing)
   useEffect(() => { hearingRef.current = hearing }, [hearing])
   const [inCall, setInCall] = useState(false)
+  const [connecting, setConnecting] = useState(false) // a call is starting and doesn't hear the room yet
   const [askMode, setAskMode] = useState(() => localStorage.getItem(ASK_KEY) === '1')
   const [asked, setAsked] = useState<{ text?: string; n: number }>({ n: 0 }) // what one question at a time opens with
   const callRef = useRef<TalkCall | null>(null)
@@ -168,12 +128,11 @@ export default function Assistant() {
     })
   }, [])
 
-  const earRef = useRef<() => void>(() => {}) // the early words while a call connects (earlyEar)
   const hangUp = useCallback(() => {
-    earRef.current()
     const call = callRef.current
     callRef.current = null
     call?.hangUp()
+    setConnecting(false)
     setInCall(false)
   }, [])
 
@@ -192,13 +151,11 @@ export default function Assistant() {
     setNote('')
     setWho('')
     setHeard('')
-    // Listening from the first moment, never "thinking" while it connects: what's said meanwhile
-    // shows at once, and the call hears it as soon as it's there (catchUp.ts).
-    setPhase('listening')
+    // "One moment" while it connects, and "I'm listening" with a soft tone only once the call really
+    // hears the room (talkMode.ts live): what's said before that never reaches it.
+    setPhase('thinking')
+    setConnecting(true)
     setInCall(true)
-    let early = ''
-    const stopEar = earlyEar(text => { early = text; if (openRef.current) setHeard(text) })
-    earRef.current = stopEar
     // Everything said in this call, for the assistant to note what's worth remembering when it ends.
     const talkLog: TalkLine[] = []
     const add = (role: Turn['role'], text: string) => {
@@ -262,16 +219,19 @@ export default function Assistant() {
     try {
       const call = await startTalk({
         mood: m => {
-          if (m === 'speaking') { stopEar(); wakeTally.firstSound(Date.now()) } // its own voice isn't the person talking
+          if (m === 'speaking') wakeTally.firstSound(Date.now()) // its own voice isn't the person talking
           if (openRef.current) setPhase(m === 'ready' ? 'listening' : m)
         },
         // What it hears shows while the person talks, then becomes their turn: never only "listening".
-        // The call's own words take over from the early ones, without showing less than was already there.
         // The call's transcript guesses the language word by word ("Hey Conrad"): written the family's way.
-        hearing: text => { if (!turnStart) turnStart = Date.now(); stopEar(); if (openRef.current) setHeard(early.length > text.length ? early : spelledAtHome(text, nameRef.current, lang())) },
+        hearing: text => { if (!turnStart) turnStart = Date.now(); if (openRef.current) setHeard(spelledAtHome(text, nameRef.current, lang())) },
+        live: () => {
+          setConnecting(false)
+          if (!openRef.current) return
+          setPhase(p => (p === 'thinking' ? 'listening' : p))
+          listeningTone()
+        },
         heard: text => {
-          stopEar()
-          early = ''
           setHeard('')
           add('user', spelledAtHome(text, nameRef.current, lang()))
           const talked = turnStart ? Date.now() - turnStart : 0
@@ -305,7 +265,7 @@ export default function Assistant() {
         early: doneEarly,
         blocked: () => setNote(t('The sound is blocked. Tap the screen so I can talk.')),
         ended: (why, detail, asked) => {
-          stopEar()
+          setConnecting(false)
           setHeard('')
           callEar?.stop()
           callEar = null
@@ -338,7 +298,7 @@ export default function Assistant() {
     } catch (e) {
       const ear = callEar as VoiceEar | null // set by the call's handlers
       ear?.stop()
-      stopEar()
+      setConnecting(false)
       setInCall(false)
       setPhase('ready')
       console.warn('talking mode:', e)
@@ -416,7 +376,7 @@ export default function Assistant() {
   const name = status.name
   const wakeWord = status.wakeWords[0] ?? t('Hi {name}', { name })
   const asking = open && !onlyCall // one question at a time (AskMode.tsx)
-  const phaseText = phase === 'listening' ? t("I'm listening…") : phase === 'thinking' ? t('Let me think…') : phase === 'speaking' ? '' : turns.length || heard ? '' : onlyCall ? (inCall ? '' : t('Tap the panda to call me.')) : ''
+  const phaseText = connecting && inCall ? t('One moment…') : phase === 'listening' ? t("I'm listening…") : phase === 'thinking' ? t('Let me think…') : phase === 'speaking' ? '' : turns.length || heard ? '' : onlyCall ? (inCall ? '' : t('Tap the panda to call me.')) : ''
   const settingsPanel = showSettings ? (
     <AssistantSettings name={name} wakeWord={wakeWord} canHear={canHear} onlyCall={onlyCall} callable={callable} parentDevice={parentDevice}
       wakeOn={wakeOn} onWake={on => { setWakeOn(on); localStorage.setItem(WAKE_KEY, on ? '1' : '0') }}

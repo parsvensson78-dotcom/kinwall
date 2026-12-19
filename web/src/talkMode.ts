@@ -4,7 +4,6 @@
 // instructions and tools, and runs each tool the model asks for (POST /api/assistant/voice/tool).
 // What the model sends on the data channel is read by `readVoiceEvent`, pure and tested
 // (test/talkMode.test.ts).
-import { CatchUp, MAX_REPLAY_S } from './catchUp.ts'
 import type { PandaMood } from './Panda.tsx'
 import { GREETING_NOTE, TASK_ALREADY_DONE, TASK_DONE_QUIET, earlyDoneNote, taskDoneNote } from './talkPrompts.ts'
 import { asksAction, claimsAction } from './assistant.ts'
@@ -114,6 +113,8 @@ export type TalkHandlers = {
    *  'time' (the call's minutes are up), 'error'. `detail` for 'silent': OpenAI's last error, if any;
    *  `asked`: what was asked, so a silent call can be tried again once with the same words. */
   ended: (why: 'quiet' | 'silent' | 'time' | 'error', detail?: string, asked?: string) => void
+  /** The call is there and hears the room from now on: the moment to say "I'm listening". */
+  live?: () => void
   /** The browser wouldn't play the voice (it wants a tap first). */
   blocked?: () => void
   /** However it ended: how many seconds the call was connected, for the day's talking minutes. */
@@ -214,44 +215,10 @@ export function warmTalk(): void {
 /** The microphone warmTalk() is getting ready, if any. */
 export const warmMic = (): Promise<MediaStream> | null => warm?.mic ?? null
 
-/** The microphone through a delay (catchUp.ts): what's said while the call connects is kept and
- *  reaches the call once it's there, and the delay drops to zero in the first pause. null: no Web
- *  Audio, or it isn't allowed to run yet; the call then gets the microphone as it is. */
-async function delayLine(mic: MediaStream, startedAt: number, replay: boolean) {
-  try {
-    const ctx = new AudioContext()
-    await Promise.race([ctx.resume(), new Promise(r => setTimeout(r, 300))])
-    if (ctx.state !== 'running') { void ctx.close(); return null }
-    const src = ctx.createMediaStreamSource(mic)
-    const delay = ctx.createDelay(MAX_REPLAY_S + 1)
-    const out = ctx.createMediaStreamDestination()
-    const meter = ctx.createAnalyser()
-    meter.fftSize = 1024
-    src.connect(delay).connect(out)
-    src.connect(meter)
-    const catchUp = new CatchUp(startedAt)
-    const buf = new Float32Array(meter.fftSize)
-    let once = false // a reconnect mid-call doesn't put the delay back
-    const watch = setInterval(() => {
-      meter.getFloatTimeDomainData(buf)
-      let sum = 0
-      for (const v of buf) sum += v * v
-      if (catchUp.level(Math.sqrt(sum / buf.length), performance.now())) delay.delayTime.setValueAtTime(0, ctx.currentTime)
-    }, 50)
-    return {
-      stream: out.stream,
-      /** The call is there: it hears from the start, as late as it took to connect. */
-      connected: () => { if (!once) { once = true; delay.delayTime.setValueAtTime(catchUp.connected(performance.now(), replay), ctx.currentTime) } },
-      stop: () => { clearInterval(watch); void ctx.close().catch(() => {}) },
-    }
-  } catch { return null }
-}
-
 /** Starts a call. `connect` hands the offer to the server; `first` is something already said
  *  (after the wake word), else the assistant says hello. Throws when the microphone or the
  *  connection fails. */
 export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promise<{ sdp: string; maxSeconds: number; engine?: 'realtime' | 'live' }>, first?: string): Promise<TalkCall> {
-  const startedAt = performance.now()
   const ready = warm
   warm = null
   if (ready) clearTimeout(ready.drop)
@@ -266,11 +233,12 @@ export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promi
     speaker.srcObject = e.streams[0]
     speaker.play().catch(err => { console.warn('talking mode: could not play the voice', err); h.blocked?.() })
   }
-  // Heard from the first moment: what's said while it connects goes to the call too, a little late.
-  // The question said with the wake word goes as text: nothing of the wait is played to the call late.
-  const line = await delayLine(mic, startedAt, !first?.trim())
-  const sent = line?.stream ?? mic
-  for (const track of sent.getAudioTracks()) pc.addTrack(track, sent)
+  // The microphone goes to the call as it is, live, as OpenAI's WebRTC guide does. It used to go
+  // through a delay that replayed what was said while the call connected, 2 to 6 s late: calls woken
+  // with only a hello then took 3.6 to 11.5 s to answer (or never did), against about 2 s for calls
+  // whose question came as text and heard the room live (the wall's own timings, 18 and 19 Dec).
+  // The screen says when it really listens instead (h.live).
+  for (const track of mic.getAudioTracks()) pc.addTrack(track, mic)
   let playingAt = -Infinity // the assistant's voice was last heard playing then
   h.mic?.(mic, () => performance.now() - playingAt < PLAYING_HOLD_MS)
   const dc = pc.createDataChannel('oai-events')
@@ -315,7 +283,6 @@ export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promi
     try { dc.close() } catch { /* closed */ }
     try { pc.close() } catch { /* closed */ }
     for (const t of mic.getTracks()) t.stop()
-    line?.stop()
     speaker.srcObject = null
     speaker.remove()
     if (why === 'quiet' && wentSilent({ spoke, acted })) h.ended('silent', lastError || undefined, (asked || heardText).trim() || undefined)
@@ -356,6 +323,7 @@ export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promi
     send({ type: 'session.input_audio.unmute' })
   }
   dc.onopen = () => {
+    h.live?.() // from here the call hears the room
     if (engine === 'live') {
       // GPT-Live got the first words or the hello with the session.
       if (muteAtStart(engine, first)) { muted = true; send({ type: 'session.input_audio.mute' }); unmuteLater = setTimeout(unmute, UNMUTE_AFTER_MS) }
@@ -506,7 +474,6 @@ export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promi
   }
   pc.onconnectionstatechange = () => {
     clearTimeout(dropped)
-    if (pc.connectionState === 'connected') line?.connected()
     if (pc.connectionState === 'failed') end('error')
     if (pc.connectionState === 'disconnected') dropped = setTimeout(() => { if (pc.connectionState === 'disconnected') end('error') }, DROPPED_MS)
   }
