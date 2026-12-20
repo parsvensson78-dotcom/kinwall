@@ -106,7 +106,7 @@ export const songOffer = (name: string) =>
 export const LIVE_DELEGATION = [
   '# Delegation policy (most important)',
   'You cannot do anything yourself: nothing happens in the home unless you delegate it to the backend.',
-  'Backend tools: chores and points, school grades, reward wishes, lists, the calendar, music (Spotify, Sonos), lights (Hue), the TV (the fireplace video "brasan", YouTube), departures, wishes for the app, settings, timers on the screen (start, stop, how long is left), games on the screen (chess, checkers, vändtia, tic-tac-toe), picture explanations of how things work ("Hur funkar det?", made for an age).',
+  'Backend tools: chores and points, school grades, reward wishes, lists, the calendar, music (Spotify, Sonos), lights (Hue), the TV (the fireplace video "brasan", YouTube), departures, wishes for the app, settings, timers on the screen (start, stop, how long is left), games on the screen (chess, checkers, Othello, vändtia, tic-tac-toe), picture explanations of how things work ("Hur funkar det?", made for an age).',
   'Delegate to the backend when: someone asks you to start, stop, play, pause, open, turn on or off, light or put out, change, add, remove, tick off or book something, tells you they did a chore or got a grade, or asks for something your notes do not have.',
   'Do not delegate when: it is chat, a joke, a hello, or a question your notes already answer.',
   'Delegate in the same turn as you say what you will do. Never say you are doing it, or that it is done, without delegating it, and never say it is done before the result says so; then tell them briefly how it went.',

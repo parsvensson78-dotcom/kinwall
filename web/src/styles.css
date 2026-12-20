@@ -5124,6 +5124,17 @@ body:has(.assistant-backdrop) .sheet-backdrop { z-index: 160; }
 .chess-b { color: #1d1d22; text-shadow: 0 2px 2px rgb(0 0 0 / 0.25); }
 .games-taken .chess-piece, .games-pick-art .chess-piece { font-size: inherit; }
 /* Checkers: round pieces, the player's red and the assistant's near-black, a king wears a crown. */
+.oth-board { grid-template: repeat(8, 1fr) / repeat(8, 1fr); gap: 2px; background: #1f5a36; padding: 2px; }
+.oth-sq { background: #2e8b57; cursor: pointer; }
+.oth-sq.oth-last { background: #3fa86a; }
+.oth-can::after { content: ""; width: 26%; height: 26%; border-radius: 50%; background: rgb(0 0 0 / 0.28); position: absolute; }
+.oth-disc { display: block; width: 80%; height: 80%; border-radius: 50%; box-shadow: inset 0 -4px 0 rgb(0 0 0 / 0.25), 0 2px 3px rgb(0 0 0 / 0.35); animation: oth-flip 0.3s ease-out; }
+.oth-0 { background: #1d1d22; border: 1px solid #55555c; box-sizing: border-box; }
+.oth-1 { background: #f7f7f2; border: 1px solid #c9ccd4; box-sizing: border-box; }
+.oth-mini { display: inline-block; width: 22px; height: 22px; vertical-align: middle; animation: none; }
+.games-pick-art .oth-disc { width: 72px; height: 72px; animation: none; }
+@keyframes oth-flip { from { transform: scaleX(0.1); } to { transform: scaleX(1); } }
+@media (prefers-reduced-motion: reduce) { .oth-disc { animation: none; } }
 .ttt-board { grid-template: repeat(3, 1fr) / repeat(3, 1fr); gap: 8px; background: var(--text); padding: 0; }
 .ttt-sq { background: var(--card); cursor: pointer; }
 .ttt-sq.ttt-win { background: #ffe58a; }

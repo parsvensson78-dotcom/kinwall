@@ -19,6 +19,7 @@ import { thinkAside } from './botAside.ts'
 import * as ck from './checkers.ts'
 import * as vt from './vandtia.ts'
 import * as ttt from './tictactoe.ts'
+import * as oth from './othello.ts'
 import { BOT, GUEST, seatsFor, seatsKey, type GameKind as Game } from './gameSeats.ts'
 import { line, say, hush, prepareLines, type TalkEvent } from './gameTalk.ts'
 import { readGameLink } from './gameLink.ts'
@@ -40,14 +41,16 @@ export type Clock = { minutes: number; a: number; b: number }
 /** A line-up's game, kept until they start another: chess as PGN, checkers as the boards so far, vändtia whole. */
 /** Tic-tac-toe: the grid, and who started it (they take turns starting). */
 type TttGame = { grid: ttt.Grid; first: 0 | 1 }
-type SavedGame = { pgn?: string; boards?: ck.Board[]; cards?: vt.State; ttt?: TttGame; clock?: Clock | null; over?: Over }
+/** Othello: the board, whose move it is (null once over), and the last square played. */
+type OthGame = { board: oth.Board; turn: oth.Seat | null; last: number | null }
+type SavedGame = { pgn?: string; boards?: ck.Board[]; cards?: vt.State; ttt?: TttGame; oth?: OthGame; clock?: Clock | null; over?: Over }
 type Saved = { player?: string | null; players?: string[]; withBot?: boolean; muted?: boolean; levels?: Record<string, Level>; elo?: Record<string, number>; clocks?: Record<string, number>; games?: Record<string, SavedGame> }
 const load = (): Saved => { try { return JSON.parse(localStorage.getItem(KEY) ?? '{}') as Saved } catch { return {} } }
 const store = (patch: Partial<Saved>) => { try { localStorage.setItem(KEY, JSON.stringify({ ...load(), ...patch })) } catch { /* storage blocked */ } }
 const loadGame = (key: string): SavedGame => load().games?.[key] ?? {}
 const saveGame = (key: string, patch: Partial<SavedGame>) => store({ games: { ...load().games, [key]: { ...loadGame(key), ...patch } } })
 /** Whether this line-up has a game of this kind to carry on with: started and not over. */
-const inProgress = (key: string) => { const g = loadGame(key); return (g.over ?? null) === null && (!!g.pgn?.trim() || (g.boards?.length ?? 0) > 1 || !!g.cards?.last || !!g.ttt?.grid.some(c => c !== null)) }
+const inProgress = (key: string) => { const g = loadGame(key); return (g.over ?? null) === null && (!!g.pgn?.trim() || (g.boards?.length ?? 0) > 1 || !!g.cards?.last || !!g.ttt?.grid.some(c => c !== null) || (g.oth?.last ?? null) !== null) }
 
 /** The bot's level to start at in checkers and vändtia: the last one picked, else easy checkers and medium vändtia. */
 const levelFor = (key: string, game: Game): Level => load().levels?.[key] ?? (game === 'cards' ? 'medium' : 'easy')
@@ -155,6 +158,7 @@ export default function Games() {
           {card('chess', t('Chess'), <><span className="chess-piece chess-w">{GLYPH.n}</span><span className="chess-piece chess-b">{GLYPH.q}</span></>)}
           {card('checkers', t('Checkers'), <><span className="ck-piece ck-p" /><span className="ck-piece ck-k ck-king">♛</span></>)}
           {card('cards', t('Vändtia'), <><PlayingCard c={{ r: 10, s: 1 }} /><PlayingCard c={{ r: 2, s: 0 }} /></>)}
+          {card('othello', t('Othello'), <><span className="oth-disc oth-0" /><span className="oth-disc oth-1" /></>)}
           {card('ttt', t('Tic-tac-toe'), <><span className="ttt-mark ttt-x">✕</span><span className="ttt-mark ttt-o">◯</span></>)}
         </div>
       </div>
@@ -227,7 +231,7 @@ function Match({ game, players, bot, muted, onMute, onBack }: { game: Game; play
     </aside>
   )
   const shared: Shared = { saveKey, players, level, elo, clockMinutes, talk, setThinking, setOver, over, side }
-  return <div className="games-match">{game === 'chess' ? <ChessGame {...shared} /> : game === 'checkers' ? <CheckersGame {...shared} /> : game === 'ttt' ? <TttGame {...shared} /> : <CardsGame {...shared} />}</div>
+  return <div className="games-match">{game === 'chess' ? <ChessGame {...shared} /> : game === 'checkers' ? <CheckersGame {...shared} /> : game === 'ttt' ? <TttGame {...shared} /> : game === 'othello' ? <OthelloGame {...shared} /> : <CardsGame {...shared} />}</div>
 }
 
 /** Runs the bot's turn a moment after the last move, unless the game changed meanwhile. `fn` gets
@@ -600,6 +604,97 @@ function CheckersGame({ saveKey, players, level, clockMinutes, talk, setThinking
         <button type="button" className="btn btn-secondary" onClick={undo} disabled={boards.length < 2 || !!clock}>↩ {t('Take back')}</button>
         <button type="button" className="btn btn-secondary" onClick={restart}>✨ {t('New game')}</button>
       </>, clock, fresh)}
+    </>
+  )
+}
+
+// ---------- Othello ----------
+
+const othStart = (): OthGame => ({ board: oth.startBoard(), turn: 0, last: null })
+const CORNERS = new Set([0, 7, 56, 63])
+
+function OthelloGame({ saveKey, players, level, talk, setThinking, setOver, over, side }: Shared) {
+  const [game, setGameState] = useState<OthGame>(() => loadGame(saveKey).oth ?? othStart())
+  const [busy, setBusy] = useState(false)
+  const botTurn = useBotTurn()
+  const levelRef = useRef(level)
+  useEffect(() => { levelRef.current = level }, [level])
+  const duel = !players.some(p => p.bot)
+  const botToMove = game.turn !== null && players[game.turn].bot
+  const moves = useMemo(() => (game.turn === null || botToMove ? [] : oth.legalMoves(game.board, game.turn)), [game, botToMove])
+  const fresh = game.last === null
+  const keep = (next: OthGame) => { setGameState(next); saveGame(saveKey, { oth: next }) }
+  const [black, white] = oth.count(game.board)
+
+  /** After `who` played square `i`: the end, a word about it, a pass, then the bot if it's next. */
+  const after = (board: oth.Board, i: number, who: oth.Seat) => {
+    const turn = oth.nextTurn(board, who)
+    const next: OthGame = { board, turn, last: i }
+    keep(next)
+    if (turn === null) { const r = oth.result(board); setOver(r); endTalk(talk, players, r); return }
+    const foe = players[1 - who]
+    if (turn === who) talk('pass', 1, foe.key === GUEST ? t('You') : foe.name, players[who].name)
+    else if (CORNERS.has(i)) { if (players[who].bot) talk('iCorner', 0.8); else talk('corner', 0.8, players[who].name) }
+    else if (!duel && !players[who].bot && board.filter(c => c !== null).length > 12) talk('cheer', 0.08, players[who].name)
+    if (players[turn].bot) botMoves(next)
+  }
+  const botMoves = (from: OthGame) => {
+    if (from.turn === null) return
+    const me = from.turn
+    setBusy(true); setThinking(true)
+    botTurn.later(current => {
+      void thinkAside({ game: 'othello', board: from.board, me, level: levelRef.current }).then(i => {
+        if (!current()) return
+        setThinking(false); setBusy(false)
+        const board = i >= 0 ? oth.play(from.board, i, me) : null
+        if (board) after(board, i, me)
+      })
+    })
+  }
+  const hello = () => talk(duel ? 'duelOthello' : 'startOthello', 1, players[duel ? 0 : players.findIndex(p => !p.bot)].name, players[1].name)
+
+  useEffect(() => {
+    if (fresh) hello()
+    if (over === null && botToMove) botMoves(game)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const tap = (i: number) => {
+    if (busy || over !== null || game.turn === null || botToMove) return
+    const board = oth.play(game.board, i, game.turn)
+    if (board) after(board, i, game.turn)
+  }
+  const restart = () => {
+    botTurn.cancel(); setBusy(false); setThinking(false)
+    const next = othStart()
+    keep(next); setOver(null)
+    hello()
+    if (players[0].bot) botMoves(next)
+  }
+
+  return (
+    <>
+      <div className="games-board-wrap">
+        <div className="games-row">
+          <div className="games-score" aria-label={t('{name}: {n} discs', { name: players[1].name, n: white })}><span className="oth-disc oth-1 oth-mini" aria-hidden="true" /> {white}</div>
+          <Nameplate p={players[1]} active={over === null && game.turn === 1} />
+        </div>
+        <div className="games-board oth-board" role="grid" aria-label={t('Othello board')}>
+          {game.board.map((c, i) => {
+            const can = moves.includes(i)
+            const label = c === null ? (can ? t('Put a disc here') : t('Empty')) : t('{name}’s disc', { name: players[c].name })
+            return (
+              <button key={i} type="button" className={`games-sq oth-sq${game.last === i ? ' oth-last' : ''}${can ? ' oth-can' : ''}`} aria-label={label} onClick={() => tap(i)}>
+                {c !== null && <span key={c} className={`oth-disc oth-${c}`} aria-hidden="true" />}
+              </button>
+            )
+          })}
+        </div>
+        <div className="games-row">
+          <Nameplate p={players[0]} active={over === null && game.turn === 0} />
+          <div className="games-score" aria-label={t('{name}: {n} discs', { name: players[0].name, n: black })}><span className="oth-disc oth-0 oth-mini" aria-hidden="true" /> {black}</div>
+        </div>
+      </div>
+      {side(<button type="button" className="btn btn-secondary" onClick={restart}>✨ {t('New game')}</button>, null, fresh)}
     </>
   )
 }

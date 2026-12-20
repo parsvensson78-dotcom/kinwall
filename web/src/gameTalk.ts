@@ -5,7 +5,7 @@
 import { msg, tm } from './i18n.ts'
 import { speak, stopSpeaking } from './pluginSpeech.ts'
 
-export type TalkEvent = 'startChess' | 'startCheckers' | 'yourTurnHelp' | 'niceTake' | 'bigTake' | 'check' | 'iTake' | 'iCheck' | 'crowned' | 'iCrowned' | 'thinking' | 'cheer' | 'undo' | 'youWin' | 'iWin' | 'draw' | 'timeYou' | 'timeMe' | 'startCards' | 'youBurn' | 'iBurn' | 'youPickUp' | 'iPickUp' | 'blindMiss' | 'two' | 'duelChess' | 'duelCheckers' | 'duelCards' | 'duelTake' | 'duelCheck' | 'duelWin' | 'duelTime' | 'handOver' | 'swapHelp' | 'lucky' | 'unlucky' | 'iLucky' | 'startTtt' | 'duelTtt' | 'iBlock' | 'youBlock'
+export type TalkEvent = 'startChess' | 'startCheckers' | 'yourTurnHelp' | 'niceTake' | 'bigTake' | 'check' | 'iTake' | 'iCheck' | 'crowned' | 'iCrowned' | 'thinking' | 'cheer' | 'undo' | 'youWin' | 'iWin' | 'draw' | 'timeYou' | 'timeMe' | 'startCards' | 'youBurn' | 'iBurn' | 'youPickUp' | 'iPickUp' | 'blindMiss' | 'two' | 'duelChess' | 'duelCheckers' | 'duelCards' | 'duelTake' | 'duelCheck' | 'duelWin' | 'duelTime' | 'handOver' | 'swapHelp' | 'lucky' | 'unlucky' | 'iLucky' | 'startOthello' | 'duelOthello' | 'corner' | 'iCorner' | 'pass' | 'startTtt' | 'duelTtt' | 'iBlock' | 'youBlock'
 
 const LINES: Record<TalkEvent, string[]> = {
   startChess: [msg('Ready, {name}? I’ve been practicing. You’re white, so you start!'), msg("Chess, {name}! You're white, so you start."), msg("Let's play chess, {name}. White goes first, and that's you.")],
@@ -45,6 +45,11 @@ const LINES: Record<TalkEvent, string[]> = {
   duelWin: [msg('{name} wins! Well played, both of you.'), msg('Hooray for {name}! Good game, {other}.')],
   duelTime: [msg('Time’s up for {other}! {name} wins.')],
   handOver: [msg('{name}’s turn. Hand the screen over.'), msg('Over to you, {name}!')],
+  startOthello: [msg('Othello, {name}! You’re black and you start. Put a disc where it traps my white ones in a line, and they turn black.'), msg('Let’s play Othello, {name}! Tap a dot: your disc goes there and flips mine.')],
+  duelOthello: [msg('{name} is black and {other} is white. Trap discs in a line to flip them!'), msg('Othello: {name} against {other}. Most discs at the end wins!')],
+  corner: [msg('A corner, {name}! Nobody can take that one back.'), msg('Clever, {name}, corners are the best squares.')],
+  iCorner: [msg('I’ll take this corner, thank you.'), msg('A corner for me!')],
+  pass: [msg('{name} has no square to play, so it’s {other}’s turn again.')],
   startTtt: [msg('Tic-tac-toe, {name}! Get three in a row: across, down or corner to corner.'), msg('Three in a row wins, {name}. Tap a square!')],
   duelTtt: [msg('{name} is X and {other} is O. Three in a row wins!'), msg('Tic-tac-toe: {name} against {other}. Good luck!')],
   iBlock: [msg('Not so fast! I’m blocking that.'), msg('Ha, I saw that one coming!')],
@@ -87,6 +92,7 @@ const GAME_TALK: Record<string, { bot: TalkEvent[]; duel: TalkEvent[] }> = {
   chess: { bot: ['startChess', 'iTake', 'niceTake', 'check', 'iCheck', 'bigTake', 'cheer', 'undo', 'youWin', 'iWin', 'draw', 'timeYou', 'timeMe'], duel: ['duelChess', 'duelTake', 'duelCheck', 'crowned', 'undo', 'duelWin', 'draw', 'duelTime'] },
   checkers: { bot: ['startCheckers', 'iTake', 'niceTake', 'crowned', 'iCrowned', 'yourTurnHelp', 'bigTake', 'cheer', 'undo', 'youWin', 'iWin', 'draw', 'timeYou', 'timeMe'], duel: ['duelCheckers', 'duelTake', 'crowned', 'yourTurnHelp', 'undo', 'duelWin', 'draw', 'duelTime'] },
   cards: { bot: ['swapHelp', 'lucky', 'unlucky', 'iLucky', 'startCards', 'iTake', 'iBurn', 'iPickUp', 'youBurn', 'youPickUp', 'blindMiss', 'two', 'cheer', 'youWin', 'iWin'], duel: ['swapHelp', 'lucky', 'unlucky', 'duelCards', 'handOver', 'youBurn', 'youPickUp', 'blindMiss', 'two', 'cheer', 'youWin', 'iWin'] },
+  othello: { bot: ['startOthello', 'corner', 'iCorner', 'pass', 'cheer', 'youWin', 'iWin', 'draw'], duel: ['duelOthello', 'corner', 'pass', 'duelWin', 'draw'] },
   ttt: { bot: ['startTtt', 'iBlock', 'youBlock', 'youWin', 'iWin', 'draw'], duel: ['duelTtt', 'duelWin', 'draw'] },
 }
 

@@ -1,7 +1,7 @@
 // Who sits where in a game (Activities → Games): the people picked, in the order they were tapped,
 // and the voice assistant. Pure (test/gameSeats.test.ts).
 
-export type GameKind = 'chess' | 'checkers' | 'cards' | 'ttt'
+export type GameKind = 'chess' | 'checkers' | 'cards' | 'ttt' | 'othello'
 /** A member's id, 'guest' for someone not picked, or BOT for the assistant. */
 export const BOT = 'bot'
 export const GUEST = 'guest'
