@@ -43,3 +43,10 @@ test('rotation: leaving after the morning, the leave day is home until the morni
   const afternoon = rotationAway([late], '2026-12-17', '2026-12-19', 'x', { date: '2026-12-18', part: 'afternoon' })
   assert.equal(awayUntil(afternoon, 'maya', '2026-12-18'), '2026-12-24')
 })
+
+test('rotation: leaving after the morning also the day after days at home anyway', () => {
+  const late = { ...maya, leaveAfterMorning: true, allHome: [{ from: '2026-12-18', to: '2026-12-19' }] }
+  assert.equal(rotationAwayOn(late, '2026-12-20', { date: '2026-12-20', part: 'morning' }), false)
+  assert.equal(rotationAwayOn(late, '2026-12-20', { date: '2026-12-20', part: 'afternoon' }), true)
+  assert.equal(rotationAwayOn(late, '2026-12-21', { date: '2026-12-21', part: 'morning' }), true)
+})
