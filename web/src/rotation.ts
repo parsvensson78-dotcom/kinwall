@@ -15,13 +15,16 @@ export type RotationNow = { date: string; part: TimeOfDay }
 const dayNum = (d: string) => Math.round(Date.parse(`${d}T00:00:00Z`) / 86400000)
 
 /** Away that day by the rotation (the handover day that starts a week away counts as away). With
- * `now` on that day's morning, a kid who leaves after the morning is still home on their leave day. */
+ * `now` on that day's morning, a kid who leaves after the morning is still home on their leave day,
+ * also the day after days at home anyway. */
 export function rotationAwayOn(r: Rotation, date: string, now?: RotationNow): boolean {
   const d = dayNum(date) - dayNum(r.homeFrom)
   const week = ((d % 14) + 14) % 14
   if (d < -7 || week < 7) return false
-  if (week === 7 && r.leaveAfterMorning && now?.date === date && now.part === 'morning') return false
-  return !r.allHome.some(x => x.from <= date && date <= x.to)
+  if (r.allHome.some(x => x.from <= date && date <= x.to)) return false
+  // The leave day (home the day before: the week here, or days at home anyway) is home until the morning ends.
+  if (r.leaveAfterMorning && now?.date === date && now.part === 'morning' && !rotationAwayOn(r, addDays(date, -1))) return false
+  return true
 }
 
 /** The away runs that touch [from, to], as away periods so the away helpers read them like saved

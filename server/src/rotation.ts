@@ -4,7 +4,7 @@ import type { AwayPerson } from './away.ts';
 // Every-other-week custody: a kid is home for seven days from `homeFrom` (and every 14 days after),
 // and away the seven days in between. The handover day that starts a week away counts as away, so a
 // kid dropped off on a Friday morning has nothing due that Friday; with `leaveAfterMorning` (a kid who
-// leaves after school) that day's morning chores are still theirs. `allHome` ranges (holidays) are home.
+// leaves after school) that day's morning chores are still theirs, also after a home-anyway day. `allHome` ranges (holidays) are home.
 // The setting is the whole rule; the away days it makes are never stored.
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const day = z.string().regex(DATE).refine((d) => !Number.isNaN(Date.parse(`${d}T00:00:00Z`)), 'not a date');
@@ -62,8 +62,9 @@ export function rotationPeople(rotations: Rotation[], from: string, to: string):
       for (const [s, e] of pieces) {
         if (s > hi || e < lo) continue;
         const row = { period_id: `rotation:${r.memberId}`, member_id: r.memberId };
-        // Leaving after the morning: the leave day is its own row, with the morning at home.
-        if (r.leaveAfterMorning && s === start) {
+        // Leaving after the morning: the leave day is its own row, with the morning at home. Every
+        // piece starts the day after a home day (the week before, or a home-anyway range).
+        if (r.leaveAfterMorning) {
           rows.push({ ...row, start_date: toDate(s), end_date: toDate(s), home_part: 'morning' });
           if (e > s) rows.push({ ...row, start_date: toDate(s + 1), end_date: toDate(e) });
         } else rows.push({ ...row, start_date: toDate(s), end_date: toDate(e) });

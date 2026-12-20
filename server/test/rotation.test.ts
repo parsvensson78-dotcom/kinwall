@@ -47,7 +47,11 @@ test('rotation: leaving after the morning, the leave day is its own row with the
   assert.equal(away.isAway('m_maya', '2026-12-18'), true, 'without a part, the leave day still counts as away');
   const shared = { id: 's', member_id: null, eligible_member_ids: JSON.stringify(['m_maya', 'm_leo']), time_of_day: 'morning' };
   assert.equal(awayContext(rows, [], ['m_maya', 'm_leo']).forMember(shared, '2026-12-18', 'm_maya'), true, 'a "just one of them" morning chore too');
-  assert.deepEqual(spans(rotationPeople([{ ...maya, leaveAfterMorning: true, allHome: [{ from: '2026-12-18', to: '2026-12-19' }] }], '2026-12-15', '2026-12-31')), [['2026-12-20', '2026-12-24']], 'a week cut short by an exception keeps its first day away');
+  const late = rotationPeople([{ ...maya, leaveAfterMorning: true, allHome: [{ from: '2026-12-18', to: '2026-12-19' }] }], '2026-12-15', '2026-12-31');
+  assert.deepEqual(late.map((r) => [r.start_date, r.end_date, r.home_part ?? null]), [
+    ['2026-12-20', '2026-12-20', 'morning'],
+    ['2026-12-21', '2026-12-24', null],
+  ], 'after days at home anyway, they leave after the morning too');
 });
 
 test('rotation: a saved value that no longer reads is dropped rather than failing', () => {
