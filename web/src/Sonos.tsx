@@ -1,18 +1,18 @@
 // Sonos on the family's screens (server/src/routes/sonos.ts): a small "now playing" card with a
 // big play/pause button for the wall's day column and the Board's clock, and a sheet with every room
-// (play, pause, skip, volume) and the family's Sonos favorites. Shows nothing until a grown-up has
+// (play, pause, skip, volume, which speakers play together) and the family's Sonos favorites. Shows nothing until a grown-up has
 // connected Sonos in Settings → Calendars.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Sheet from './Sheet.tsx'
 import { useCloseWhenIdle } from './useCloseWhenIdle.ts'
 import { Choose } from './PickField.tsx'
-import { announce } from './a11y.tsx'
+import { CheckRow, announce } from './a11y.tsx'
 import { api } from './api.ts'
 import { useApp } from './AppContext.tsx'
 import { t } from './i18n.ts'
 import { resting, whenAwake } from './screenState.ts'
 import {
-  POLL_MS, QUIET_POLL_MS, VOLUME_STEP, afterAction, isPlaying, mainRoom, saveRoomName, savedRoomName, stepVolume, trackLine,
+  POLL_MS, QUIET_POLL_MS, VOLUME_STEP, afterAction, allSpeakers, isPlaying, mainRoom, regroup, saveRoomName, savedRoomName, stepVolume, trackLine,
   type SonosAction, type SonosFavorite, type SonosRoom, type SonosStatus,
 } from './sonos.ts'
 
@@ -48,12 +48,13 @@ function useSonos() {
   const patchRoom = useCallback((id: string, f: (r: SonosRoom) => SonosRoom) => {
     setStatus(s => s && { ...s, rooms: s.rooms.map(r => (r.id === id ? f(r) : r)) })
   }, [])
-  return { status, refresh, patchRoom }
+  const patchRooms = useCallback((f: (rooms: SonosRoom[]) => SonosRoom[]) => setStatus(s => s && { ...s, rooms: f(s.rooms) }), [])
+  return { status, refresh, patchRoom, patchRooms }
 }
 
 type Controls = ReturnType<typeof useControls>
 /** Taps on play, skip and volume: shown at once, sent to Sonos, checked again a moment later. */
-function useControls(patchRoom: (id: string, f: (r: SonosRoom) => SonosRoom) => void, refresh: () => void) {
+function useControls({ patchRoom, patchRooms, refresh }: Pick<ReturnType<typeof useSonos>, 'patchRoom' | 'patchRooms' | 'refresh'>) {
   const { toast } = useApp()
   const later = useRef<ReturnType<typeof setTimeout>>(undefined)
   useEffect(() => () => clearTimeout(later.current), [])
@@ -82,13 +83,24 @@ function useControls(patchRoom: (id: string, f: (r: SonosRoom) => SonosRoom) => 
       toast(t('Playing {name} in {room}', { name: f.name, room: room.name }))
       api.playSonosFavorite(room.id, f.id).then(settle, fail)
     },
+    /** Which speakers play together in the room. The room's id afterwards, or null when it didn't work. */
+    group: async (room: SonosRoom, rooms: SonosRoom[], speakerIds: string[]): Promise<string | null> => {
+      try {
+        const { roomId } = await api.groupSonos(room.id, speakerIds)
+        const name = regroup(rooms, room.id, speakerIds, roomId).find(r => r.id === roomId)?.name
+        if (name) saveRoomName(name)
+        patchRooms(now => regroup(now, room.id, speakerIds, roomId))
+        settle()
+        return roomId
+      } catch { fail(); return null }
+    },
   }
 }
 
 /** The "now playing" card for a header: the room's song and a play/pause button; tap for every room. */
 export function SonosChip({ className = '' }: { className?: string }) {
-  const { status, refresh, patchRoom } = useSonos()
-  const controls = useControls(patchRoom, refresh)
+  const { status, ...sonos } = useSonos()
+  const controls = useControls(sonos)
   const [open, setOpen] = useState(false)
   if (!status || status.state !== 'ready' || status.rooms.length === 0) return null
   const room = mainRoom(status.rooms, savedRoomName())!
@@ -118,14 +130,18 @@ function SonosSheet({ status, controls, onClose }: { status: SonosStatus; contro
   const [favorites, setFavorites] = useState<SonosFavorite[] | null>(null)
   const [target, setTarget] = useState(() => mainRoom(status.rooms, savedRoomName())?.id ?? '')
   useEffect(() => { api.getSonosFavorites().then(f => setFavorites(f.favorites), () => setFavorites([])) }, [])
-  useCloseWhenIdle(onClose)
+  const [grouping, setGrouping] = useState<SonosRoom | null>(null)
+  useCloseWhenIdle(onClose, !grouping) // not while someone is choosing speakers
+  const speakers = allSpeakers(status.rooms)
   const targetRoom = status.rooms.find(r => r.id === target) ?? status.rooms[0]
   return (
     <Sheet title={t('Music')} onClose={onClose} className="sonos-sheet">
       {status.unreachable && <p className="settings-row-sub" role="status">⚠️ {t("Sonos didn't answer just now. Trying again…")}</p>}
       <div className="sonos-rooms">
-        {status.rooms.map(r => <RoomCard key={r.id} room={r} controls={controls} />)}
+        {status.rooms.map(r => <RoomCard key={r.id} room={r} controls={controls} onGroup={speakers.length > 1 ? () => setGrouping(r) : undefined} />)}
       </div>
+      {grouping && <GroupSheet room={grouping} rooms={status.rooms} controls={controls} onClose={() => setGrouping(null)}
+        onGrouped={id => { if (targetRoom?.id === grouping.id) setTarget(id) }} />}
       {favorites && favorites.length > 0 && targetRoom && <section className="sonos-favs" aria-label={t('Favorites')}>
         <h3 className="sonos-h">{t('Favorites')}</h3>
         {status.rooms.length > 1 && <Choose label={t('Play in')} value={targetRoom.id} onChange={setTarget}
@@ -144,7 +160,36 @@ function SonosSheet({ status, controls, onClose }: { status: SonosStatus; contro
   )
 }
 
-function RoomCard({ room, controls }: { room: SonosRoom; controls: Controls }) {
+/** Which speakers play together with this room: tick them, then Save. */
+function GroupSheet({ room, rooms, controls, onClose, onGrouped }: { room: SonosRoom; rooms: SonosRoom[]; controls: Controls; onClose: () => void; onGrouped: (roomId: string) => void }) {
+  const [speakers] = useState(() => allSpeakers(rooms)) // the list keeps still while someone picks
+  const [picked, setPicked] = useState(() => room.members.map(m => m.id))
+  const [saving, setSaving] = useState(false)
+  const all = speakers.every(s => picked.includes(s.id))
+  const save = async () => {
+    setSaving(true)
+    const id = await controls.group(room, rooms, picked)
+    if (id) onGrouped(id)
+    onClose()
+  }
+  return (
+    <Sheet title={t('Play together with {room}', { room: room.name })} onClose={onClose} className="pick-sheet"
+      actions={<button type="button" className="btn btn-primary" onClick={save} disabled={saving || picked.length === 0}>{saving ? t('Saving…') : t('Save')}</button>}>
+      <p className="settings-row-sub">{t('The speakers you tick play the same music.')}</p>
+      <button type="button" className="btn btn-secondary" disabled={saving} onClick={() => setPicked(all ? room.members.slice(0, 1).map(m => m.id) : speakers.map(s => s.id))}>
+        {all ? t('Only {name}', { name: room.members[0]?.name ?? room.name }) : t('All speakers')}
+      </button>
+      <div className="sheet-links">
+        {speakers.map(s => (
+          <CheckRow key={s.id} label={s.name} checked={picked.includes(s.id)} disabled={saving}
+            onChange={on => setPicked(p => (on ? [...p, s.id] : p.filter(id => id !== s.id)))} />
+        ))}
+      </div>
+    </Sheet>
+  )
+}
+
+function RoomCard({ room, controls, onGroup }: { room: SonosRoom; controls: Controls; onGroup?: () => void }) {
   const playing = isPlaying(room)
   const line = trackLine(room.track)
   const status = room.playback === 'buffering' ? t('Starting…') : playing ? t('Playing') : room.track ? t('Paused') : t('Quiet')
@@ -155,6 +200,7 @@ function RoomCard({ room, controls }: { room: SonosRoom; controls: Controls }) {
         <div className="sonos-room-text">
           <h3 className="sonos-room-name">{room.name}</h3>
           <div className="sonos-room-status"><span className="sonos-dot" aria-hidden="true">{playing ? '▶' : '⏸'}</span> {status}</div>
+          {room.speakers.length > 1 && <div className="sonos-room-source">{room.speakers.join(', ')}</div>}
           {line && <div className="sonos-room-track">{line}</div>}
           {room.track?.source && <div className="sonos-room-source">{room.track.source}</div>}
         </div>
@@ -177,6 +223,7 @@ function RoomCard({ room, controls }: { room: SonosRoom; controls: Controls }) {
           <button type="button" className="sonos-btn" onClick={() => controls.volume(room, VOLUME_STEP)} disabled={room.volume === 100} aria-label={t('Louder')}><span aria-hidden="true">+</span></button>
           <button type="button" className="sonos-btn sonos-mute" onClick={() => controls.mute(room)} aria-pressed={room.muted} aria-label={t('Mute')}><span aria-hidden="true">{room.muted ? '🔇' : '🔈'}</span></button>
         </div>}
+      {onGroup && <button type="button" className="btn btn-secondary" onClick={onGroup} aria-haspopup="dialog" aria-label={t('Group speakers with {room}', { room: room.name })}><span aria-hidden="true">🔗</span> {t('Group speakers')}</button>}
     </section>
   )
 }

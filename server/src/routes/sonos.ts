@@ -1,5 +1,5 @@
 // Sonos on the family's screens: sign in once with Sonos (parent devices), then every screen can see
-// what's playing in each room, play and pause, skip, change the volume and start a Sonos favorite.
+// what's playing in each room, play and pause, skip, change the volume, group speakers and start a Sonos favorite.
 // Talks to Sonos's cloud Control API through sonos.ts, so it works from Cloudflare Workers too.
 //
 // Signing in: the family's own Sonos app (SONOS_CLIENT_ID / _SECRET, from developer.sonos.com) with
@@ -18,7 +18,7 @@ import { ErrorSchema } from '../schemas.ts';
 import { effectivePublicUrl } from '../providers/config.ts';
 import {
   SONOS_AUTH_URL, SONOS_SCOPE, SonosError, SonosNotConnected, SonosReconnect,
-  forgetSonos, saveSonosSignIn, sonosAvailable, sonosControl, sonosFavorites, sonosPlayFavorite, sonosRooms, sonosState, sonosToken, sonosVolume,
+  forgetSonos, saveSonosSignIn, sonosAvailable, sonosControl, sonosFavorites, sonosGroup, sonosPlayFavorite, sonosRooms, sonosState, sonosToken, sonosVolume,
   type SonosTokens,
 } from '../sonos.ts';
 
@@ -55,6 +55,7 @@ const RoomSchema = z.object({
   muted: z.boolean(),
   fixedVolume: z.boolean().describe("The volume is set on another device (a TV or an amplifier) and can't change here"),
   speakers: z.array(z.string()),
+  members: z.array(z.object({ id: z.string(), name: z.string() })).describe("The room's speakers with their ids, for grouping"),
   track: TrackSchema.nullable(),
 }).openapi('SonosRoom');
 
@@ -232,6 +233,29 @@ sonosRoutes.openapi(
     try {
       await sonosVolume(c.env, roomId, body);
       return c.json({ ok: true as const }, 200);
+    } catch (err) {
+      return failure(c, err);
+    }
+  },
+);
+
+sonosRoutes.openapi(
+  createRoute({
+    method: 'put',
+    path: '/api/sonos/rooms/{roomId}/speakers',
+    tags: ['Sonos'],
+    summary: 'Group speakers: give a room exactly these speakers, playing together',
+    description: "speakerIds are ids from the rooms' members in GET /api/sonos. New ones join (leaving the room they were in), the others get rooms of their own. Returns the room's id afterwards: it changes when speakers are grouped.",
+    security: [{ Bearer: [] }],
+    request: { params: RoomParam, body: { content: json(z.object({ speakerIds: z.array(z.string().min(1).max(200)).min(1).max(64) })) } },
+    responses: { 200: { description: 'done', content: json(OkSchema.extend({ roomId: z.string() })) }, ...controlErrors },
+  }),
+  async (c) => {
+    const { roomId } = c.req.valid('param');
+    const { speakerIds } = c.req.valid('json');
+    if (!(await controlRate(c))) return c.json({ error: 'Too many requests' }, 429);
+    try {
+      return c.json({ ok: true as const, roomId: await sonosGroup(c.env, roomId, speakerIds) }, 200);
     } catch (err) {
       return failure(c, err);
     }

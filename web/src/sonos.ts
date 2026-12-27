@@ -3,6 +3,7 @@
 
 export type SonosPlayback = 'playing' | 'paused' | 'idle' | 'buffering'
 export type SonosTrack = { title: string; artist: string | null; album: string | null; image: string | null; source: string | null }
+export type SonosSpeaker = { id: string; name: string }
 export type SonosRoom = {
   id: string
   name: string
@@ -11,6 +12,7 @@ export type SonosRoom = {
   muted: boolean
   fixedVolume: boolean
   speakers: string[]
+  members: SonosSpeaker[]
   track: SonosTrack | null
 }
 export type SonosStatus = {
@@ -63,4 +65,36 @@ export function afterAction(room: SonosRoom, action: SonosAction): SonosRoom {
 export function trackLine(track: SonosTrack | null): string | null {
   if (!track) return null
   return track.artist ? `${track.title} – ${track.artist}` : track.title
+}
+
+/** Every speaker in the home, by name, whatever room it plays in now. */
+export const allSpeakers = (rooms: SonosRoom[]): SonosSpeaker[] =>
+  rooms.flatMap(r => r.members).sort((a, b) => a.name.localeCompare(b.name))
+
+const withMembers = (r: SonosRoom, members: SonosSpeaker[]): SonosRoom => ({
+  ...r, members, speakers: members.map(m => m.name),
+  name: members.length > 1 ? `${members[0].name} + ${members.length - 1}` : members[0].name, // as Sonos names groups
+})
+
+/** The rooms as they'll look once `roomId` has exactly these speakers (and the id `newId`), so
+ * grouping shows at once: the next check with Sonos fills in the volumes. */
+export function regroup(rooms: SonosRoom[], roomId: string, speakerIds: string[], newId: string): SonosRoom[] {
+  const room = rooms.find(r => r.id === roomId)
+  if (!room) return rooms
+  const want = new Set(speakerIds)
+  const kept = room.members.filter(m => want.has(m.id))
+  const joining = rooms.filter(r => r !== room).flatMap(r => r.members).filter(m => want.has(m.id))
+  if (kept.length + joining.length === 0) return rooms
+  return rooms.flatMap(r => {
+    if (r === room) {
+      const out = r.members.filter(m => !want.has(m.id))
+      return [
+        { ...withMembers(r, [...kept, ...joining]), id: newId },
+        ...out.map(m => withMembers({ ...r, id: `leaving-${m.id}`, playback: 'idle' as const, volume: null, muted: false, track: null }, [m])),
+      ]
+    }
+    const left = r.members.filter(m => !want.has(m.id))
+    if (left.length === r.members.length) return [r]
+    return left.length ? [withMembers(r, left)] : []
+  }).sort((a, b) => a.name.localeCompare(b.name))
 }

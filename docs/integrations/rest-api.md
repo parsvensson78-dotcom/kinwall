@@ -201,12 +201,13 @@ The next departures from the family's stops in Stockholm county, from SL's open 
 
 ## Sonos
 
-[Sonos](sonos.md) speakers, through Sonos's cloud Control API. Connecting and disconnecting are for admin keys and parent devices; display keys may read the rooms and play, pause, skip, change the volume and start favorites. There are no webhook events or MCP tools for it yet.
+[Sonos](sonos.md) speakers, through Sonos's cloud Control API. Connecting and disconnecting are for admin keys and parent devices; display keys may read the rooms and play, pause, skip, change the volume, group speakers and start favorites. There are no webhook events or MCP tools for it yet.
 
-* `GET /api/sonos` returns `{ state, rooms }`. `state` is `unavailable` (no `SONOS_CLIENT_ID`/`_SECRET` on the server), `off`, `ready` or `reconnect` (Sonos stopped accepting the sign-in). When `ready`, each room is `{ id, name, playback, volume, muted, fixedVolume, speakers, track }`, where `playback` is `playing`, `paused`, `idle` or `buffering` and `track` is `{ title, artist, album, image, source }` or `null`. `unreachable: true` means Sonos didn't answer just now. Parent devices also get `redirectUri`, the address to register in the Sonos app. Poll it no more often than every 15 seconds.
+* `GET /api/sonos` returns `{ state, rooms }`. `state` is `unavailable` (no `SONOS_CLIENT_ID`/`_SECRET` on the server), `off`, `ready` or `reconnect` (Sonos stopped accepting the sign-in). When `ready`, each room is `{ id, name, playback, volume, muted, fixedVolume, speakers, members, track }`, where `playback` is `playing`, `paused`, `idle` or `buffering` and `track` is `{ title, artist, album, image, source }` or `null`. `members` is the speakers again as `{ id, name }`. `unreachable: true` means Sonos didn't answer just now. Parent devices also get `redirectUri`, the address to register in the Sonos app. Poll it no more often than every 15 seconds.
 * `POST /api/sonos/connect` returns `{ url }`, Sonos's sign-in page, and sets a short-lived cookie: open it in the browser that made the call. Sonos returns to `/api/sonos/callback`, which lands on `#/settings?tab=calendars&section=sonos&sonos=connected` (or `canceled`, `failed`, `elsewhere`). 503 when the server has no Sonos app.
 * `POST /api/sonos/rooms/{roomId}/{action}`, where `action` is `play`, `pause`, `toggle`, `next` or `previous`. URL-encode `roomId`: it contains a colon.
 * `PUT /api/sonos/rooms/{roomId}/volume` with `{ "volume": 30 }` (0–100), `{ "delta": -5 }` or `{ "muted": true }`.
+* `PUT /api/sonos/rooms/{roomId}/speakers` with `{ "speakerIds": ["…"] }`, ids from `members`, gives the room exactly those speakers, playing together. Speakers that join leave the room they were in; those left out get rooms of their own. Returns `{ ok, roomId }`: the room's id changes.
 * `GET /api/sonos/favorites` returns `{ favorites: [{ id, name, description, image }] }`, the favorites saved in the Sonos app; `POST /api/sonos/rooms/{roomId}/favorite` with `{ "favoriteId": "7" }` plays one there.
 * `DELETE /api/sonos` forgets the sign-in.
 

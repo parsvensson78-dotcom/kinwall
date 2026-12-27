@@ -9,6 +9,7 @@
 //   findRoom(env, 'köket')                   → a room by name, forgiving case, accents and "the"
 //   sonosControl(env, roomId, 'pause')       → play | pause | toggle | next | previous
 //   sonosVolume(env, roomId, { volume: 30 }) → or { delta: -5 }, or { muted: true }
+//   sonosGroup(env, roomId, speakerIds)      → the room gets exactly these speakers; its new id
 //   sonosFavorites(env) / sonosPlayFavorite(env, roomId, favoriteId)
 // Every function throws SonosNotConnected (no sign-in), SonosReconnect (Sonos refused the tokens;
 // the row is marked so the screens say so) or SonosError (anything else: the status only, never a
@@ -37,6 +38,7 @@ export type SonosRoom = {
   muted: boolean;
   fixedVolume: boolean; // a speaker whose volume is set elsewhere (a TV's, an amp's)
   speakers: string[]; // the speakers' own names in this room
+  members: { id: string; name: string }[]; // the same speakers with their ids, for grouping
   track: SonosTrack | null;
 };
 export type SonosFavorite = { id: string; name: string; description: string | null; image: string | null };
@@ -181,7 +183,7 @@ export async function sonosRooms(env: SonosEnv): Promise<SonosRoom[]> {
   const row = await connectedRow(env);
   const hh = await household(env, row);
   const data = await call<{ groups?: ApiGroup[]; players?: ApiPlayer[] }>(env, row, 'GET', `/households/${encodeURIComponent(hh)}/groups`);
-  const players = new Map((data.players ?? []).map((p) => [p.id, p.name]));
+  const names = new Map((data.players ?? []).map((p) => [p.id, p.name]));
   const rooms = await Promise.all((data.groups ?? []).map(async (g): Promise<SonosRoom> => {
     const gid = encodeURIComponent(g.id);
     // Volume and what's playing are their own calls; one failing leaves the room usable.
@@ -189,6 +191,7 @@ export async function sonosRooms(env: SonosEnv): Promise<SonosRoom[]> {
       call<{ volume?: number; muted?: boolean; fixed?: boolean }>(env, row, 'GET', `/groups/${gid}/groupVolume`).catch(rethrowReconnect),
       call<ApiMeta>(env, row, 'GET', `/groups/${gid}/playbackMetadata`).catch(rethrowReconnect),
     ]);
+    const members = (g.playerIds ?? []).flatMap((id) => { const name = names.get(id); return name ? [{ id, name }] : []; });
     return {
       id: g.id,
       name: g.name,
@@ -196,7 +199,8 @@ export async function sonosRooms(env: SonosEnv): Promise<SonosRoom[]> {
       volume: typeof vol?.volume === 'number' ? vol.volume : null,
       muted: !!vol?.muted,
       fixedVolume: !!vol?.fixed,
-      speakers: (g.playerIds ?? []).map((id) => players.get(id)).filter((n): n is string => !!n),
+      speakers: members.map((m) => m.name),
+      members,
       track: trackOf(meta),
     };
   }));
@@ -228,6 +232,24 @@ export async function sonosVolume(env: SonosEnv, roomId: string, change: { volum
   if (typeof change.volume === 'number') await call(env, row, 'POST', `/groups/${gid}/groupVolume`, { volume: Math.round(Math.min(100, Math.max(0, change.volume))) });
   else if (typeof change.delta === 'number') await call(env, row, 'POST', `/groups/${gid}/groupVolume/relative`, { volumeDelta: Math.round(Math.min(100, Math.max(-100, change.delta))) });
   if (typeof change.muted === 'boolean') await call(env, row, 'POST', `/groups/${gid}/groupVolume/mute`, { muted: change.muted });
+}
+
+/** Gives the room exactly these speakers: new ones join and play along, the others leave. Speakers join
+ *  before any leave, so the music goes on even when all are swapped. The room's id afterwards. */
+export async function sonosGroup(env: SonosEnv, roomId: string, speakerIds: string[]): Promise<string> {
+  const row = await connectedRow(env);
+  const hh = await household(env, row);
+  const data = await call<{ groups?: ApiGroup[]; players?: ApiPlayer[] }>(env, row, 'GET', `/households/${encodeURIComponent(hh)}/groups`);
+  const group = data.groups?.find((g) => g.id === roomId);
+  const known = new Set((data.players ?? []).map((p) => p.id));
+  if (!group || !speakerIds.every((id) => known.has(id))) throw new SonosError('grouping', 404);
+  const now = new Set(group.playerIds ?? []);
+  const want = new Set(speakerIds);
+  const playerIdsToAdd = [...want].filter((id) => !now.has(id));
+  const playerIdsToRemove = [...now].filter((id) => !want.has(id));
+  if (!playerIdsToAdd.length && !playerIdsToRemove.length) return roomId;
+  const res = await call<{ group?: { id?: string } }>(env, row, 'POST', `/groups/${encodeURIComponent(roomId)}/groups/modifyGroupMembers`, { playerIdsToAdd, playerIdsToRemove });
+  return res.group?.id ?? roomId;
 }
 
 /** The family's Sonos favorites (stations, playlists, albums saved in the Sonos app). */

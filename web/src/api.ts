@@ -1064,6 +1064,7 @@ export const api = {
   disconnectSonos: () => del<{ ok: true }>('api/sonos', true),
   sonosAction: (roomId: string, action: SonosAction) => req<{ ok: true }>(sonosRoom(roomId, action), { method: 'POST', quiet: true }),
   sonosVolume: (roomId: string, change: { volume?: number; delta?: number; muted?: boolean }) => req<{ ok: true }>(sonosRoom(roomId, 'volume'), { method: 'PUT', body: JSON.stringify(change), quiet: true }),
+  groupSonos: (roomId: string, speakerIds: string[]) => req<{ ok: true; roomId: string }>(sonosRoom(roomId, 'speakers'), { method: 'PUT', body: JSON.stringify({ speakerIds }), quiet: true }),
   getSonosFavorites: () => get<{ favorites: SonosFavorite[] }>('api/sonos/favorites'),
   playSonosFavorite: (roomId: string, favoriteId: string) => req<{ ok: true }>(sonosRoom(roomId, 'favorite'), { method: 'POST', body: JSON.stringify({ favoriteId }), quiet: true }),
   // Departures from the family's stops (routes/departures.ts): every screen reads them; stops are for parent devices.

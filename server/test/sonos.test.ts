@@ -17,6 +17,7 @@ const ACCESS = 'FAKE-SONOS-ACCESS';
 const REFRESH = 'FAKE-SONOS-REFRESH';
 const KITCHEN = 'RINCON_000E58000001400:12';
 const LIVING = 'RINCON_000E58000002400:7';
+const REGROUPED = 'RINCON_000E58000001400:13';
 
 type Call = { method: string; url: URL; body: string; auth: string | null };
 
@@ -64,6 +65,7 @@ function fakeSonos() {
             ? json({ container: { name: 'Fredagsmys', imageUrl: 'https://img.example/list.png' }, currentItem: { track: { name: 'Dansa', artist: { name: 'Alex' }, album: { name: 'Hits' }, imageUrl: 'http://192.168.1.20:1400/art' } } })
             : json({});
         }
+        if (g[2] === 'groups/modifyGroupMembers') return json({ group: { id: REGROUPED, name: 'Köket + 1' } });
         if (method === 'POST') return json({});
       }
     }
@@ -156,6 +158,7 @@ test('connecting: Sonos sign-in link, the callback saves sealed tokens, and the 
     // The track's own art is on the speaker (http://192.168…), so the playlist's https art shows.
     assert.deepEqual(kitchen.track, { title: 'Dansa', artist: 'Alex', album: 'Hits', image: 'https://img.example/list.png', source: 'Fredagsmys' });
     assert.deepEqual(s.body.rooms[1].speakers, ['Vardagsrum', 'Sub']);
+    assert.deepEqual(s.body.rooms[1].members, [{ id: 'p2', name: 'Vardagsrum' }, { id: 'p3', name: 'Sub' }]);
     assert.equal(s.body.rooms[1].track, null);
     assert.equal((await t.row()).household_id, 'Sonos_HH1');
   }, logs);
@@ -247,6 +250,38 @@ test('wall screens play and change the volume but cannot connect or disconnect',
   });
 });
 
+test('grouping speakers: a room gets exactly the chosen speakers, from wall screens too', async () => {
+  const t = makeApp();
+  const fake = fakeSonos();
+  await withSonos(fake, async () => {
+    await signIn(t);
+    const wall = await t.displayKey();
+    const group = (room: string, speakerIds: string[]) => t.send('PUT', `/api/sonos/rooms/${encodeURIComponent(room)}/speakers`, wall, { speakerIds });
+    const modified = () => fake.calls.filter((c) => c.url.pathname.endsWith('/groups/modifyGroupMembers'));
+
+    // The living room's speaker joins the kitchen; the group's new id comes back.
+    const joined = await group(KITCHEN, ['p1', 'p2']);
+    assert.equal(joined.status, 200);
+    assert.deepEqual(joined.body, { ok: true, roomId: REGROUPED });
+    assert.equal(modified().at(-1)!.url.pathname, `/control/api/v1/groups/${encodeURIComponent(KITCHEN)}/groups/modifyGroupMembers`);
+    assert.deepEqual(JSON.parse(modified().at(-1)!.body), { playerIdsToAdd: ['p2'], playerIdsToRemove: [] });
+
+    // Taking one out, and swapping.
+    await group(LIVING, ['p2']);
+    assert.deepEqual(JSON.parse(modified().at(-1)!.body), { playerIdsToAdd: [], playerIdsToRemove: ['p3'] });
+    await group(LIVING, ['p1', 'p3', 'p1']);
+    assert.deepEqual(JSON.parse(modified().at(-1)!.body), { playerIdsToAdd: ['p1'], playerIdsToRemove: ['p2'] });
+
+    // Nothing to change: Sonos isn't asked to. No speakers, unknown ones or an old room: refused.
+    const before = modified().length;
+    assert.deepEqual((await group(KITCHEN, ['p1'])).body, { ok: true, roomId: KITCHEN });
+    assert.equal((await group(KITCHEN, [])).status, 400);
+    assert.equal((await group(KITCHEN, ['p1', 'nope'])).status, 404);
+    assert.equal((await group('RINCON_OLD:1', ['p1'])).status, 404);
+    assert.equal(modified().length, before);
+  });
+});
+
 test('an expired token is refreshed; a refused refresh asks to connect again', async () => {
   const t = makeApp();
   const fake = fakeSonos();
@@ -297,7 +332,7 @@ test('disconnecting forgets the sign-in', async () => {
 });
 
 test('rooms are found by name the way people say them (for voice)', async () => {
-  const room = (name: string, speakers: string[] = [name]): SonosRoom => ({ id: name, name, playback: 'idle', volume: 10, muted: false, fixedVolume: false, speakers, track: null });
+  const room = (name: string, speakers: string[] = [name]): SonosRoom => ({ id: name, name, playback: 'idle', volume: 10, muted: false, fixedVolume: false, speakers, members: speakers.map((n) => ({ id: n, name: n })), track: null });
   const rooms = [room('Köket'), room('Vardagsrum', ['Vardagsrum', 'Sub']), room('Sovrum Leo')];
   assert.equal(roomKey('I köket'), 'koket');
   assert.equal(pickRoom(rooms, 'köket')?.name, 'Köket');
