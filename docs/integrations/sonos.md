@@ -5,8 +5,13 @@ the favorites you saved in the Sonos app (a radio station, a playlist). Once Son
 small music card shows the song that's playing with a big play/pause button: on the
 [Family screen](../using/calendar.md#family-screen) under tonight's dinner, and on the Board in the
 clock card. Tap the card for every room: play and pause, previous and next song, quieter and louder,
-mute, and your favorites. The sheet closes by itself 5 seconds after the last tap, so it never
-closes while you're still using it.
+mute, group speakers, and your favorites. The sheet closes by itself 5 seconds after the last tap, so
+it never closes while you're still using it.
+
+**Group speakers**, on each room, picks the speakers that play the same music together: tick the ones
+you want (or **All speakers**) and tap **Save**. They join the music the room is playing. To split them
+up, open it again and untick the ones that should be on their own. A grouped room is named after one of its speakers, such as
+"Kitchen + 1", with every speaker listed under the name, and its volume buttons change them all.
 
 The quiet clock that a wall screen can show when nobody touches it also shows the song playing in each room with music on (see [Picture frame](../settings/this-display.md#picture-frame)).
 
@@ -16,7 +21,7 @@ Kinwall runs, including Cloudflare Workers, without reaching your home network.
 ## What Kinwall can do with your Sonos
 
 Sonos asks you to let Kinwall control playback. Kinwall then sees your rooms and what's playing, and
-can play, pause, skip, change the volume and start favorites. It can't change your Sonos settings,
+can play, pause, skip, change the volume, group speakers and start favorites. It can't change your Sonos settings,
 music service accounts or speakers. Kinwall keeps the sign-in encrypted with the family's key and
 keeps no listening history.
 
@@ -92,6 +97,6 @@ the last tap.
 ## For developers
 
 The [REST API](rest-api.md#sonos) has the same controls, and on the server `server/src/sonos.ts`
-exports them as functions (`sonosRooms`, `findRoom`, `sonosControl`, `sonosVolume`,
+exports them as functions (`sonosRooms`, `findRoom`, `sonosControl`, `sonosVolume`, `sonosGroup`,
 `sonosFavorites`, `sonosPlayFavorite`) for other server features such as a voice assistant.
 `findRoom(env, 'the kitchen')` matches room names the way people say them.

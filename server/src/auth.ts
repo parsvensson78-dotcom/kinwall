@@ -381,11 +381,11 @@ const DISPLAY_ALLOWED: { method: string; pattern: RegExp }[] = [
   { method: 'DELETE', pattern: /^\/api\/newscast\/posts\/[^/]+$/ },
   { method: 'PUT', pattern: /^\/api\/newscast\/reactions$/ },
   { method: 'GET', pattern: /^\/api\/weather$/ },
-  // Sonos: every screen sees what's playing and plays, pauses, skips, sets the volume and starts a
+  // Sonos: every screen sees what's playing and plays, pauses, skips, sets the volume, groups speakers and starts a
   // favorite (routes/sonos.ts); connecting and disconnecting are for parent devices.
   { method: 'GET', pattern: /^\/api\/sonos(\/favorites)?$/ },
   { method: 'POST', pattern: /^\/api\/sonos\/rooms\/[^/]+\/(play|pause|toggle|next|previous|favorite)$/ },
-  { method: 'PUT', pattern: /^\/api\/sonos\/rooms\/[^/]+\/volume$/ },
+  { method: 'PUT', pattern: /^\/api\/sonos\/rooms\/[^/]+\/(volume|speakers)$/ },
   // The voice assistant (routes/assistant.ts): every screen asks it. What it does goes through the
   // same routes as the asking device (so this list still decides), except grades and reward wishes,
   // which it files itself, and tidying the calendar, which it offers only to full-access devices.

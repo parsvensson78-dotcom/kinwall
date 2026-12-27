@@ -42,7 +42,7 @@ test('leaderboard: most points first, ties share a place and keep the family ord
 test('the idle clock shows the rooms where music plays, with the song, at most two', async () => {
   const { nowPlaying } = await import('../src/idleClock.ts')
   const room = (name: string, playback: 'playing' | 'paused' | 'idle' | 'buffering', title?: string) => ({
-    id: name, name, playback, volume: 20, muted: false, fixedVolume: false, speakers: [name],
+    id: name, name, playback, volume: 20, muted: false, fixedVolume: false, speakers: [name], members: [{ id: name, name }],
     track: title ? { title, artist: 'The Band', album: null, image: null, source: null } : null,
   })
   assert.deepEqual(nowPlaying([room('Kitchen', 'paused', 'Old'), room('Living room', 'idle')]), [])

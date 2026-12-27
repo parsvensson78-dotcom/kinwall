@@ -281,8 +281,8 @@ test('spoken text: no markdown, bullets or links', () => {
 test('music by voice: finds the room, caps the volume, plays a favorite by name', async () => {
   const { runSonos, VOICE_MAX_VOLUME } = await import('../src/assistant-tools.ts');
   const rooms = [
-    { id: 'g1', name: 'Köket', playback: 'paused', volume: 20, muted: false, fixedVolume: false, speakers: ['Köket'], track: null },
-    { id: 'g2', name: 'Vardagsrummet', playback: 'playing', volume: 30, muted: false, fixedVolume: false, speakers: ['Beam'], track: { title: 'Sång', artist: 'Någon', album: null, image: null, source: null } },
+    { id: 'g1', name: 'Köket', playback: 'paused', volume: 20, muted: false, fixedVolume: false, speakers: ['Köket'], members: [{ id: 'p1', name: 'Köket' }], track: null },
+    { id: 'g2', name: 'Vardagsrummet', playback: 'playing', volume: 30, muted: false, fixedVolume: false, speakers: ['Beam'], members: [{ id: 'p2', name: 'Beam' }], track: { title: 'Sång', artist: 'Någon', album: null, image: null, source: null } },
   ];
   const calls: string[] = [];
   const api = async (method: string, path: string, body?: unknown) => {
