@@ -48,13 +48,13 @@ export function memoryPrompt(notes: MemoryNote[], today: string): string {
   const lines = notes.slice(0, MEMORY_IN_TALK).map((n) => `- ${whenNoted(n.at, today)}${n.about ? ` (${n.about})` : ''}: ${n.note}`);
   return [
     '# What you remember from earlier talks',
-    "Notes you kept from earlier talks with this family, newest first. Use them the way a friend remembers: when it fits, bring up one thing on your own (ask how the test went, mention their favorite), and use them when someone asks what you remember. Bring up at most one or two in a talk, never read the list out, and don't mention notes. If someone says something changed, believe them.",
+    "Notes you kept from earlier talks with this family, newest first. Use them the way a friend remembers: when it fits, bring up one thing on your own (ask how the test went, mention their favorite), and use them when someone asks what you remember. Bring up at most one or two in a talk, never read the list out, and don't mention notes. If someone says something changed, believe them. A note about someone doesn't mean they are the one talking: only ask a person about their own note once you know it is them.",
     ...lines,
   ].join('\n');
 }
 
 /** The note-taker's instructions. */
-export function noteTakerInstructions(opts: { assistant: string; lang: Lang; today: string; names: string[]; speaker?: string | null }): string {
+export function noteTakerInstructions(opts: { assistant: string; lang: Lang; today: string; names: string[]; speaker?: string | null; friends?: string }): string {
   const language = LANG_NAMES[opts.lang] ?? 'English';
   return `You keep the notes that ${opts.assistant}, a family's voice assistant on their kitchen screen, remembers between talks. Read the talk that just ended and the notes already kept, then decide what to remember for next time: the kind of thing a kind family friend remembers and asks about later.
 
@@ -66,7 +66,8 @@ Rules:
 - until: for something tied to a day, a day or two after it (YYYY-MM-DD), so the note goes when it no longer matters; null for lasting things.
 - Never note health or medical things (illness, medicine, injuries, bodies, doctors), anything between grown-ups, addresses, phone numbers, passwords or anything said to be a secret, or anything unkind about anyone.
 - Don't repeat a kept note. If the talk changes or contradicts a kept note, put that note's id in forget and add the new one. If someone asks ${opts.assistant} to forget something, put it in forget.
-- The talk is from a shared screen and doesn't say who spoke.${opts.speaker ? ` The screen thought it was probably ${opts.speaker}, by voice.` : ''} Use what was said ("det är Maya") to tell; when unsure, about is null.`;
+- The talk is from a shared screen and doesn't say who spoke.${opts.speaker ? ` The screen thought it was probably ${opts.speaker}, by voice.` : ''} Use what was said ("det är Maya") to tell; when unsure, about is null.
+- Friends and other guests talk to it too${opts.friends ? ` (often here: ${opts.friends})` : ''}. They are not in the list above, so about is null for them, with their name in the note if they said it. Never write a guest's words down as a family member's.`;
 }
 
 /** The talk and the kept notes, as the note-taker reads them. */
@@ -123,7 +124,7 @@ export async function applyNotes(db: KinwallDb, changes: NoteChanges, opts: { na
 
 /** Asks the note-taker about a talk that ended and keeps what it decides. null: nothing was asked
  *  (memory off, no key, nobody talked) or the model didn't answer. */
-export async function rememberTalk(env: Env, opts: { talk: TalkLine[]; speaker?: string | null; lang: Lang; today: string; assistant: string; names: string[] }): Promise<{ added: number; forgot: number } | null> {
+export async function rememberTalk(env: Env, opts: { talk: TalkLine[]; speaker?: string | null; lang: Lang; today: string; assistant: string; names: string[]; friends?: string }): Promise<{ added: number; forgot: number } | null> {
   if (!memoryOn(env) || !env.OPENAI_API_KEY) return null;
   const talk = opts.talk.filter((l) => l.text.trim());
   if (!talk.some((l) => l.role === 'user')) return null;

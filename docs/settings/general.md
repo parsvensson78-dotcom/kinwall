@@ -51,6 +51,7 @@ Shown once the [voice assistant](../using/assistant.md) is on (the server has an
 |---|---|
 | **Name** | What the family calls it. It wakes up on "Hej" and the name ("Hej Sigge"). Empty keeps the server's `ASSISTANT_NAME`, else Konrad. API: `assistantName` (up to 40 characters; `null` clears it). |
 | **What it should know about your family** | A few plain sentences the app doesn't know: pets, nicknames, who the grown-ups are, its own favorite song. Every screen uses it. Empty keeps the server's `ASSISTANT_ABOUT_FAMILY`, if any. API: `assistantAbout` (up to 2,000 characters; `null` clears it). |
+| **Friends who often visit** | First names with a comma between ("Kim, Robin"). The assistant knows they aren't part of the family and have no chores or points, and they show up beside the family where a wall screen [learns voices](../using/assistant.md#knowing-who-is-talking-test). API: `assistantFriends` (up to 300 characters; `null` clears it). |
 
 ### Departures
 

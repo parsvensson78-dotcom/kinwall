@@ -7405,5 +7405,9 @@
   "ZIP code": "Postnummer",
   "Zoom": "Zooma",
   "Zoom in": "Zooma in",
-  "Zoom out": "Zooma ut"
+  "Zoom out": "Zooma ut",
+  "Maybe {name}.": "Kanske {name}.",
+  "Do friends visit often? Add their names in Settings, under Voice assistant, and they show up here too.": "Är kompisar ofta här? Lägg till deras namn i Inställningar, under Röstassistent, så dyker de upp här också.",
+  "Friends who often visit": "Kompisar som ofta är här",
+  "First names with a comma between. {name} then knows they aren’t part of the family, and can learn their voices on the wall screen.": "Förnamn med komma emellan. {name} vet då att de inte är med i familjen, och kan lära sig deras röster på väggskärmen."
 }

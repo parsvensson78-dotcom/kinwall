@@ -6,7 +6,9 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { createApp } from '../src/app.ts';
 import { openDb, applyMigrations } from '../src/d1-sqlite.ts';
-import { birthdayToday, spokenText, voiceNotes } from '../src/assistant-prompt.ts';
+import { VOICE_NOTES_SV } from '../src/assistant-live-sv.ts';
+import { maybeSpeakerNote, notSpeakerNote } from '../src/assistant-notes.ts';
+import { aboutFamily, birthdayToday, spokenText, voiceNotes } from '../src/assistant-prompt.ts';
 import { wakeReportLine } from '../src/assistant-tools.ts';
 import { keepSpokenLine, liveSocket, spokenLine } from '../src/assistant-speech.ts';
 import { liveVoicePrompt } from '../src/assistant-live.ts';
@@ -626,6 +628,12 @@ test("A family names the assistant and tells it about themselves in Settings, ov
   assert.match(sent[0].body.system, /Your name is Sigge/);
   assert.match(sent[0].body.system, /Hunden heter Bamse\./);
   assert.doesNotMatch(sent[0].body.system, /Misse/);
+  // Friends who often visit: known, but not as family members, in each prompt's own language.
+  assert.equal((await req('/api/settings', 'PATCH', { assistantFriends: ' Kim, Robin ' })).json.assistantFriends, 'Kim, Robin');
+  await req('/api/assistant', 'POST', { question: 'Hej' });
+  assert.match(sent.at(-1)!.body.system, /often visit and talk with you: Kim, Robin\. They are not family members[^\n]*\nHunden heter Bamse/);
+  assert.match(aboutFamily({}, { assistantFriends: 'Kim' }, 'sv'), /kompisar som ofta är på besök och pratar med dig: Kim\./);
+  assert.equal((await req('/api/settings', 'PATCH', { assistantFriends: '' })).json.assistantFriends, null);
   // Cleared: back to the host's.
   const cleared = await req('/api/settings', 'PATCH', { assistantName: null, assistantAbout: '' });
   assert.equal(cleared.json.assistantName, null);
@@ -1383,4 +1391,13 @@ test('Talking mode: each call start logs how long getting ready and OpenAI took,
   const timing = lines.filter((l) => l.startsWith('assistant voice timing:'));
   assert.equal(timing.length, 1);
   assert.match(timing[0], /^assistant voice timing: ready \d+ ms, OpenAI \d+ ms \(realtime\)$/);
+});
+
+test('Guests: the voice never assumes who is talking, in English or Swedish', () => {
+  assert.match(voiceNotes('en', true), /Never assume who it is/);
+  assert.match(VOICE_NOTES_SV, /Utgå aldrig från vem det är/);
+  assert.match(maybeSpeakerNote('Leo', 'sv'), /Säg inte namnet Leo/);
+  assert.match(maybeSpeakerNote('Leo'), /Don't say the name Leo/);
+  assert.match(notSpeakerNote('Leo', 'sv'), /inte är Leo/);
+  assert.match(notSpeakerNote('Leo'), /they are not Leo/);
 });

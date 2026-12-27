@@ -10,8 +10,8 @@ export const GREETING_NOTE = 'The call just started. Say only a short hello and 
 /** Who is probably talking, recognized by voice on the screen (web/src/voiceId.ts): in the call's
  *  instructions when known at the start, told mid-call when found out later. Quiet context, not news. */
 export const speakerNote = (name: string, lang?: string) => lang === 'sv'
-  ? `Den som pratar är troligen ${name} (igenkänd på rösten av den här skärmen). Använd det när det spelar roll, till exempel för att bocka av just deras sysslor, utan att kommentera det. Om de frågar om du vet vem de är säger du vem du tror att det är. Om de säger att de är någon annan tror du på dem.`
-  : `The person talking is probably ${name} (recognized by their voice on this screen). Use it when it matters, such as ticking off their chores, without remarking on it. If they ask whether you know who they are, say who you think it is. If they say they are someone else, believe them.`;
+  ? `Den som pratar är troligen ${name} (igenkänd på rösten av den här skärmen). Använd det när det spelar roll, till exempel för att bocka av just deras sysslor, utan att kommentera det eller upprepa namnet. Om de frågar om du vet vem de är säger du vem du tror att det är. Om de säger att de är någon annan tror du på dem.`
+  : `The person talking is probably ${name} (recognized by their voice on this screen). Use it when it matters, such as ticking off their chores, without remarking on it or repeating the name. If they ask whether you know who they are, say who you think it is. If they say they are someone else, believe them.`;
 
 /** Someone else took over mid-call, recognized by voice: from now on it's them, until told otherwise. */
 export const newSpeakerNote = (name: string, before: string, lang?: string) => lang === 'sv'
@@ -22,6 +22,16 @@ export const newSpeakerNote = (name: string, before: string, lang?: string) => l
 export const otherSpeakerNote = (before: string, lang?: string) => lang === 'sv'
   ? `Nu pratar troligen någon annan än ${before} (rösten låter inte som ${before}s, men den här skärmen vet inte vems den är). Utgå inte från att det är ${before}. Om det spelar roll, som för sysslor och poäng, eller om de frågar om du vet vem de är: fråga kort vem det är som pratar.`
   : `Someone other than ${before} is probably talking now (the voice doesn't sound like ${before}'s, but this screen doesn't know whose it is). Don't assume it is ${before}. If it matters, such as for chores and points, or if they ask whether you know who they are: briefly ask who is talking.`;
+
+/** The voice is a little like someone's, not surely theirs (web/src/whoTalks.ts): a friend may sound the same. */
+export const maybeSpeakerNote = (name: string, lang?: string) => lang === 'sv'
+  ? `Rösten påminner om ${name}s, men skärmen är inte säker: det kan lika gärna vara någon annan, som en kompis på besök. Säg inte namnet ${name} och fråga inte om det, svara bara på det de säger. Bocka inte av något åt ${name} utan att de själva har sagt vem de är; bara då frågar du vem det är. Frågar de om du vet vem de är säger du att du gissar på ${name} men är osäker.`
+  : `The voice is a little like ${name}'s, but the screen isn't sure: it could just as well be someone else, such as a friend visiting. Don't say the name ${name} or ask about it, just answer what they say. Don't tick anything off for ${name} unless they said who they are themselves; only then ask who it is. If they ask whether you know who they are, say your guess is ${name} but you're not sure.`;
+
+/** They said they aren't who the screen thought: that name is done with for the rest of the call. */
+export const notSpeakerNote = (name: string, lang?: string) => lang === 'sv'
+  ? `Den som pratar har sagt att det inte är ${name}. Kalla dem inte ${name}, och föreslå eller fråga inte om ${name} igen i det här samtalet. Det kan vara en kompis på besök; du behöver inte fråga vem.`
+  : `The person talking said they are not ${name}. Don't call them ${name}, and don't suggest or ask about ${name} again in this conversation. It may be a friend visiting; you don't need to ask who.`;
 
 /** Music or the TV: no asking first. `act` is how this voice gets it done: its own tools (realtime) or
  *  handing it to the helper (GPT-Live). */
