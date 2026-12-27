@@ -10,8 +10,8 @@ export function AssistantChat({ turns, heard, status, who, note, children }: {
   heard: string
   /** What it's doing, in words ("I'm listening…"), or ''. */
   status: string
-  /** Whose voice the screen thinks it is, in this call (voiceId.ts). */
-  who?: string
+  /** Who the screen thinks is talking, in this call (whoTalks.ts); not `sure`: only a maybe. */
+  who?: { name: string; sure: boolean } | null
   /** A problem, said plainly. */
   note: string
   /** Below the conversation (a box to type a question in). */
@@ -33,7 +33,7 @@ export function AssistantChat({ turns, heard, status, who, note, children }: {
         {heard && <p className="assistant-bubble from-you hearing">{heard}</p>}
         {status && <p className="assistant-phase">{status}</p>}
         {/* A guess, not a problem: quiet, never in the warning color. */}
-        {who && <p className="assistant-who">🎙 {t('Sounds like {name}.', { name: who })}</p>}
+        {who && <p className="assistant-who">🎙 {who.sure ? t('Sounds like {name}.', { name: who.name }) : t('Maybe {name}.', { name: who.name })}</p>}
         {note && <p className="assistant-note" role="alert">{note}</p>}
       </div>
       {children}

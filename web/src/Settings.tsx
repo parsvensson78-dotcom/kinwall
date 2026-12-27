@@ -583,6 +583,12 @@ function AssistantSection({ settings, onSaved, toast }: { settings: Settings; on
           ? t('Empty: it uses what was written when Kinwall was set up.')
           : t('Pets, nicknames, who is who. Every screen uses it.')}</div>
       </div>
+      <div className="field">
+        <label htmlFor="assistant-friends">{t('Friends who often visit')}</label>
+        <input id="assistant-friends" type="text" maxLength={300} defaultValue={settings.assistantFriends ?? ''} aria-describedby="assistant-friends-sub"
+          onBlur={e => { const v = e.target.value.trim(); if (v !== (settings.assistantFriends ?? '')) save({ assistantFriends: v || null }) }} />
+        <div className="settings-row-sub" id="assistant-friends-sub">{t('First names with a comma between. {name} then knows they aren’t part of the family, and can learn their voices on the wall screen.', { name: status.name })}</div>
+      </div>
     </Section>
   )
 }

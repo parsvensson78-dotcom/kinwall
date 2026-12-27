@@ -7,11 +7,14 @@ import { useApp } from './AppContext.tsx'
 import Sheet from './Sheet.tsx'
 import { lang, t } from './i18n.ts'
 import { speak } from './pluginSpeech.ts'
-import { average, forgetVoiceprint, lastVoiceCheck, learnedPart, recordVoice, saveVoiceprint, voiceVector, voiceprints, whoIsTalking, type VoiceCheck } from './voiceId.ts'
+import { average, forgetVoiceprint, friendsHere, lastVoiceCheck, learnedPart, recordVoice, saveVoiceprint, voiceVector, voiceprints, whoIsTalking, type VoiceCheck } from './voiceId.ts'
 import { voiceCheckWords } from './voiceCheck.ts'
 import { forgetTakes, keepTake, learnOwnWake, ownWakeSummary } from './ownWakeEar.ts'
 import { speechEnd } from './ownWake.ts'
 import type { Member } from './types.ts'
+
+/** Someone whose voice can be learned: a family member, or a friend who visits (voiceId.ts friendId). */
+type Person = Pick<Member, 'id' | 'name' | 'avatar'>
 
 const TAKE_MS = 5000 // a child may start a moment late; the quiet is left out (voiced)
 const WAKE_TAKES = 5 // how many times each person says the wake phrase for the screen's own listener
@@ -33,13 +36,13 @@ async function say(text: string): Promise<void> {
 /** `onBusy`: true while someone is learning, so the assistant stops talking and listening meanwhile
  *  (it would answer the sentences they repeat). */
 export default function VoiceLearn({ assistant, wake, onBusy }: { assistant: string; wake: string; onBusy?: (busy: boolean) => void }) {
-  const { members } = useApp()
+  const { members, settings } = useApp()
   const [known, setKnown] = useState(() => voiceprints().map(p => p.memberId))
   // Voices learned before each take was kept (and the quiet left out) are recognized less well.
   const [old, setOld] = useState(() => voiceprints().filter(p => !p.takes?.length).map(p => p.memberId))
   const refresh = () => { setKnown(voiceprints().map(p => p.memberId)); setOld(voiceprints().filter(p => !p.takes?.length).map(p => p.memberId)) }
-  const [who, setWho] = useState<Member | null>(null)
-  const [wakeWho, setWakeWho] = useState<Member | null>(null) // saying the wake phrase for the own listener
+  const [who, setWho] = useState<Person | null>(null)
+  const [wakeWho, setWakeWho] = useState<Person | null>(null) // saying the wake phrase for the own listener
   const [takes, setTakes] = useState<Record<string, number>>({})
   const countTakes = () => { void ownWakeSummary().then(x => setTakes(x.takes)).catch(() => {}) }
   useEffect(countTakes, [])
@@ -55,7 +58,7 @@ export default function VoiceLearn({ assistant, wake, onBusy }: { assistant: str
       <div className="settings-row-label">{t('Know who is talking (test)')}</div>
       <p className="settings-row-sub">{t('{name} learns a voice and then knows who is talking. Voices are kept on this screen only, never sent anywhere.', { name: assistant })}</p>
       <div className="sheet-links">
-        {members.map(m => (
+        {[...members, ...friendsHere(settings.assistantFriends, voiceprints())].map(m => (
           <div key={m.id} className="voice-learn-row">
             <span className="voice-learn-name">{m.avatar} {m.name}</span>
             {known.includes(m.id) ? <>
@@ -73,6 +76,7 @@ export default function VoiceLearn({ assistant, wake, onBusy }: { assistant: str
           </div>
         ))}
       </div>
+      <p className="settings-row-sub">{t('Do friends visit often? Add their names in Settings, under Voice assistant, and they show up here too.')}</p>
       {known.length > 0 && <VoiceTest assistant={assistant} onBusy={setTesting} />}
       {who && <LearnSheet member={who} assistant={assistant} onClose={() => { setWho(null); refresh() }} />}
       {wakeWho && <WakeSheet member={wakeWho} assistant={assistant} wake={wake} onClose={() => { setWakeWho(null); countTakes() }} />}
@@ -111,7 +115,7 @@ function VoiceTest({ assistant, onBusy }: { assistant: string; onBusy: (busy: bo
   )
 }
 
-function LearnSheet({ member, assistant, onClose }: { member: Member; assistant: string; onClose: () => void }) {
+function LearnSheet({ member, assistant, onClose }: { member: Person; assistant: string; onClose: () => void }) {
   const lines = [
     t('Hi {assistant}, my name is {name}.', { assistant, name: member.name }),
     t('I like pancakes and ice cream.'),
@@ -179,7 +183,7 @@ function LearnSheet({ member, assistant, onClose }: { member: Member; assistant:
 
 /** The screen's own "Hej Konrad" listener (ownWakeEar.ts, a test): the person says the wake phrase a
  *  few times after the assistant, and the screen learns it from their takes and the room's sound. */
-function WakeSheet({ member, assistant, wake, onClose }: { member: Member; assistant: string; wake: string; onClose: () => void }) {
+function WakeSheet({ member, assistant, wake, onClose }: { member: Person; assistant: string; wake: string; onClose: () => void }) {
   const cue = t('Say: {wake}', { wake })
   useEffect(() => { void api.assistantSpeech(cue, true).catch(() => {}) }, [cue])
   const [step, setStep] = useState(0)

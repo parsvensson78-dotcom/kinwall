@@ -386,6 +386,7 @@ export const SettingsSchema = z
     stickersEnabled: z.boolean(), // false: clients hide the sticker book and the shop refuses purchases
     rewardsEnabled: z.boolean().openapi({ description: 'Kids spend points on rewards (on unless turned off; needs features.chores). Off: clients hide Rewards and reward goals, Newscast leaves rewards out, and a reward request answers 403. Rewards and past requests are kept.' }),
     assistantName: z.string().nullable().openapi({ description: "What the family calls the voice assistant; null = the host's ASSISTANT_NAME, else Konrad. It wakes on \"Hej <name>\"." }),
+    assistantFriends: z.string().nullable().openapi({ description: 'First names of friends who often visit, separated by commas: the voice assistant knows they are not family members, and a screen can learn their voices.' }),
     assistantAbout: z.string().nullable().openapi({ description: "What the voice assistant should know about the family (pets, who is who), in the family's words; null = the host's ASSISTANT_ABOUT_FAMILY." }),
     assistantSurprises: z.boolean().openapi({ description: 'Now and then, right after a kid earns points on a wall screen, the voice assistant offers a quick game for one bonus point or to play their favorite song (on unless turned off; needs features.chores and the assistant). At most one bonus point a day per kid.' }),
     kidChoreSuggestions: z.boolean().openapi({ description: 'Kids suggest their own chores for a parent to approve (on unless turned off; needs features.chores). Off: clients hide "Suggest a chore" and a new suggestion answers 403; ones already waiting can still be answered.' }),
@@ -455,6 +456,7 @@ export const SettingsPatchSchema = z
     kidChoreSuggestions: z.boolean().optional(),
     assistantSurprises: z.boolean().optional(),
     assistantName: z.string().trim().max(40).nullable().optional(), // null or '' goes back to the host's name
+    assistantFriends: z.string().trim().max(300).nullable().optional(),
     assistantAbout: z.string().trim().max(2000).nullable().optional(),
     stickerPriceScale: z.number().int().min(0).max(200).optional(),
     location: LocationSchema.nullable().optional(),

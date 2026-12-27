@@ -18,7 +18,7 @@ import { ErrorSchema } from '../schemas.ts';
 import { readSettings } from './settings.ts';
 import { todayInTz } from './members.ts';
 import { addDays } from './snapshot.ts';
-import { aboutFamily, assistantName, wakeWords, familyContext, WEEK_AHEAD, spokenText, speechStyle, systemPrompt, livePrompt, voiceNotes, dayNote, type Board } from '../assistant-prompt.ts';
+import { aboutFamily, assistantName, friendsOf, wakeWords, familyContext, WEEK_AHEAD, spokenText, speechStyle, systemPrompt, livePrompt, voiceNotes, dayNote, type Board } from '../assistant-prompt.ts';
 import { WakeReportSchema, wakeReportLine, ADD_EVENT, ADD_TO_LIST, CHANGE_EVENT, LOG_REFUSAL, logLine, COMPLETE_CHORE, REVIEW_CALENDAR, changeEvent, reviewCalendar, DEPARTURES, SET_FEATURE, setFeature, IDEAS_PER_DAY, SUGGEST_FEATURE, suggestFeature, REPORT_GRADE, SONOS, WISH_REWARD, addEvent, addToList, nextDepartures, reportGrade, runSonos, tickChore, wishList, wishReward, type ApiCall } from '../assistant-tools.ts';
 import { readDepartureStops } from '../departures.ts';
 import { sonosState } from '../sonos.ts';
@@ -627,7 +627,7 @@ export function createAssistantRoutes(call: AppCaller) {
           const live = liveSession({
             env,
             instructions: swedish
-              ? `${dayNoteSv(now, tz)}\n\n${VOICE_NOTES_SV}\n\n${livePromptSv(family, callName, aboutFamily(env, settings))}\n\n${FAMILY_INFO_SV}\n${facts}${speaker ? '\n\n' + speakerNote(speaker, 'sv') : ''}${song ? '\n\n' + songOfferSv(song) : ''}`
+              ? `${dayNoteSv(now, tz)}\n\n${VOICE_NOTES_SV}\n\n${livePromptSv(family, callName, aboutFamily(env, settings, 'sv'))}\n\n${FAMILY_INFO_SV}\n${facts}${speaker ? '\n\n' + speakerNote(speaker, 'sv') : ''}${song ? '\n\n' + songOfferSv(song) : ''}`
               : `${dayNote(now, tz)}\n\n${voiceNotes(lang, true).trim()}\n\n${livePrompt(family, lang, callName, aboutFamily(env, settings))}\n\n${facts}${speaker ? '\n\n' + speakerNote(speaker) : ''}${offer}`,
             delegation: swedish ? LIVE_DELEGATION_SV : undefined,
             backend: liveBackend(systemPrompt(settings.familyName || 'Kinwall', lang, callName, aboutFamily(env, settings)), turn.context),
@@ -836,7 +836,7 @@ export function createAssistantRoutes(call: AppCaller) {
         const lang = await requestLang(c);
         const noting = (async () => {
           const { results } = await env.DB.prepare('SELECT name FROM members ORDER BY sort, created_at').all<{ name: string }>();
-          return rememberTalk(env, { talk, speaker: speaker ?? null, lang, today, assistant: assistantName(env, settings), names: results.map((m) => m.name) });
+          return rememberTalk(env, { talk, speaker: speaker ?? null, lang, today, assistant: assistantName(env, settings), names: results.map((m) => m.name), friends: friendsOf(settings) });
         })();
         let ctx: WaitCtx | undefined;
         try { ctx = c.executionCtx; } catch { /* Node: no ExecutionContext */ }

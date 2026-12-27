@@ -22,11 +22,20 @@ export const nameWakeWords = (name: string) => [`Hej ${name}`];
 
 /** What the family named the assistant and told it about themselves (Settings → Voice assistant),
  *  read from the family's settings. */
-type Identity = { assistantName?: string | null; assistantAbout?: string | null };
+type Identity = { assistantName?: string | null; assistantAbout?: string | null; assistantFriends?: string | null };
 /** The family's own name for it first, then the host's (ASSISTANT_NAME), then Konrad. */
 export const assistantName = (env: AssistantEnv, s?: Identity | null) => s?.assistantName?.trim() || env.ASSISTANT_NAME?.trim() || DEFAULT_NAME;
-/** What it should know about the family: the family's own text first, then the host's (ASSISTANT_ABOUT_FAMILY). */
-export const aboutFamily = (env: AssistantEnv, s?: Identity | null) => s?.assistantAbout?.trim() || env.ASSISTANT_ABOUT_FAMILY?.trim() || '';
+/** The friends who often visit, as the family wrote them ("Kim, Robin"), or ''. */
+export const friendsOf = (s?: Identity | null) => (s?.assistantFriends ?? '').split(/[,\n]/).map((n) => n.trim()).filter(Boolean).join(', ');
+/** What it should know about the family: the family's own text first, then the host's (ASSISTANT_ABOUT_FAMILY),
+ *  after the friends who often visit (first, so a long text never cuts them off). */
+export const aboutFamily = (env: AssistantEnv, s?: Identity | null, lang?: Lang) => {
+  const friends = friendsOf(s);
+  const known = !friends ? '' : lang === 'sv'
+    ? `Barnens kompisar som ofta är på besök och pratar med dig: ${friends}. De är inte med i familjen och har inga sysslor eller poäng här, men är lika välkomna.`
+    : `Friends of the children who often visit and talk with you: ${friends}. They are not family members and have no chores or points here, but are just as welcome.`;
+  return [known, s?.assistantAbout?.trim() || env.ASSISTANT_ABOUT_FAMILY?.trim() || ''].filter(Boolean).join('\n');
+};
 export const wakeWords = (env: AssistantEnv, s?: Identity | null) => {
   const set = (env.ASSISTANT_WAKE_WORDS ?? '').split(',').map((w) => w.trim()).filter(Boolean).slice(0, 10);
   const own = s?.assistantName?.trim();
@@ -375,7 +384,8 @@ export const voiceNotes = (lang: Lang = 'en', live = false) => [
         '- If it is quiet for a while, say a short goodbye.',
       ]
     : ['- If someone talks while you are talking, stop and listen. If it is quiet for a while, say a short goodbye.']),
-  '- Several people may talk to you in one conversation, taking turns: first one, then another. This screen recognizes voices and tells you when a new person seems to be talking. Always go by the latest it told you, and by names that are said ("det är Maya"). If someone asks who is talking now, say who you think it is right now, not who was talking before. If you don\'t know, ask.',
+  '- Several people may talk to you in one conversation, taking turns: first one, then another. This screen recognizes voices and tells you when a new person seems to be talking. Always go by the latest it told you, and by names that are said ("det är Maya"). If someone asks who is talking now, say who you think it is right now, not who was talking before. If you don\'t know, say so.',
+  '- Not everyone who talks to you is in the family: friends and other guests are often here, and children sound alike. Never assume who it is, and never name anyone just because they usually talk to you or are in your notes. Use a name only when they said it themselves or the screen is sure of it, and don\'t keep repeating it. You rarely need to know who it is: just answer. Ask only when it matters (a chore, points), and at most once in a conversation. If someone says they are not who you thought, say a quick sorry and don\'t use or suggest that name again.',
   '- "Play your favorite song" (or music you like) is a music request: play your own favorite song right away, with one short happy line about why you love it.',
   ...(live ? [] : ['- ' + musicRule('ALWAYS call the tool (spotify, sonos or tv) in that same turn (saying you put something on does nothing unless you call it)')]),
   '- Greetings: when someone greets you or says goodbye ("God morgon!", "Tjena!", "God natt!", "Hej då!", with your name), answer with one short, warm and a bit playful line that fits the time of day, by name if you know who it is. A goodbye gets a quick, cheerful goodbye. Nothing more, unless they ask something.',

@@ -64,22 +64,21 @@ export function whoseVoice(vec: number[], prints: Voiceprint[], same = SAME_VOIC
   return scored[0].p
 }
 
-/** Who is talking now, next to who was talking before in the same call (one check per thing said):
- *  - `first`: the first voice known in this call;
- *  - `same`: the same person again (nothing to tell);
- *  - `new`: someone else known: the assistant is told who it is now;
- *  - `other`: not anyone's voice for sure, and clearly not the one before: someone else is talking,
- *    and the assistant asks who if it matters, rather than going on as the one before;
- *  - `unsure`: too little to tell: whoever was talking before still counts. */
-export type SpeakerTurn = { kind: 'first' | 'same' | 'new'; name: string } | { kind: 'other'; before: string } | { kind: 'unsure' }
-/** How far below the line for "the same voice" the one before must score to be sure it isn't them.
- *  A voice heard over a kitchen often scores a little under the line and is still the same person. */
+/** How far below the line for "the same voice" the one before must score to be sure it isn't them
+ *  (whoTalks.ts). A voice heard over a kitchen often scores a little under the line and is still theirs. */
 export const NOT_THEM = 0.12
-export function speakerTurn(before: string | null, who: Voiceprint | null, scores: { name: string; score: number }[], same = SAME_VOICE): SpeakerTurn {
-  if (who) return !before ? { kind: 'first', name: who.name } : who.name === before ? { kind: 'same', name: who.name } : { kind: 'new', name: who.name }
-  if (!before || !scores.length) return { kind: 'unsure' }
-  const theirs = scores.find(s => s.name === before)?.score ?? 0
-  return theirs < same - NOT_THEM ? { kind: 'other', before } : { kind: 'unsure' }
+
+/** Friends who visit often have voices here too, beside the family's members (Voiceprint.memberId). */
+const FRIEND = 'friend:'
+export const friendId = (name: string) => FRIEND + name.toLocaleLowerCase()
+/** The names in the family's list of friends (settings.assistantFriends, separated by commas). */
+export const friendNames = (list?: string | null) =>
+  (list ?? '').split(/[,\n]/).map(n => n.trim()).filter((n, i, all) => n && all.findIndex(x => friendId(x) === friendId(n)) === i)
+/** Friends to show for learning voices: the ones on the list, and any this screen still has a voice of. */
+export const friendsHere = (list: string | null | undefined, prints: Voiceprint[]) => {
+  const names = friendNames(list)
+  return [...names, ...prints.filter(p => p.memberId.startsWith(FRIEND) && !names.some(n => friendId(n) === p.memberId)).map(p => p.name)]
+    .map(name => ({ id: friendId(name), name, avatar: '👋' }))
 }
 
 /** How much of the last sound to check for one thing said in a call: as long as they talked (its
@@ -229,9 +228,10 @@ export type VoiceCheck = { at: number; talkedMs: number; scores: { name: string;
 let lastCheck: VoiceCheck | null = null
 export const lastVoiceCheck = () => lastCheck
 
+export type VoiceFound = { who: Voiceprint | null; scores: { name: string; score: number }[] }
 /** Who said what was just heard (null when unsure, when it was too short to tell, or when nobody's
  *  voice is known here), with how alike each known voice was (empty when nothing was compared). */
-export async function checkVoice(clip: Float32Array): Promise<{ who: Voiceprint | null; scores: { name: string; score: number }[] }> {
+export async function checkVoice(clip: Float32Array): Promise<VoiceFound> {
   const prints = voiceprints()
   if (!prints.length) return { who: null, scores: [] }
   const talk = voiced(clip)

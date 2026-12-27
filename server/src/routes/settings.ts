@@ -97,6 +97,7 @@ export async function readSettings(db: KinwallDb) {
     // The family's own name for the assistant and what it should know about them (assistant-prompt.ts):
     // cleared is stored as '', read back as null, and then the host's ASSISTANT_NAME / ASSISTANT_ABOUT_FAMILY count.
     assistantName: map.get('assistantName') || null,
+    assistantFriends: map.get('assistantFriends') || null,
     assistantAbout: map.get('assistantAbout') || null,
     stickerPriceScale: Number(map.get('stickerPriceScale') ?? DEFAULTS.stickerPriceScale),
     location,
