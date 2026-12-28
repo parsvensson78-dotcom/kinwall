@@ -420,8 +420,8 @@ const recipeTagsPath = 'api/recipe-tags'
 
 export type AssistantStatus = { enabled: boolean; ask?: boolean; left: number; name: string; wakeWords: string[]; hostAbout?: boolean; voice?: boolean; speech?: boolean; fireplace?: string }
 export type AssistantLogEntry = { at: string; device: string | null; action: string; detail: string }
-/** Something the assistant noted from a talk, to remember next time (GET /api/assistant/memory). */
-export type AssistantNote = { id: string; at: string; about: string | null; note: string; until: string | null }
+/** Something the assistant remembers (GET /api/assistant/memory): a lasting fact, or a note from a talk. `typed`: a grown-up wrote it. */
+export type AssistantNote = { id: string; at: string; about: string | null; note: string; until: string | null; lasting: boolean; typed: boolean }
 export type TalkLine = { role: 'user' | 'assistant'; text: string }
 export type AssistantAnswer = { answer: string; ticked: { choreId: string; memberId: string; pending: boolean }[]; open?: import('./gameLink.ts').GameLink; timer?: import('./timerVoice.ts').TimerCommand; explain?: { id: string } }
 /** A "Hur funkar det?" explanation (server/src/routes/explainers.ts): a page Claude made for one age. */
@@ -455,6 +455,7 @@ function choreDone<T>(choreId: string, date: string, done: T | Promise<T>): Prom
 export const api = {
   getAssistantLog: () => MOCK ? import('./mock-assistant.ts').then(m => m.mockAssistantLog()) : get<AssistantLogEntry[]>('api/assistant/log'),
   getAssistantMemory: () => MOCK ? import('./mock-assistant.ts').then(m => m.mockAssistantMemory()) : get<AssistantNote[]>('api/assistant/memory'),
+  addAssistantFact: (note: string) => MOCK ? import('./mock-assistant.ts').then(m => m.mockAssistantFact(note)) : post<AssistantNote>('api/assistant/memory', { note }),
   forgetAssistantNote: (id: string) => MOCK ? Promise.resolve({ ok: true }) : del<{ ok: boolean }>('api/assistant/memory/' + encodeURIComponent(id)),
   forgetAssistantMemory: () => MOCK ? Promise.resolve({ ok: true }) : del<{ ok: boolean }>('api/assistant/memory'),
   getAssistant: () => MOCK ? import('./mock-assistant.ts').then(m => m.mockAssistantStatus()) : get<AssistantStatus>('api/assistant'),
@@ -517,7 +518,7 @@ export const api = {
     return asked
   },
   /** Talking mode: hands the browser's WebRTC offer to the server, which connects it to OpenAI. */
-  startVoiceCall: (sdp: string, hearing: 'near' | 'normal' | 'room' = 'near', voice?: string, engine: 'realtime' | 'live' = 'realtime', first?: string, speaker?: string, song?: string) => req<{ sdp: string; maxSeconds: number; engine: 'realtime' | 'live' }>('api/assistant/voice', { method: 'POST', body: JSON.stringify({ sdp, hearing, engine, ...(voice ? { voice } : {}), ...(first?.trim() ? { first: first.trim().slice(0, 500) } : {}), ...(speaker ? { speaker: speaker.slice(0, 60) } : {}), ...(song ? { song: song.slice(0, 60) } : {}) }), quiet: true }),
+  startVoiceCall: (sdp: string, hearing: 'near' | 'normal' | 'room' = 'near', voice?: string, engine: 'realtime' | 'live' = 'realtime', first?: string, speaker?: string, song?: string, earlier?: TalkLine[]) => req<{ sdp: string; maxSeconds: number; engine: 'realtime' | 'live' }>('api/assistant/voice', { method: 'POST', body: JSON.stringify({ sdp, hearing, engine, ...(voice ? { voice } : {}), ...(first?.trim() ? { first: first.trim().slice(0, 500) } : {}), ...(speaker ? { speaker: speaker.slice(0, 60) } : {}), ...(song ? { song: song.slice(0, 60) } : {}), ...(earlier?.length ? { earlier } : {}) }), quiet: true }),
   /** After a chore is ticked off here: whether the assistant has a surprise for the kid (surprise.ts). Usually null. */
   surprise: (choreId: string, date: string, song: boolean) => MOCK ? mock.surprise(choreId, date) : req<{ offer: SurpriseOffer | null }>('api/assistant/surprise', { method: 'POST', body: JSON.stringify({ choreId, date, song }), quiet: true }),
   /** The kid won the surprise game: one bonus point (points 0 when today's was already won). */

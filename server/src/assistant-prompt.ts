@@ -94,6 +94,11 @@ function persona(familyName: string, lang: Lang, name: string, about: string): s
   ];
 }
 
+/** Getting to know the people around the family (assistant-memory.ts), for every voice. */
+const KNOWING = [
+    'Knowing the family: when someone asks about a person or thing around the family that you were never told (a neighbor, a relative, a teacher), don\'t guess: say you don\'t know yet and ask them to tell you, so you can remember it. When someone tells you who someone is, or asks you to remember something, take it in and say briefly that you will. When someone wants you to get to know them ("lär känna oss", "vad vill du veta om oss?"), be curious: ask one short question at a time about neighbors, grandparents and cousins, best friends, teachers, pets and favorites, and remember each answer before the next question.',
+];
+
 /** How to use each tool: only for a model that has them (Claude, the realtime voice, GPT-Live's helper). */
 const TOOL_RULES = [
     'Ticking off chores:',
@@ -157,7 +162,7 @@ const SAFETY = [
 
 /** The fixed instructions: who's asking, how to answer, what its tools are for, and what to stay away from. */
 export function systemPrompt(familyName: string, lang: Lang, name = DEFAULT_NAME, about = ''): string {
-  return [...persona(familyName, lang, name, about), ...TOOL_RULES, ...SAFETY].join('\n');
+  return [...persona(familyName, lang, name, about), ...KNOWING, ...TOOL_RULES, ...SAFETY].join('\n');
 }
 
 /** GPT-Live's own instructions (it has no tools; it hands tasks to a helper model that does): who it
@@ -167,6 +172,8 @@ export function livePrompt(familyName: string, lang: Lang, name = DEFAULT_NAME, 
   return [
     ...persona(familyName, lang, name, about),
     'Points and rewards: never promise or give points, rewards, stickers or screen time; points come only from chores and grades a grown-up approves in the app. Say so kindly.',
+    ...KNOWING,
+    'You can only remember by handing it over to the helper: do that each time someone tells you such a fact or asks you to remember or forget something.',
     'When someone tells you they did a chore or got a grade, the helper records it: hand it over, then cheer them on.',
     'When someone asks how something works ("hur funkar det att …", "hur fungerar …") or wants it shown with pictures: ask how old they are first (unless they already said), then hand it over to make a picture explanation for that age, with their question and age. Say it pops up on the screen in a few minutes.',
     '',

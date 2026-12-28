@@ -6528,7 +6528,6 @@
   "The next 30 days as a list": "De kommande 30 dagarna som en lista",
   "The next bus and train from your stops, live, on the Family screen and the Board. Stops in Stockholm county (SL).": "Nästa buss och tåg från era hållplatser, i realtid, på Familjeskärmen och Tavlan. Hållplatser i Stockholms län (SL).",
   "the next day": "dagen efter",
-  "The notes from earlier talks are deleted. New talks start new ones.": "Anteckningarna från tidigare samtal raderas. Nya samtal börjar på nya.",
   "The old ones stop working immediately.": "De gamla slutar fungera direkt.",
   "The old secret stops working immediately. Update the receiver with the new one.": "Den gamla hemligheten slutar fungera direkt. Uppdatera mottagaren med den nya.",
   "The Open Food Facts databases don't know this one. Type its name.": "Open Food Facts databaser känner inte till den här. Skriv in namnet.",
@@ -7415,5 +7414,13 @@
   "ZIP code": "Postnummer",
   "Zoom": "Zooma",
   "Zoom in": "Zooma in",
-  "Zoom out": "Zooma ut"
+  "Zoom out": "Zooma ut",
+  "Memory": "Minne",
+  "Always knows": "Vet alltid",
+  "From your talks": "Från era samtal",
+  "Something {name} should always know": "Något som {name} alltid ska veta",
+  "Our neighbors in the yellow house are Kim and Robin.": "Våra grannar i det gula huset heter Kim och Robin.",
+  "Neighbors, grandparents, cousins, friends, teachers, pets. One thing at a time, nothing about health. You can also just say “{name}, remember that…”.": "Grannar, mor- och farföräldrar, kusiner, kompisar, lärare, husdjur. En sak i taget, inget om hälsa. Det går också att bara säga ”{name}, kom ihåg att …”.",
+  "Couldn't save that. Try again.": "Det gick inte att spara. Försök igen.",
+  "Everything here is deleted, also what you wrote yourself.": "Allt här tas bort, även det du har skrivit själv."
 }

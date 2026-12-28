@@ -324,8 +324,8 @@ export const claimsAction = (said: string) => !/\?\s*["”»)]?\s*$/.test(said.t
 // What a person says when they want something done ("tänd brasan", "kan du spela Pippi", "bocka av
 // det"): the command and the "kan du …" form of each.
 const ASK = new RegExp([
-  W('tänd|tända|släck|släcka|spela|sätt på|sätta på|dra igång|starta|stoppa|pausa|stäng|stänga|höj|höja|sänk|sänka|lägg till|lägga till|lägg in|lägga in|bocka|öppna|skriv upp|ta bort|byt|byta|kör|nästa låt|förra låten'),
-  W('turn (on|off)|play|put on|start|stop|pause|add|tick|open|switch (on|off)'),
+  W('tänd|tända|släck|släcka|spela|sätt på|sätta på|dra igång|starta|stoppa|pausa|stäng|stänga|höj|höja|sänk|sänka|lägg till|lägga till|lägg in|lägga in|kom ihåg|lägg på minnet|glöm|bocka|öppna|skriv upp|ta bort|byt|byta|kör|nästa låt|förra låten'),
+  W('turn (on|off)|play|put on|start|stop|pause|add|tick|open|switch (on|off)|remember that|forget'),
 ].join('|'), 'iu')
 
 /** Whether what they asked is something to be done (not a question to answer): if the voice hands

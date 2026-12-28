@@ -30,9 +30,9 @@ import { OPEN_GAME, openGame, GAMES, type OpenGame } from '../assistant-games.ts
 import { TIMER, runTimer, type TimerCommand } from '../assistant-timer.ts';
 import { MAKE_EXPLAINER, explainersPerDay, makeExplainerTool, type OpenExplainer } from '../assistant-explain.ts';
 import { keepSpokenLine, lineKey, liveLine, spokenLine } from '../assistant-speech.ts';
-import { MEMORY_IN_TALK, memories, memoryOn, memoryPrompt, rememberTalk } from '../assistant-memory.ts';
+import { MEMORY_IN_TALK, REMEMBER, addFact, earlierPrompt, memories, memoryOn, memoryPrompt, rememberTalk, runRemember } from '../assistant-memory.ts';
 import { EARLY_TOOLS, earlyTaskLog, songOffer, liveBackend, liveSession, liveVoice, liveVoicePrompt, liveFailed, liveNoVoice, missedTaskLog, missedTaskOutput, runMissedTask, savedLiveVoice } from '../assistant-live.ts';
-import { GREETING_NOTE, speakerNote } from '../assistant-notes.ts';
+import { GREETING_NOTE, helloTo, speakerNote } from '../assistant-notes.ts';
 import { FAMILY_INFO_SV, GREETING_NOTE_SV, LIVE_DELEGATION_SV, VOICE_NOTES_SV, dayNoteSv, liveInSwedish, livePromptSv, songOfferSv } from '../assistant-live-sv.ts';
 import { spotifyState } from '../spotify.ts';
 import { loadAway } from '../away.ts';
@@ -90,6 +90,11 @@ export const VoiceCallSchema = z
     engine: z.enum(['realtime', 'live']).default('realtime').openapi({ description: "realtime: OpenAI's realtime voice. live: GPT-Live, which speaks in a voice made from a description of the assistant (made once and kept); if it can't start, the call uses realtime." }),
     speaker: z.string().trim().max(60).optional().openapi({ description: "Who is probably talking, recognized by voice on the screen itself (the voice never leaves it); the assistant is told, and believes the person if they say otherwise." }),
     first: z.string().trim().max(500).optional().openapi({ description: 'What was said after the wake word, as the first question (GPT-Live; the realtime call gets it from the browser).' }),
+    earlier: z
+      .array(z.object({ role: z.enum(['user', 'assistant']), text: z.string().max(500) }))
+      .max(24)
+      .optional()
+      .openapi({ description: 'The end of the talk this screen had moments ago, when there was one, so the assistant can go on from it. Not stored.' }),
     song: z.string().trim().min(1).max(60).optional().openapi({ description: "A surprise (POST /api/assistant/surprise): the screen just offered this kid, by first name, to play their favorite song. The call opens by asking which song, and plays it." }),
     as: z.enum(['call', 'main']).default('main').openapi({ description: "Ignored: there is one assistant (ASSISTANT_NAME, voice ASSISTANT_SPEECH_VOICE). Kept so older screens still connect." }),
   })
@@ -119,6 +124,8 @@ export const MemoryNoteSchema = z
     about: z.string().nullable().openapi({ description: "The family member it's about, by name, or null for the whole family." }),
     note: z.string(),
     until: z.string().nullable().openapi({ description: 'The day after which it no longer matters (YYYY-MM-DD), or null.' }),
+    lasting: z.boolean().openapi({ description: "A lasting fact (who the neighbors are), which newer notes never push out; false: a note from a talk." }),
+    typed: z.boolean().openapi({ description: 'A grown-up wrote it in the app: nothing said in a talk changes it.' }),
   })
   .openapi('AssistantMemoryNote');
 export const VoiceHomeSchema = z
@@ -248,12 +255,14 @@ export async function prepareTurn(call: AppCaller, env: Env, auth: string, lang:
     call(env, auth, lang, 'GET', '/api/me').then((r) => (r.status === 200 && typeof r.json?.keyName === 'string' ? (r.json.keyName as string) : null)).catch(() => null),
     wanted('spotify') ? spotifyState(env).then((s) => s === 'ready', () => false) : false,
   ]);
-  const [membersRes, away, board, points, ladder] = await Promise.all([
+  const [membersRes, away, board, points, ladder, known] = await Promise.all([
     db.prepare('SELECT id, name, grown_up FROM members ORDER BY sort, created_at').all<{ id: string; name: string; grown_up: number }>(),
     light ? null : loadAway(db, today, addDays(today, WEEK_AHEAD)),
     light ? null : call(env, auth, lang, 'GET', `/api/board?days=${WEEK_AHEAD + 1}`).then((r) => (r.status === 200 ? (r.json as Board) : null)).catch(() => null),
     light ? [] : call(env, auth, lang, 'GET', '/api/members').then((r) => (r.status === 200 ? (r.json as MemberPoints[]) : [])).catch(() => []),
     light ? [] : call(env, auth, lang, 'GET', '/api/reward-milestones').then((r) => (r.status === 200 ? (r.json as Milestone[]) : [])).catch(() => []),
+    // What it knows about the family and remembers from earlier talks.
+    light || !memoryOn(env) ? [] : memories(db, today, MEMORY_IN_TALK).catch(() => []),
   ]);
   const members = membersRes.results.map((m) => ({ id: m.id, name: m.name, grownUp: !!m.grown_up }));
   const [wishes, music, lights, transit, device, spotify] = await rest;
@@ -261,7 +270,9 @@ export async function prepareTurn(call: AppCaller, env: Env, auth: string, lang:
     now, tz, lang, today, members, board, points, ladder, wishes, features: settings.features,
     awayOn: (date) => new Set(members.filter((m) => away!.isAway(m.id, date)).map((m) => m.id)),
   };
-  const context = light ? '' : familyContext(facts);
+  // The helper (and Claude) also gets the ids, to change or forget one with the remember tool.
+  const context = light ? '' : [familyContext(facts), memoryPrompt(known, today, true)].filter(Boolean).join('\n\n');
+  const remembered = memoryPrompt(known, today);
   // For a call's voice, which gets the date first thing (dayNote): the same without its own date line.
   const talkContext = light ? '' : familyContext({ ...facts, undated: true });
   const ticked: { choreId: string; memberId: string; pending: boolean }[] = [];
@@ -272,7 +283,7 @@ export async function prepareTurn(call: AppCaller, env: Env, auth: string, lang:
   let explain: OpenExplainer | null = null; // a "Hur funkar det?" page for the screen to open (and have made)
   const api: ApiCall = (method, path, body) => call(env, auth, 'en', method, path, body);
   const github = env.GITHUB_ISSUES_TOKEN && /^[\w.-]+\/[\w.-]+$/.test(env.ASSISTANT_IDEAS_REPO ?? '') ? { token: env.GITHUB_ISSUES_TOKEN, repo: env.ASSISTANT_IDEAS_REPO! } : null;
-  const tools = [COMPLETE_CHORE, ADD_EVENT, ADD_TO_LIST, REPORT_GRADE, WISH_REWARD, SUGGEST_FEATURE, SET_FEATURE, REVIEW_CALENDAR, CHANGE_EVENT, LOG_REFUSAL, OPEN_GAME, TIMER, ...(env.ANTHROPIC_API_KEY ? [MAKE_EXPLAINER] : []), ...(env.OPENAI_API_KEY ? [TV] : []), ...(music ? [SONOS] : []), ...(spotify ? [SPOTIFY] : []), ...(lights ? [LIGHTS] : []), ...(transit ? [DEPARTURES] : [])];
+  const tools = [COMPLETE_CHORE, ADD_EVENT, ADD_TO_LIST, REPORT_GRADE, WISH_REWARD, SUGGEST_FEATURE, SET_FEATURE, REVIEW_CALENDAR, CHANGE_EVENT, LOG_REFUSAL, OPEN_GAME, TIMER, ...(memoryOn(env) ? [REMEMBER] : []), ...(env.ANTHROPIC_API_KEY ? [MAKE_EXPLAINER] : []), ...(env.OPENAI_API_KEY ? [TV] : []), ...(music ? [SONOS] : []), ...(spotify ? [SPOTIFY] : []), ...(lights ? [LIGHTS] : []), ...(transit ? [DEPARTURES] : [])];
   // Grades become a chore for a grown-up to confirm; wall screens can't add chores, so the server adds it.
   const admin: ApiCall | null = env.ADMIN_API_KEY ? (method, path, body) => call(env, 'Bearer ' + env.ADMIN_API_KEY, lang, method, path, body) : null;
   const logged: { action: string; detail: string }[] = [];
@@ -332,6 +343,7 @@ export async function prepareTurn(call: AppCaller, env: Env, auth: string, lang:
       }
     }
     else if (name === 'tv' && env.OPENAI_API_KEY) { const r = runTv(env, input); out = r.out; cast = r.cast; }
+    else if (name === 'remember' && memoryOn(env)) out = await runRemember(db, input, members.map((m) => m.name), today, now);
     else if (name === 'open_game') { const r = openGame(input, members); out = r.out; open = r.open ?? open; }
     else if (name === 'timer') { const r = runTimer(input); out = r.out; timer = r.timer ?? timer; }
     else if (name === 'make_explainer' && env.ANTHROPIC_API_KEY) { const r = await makeExplainerTool(db, input, members, today, explainersPerDay(env)); out = r.out; explain = r.open ?? explain; }
@@ -340,7 +352,7 @@ export async function prepareTurn(call: AppCaller, env: Env, auth: string, lang:
     return out;
   }
   const flushLog = async () => { if (logged.length) await writeLog(db, device, logged.splice(0)); };
-  return { context, talkContext, tools, ticked, run, flushLog, today, tz, home: () => home, cast: () => cast, open: () => open, timer: () => timer, explain: () => explain };
+  return { context, talkContext, remembered, tools, ticked, run, flushLog, today, tz, home: () => home, cast: () => cast, open: () => open, timer: () => timer, explain: () => explain };
 }
 
 type Asked = z.infer<typeof AssistantAskSchema>;
@@ -571,22 +583,22 @@ export function createAssistantRoutes(call: AppCaller) {
       const timing = (used: 'live' | 'realtime') => console.info(`assistant voice timing: ready ${readyAt - began} ms, OpenAI ${Date.now() - readyAt} ms (${used})`);
       const settings = await readSettings(db);
       const today = todayInTz(settings.timezone ?? hostTimezone(), now);
-      const { sdp, hearing, voice, engine, first, speaker, song } = c.req.valid('json');
+      const { sdp, hearing, voice, engine, first, speaker, song, earlier } = c.req.valid('json');
       // A surprise song (routes/surprise.ts): the call opens by asking which song, and plays it.
       const offer = song ? '\n\n' + songOffer(song) : '';
       const callName = assistantName(env, settings);
       // Everything the call needs is looked up at once rather than in turn: the family hears every
       // step as a slower start. Counted in minutes: one when a call starts, the rest when the browser
       // says how long it lasted.
-      const [talkOk, dayOk, turn, remembered, voiceId] = await Promise.all([
+      const [talkOk, dayOk, turn, voiceId] = await Promise.all([
         checkRate(db, `assistant-voice:${today}`, voiceMinutes(env), 24 * 60 * 60 * 1000),
         checkRate(db, `assistant-day:${today}`, dailyLimit(env), 24 * 60 * 60 * 1000),
         prepareTurn(call, env, c.req.header('Authorization') ?? '', lang, settings, now),
-        // What it remembers from earlier talks.
-        memoryOn(env) ? memories(db, today, MEMORY_IN_TALK).then((m) => memoryPrompt(m, today), () => '') : Promise.resolve(''),
         engine === 'live' ? liveVoice(env, lang, callName).catch(() => null) : Promise.resolve(null),
       ]);
       readyAt = Date.now();
+      // What it remembers from earlier talks, and the one that ended moments ago.
+      const remembered = [turn.remembered, earlierPrompt(earlier, callName)].filter(Boolean).join('\n\n');
       if (!talkOk || !dayOk) {
         // Only the one that wasn't used up is given back.
         if (talkOk) await refundRate(db, `assistant-voice:${today}`).catch(() => {});
@@ -636,7 +648,7 @@ export function createAssistantRoutes(call: AppCaller) {
             voicePrompt: liveVoicePrompt(lang, callName),
             first,
             greeting: swedish ? (song ? songOfferSv(song) : GREETING_NOTE_SV) : song ? songOffer(song) : GREETING_NOTE,
-            hello: song ? undefined : lang === 'sv' ? `Hej ${callName}!` : `Hi ${callName}!`,
+            hello: song ? undefined : helloTo(callName, lang),
           });
           const res = await fetch('https://api.openai.com/v1/live/sessions', {
             method: 'POST',
@@ -774,13 +786,36 @@ export function createAssistantRoutes(call: AppCaller) {
       method: 'get',
       path: '/api/assistant/memory',
       tags: ['Assistant'],
-      summary: "What the voice assistant remembers from earlier talks (short notes it took when a talk ended), newest first. Grown-ups' devices only; never connected apps.",
+      summary: "What the voice assistant remembers: lasting facts about the family and the people around them first, then the short notes it took when a talk ended; newest first. Grown-ups' devices only; never connected apps.",
       security: [{ Bearer: [] }],
       responses: { 200: { description: 'ok', content: { 'application/json': { schema: z.array(MemoryNoteSchema) } } } },
     }),
     async (c) => {
       const settings = await readSettings(c.env.DB);
       return c.json(await memories(c.env.DB, todayInTz(settings.timezone ?? hostTimezone(), new Date())), 200);
+    },
+  );
+  routes.openapi(
+    createRoute({
+      method: 'post',
+      path: '/api/assistant/memory',
+      tags: ['Assistant'],
+      summary: "Tell the voice assistant a lasting fact (who the neighbors are, what grandma is called). Nothing said in a talk changes it. Grown-ups' devices only; never connected apps.",
+      security: [{ Bearer: [] }],
+      request: { body: { content: { 'application/json': { schema: z.object({ note: z.string().trim().min(3).max(200) }).openapi('AssistantFact') } }, required: true } },
+      responses: {
+        201: { description: 'saved', content: { 'application/json': { schema: MemoryNoteSchema } } },
+        409: { description: 'it knows that already, or its memory is full', content: { 'application/json': { schema: ErrorSchema } } },
+      },
+    }),
+    async (c) => {
+      const { t } = words(await requestLang(c));
+      const settings = await readSettings(c.env.DB);
+      const today = todayInTz(settings.timezone ?? hostTimezone(), new Date());
+      const saved = await addFact(c.env.DB, { note: c.req.valid('json').note, about: null, typed: true }, today);
+      if (saved === 'known') return c.json({ error: t('{name} knows that already.', { name: assistantName(c.env, settings) }) }, 409);
+      if (saved === 'full') return c.json({ error: t("{name}'s memory is full. Take away something old first.", { name: assistantName(c.env, settings) }) }, 409);
+      return c.json(saved, 201);
     },
   );
   routes.openapi(

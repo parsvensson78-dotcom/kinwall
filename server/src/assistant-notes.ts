@@ -7,6 +7,9 @@
  *  first note: by the server for GPT-Live, by the screen for the older realtime voice. */
 export const GREETING_NOTE = 'The call just started. Say only a short hello and ask what they want help with, in one short sentence. Nothing about the day, the calendar or the weather. Then wait. If they are already talking, skip the hello: let them finish and answer what they said.';
 
+/** The person's own hello when they only woke it, sent as their turn. */
+export const helloTo = (name: string, lang?: string) => (lang === 'sv' ? `Hej ${name}!` : `Hi ${name}!`);
+
 /** Who is probably talking, recognized by voice on the screen (web/src/voiceId.ts): in the call's
  *  instructions when known at the start, told mid-call when found out later. Quiet context, not news. */
 export const speakerNote = (name: string, lang?: string) => lang === 'sv'

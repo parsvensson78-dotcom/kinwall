@@ -109,6 +109,8 @@ test('asksAction: they asked for something to be done, so the screen steps in if
     'starta en timer på tio minuter',
     'pausa musiken',
     'släck överallt',
+    'kom ihåg att grannarna heter Kim och Robin',
+    'glöm det där om grannarna',
     'nästa låt',
     'turn off the lights',
     'play some music',
@@ -119,6 +121,7 @@ test('asksAction: they asked for something to be done, so the screen steps in if
     'god morgon Konrad',
     'berätta ett skämt',
     'vad spelade du för låt nyss',
+    'kommer du ihåg vad grannarna heter',
     'vad händer nästa vecka',
     '',
   ]) assert.equal(asksAction(asked), false, asked)
