@@ -30,6 +30,7 @@ import Surprise from './Surprise.tsx'
 import { useListenLock } from './useListenLock.ts'
 import { useWakeWord, wakeTally } from './useWakeWord.ts'
 import { listeningTone } from './listenTone.ts'
+import { earlierLines, talkEnded, type LastTalk } from './lastTalk.ts'
 import { asksAction, spelledAtHome, type Turn } from './assistant.ts'
 import { HEARING_KEY, Recognizer, browserVoice, naturalVoice, openExplainer, runVoiceTimer, savedHearing, speechLang, type Hearing, type Phase } from './assistantShared.ts'
 
@@ -148,6 +149,7 @@ export default function Assistant() {
   const speakerRef = useRef<Float32Array | null>(null)
   // What the screen had done as the last call started, for the same call dialed again (talk, retry).
   const earlyRef = useRef<{ asked: string; task: Promise<{ output: string; quiet: boolean; done: string[] } | null> } | null>(null)
+  const lastTalkRef = useRef<LastTalk | null>(null) // the talk that just ended, for the next to go on from
   const talk = useCallback(async (first?: string, retry = false, song?: string) => {
     if (learningRef.current) return
     hangUp()
@@ -162,6 +164,7 @@ export default function Assistant() {
     setInCall(true)
     // Everything said in this call, for the assistant to note what's worth remembering when it ends.
     const talkLog: TalkLine[] = []
+    const talkBegan = Date.now()
     const add = (role: Turn['role'], text: string) => {
       talkLog.push({ role, text })
       setTurns(ts => [...ts, { role, text }].slice(-12))
@@ -251,7 +254,7 @@ export default function Assistant() {
         },
         said: text => { lastSaid = text; add('assistant', spelledAtHome(text, nameRef.current, lang())) },
         // Music Spotify can't start on a Sonos speaker: this screen starts it through the home network if it can.
-        lasted: seconds => { api.voiceEnd(seconds, onlyCall ? talkLog : undefined, toldName).catch(() => {}) },
+        lasted: seconds => { lastTalkRef.current = talkEnded(lastTalkRef.current, talkLog, Date.now(), talkBegan); api.voiceEnd(seconds, onlyCall ? talkLog : undefined, toldName).catch(() => {}) },
         tool: async (name, input) => {
           const r = await api.voiceTool(name, input)
           if (r.open) location.hash = gameLink(r.open) // "jag vill spela schack": the game opens on this screen
@@ -293,7 +296,7 @@ export default function Assistant() {
             void speak(sorry, 1, speechLang(), browserVoice()).catch(() => {})
           }
         },
-      }, sdp => api.startVoiceCall(sdp, hearingRef.current, FALLBACK_VOICE, 'live', first, undefined, song), first)
+      }, sdp => api.startVoiceCall(sdp, hearingRef.current, FALLBACK_VOICE, 'live', first, undefined, song, song ? [] : earlierLines(lastTalkRef.current, talkBegan)), first)
       wakeTally.connected(Date.now())
       if (!openRef.current || learningRef.current) { call.hangUp(); return }
       callRef.current = call

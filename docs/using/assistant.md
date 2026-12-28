@@ -68,7 +68,17 @@ On a parent's device, **What Konrad has done** at the bottom of its panel lists 
 
 Konrad remembers what the family tells him from one talk to the next. When a talk ends, a small model reads what was said and notes the few things a family friend would remember: a test or a trip coming up, a favorite, a game he played and who won, a running joke. The next talk starts with those notes, so he can ask "Hur gick matteprovet, Maya?" on his own, or answer "What do you remember about me?".
 
-He keeps at most 40 short notes, and a note about a day goes a day or two after it. What was said is read once and never stored, and he never notes health, anything between grown-ups, addresses, phone numbers or secrets. On a grown-up's device, **What Konrad remembers** (in his ⚙ settings) lists the notes, with **Forget** on each and **Forget everything** at the bottom. Saying "glöm det där" in a talk works too. The notes stay out of connected apps, and the host can turn it all off with `ASSISTANT_MEMORY=off`.
+Some things he never lets go of: who the neighbors are, what grandma is called, cousins, best friends, teachers, pets. He learns these **lasting facts** three ways:
+
+- Tell him: "Hej Konrad, kom ihåg att grannarna heter Kim och Robin." He saves it there and then. "Lär känna oss!" makes him ask one question at a time and remember each answer.
+- In passing: when a talk ends, facts that came up are picked out along with the notes.
+- Write it: **What Konrad remembers** (in his ⚙ settings under **More settings**, on a grown-up's device) has a box for it. Nothing said in a talk changes what a grown-up wrote.
+
+He keeps up to 150 facts, all of them known from the first word of every talk; newer notes never push them out. API: `GET`, `POST` and `DELETE /api/assistant/memory` (parent devices).
+
+Say his name again within ten minutes and he goes on from the last talk, so "and how old is she?" works. That talk stays on the screen itself and is sent along only when the next one starts.
+
+He keeps at most 40 short notes besides, and a note about a day goes a day or two after it. What was said is read once and never stored, and he never notes health, anything between grown-ups, addresses, phone numbers or secrets. On a grown-up's device, **What Konrad remembers** (in his ⚙ settings) lists the notes, with **Forget** on each and **Forget everything** at the bottom. Saying "glöm det där" in a talk works too. The notes stay out of connected apps, and the host can turn it all off with `ASSISTANT_MEMORY=off`.
 
 ## Adding to a list
 

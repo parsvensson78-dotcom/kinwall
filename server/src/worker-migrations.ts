@@ -10,6 +10,7 @@ import m0179 from '../migrations/0179_assistant_lines.sql';
 import m0180 from '../migrations/0180_assistant_surprises.sql';
 import m0181 from '../migrations/0181_explainers.sql';
 import m0182 from '../migrations/0182_list_simple.sql';
+import m0183 from '../migrations/0183_assistant_facts.sql';
 import m0170 from '../migrations/0170_reward_drops.sql';
 import m0169 from '../migrations/0169_reward_stock.sql';
 import m0168 from '../migrations/0168_countdown_gates.sql';
@@ -367,4 +368,5 @@ export const MIGRATIONS: Migration[] = [
   { name: '0180_assistant_surprises.sql', sql: m0180 },
   { name: '0181_explainers.sql', sql: m0181 },
   { name: '0182_list_simple.sql', sql: m0182 },
+  { name: '0183_assistant_facts.sql', sql: m0183 },
 ];

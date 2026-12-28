@@ -20,8 +20,12 @@ export const mockAssistantLog = (): Promise<AssistantLogEntry[]> => Promise.reso
   { at: ago(90), device: 'Hallway wall', action: 'complete_chore', detail: 'Ticked as done.' },
 ])
 
+export const mockAssistantFact = (note: string): Promise<AssistantNote> =>
+  Promise.resolve({ id: crypto.randomUUID(), at: new Date().toISOString(), about: null, note, until: null, lasting: true, typed: true })
 export const mockAssistantMemory = (): Promise<AssistantNote[]> => Promise.resolve([
-  { id: 'n1', at: ago(60), about: 'Maya', note: 'Maya har matteprov på måndag.', until: null },
-  { id: 'n2', at: ago(26 * 60), about: 'Leo', note: 'Leo vann schack mot Konrad och vill ha revansch.', until: null },
-  { id: 'n3', at: ago(3 * 24 * 60), about: null, note: 'Familjen ska åka pulka på lördag.', until: null },
+  { id: 'f1', at: ago(2 * 24 * 60), about: null, note: 'Grannarna i det gula huset heter Kim och Robin.', until: null, lasting: true, typed: true },
+  { id: 'f2', at: ago(5 * 24 * 60), about: 'Maya', note: 'Mayas lärare heter Lo.', until: null, lasting: true, typed: false },
+  { id: 'n1', at: ago(60), about: 'Maya', note: 'Maya har matteprov på måndag.', until: null, lasting: false, typed: false },
+  { id: 'n2', at: ago(26 * 60), about: 'Leo', note: 'Leo vann schack mot Konrad och vill ha revansch.', until: null, lasting: false, typed: false },
+  { id: 'n3', at: ago(3 * 24 * 60), about: null, note: 'Familjen ska åka pulka på lördag.', until: null, lasting: false, typed: false },
 ])

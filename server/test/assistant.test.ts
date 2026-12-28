@@ -163,7 +163,7 @@ test("asks Claude with the family's day and answers in plain speakable text", as
   assert.match(body.system, /Always answer in Swedish/);
   assert.match(body.system, /Our Family/);
   assert.match(body.system, /Your name is Konrad/);
-  assert.deepEqual(body.tools.map((x: any) => x.name), ['complete_chore', 'add_event', 'add_to_list', 'report_grade', 'wish_reward', 'suggest_feature', 'set_feature', 'review_calendar', 'change_event', 'log_refusal', 'open_game', 'timer', 'make_explainer']);
+  assert.deepEqual(body.tools.map((x: any) => x.name), ['complete_chore', 'add_event', 'add_to_list', 'report_grade', 'wish_reward', 'suggest_feature', 'set_feature', 'review_calendar', 'change_event', 'log_refusal', 'open_game', 'timer', 'remember', 'make_explainer']);
   // History starts with a question, then the new question carries the family's day.
   assert.deepEqual(body.messages.map((m: any) => m.role), ['user', 'assistant', 'user']);
   const last = body.messages.at(-1).content as string;
@@ -307,7 +307,7 @@ test('without Sonos connected, Konrad gets no music tool', async (t) => {
   t.after(() => { mock.restoreAll(); mock.timers.reset(); });
   const { req, sent } = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake' });
   await req('/api/assistant', 'POST', { question: 'Spela musik' });
-  assert.deepEqual(sent[0].body.tools.map((x: any) => x.name), ['complete_chore', 'add_event', 'add_to_list', 'report_grade', 'wish_reward', 'suggest_feature', 'set_feature', 'review_calendar', 'change_event', 'log_refusal', 'open_game', 'timer', 'make_explainer']);
+  assert.deepEqual(sent[0].body.tools.map((x: any) => x.name), ['complete_chore', 'add_event', 'add_to_list', 'report_grade', 'wish_reward', 'suggest_feature', 'set_feature', 'review_calendar', 'change_event', 'log_refusal', 'open_game', 'timer', 'remember', 'make_explainer']);
 });
 
 test('"Lägg in tandläkaren på tisdag klockan tre": Konrad puts it on the family calendar at 15:00 Stockholm time', async (t) => {
@@ -1285,6 +1285,52 @@ test('Konrad remembers between talks: a talk that ended leaves short notes, the 
   assert.equal((await req('/api/assistant/memory', 'GET', undefined, wall)).status, 403);
   const mcp = await createApp().request('/api/assistant/memory', { headers: { Authorization: `Bearer ${ADMIN}`, 'X-Kinwall-Source': 'mcp' } }, env);
   assert.equal(mcp.status, 403);
+});
+
+test('Konrad learns lasting facts: told in a talk, typed by a grown-up, picked up afterwards, never pushed out by notes', async (t) => {
+  t.after(() => { mock.restoreAll(); mock.timers.reset(); openai.length = 0; responses.length = 0; responsesAnswer = () => Response.json({ id: 'resp_x', output: [] }); });
+  const { req, env } = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake', OPENAI_API_KEY: 'sk-openai-test-fake' });
+  const wall = (await req('/api/keys', 'POST', { name: 'Köket', scope: 'display' })).json.key;
+  const remember = async (input: unknown) => (await req('/api/assistant/voice/tool', 'POST', { name: 'remember', input }, wall)).json.output as string;
+  const kept = async () => (await req('/api/assistant/memory')).json as { id: string; about: string | null; note: string; lasting: boolean; typed: boolean }[];
+  // "Kom ihåg att …" on the wall screen: saved there and then.
+  const out = await remember({ action: 'remember', fact: 'Grannarna heter Kim och Robin.' });
+  const id = /\[(\w{8})\]/.exec(out)![1];
+  assert.equal(await remember({ action: 'remember', fact: 'grannarna heter Kim och Robin' }), 'You already knew that.');
+  assert.match(await remember({ action: 'remember', fact: ' ' }), /^Error/);
+  assert.match(await remember({ action: 'forget', id: 'zzzzzzzz' }), /^Error: no such fact/);
+  // The log says it remembered something, never what.
+  assert.doesNotMatch(JSON.stringify((await req('/api/assistant/log')).json), /Robin/);
+  // Corrected: the old one goes.
+  assert.match(await remember({ action: 'remember', fact: 'Grannarna heter Kim och Charlie.', replaces: `[${id}]` }), /^Remembered/);
+  assert.deepEqual((await kept()).map((n) => n.note), ['Grannarna heter Kim och Charlie.']);
+  // Typed by a grown-up: a talk can't change it, and the wall screen can't type one.
+  const typed = await req('/api/assistant/memory', 'POST', { note: 'Mormor heter Lo.' });
+  assert.equal(typed.status, 201, JSON.stringify(typed.json));
+  assert.equal((await req('/api/assistant/memory', 'POST', { note: 'mormor heter Lo' })).status, 409);
+  assert.equal((await req('/api/assistant/memory', 'POST', { note: 'Hej hej.' }, wall)).status, 403);
+  assert.match(await remember({ action: 'forget', id: typed.json.id }), /only a grown-up/);
+  // Fifty later notes, and a talk that tries to forget the typed one: the facts are all still there.
+  for (let i = 0; i < 50; i++) await env.DB.prepare('INSERT INTO assistant_memory (id, at, note) VALUES (?, ?, ?)').bind('note-' + i, NOW.toISOString(), 'Note ' + i).run();
+  responsesAnswer = () => Response.json({ id: 'r', output: [{ type: 'message', content: [{ type: 'output_text', text: JSON.stringify({ forget: [typed.json.id], add: [
+    { about: 'Maya', note: 'Mayas lärare heter Sasha.', until: null, lasting: true },
+    { about: null, note: 'Grannarna heter Kim och Charlie.', until: null, lasting: true },
+  ] }) }] }] });
+  await req('/api/assistant/voice/end', 'POST', { seconds: 30, talk: [{ role: 'user', text: 'Min lärare heter Sasha.' }] });
+  await new Promise((r) => setTimeout(r, 20));
+  const all = await kept();
+  assert.deepEqual(all.filter((n) => n.lasting).map((n) => n.note).sort(), ['Grannarna heter Kim och Charlie.', 'Mayas lärare heter Sasha.', 'Mormor heter Lo.']);
+  assert.equal(all.filter((n) => !n.lasting).length, 40);
+  // The next call knows them, and goes on from the talk that just ended; the helper gets the ids.
+  openai.length = 0;
+  await req('/api/assistant/voice', 'POST', { sdp: 'v=0\r\no=- offer', engine: 'realtime', earlier: [{ role: 'user', text: 'Vad heter mormor?' }, { role: 'assistant', text: 'Lo!' }] });
+  const { instructions } = JSON.parse(openai[0].form.get('session') as string);
+  assert.match(instructions, /# What you know about this family[\s\S]*- Mormor heter Lo\./);
+  assert.match(instructions, /# What was just said[\s\S]*Family: Vad heter mormor\?\nKonrad: Lo!/);
+  responses.length = 0;
+  responsesAnswer = () => Response.json({ id: 'r', output: [] });
+  await req('/api/assistant/voice/task', 'POST', { request: 'glöm vad läraren heter' });
+  assert.match(responses[0].instructions, /- \[\w{8}\] \(Maya\) Mayas lärare heter Sasha\./);
 });
 
 test('Konrad remembers nothing when the host turns memory off', async (t) => {
