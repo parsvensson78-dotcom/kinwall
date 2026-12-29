@@ -5,8 +5,9 @@
 // What the model sends on the data channel is read by `readVoiceEvent`, pure and tested
 // (test/talkMode.test.ts).
 import type { PandaMood } from './Panda.tsx'
-import { GREETING_NOTE, TASK_ALREADY_DONE, TASK_DONE_QUIET, earlyDoneNote, taskDoneNote } from './talkPrompts.ts'
+import { LISTEN_NOTE, TASK_ALREADY_DONE, TASK_DONE_QUIET, earlyDoneNote, saidBeforeNote, taskDoneNote } from './talkPrompts.ts'
 import { asksAction, claimsAction } from './assistant.ts'
+import { lang } from './i18n.ts'
 
 export type VoiceAction =
   | { kind: 'mood'; mood: PandaMood }
@@ -115,6 +116,8 @@ export type TalkHandlers = {
   ended: (why: 'quiet' | 'silent' | 'time' | 'error', detail?: string, asked?: string) => void
   /** The call is there and hears the room from now on: the moment to say "I'm listening". */
   live?: () => void
+  /** What they said while the call connected (wakeTail.ts), asked for once it hears the room itself. */
+  before?: () => Promise<string | undefined>
   /** The browser wouldn't play the voice (it wants a tap first). */
   blocked?: () => void
   /** However it ended: how many seconds the call was connected, for the day's talking minutes. */
@@ -179,12 +182,14 @@ const HAND_OVER_MS = 1_500
 const DONE_RECENTLY_MS = 30_000
 /** Not a word and nothing done yet: the realtime voice is asked once to answer. Never once it has done
  *  something: music started without a word (as asked) is an answer, and a nudge then has it ramble
- *  about who it is. GPT-Live has no nudge; a silent call there is tried again from the start. */
-export const nudges = (c: { engine: 'realtime' | 'live'; spoke: boolean; acted: boolean; nudged: boolean }) =>
-  c.engine === 'realtime' && !c.spoke && !c.acted && !c.nudged
+ *  about who it is; nor before they've said anything (`asked`): it's quiet because it's listening.
+ *  GPT-Live has no nudge; a silent call there is tried again from the start. */
+export const nudges = (c: { engine: 'realtime' | 'live'; asked: boolean; spoke: boolean; acted: boolean; nudged: boolean }) =>
+  c.engine === 'realtime' && c.asked && !c.spoke && !c.acted && !c.nudged
 /** A call that ends without a word and without doing anything: tried again once, or it says so. One that
- *  did something (started the music) just ends, so it isn't done twice. */
-export const wentSilent = (c: { spoke: boolean; acted: boolean }) => !c.spoke && !c.acted
+ *  did something (started the music) just ends, so it isn't done twice, and so does one where nobody
+ *  said anything after the tone (`asked`): there was nothing to answer. */
+export const wentSilent = (c: { asked: boolean; spoke: boolean; acted: boolean }) => c.asked && !c.spoke && !c.acted
 
 /** How long the call waits in silence after the assistant said `last`. */
 export const quietFor = (last: string) => /\?["”»)]?\s*$/.test(last) ? QUIET_AFTER_QUESTION_MS : QUIET_MS
@@ -216,9 +221,9 @@ export function warmTalk(): void {
 export const warmMic = (): Promise<MediaStream> | null => warm?.mic ?? null
 
 /** Starts a call. `connect` hands the offer to the server; `first` is something already said
- *  (after the wake word), else the assistant says hello. Throws when the microphone or the
- *  connection fails. */
-export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promise<{ sdp: string; maxSeconds: number; engine?: 'realtime' | 'live' }>, first?: string): Promise<TalkCall> {
+ *  (after the wake word), else the assistant waits in silence for them to talk, unless it `opens` the
+ *  talk itself (a surprise's question). Throws when the microphone or the connection fails. */
+export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promise<{ sdp: string; maxSeconds: number; engine?: 'realtime' | 'live' }>, first?: string, opens = false): Promise<TalkCall> {
   const ready = warm
   warm = null
   if (ready) clearTimeout(ready.drop)
@@ -263,6 +268,9 @@ export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promi
   }
   const send = (ev: unknown) => { if (dc.readyState === 'open') dc.send(JSON.stringify(ev)) }
   let spoke = false // the assistant has said something in this call
+  let asked = first?.trim() ?? '' // what was asked last (see onLive)
+  let led = '' // said before the call heard the room: the start of what's asked, until it answers
+  let due = opens || !!first?.trim() // it has something to say or answer: silence then is a call gone wrong
   let acted = false // it has done something in this call (a tool, a task handed over, the screen's rescue)
   let lastError = '' // OpenAI's last error on the call, for a call that ends without a word
   const end = (why?: 'quiet' | 'time' | 'error') => {
@@ -285,7 +293,7 @@ export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promi
     for (const t of mic.getTracks()) t.stop()
     speaker.srcObject = null
     speaker.remove()
-    if (why === 'quiet' && wentSilent({ spoke, acted })) h.ended('silent', lastError || undefined, (asked || heardText).trim() || undefined)
+    if (why === 'quiet' && wentSilent({ asked: due, spoke, acted })) h.ended('silent', lastError || undefined, (asked || heardText).trim() || undefined)
     else if (why) h.ended(why)
   }
   // The quiet count starts again whenever someone talks. `waiting`: a task is underway, so no count.
@@ -297,8 +305,8 @@ export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promi
   let dropped: ReturnType<typeof setTimeout> | undefined
   const stillThere = () => {
     waiting = false; clearTimeout(holding); clearTimeout(quiet); clearTimeout(nudge)
-    quiet = setTimeout(() => end('quiet'), spoke || acted ? quietFor(lastSaid) : firstWordsMs(first))
-    if (nudges({ engine, spoke, acted, nudged })) nudge = setTimeout(() => { if (!over && !waiting && nudges({ engine, spoke, acted, nudged })) { nudged = true; send({ type: 'response.create' }) } }, NUDGE_MS)
+    quiet = setTimeout(() => end('quiet'), spoke || acted ? quietFor(lastSaid) : firstWordsMs(first ?? led))
+    if (nudges({ engine, asked: due, spoke, acted, nudged })) nudge = setTimeout(() => { if (!over && !waiting && nudges({ engine, asked: due, spoke, acted, nudged })) { nudged = true; send({ type: 'response.create' }) } }, NUDGE_MS)
   }
   const hold = () => { waiting = true; clearTimeout(quiet); clearTimeout(holding); holding = setTimeout(() => { if (!over) stillThere() }, LONGEST_TASK_MS) }
   // Its words arrive before its voice has said them, so the quiet count only starts once the voice
@@ -322,18 +330,32 @@ export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promi
     muted = false
     send({ type: 'session.input_audio.unmute' })
   }
+  // Said before the call heard the room: it's told now, and answers it like anything it hears.
+  const tellBefore = (text: string) => {
+    due = true
+    led = text + ' '
+    asked = (led + heardText).trim()
+    if (engine === 'live') send({ type: 'session.instructions.append', delegation_id: null, content: saidBeforeNote(text, lang()) })
+    else {
+      send({ type: 'conversation.item.create', item: { type: 'message', role: 'user', content: [{ type: 'input_text', text }] } })
+      send({ type: 'response.create' })
+    }
+    if (!waiting) stillThere()
+  }
   dc.onopen = () => {
     h.live?.() // from here the call hears the room
+    void h.before?.().then(text => { if (text && !over) tellBefore(text) }, () => {})
     if (engine === 'live') {
-      // GPT-Live got the first words or the hello with the session.
+      // GPT-Live got the first words, or the note to wait for them, with the session.
       if (muteAtStart(engine, first)) { muted = true; send({ type: 'session.input_audio.mute' }); unmuteLater = setTimeout(unmute, UNMUTE_AFTER_MS) }
       stillThere()
       return
     }
     if (first?.trim()) send({ type: 'conversation.item.create', item: { type: 'message', role: 'user', content: [{ type: 'input_text', text: first.trim() }] } })
-    // Model-facing: woken without a question, it only says hello and waits (no news about the day).
-    else send({ type: 'conversation.item.create', item: { type: 'message', role: 'system', content: [{ type: 'input_text', text: GREETING_NOTE }] } })
-    send({ type: 'response.create' })
+    // Model-facing: woken without a question, it says nothing until they do. A surprise's question is
+    // in its instructions.
+    else if (!opens) send({ type: 'conversation.item.create', item: { type: 'message', role: 'system', content: [{ type: 'input_text', text: LISTEN_NOTE }] } })
+    if (due) send({ type: 'response.create' })
     stillThere()
   }
   dc.onmessage = e => {
@@ -343,8 +365,8 @@ export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promi
     const a = readVoiceEvent(raw)
     if (!a || over) return
     if (a.kind === 'mood') { if (a.mood === 'thinking') hold(); else stillThere(); h.mood(a.mood) }
-    else if (a.kind === 'heardPiece') { lastSaid = ''; heardText += a.text; h.hearing?.(heardText.trim()) }
-    else if (a.kind === 'heard') { lastSaid = ''; heardText = ''; h.heard(a.text) }
+    else if (a.kind === 'heardPiece') { lastSaid = ''; due = true; heardText += a.text; h.hearing?.(heardText.trim()) }
+    else if (a.kind === 'heard') { lastSaid = ''; due = true; heardText = ''; h.heard(a.text) }
     else if (a.kind === 'said') { spoke = true; lastSaid = a.text; h.said(a.text) }
     else if (a.kind === 'tool') {
       acted = true
@@ -362,7 +384,6 @@ export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promi
   // GPT-Live: what was asked last (the words with the wake word, then each thing heard), and whether a
   // task was handed over since. It sometimes says "jag tänder brasan" and hands nothing over; then the
   // screen has the task done (h.task) and tells it how it went.
-  let asked = first?.trim() ?? ''
   let handedOver = false
   let rescued = false
   let handOver: ReturnType<typeof setTimeout> | undefined
@@ -417,6 +438,7 @@ export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promi
     if (!a || over) return
     if (a.kind === 'heardPiece') {
       lastSaid = ''
+      due = true
       stillThere()
       // Talking after it answered: its answer is done. While their own turn is still open, its words
       // wait, and theirs go on in the same bubble.
@@ -424,11 +446,12 @@ export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promi
       heardAt = Date.now()
       if (!heardText) { handedOver = false; rescued = false; clearTimeout(handOver); if (!early) doneRecently = null } // something new is asked
       heardText += a.text
-      asked = heardText.trim()
-      h.hearing?.(asked)
+      asked = (led + heardText).trim()
+      h.hearing?.(heardText.trim())
       h.mood('listening')
     } else if (a.kind === 'saidPiece') {
       spoke = true
+      led = ''
       stillThere()
       // The person's turn ends here, unless their last words are still coming in.
       const closeHeard = () => { if (heardText) { h.heard(heardText.trim()); heardText = '' } }

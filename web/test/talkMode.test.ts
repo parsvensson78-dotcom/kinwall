@@ -129,16 +129,19 @@ test('asksAction: they asked for something to be done, so the screen steps in if
 
 test('a call that did something (music started) is never nudged into talking or started again', () => {
   // Nothing at all yet: the realtime voice is nudged once.
-  assert.equal(nudges({ engine: 'realtime', spoke: false, acted: false, nudged: false }), true)
+  assert.equal(nudges({ engine: 'realtime', asked: true, spoke: false, acted: false, nudged: false }), true)
   // It started the music without a word (as asked): no nudge, or it rambles about who it is.
-  assert.equal(nudges({ engine: 'realtime', spoke: false, acted: true, nudged: false }), false)
-  assert.equal(nudges({ engine: 'realtime', spoke: true, acted: false, nudged: false }), false)
-  assert.equal(nudges({ engine: 'realtime', spoke: false, acted: false, nudged: true }), false)
-  assert.equal(nudges({ engine: 'live', spoke: false, acted: false, nudged: false }), false)
+  assert.equal(nudges({ engine: 'realtime', asked: true, spoke: false, acted: true, nudged: false }), false)
+  assert.equal(nudges({ engine: 'realtime', asked: true, spoke: true, acted: false, nudged: false }), false)
+  assert.equal(nudges({ engine: 'realtime', asked: true, spoke: false, acted: false, nudged: true }), false)
+  assert.equal(nudges({ engine: 'live', asked: true, spoke: false, acted: false, nudged: false }), false)
   // Gone quiet after doing something: an ordinary end, not a silent call to start again (and do it twice).
-  assert.equal(wentSilent({ spoke: false, acted: true }), false)
-  assert.equal(wentSilent({ spoke: true, acted: false }), false)
-  assert.equal(wentSilent({ spoke: false, acted: false }), true)
+  assert.equal(wentSilent({ asked: true, spoke: false, acted: true }), false)
+  assert.equal(wentSilent({ asked: true, spoke: true, acted: false }), false)
+  assert.equal(wentSilent({ asked: true, spoke: false, acted: false }), true)
+  // Only woken, and nobody said anything after the tone: it's quiet because it's listening.
+  assert.equal(nudges({ engine: 'realtime', asked: false, spoke: false, acted: false, nudged: false }), false)
+  assert.equal(wentSilent({ asked: false, spoke: false, acted: false }), false)
 })
 
 test('a GPT-Live call that already has the question hears no room noise until it answers, and waits less for its first word', () => {
