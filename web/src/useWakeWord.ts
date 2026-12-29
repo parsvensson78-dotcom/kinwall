@@ -16,6 +16,7 @@ import { boostedMic, type BoostedMic } from './wakeEar.ts'
 import { keepTake, ownWakeLearned, startOwnEar, type OwnEar } from './ownWakeEar.ts'
 import { wavOf } from './ownWake.ts'
 import { hasName, helloAtEnd, helloBefore, plainTalk, questionAfterWake, sinceWake, waitAfterWake, wakeHow, wakeish } from './assistant.ts'
+import { wakeTail, type WakeTail } from './wakeTail.ts'
 import { Recognizer, speechLang, type Hearing, type Phase, type Recognition } from './assistantShared.ts'
 
 /** Chrome 135+ on a computer hears a given track instead of the default microphone (wakeEar.ts). */
@@ -82,6 +83,8 @@ export type WakeWordOptions = {
   hearingRef: RefObject<Hearing>
   /** What was said with the wake word, kept for the call to tell whose voice it is (voiceId.ts). */
   speakerRef: RefObject<Float32Array | null>
+  /** What's said from here until the call hears the room, for the call to be told (wakeTail.ts). */
+  tailRef: RefObject<WakeTail | null>
   /** Opens the panel with what was said after the wake word, or nothing (a plain hello). */
   openPanel: (question?: string) => void
   setPhase: (p: Phase) => void
@@ -90,7 +93,7 @@ export type WakeWordOptions = {
   setNote: (note: string) => void
 }
 
-export function useWakeWord({ status, wakeOn, open, holder, learning, onlyCall, boostOn, hearingRef, speakerRef, openPanel, setPhase, setWoke, setHeard, setNote }: WakeWordOptions) {
+export function useWakeWord({ status, wakeOn, open, holder, learning, onlyCall, boostOn, hearingRef, speakerRef, tailRef, openPanel, setPhase, setWoke, setHeard, setNote }: WakeWordOptions) {
   // The wake word: while this screen listens for it and nothing else is using the microphone.
   useEffect(() => {
     const Ctor = Recognizer()
@@ -143,17 +146,47 @@ export function useWakeWord({ status, wakeOn, open, holder, learning, onlyCall, 
       clearTimeout(ownAlone)
       ownAlone = setTimeout(() => { ownAt = 0; wakeTally.ownHeard('alone'); if (clip) noteOwn(clip) }, AGREE_MS)
     }).then(e => { if (stopped) e?.stop(); else own = e; return e })
-    const go = () => {
+    // "God morgon Konrad!" goes to him as said, so he answers in kind.
+    const afterWake = (woken: NonNullable<ReturnType<typeof wakeHow>>) =>
+      woken.greeting ? woken.greeting[0].toUpperCase() + woken.greeting.slice(1) + ' ' + status.name + (woken.rest ? ', ' + woken.rest : '!') : woken.rest
+    /** The call starts, and `r` goes on writing down what's said until the call hears the room itself. */
+    const keepHearing = (r: Recognition, sent: string | undefined) => {
+      const mine = boosted // its microphone, if it has one of its own: let go when it's done
+      boosted = null
+      tailRef.current?.cancel()
+      tailRef.current = wakeTail(r, {
+        sent,
+        said: heardSince(),
+        greeted: () => greeted,
+        done: () => mine?.stop(),
+        read: e => {
+          ;({ wakeAt, parts } = sinceWake(wakeAt, parts, e.results.length, e.resultIndex))
+          for (let i = Math.max(e.resultIndex, wakeAt); i < e.results.length; i++) {
+            const res = e.results[i]
+            if (i > wakeAt) { parts[i - wakeAt] = res[0].transcript.trim(); continue }
+            for (let k = 0; k < res.length; k++) {
+              const woken = wakeHow(res[k].transcript, status.wakeWords)
+              if (woken) { greeted = !!woken.greeting; parts[0] = afterWake(woken); break }
+            }
+          }
+          return heardSince()
+        },
+      })
+    }
+    // `r`: the listening session, when it's still going.
+    const go = (r: Recognition | null) => {
       stopped = true
       clearTimeout(giveUp)
+      const said = heardSince()
+      const question = questionAfterWake(said, greeted)
+      if (r && onlyCall) { wakeRec.current = null; keepHearing(r, question) }
       quiet()
       if (ear) { speakerRef.current = ear.last(4000); stopEar() }
       // A plain "Hej Konrad" the browser was sure of, and nothing after it: a take the own listener learns from.
       if (own && plainHello && !parts.some(Boolean)) void keepTake('heard', own.last(3500)).catch(() => {})
       if (own && heyWake && !ownAt && ownWakeLearned()) wakeTally.ownHeard('missed')
       wakeTally.asked(Date.now())
-      const said = heardSince()
-      openPanel(questionAfterWake(said, greeted))
+      openPanel(question)
       setWoke(false)
     }
     let lastEvent = Date.now() // anything from the listening session: one that goes silent for good is stuck
@@ -225,14 +258,12 @@ export function useWakeWord({ status, wakeOn, open, holder, learning, onlyCall, 
               setPhase('listening')
               setWoke(true)
             }
-            // "God morgon Konrad!" goes to him as said, so he answers in kind.
-            const name = status.name
             greeted = !!woken.greeting
             heyWake = woken.hello && !woken.greeting
             plainHello = heyWake && !woken.rest
-            parts[0] = woken.greeting ? woken.greeting[0].toUpperCase() + woken.greeting.slice(1) + ' ' + name + (woken.rest ? ', ' + woken.rest : '!') : woken.rest
+            parts[0] = afterWake(woken)
             // Only the name or a hello, and the browser says that phrase ended: the question usually
-            // follows in the same breath, so it waits a moment for it rather than saying hello first.
+            // follows in the same breath, so it waits a moment for it, to send it along.
             onlyHello = res.isFinal && !woken.rest
           } else if (i > wakeAt) parts[i - wakeAt] = res[0].transcript.trim()
         }
@@ -242,7 +273,7 @@ export function useWakeWord({ status, wakeOn, open, holder, learning, onlyCall, 
         // goes to the call whole; never long after the wake word, whatever the room goes on saying
         // (waitAfterWake).
         clearTimeout(giveUp)
-        giveUp = setTimeout(() => { if (!stopped) go() }, waitAfterWake(onlyHello && !parts.slice(1).some(Boolean), Date.now() - wokenAt))
+        giveUp = setTimeout(() => { if (!stopped) go(r) }, waitAfterWake(onlyHello && !parts.slice(1).some(Boolean), Date.now() - wokenAt))
       }
       r.onerror = (e) => {
         lastEvent = Date.now()
@@ -252,7 +283,7 @@ export function useWakeWord({ status, wakeOn, open, holder, learning, onlyCall, 
       r.onend = () => {
         closeSpan(listenHeard)
         if (stopped) return
-        if (wakeAt >= 0) { go(); return } // the browser stopped listening mid-question: ask what it has
+        if (wakeAt >= 0) { go(null); return } // the browser stopped listening mid-question: ask what it has
         if (wakeRec.current === r) wakeRec.current = null
         // Chrome ends a listening session after a few seconds of quiet, a minute of talk or a network
         // hiccup: start again at once. Only failures in a row (short sessions) wait a little longer.
@@ -292,7 +323,7 @@ export function useWakeWord({ status, wakeOn, open, holder, learning, onlyCall, 
       document.removeEventListener('visibilitychange', onVisible)
       quiet()
     }
-  }, [status, wakeOn, open, holder, learning, openPanel, onlyCall, boostOn, hearingRef, speakerRef, setPhase, setWoke, setHeard, setNote])
+  }, [status, wakeOn, open, holder, learning, openPanel, onlyCall, boostOn, hearingRef, speakerRef, tailRef, setPhase, setWoke, setHeard, setNote])
 
   // Once an hour, and 20 s after each call the wake word started, the page that listens tells the assistant's log how the wake word went (counts only),
   // so a grown-up can see whether children go unheard because it wasn't listening or misheard them.

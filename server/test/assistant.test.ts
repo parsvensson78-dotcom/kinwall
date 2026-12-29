@@ -1082,20 +1082,18 @@ test('GPT-Live: Konrad talks in his own Swedish voice, made once, and hands task
   assert.match(s.delegation.responses.instructions, /complete_chore tool/);
   assert.match(s.instructions, /^# Voice[\s\S]*# Idag\nIdag är det /);
   // Each rule and fact once: the date only in "# Today" (the helper, without it, keeps its "Now:"), and
-  // the hello only in the note that starts a call without a question.
+  // the silent start only in the note that opens a call without a question.
   assert.equal(s.instructions.match(/Idag är det|Today is|Now: /g)?.length, 1, 'the date once');
   assert.match(s.delegation.responses.instructions, /\nNow: /);
-  assert.doesNotMatch(s.instructions, /short hello|Säg bara ett kort hej/);
+  assert.doesNotMatch(s.instructions, /Say nothing yet|Säg ingenting än/);
   assert.deepEqual(s.input, [{ type: 'message', role: 'user', content: [{ type: 'input_text', text: 'sätt igång The Beatles i köket' }] }]);
-  // The voice is made once and kept; woken without a question, he only says hello.
+  // The voice is made once and kept; woken without a question, he waits in silence:
   assert.equal((await req('/api/assistant/voice', 'POST', { sdp: 'v=0\r\no=- offer', as: 'main', engine: 'live' })).status, 200);
   assert.equal(live.filter((x) => x.url.endsWith('/voices')).length, 1);
   assert.equal(live.at(-1)!.body.session.input[0].role, 'developer');
-  assert.match(live.at(-1)!.body.session.input[0].content[0].text, /^Samtalet har precis börjat\. Säg bara ett kort hej/);
-  // The hello itself comes as the person's turn, so it answers at once like any question (a note
-  // alone left it 3.6 to 7.2 s silent, or silent until the call was dialed again).
-  assert.deepEqual(live.at(-1)!.body.session.input[1], { type: 'message', role: 'user', content: [{ type: 'input_text', text: 'Hej Konrad!' }] });
-  assert.equal(live.at(-1)!.body.session.input.length, 2);
+  // the screen's tone starts the talk, and no hello of theirs is sent for him to answer.
+  assert.match(live.at(-1)!.body.session.input[0].content[0].text, /^Samtalet har precis börjat.*Säg ingenting än: inget hej/);
+  assert.equal(live.at(-1)!.body.session.input.length, 1);
   // A surprise song (routes/surprise.ts): the call opens by asking the kid which song.
   assert.equal((await req('/api/assistant/voice', 'POST', { sdp: 'v=0\r\no=- offer', as: 'main', engine: 'live', song: 'Maya' })).status, 200);
   const offered = live.at(-1)!.body.session;

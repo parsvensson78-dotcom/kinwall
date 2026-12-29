@@ -3,12 +3,16 @@
 // Model-facing, so English and not translated; only who is talking has a Swedish form too, for a
 // GPT-Live call whose own instructions are in Swedish (assistant-live-sv.ts).
 
-/** Woken without a question: only a hello, then wait (no news about the day). Sent as the call's
- *  first note: by the server for GPT-Live, by the screen for the older realtime voice. */
-export const GREETING_NOTE = 'The call just started. Say only a short hello and ask what they want help with, in one short sentence. Nothing about the day, the calendar or the weather. Then wait. If they are already talking, skip the hello: let them finish and answer what they said.';
+/** Woken without a question: the screen's soft tone says it's listening, so the voice stays quiet until
+ *  they have talked (a spoken hello came just as they started, and they talked over each other). Sent
+ *  as the call's first note: by the server for GPT-Live, by the screen for the older realtime voice. */
+export const LISTEN_NOTE = 'The call just started, and a tone on the screen told them you are listening. Say nothing yet: no hello, no question, no sound. Wait in silence until they have said something and finished, then answer that straight away, without a hello first.';
 
-/** The person's own hello when they only woke it, sent as their turn. */
-export const helloTo = (name: string, lang?: string) => (lang === 'sv' ? `Hej ${name}!` : `Hi ${name}!`);
+/** What they said after the wake word while the call was still connecting, before the tone: the call
+ *  never heard it, so it's told as it opens (web/src/wakeTail.ts). */
+export const saidBeforeNote = (text: string, lang?: string) => lang === 'sv'
+  ? `Innan tonen hördes sa de redan det här till dig, från början: ”${text}”. Svara på det nu, utan att hälsa först. Om de fortfarande pratar låter du dem prata klart och svarar på allt.`
+  : `Before the tone they had already said this to you, from the start: “${text}”. Answer it now, without a hello first. If they are still talking, let them finish and answer all of it.`;
 
 /** Who is probably talking, recognized by voice on the screen (web/src/voiceId.ts): in the call's
  *  instructions when known at the start, told mid-call when found out later. Quiet context, not news. */

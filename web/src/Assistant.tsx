@@ -29,6 +29,7 @@ import { AssistantChat } from './AssistantChat.tsx'
 import Surprise from './Surprise.tsx'
 import { useListenLock } from './useListenLock.ts'
 import { useWakeWord, wakeTally } from './useWakeWord.ts'
+import type { WakeTail } from './wakeTail.ts'
 import { listeningTone } from './listenTone.ts'
 import { earlierLines, talkEnded, type LastTalk } from './lastTalk.ts'
 import { asksAction, spelledAtHome, type Turn } from './assistant.ts'
@@ -133,7 +134,11 @@ export default function Assistant() {
     })
   }, [])
 
+  // The wake word's listening, going on until the call hears the room (wakeTail.ts).
+  const tailRef = useRef<WakeTail | null>(null)
   const hangUp = useCallback(() => {
+    tailRef.current?.cancel()
+    tailRef.current = null
     const call = callRef.current
     callRef.current = null
     call?.hangUp()
@@ -152,15 +157,20 @@ export default function Assistant() {
   const lastTalkRef = useRef<LastTalk | null>(null) // the talk that just ended, for the next to go on from
   const talk = useCallback(async (first?: string, retry = false, song?: string) => {
     if (learningRef.current) return
+    const tail = tailRef.current // this call's own: hangUp ends the last call's
+    tailRef.current = null
     hangUp()
+    tailRef.current = tail
     stopSpeaking()
     setNote('')
     setWho(null)
     setHeard('')
     // "One moment" while it connects, and "I'm listening" with a soft tone only once the call really
-    // hears the room (talkMode.ts live): what's said before that never reaches it.
+    // hears the room (talkMode.ts live).
+    // What's said while it connects is written down by the browser and told as the call opens.
     setPhase('thinking')
     setConnecting(true)
+    if (tail) tail.onHeard = text => { if (openRef.current) setHeard(spelledAtHome(text, nameRef.current, lang())) }
     setInCall(true)
     // Everything said in this call, for the assistant to note what's worth remembering when it ends.
     const talkLog: TalkLine[] = []
@@ -237,7 +247,25 @@ export default function Assistant() {
           if (!openRef.current) return
           setPhase(p => (p === 'thinking' ? 'listening' : p))
           listeningTone()
+          // Nothing asked yet: the tone is the answer to the wake word, and the talk is theirs to start.
+          if (!first?.trim() && !song) wakeTally.firstSound(Date.now())
         },
+        before: tail ? async () => {
+          tail.onHeard = null
+          const text = await tail.finish()
+          if (tailRef.current === tail) tailRef.current = null
+          if (!turnStart) setHeard('') // else the call itself is hearing them by now
+          if (!text) return undefined
+          // In their first line on the screen, whole.
+          const i = first?.trim() ? talkLog.findIndex(l => l.role === 'user') : -1
+          if (i < 0) add('user', text)
+          else {
+            const was = talkLog[i].text
+            talkLog[i] = { role: 'user', text }
+            setTurns(ts => ts.map(x => (x.role === 'user' && x.text === was ? { ...x, text } : x)))
+          }
+          return text
+        } : undefined,
         heard: text => {
           setHeard('')
           add('user', spelledAtHome(text, nameRef.current, lang()))
@@ -296,7 +324,7 @@ export default function Assistant() {
             void speak(sorry, 1, speechLang(), browserVoice()).catch(() => {})
           }
         },
-      }, sdp => api.startVoiceCall(sdp, hearingRef.current, FALLBACK_VOICE, 'live', first, undefined, song, song ? [] : earlierLines(lastTalkRef.current, talkBegan)), first)
+      }, sdp => api.startVoiceCall(sdp, hearingRef.current, FALLBACK_VOICE, 'live', first, undefined, song, song ? [] : earlierLines(lastTalkRef.current, talkBegan)), first, !!song)
       wakeTally.connected(Date.now())
       if (!openRef.current || learningRef.current) { call.hangUp(); return }
       callRef.current = call
@@ -305,6 +333,8 @@ export default function Assistant() {
     } catch (e) {
       const ear = callEar as VoiceEar | null // set by the call's handlers
       ear?.stop()
+      tailRef.current?.cancel()
+      tailRef.current = null
       setConnecting(false)
       setInCall(false)
       setPhase('ready')
@@ -375,9 +405,9 @@ export default function Assistant() {
     setPhase('ready')
   }, [hangUp])
 
-  useWakeWord({ status, wakeOn, open, holder, learning, onlyCall, boostOn, hearingRef, speakerRef, openPanel, setPhase, setWoke, setHeard, setNote })
+  useWakeWord({ status, wakeOn, open, holder, learning, onlyCall, boostOn, hearingRef, speakerRef, tailRef, openPanel, setPhase, setWoke, setHeard, setNote })
 
-  useEffect(() => () => { stopSpeaking(); callRef.current?.hangUp() }, [])
+  useEffect(() => () => { stopSpeaking(); tailRef.current?.cancel(); callRef.current?.hangUp() }, [])
 
   if (!status?.enabled) return null
   const name = status.name

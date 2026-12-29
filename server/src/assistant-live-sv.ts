@@ -113,8 +113,8 @@ export function livePromptSv(familyName: string, name: string, about: string): s
   ].join('\n');
 }
 
-/** Woken without a question (assistant-notes.ts GREETING_NOTE). */
-export const GREETING_NOTE_SV = 'Samtalet har precis börjat. Säg bara ett kort hej och fråga vad de vill ha hjälp med, i en kort mening. Inget om dagen, kalendern eller vädret. Vänta sedan. Om de redan pratar hoppar du över hälsningen: låt dem prata klart och svara på det de sa.';
+/** Woken without a question (assistant-notes.ts LISTEN_NOTE). */
+export const LISTEN_NOTE_SV = 'Samtalet har precis börjat, och en ton från skärmen har sagt att du lyssnar. Säg ingenting än: inget hej, ingen fråga, inget ljud. Vänta tyst tills de har sagt något och pratat klart, och svara sedan direkt på det, utan att hälsa först.';
 
 /** A surprise song for a kid (assistant-live.ts songOffer). */
 export const songOfferSv = (name: string) =>

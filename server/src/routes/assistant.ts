@@ -32,8 +32,8 @@ import { MAKE_EXPLAINER, explainersPerDay, makeExplainerTool, type OpenExplainer
 import { keepSpokenLine, lineKey, liveLine, spokenLine } from '../assistant-speech.ts';
 import { MEMORY_IN_TALK, REMEMBER, addFact, earlierPrompt, memories, memoryOn, memoryPrompt, rememberTalk, runRemember } from '../assistant-memory.ts';
 import { EARLY_TOOLS, earlyTaskLog, songOffer, liveBackend, liveSession, liveVoice, liveVoicePrompt, liveFailed, liveNoVoice, missedTaskLog, missedTaskOutput, runMissedTask, savedLiveVoice } from '../assistant-live.ts';
-import { GREETING_NOTE, helloTo, speakerNote } from '../assistant-notes.ts';
-import { FAMILY_INFO_SV, GREETING_NOTE_SV, LIVE_DELEGATION_SV, VOICE_NOTES_SV, dayNoteSv, liveInSwedish, livePromptSv, songOfferSv } from '../assistant-live-sv.ts';
+import { LISTEN_NOTE, speakerNote } from '../assistant-notes.ts';
+import { FAMILY_INFO_SV, LISTEN_NOTE_SV, LIVE_DELEGATION_SV, VOICE_NOTES_SV, dayNoteSv, liveInSwedish, livePromptSv, songOfferSv } from '../assistant-live-sv.ts';
 import { spotifyState } from '../spotify.ts';
 import { loadAway } from '../away.ts';
 import type { Milestone } from '../milestones.ts';
@@ -647,8 +647,7 @@ export function createAssistantRoutes(call: AppCaller) {
             voice: voiceId,
             voicePrompt: liveVoicePrompt(lang, callName),
             first,
-            greeting: swedish ? (song ? songOfferSv(song) : GREETING_NOTE_SV) : song ? songOffer(song) : GREETING_NOTE,
-            hello: song ? undefined : helloTo(callName, lang),
+            opening: swedish ? (song ? songOfferSv(song) : LISTEN_NOTE_SV) : song ? songOffer(song) : LISTEN_NOTE,
           });
           const res = await fetch('https://api.openai.com/v1/live/sessions', {
             method: 'POST',

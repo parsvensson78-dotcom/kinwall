@@ -199,7 +199,7 @@ test('questionAfterWake: one word after the wake word is asked when it is a comm
   assert.equal(questionAfterWake('vad blir det för mat', false), 'vad blir det för mat')
   // "Hej Konrad, pausa": done, not answered with a hello.
   for (const word of ['pausa', 'stopp', 'Stopp', 'tyst', 'nästa', 'spela', 'fortsätt', 'högre', 'lägre']) assert.equal(questionAfterWake(word, false), word)
-  // A stray word the browser added isn't a question: he says hello.
+  // A stray word the browser added isn't a question: he just listens.
   assert.equal(questionAfterWake('du', false), undefined)
   assert.equal(questionAfterWake('tack', false), undefined)
   assert.equal(questionAfterWake('', false), undefined)

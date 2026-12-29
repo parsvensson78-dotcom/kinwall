@@ -66,8 +66,7 @@ export function wakeHow(heard: string, wakeWords: string[]): { rest: string; gre
 
 /** After the wake word, how long a pause ends what's being said (ms). `onlyHello`: nothing but
  *  "Hej Konrad" so far, and the browser says that phrase ended. Then it waits a moment for the
- *  question that usually follows in the same breath, so the whole sentence goes to the assistant and
- *  it doesn't stop to say hello first. Once words follow, it waits for a pause a little longer than a
+ *  question that usually follows in the same breath, so the whole sentence goes to the assistant. Once words follow, it waits for a pause a little longer than a
  *  breath; anything said after that is still heard by the call itself. */
 export const waitAfterWake = (onlyHello: boolean, sinceWakeMs = 0) =>
   Math.max(0, Math.min(onlyHello ? 900 : 1300, LONGEST_AFTER_WAKE_MS - sinceWakeMs))
@@ -82,13 +81,21 @@ export const LONGEST_AFTER_WAKE_MS = 8000
 const ONE_WORD = new Set(['stopp', 'stop', 'stoppa', 'tyst', 'paus', 'pausa', 'nästa', 'förra', 'fortsätt', 'spela', 'starta', 'sluta', 'högre', 'lägre', 'play', 'pause', 'next'])
 
 /** What goes to the assistant as the first question, from what was heard after the wake word, or
- *  undefined: then it says hello. `greeted`: a hello said in its own right ("God morgon Konrad"),
+ *  undefined: then it listens in silence after its tone. `greeted`: a hello said in its own right ("God morgon Konrad"),
  *  passed on as said. A single word is asked only when it's a command; any other lone word is more
  *  often something the browser added than a question. */
 export function questionAfterWake(said: string, greeted: boolean): string | undefined {
   if (greeted) return said
   const words = normalizeSpeech(said).split(' ').filter(Boolean)
   return words.length >= 2 || (words.length === 1 && ONE_WORD.has(words[0])) ? said : undefined
+}
+
+/** What they said while the call was still connecting, before its tone (wakeTail.ts): everything since
+ *  the wake word, or undefined when that's nothing more than what the call was `sent` as it started. */
+export function saidBeforeTone(sent: string | undefined, said: string, greeted: boolean): string | undefined {
+  const words = (s: string) => normalizeSpeech(s).split(' ').filter(Boolean).length
+  const all = questionAfterWake(said.trim(), greeted)
+  return all && words(all) > words(sent ?? '') ? all : undefined
 }
 
 /** What was heard since the wake word, as the browser's results now stand. `parts[k]` is the text of
