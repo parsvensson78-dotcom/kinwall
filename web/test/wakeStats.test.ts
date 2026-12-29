@@ -116,3 +116,12 @@ test('WakeTally tells the screen when a wake word call was answered, so its line
   assert.equal(told, 1)
   assert.deepEqual(tally.take(null).firstSoundMs, [7_500, 2_000])
 })
+
+test('WakeTally: a call that was there before they had finished asking took no time to connect', () => {
+  const tally = new WakeTally()
+  tally.woke(1_000)
+  tally.connected(3_000)
+  tally.asked(4_500)
+  tally.firstSound(6_000)
+  assert.deepEqual(tally.take(null).stepsMs, [{ askMs: 3_500, connectMs: 0, answerMs: 1_500 }])
+})

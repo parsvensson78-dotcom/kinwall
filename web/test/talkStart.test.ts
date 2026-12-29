@@ -7,7 +7,9 @@ type Channel = { readyState: string; onopen?: () => void; onmessage?: (e: { data
 let sent: Sent[] = []
 let channel: Channel
 const g = globalThis as Record<string, unknown>
-const track = { stop() {} }
+type Track = { enabled: boolean; stop: () => void; clone: () => Track }
+let copies: Track[] = []
+const track: Track = { enabled: true, stop() {}, clone() { const c = { ...track }; copies.push(c); return c } }
 Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { language: 'sv', mediaDevices: { getUserMedia: async () => ({ getAudioTracks: () => [track], getTracks: () => [track] }) } } })
 g.document = { createElement: () => ({ remove() {}, play: async () => {} }), body: { appendChild() {} }, documentElement: {} }
 g.RTCPeerConnection = class {
@@ -28,12 +30,13 @@ g.RTCPeerConnection = class {
   close() {}
 }
 const { startTalk } = await import('../src/talkMode.ts')
-afterEach(() => { mock.timers.reset(); sent = [] })
+afterEach(() => { mock.timers.reset(); sent = []; copies = [] })
 
-async function open(engine: 'live' | 'realtime', o: { first?: string; opens?: boolean; before?: string } = {}) {
+async function open(engine: 'live' | 'realtime', o: { first?: string; opens?: boolean; before?: string; ready?: Promise<string | undefined> } = {}) {
   const log: string[] = []
   const call = await startTalk({
     mood: () => {}, heard: () => {}, said: () => {}, tool: async () => '',
+    ready: o.ready,
     live: () => { log.push('tone') },
     before: async () => o.before,
     ended: why => { log.push(why) },
@@ -73,4 +76,28 @@ test('realtime: a question with the wake word, or a surprise that opens the talk
   const b = await open('realtime', { opens: true })
   assert.deepEqual(types(), ['response.create'])
   b.call.hangUp()
+})
+
+test('dialed ahead: no tone and nothing heard until they have finished asking, then the question is told whole', async () => {
+  let asked: (q?: string) => void = () => {}
+  const { call, log } = await open('live', { ready: new Promise(resolve => { asked = resolve }) })
+  assert.deepEqual([log, sent], [[], []], 'connected, and waiting for them')
+  assert.deepEqual(copies.map(c => c.enabled), [false])
+  assert.equal(track.enabled, true, 'the screen itself still hears them')
+  asked('vad blir det för mat')
+  for (let i = 0; i < 5; i++) await Promise.resolve()
+  assert.deepEqual(log, ['tone'])
+  assert.deepEqual(copies.map(c => c.enabled), [true])
+  // The room is muted until it answers, as when the question starts the call.
+  assert.deepEqual(types(), ['session.input_audio.mute', 'session.instructions.append'])
+  assert.match(sent[1].content ?? '', /vad blir det för mat/)
+  call.hangUp()
+})
+
+test('dialed ahead with only a hello: the tone comes, and it hears the room', async () => {
+  const { call, log } = await open('live', { ready: Promise.resolve(undefined) })
+  assert.deepEqual(log, ['tone'])
+  assert.deepEqual(types(), [])
+  assert.deepEqual(copies.map(c => c.enabled), [true])
+  call.hangUp()
 })
