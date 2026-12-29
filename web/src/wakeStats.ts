@@ -102,8 +102,10 @@ export class WakeTally {
   firstSound(at: number) {
     if (!this.heardAt) return
     const ms = Math.round(at - this.heardAt)
-    const steps = this.askedAt && this.connectedAt >= this.askedAt
-      ? { askMs: Math.round(this.askedAt - this.heardAt), connectMs: Math.round(this.connectedAt - this.askedAt), answerMs: Math.round(at - this.connectedAt) }
+    // Dialed as the wake word is heard, the call may be there before they've finished asking: no wait then.
+    const there = Math.max(this.connectedAt, this.askedAt)
+    const steps = this.askedAt && this.connectedAt
+      ? { askMs: Math.round(this.askedAt - this.heardAt), connectMs: Math.round(there - this.askedAt), answerMs: Math.round(at - there) }
       : null
     this.heardAt = this.askedAt = this.connectedAt = 0
     if (ms < 0 || ms > 120_000 || this.sounds.length >= 200) return

@@ -46,6 +46,13 @@ const FALLBACK_VOICE = 'ash'
 const TIMER_SAY_LOCK = 'kinwall.timerSaid.' // + the timer's id: held by the one page that says a timer is done
 const REST_AFTER_MS = 30_000 // the round button's panda rests after this long without a touch
 const CLOSE_AFTER_MS = 45_000 // an open conversation nobody uses closes, and the wake word listens again
+/** A call dialed ahead: `asked` gives it what was said after the wake word, once they've finished. */
+type Dialed = { asked: (question?: string) => void; question: Promise<string | undefined> }
+function dialed(): Dialed {
+  let asked: Dialed['asked'] = () => {}
+  const question = new Promise<string | undefined>(resolve => { asked = resolve })
+  return { asked, question }
+}
 let askSeq = 0 // each opening of one question at a time, counted for the page's life (AskMode.tsx asks once per number)
 
 export default function Assistant() {
@@ -136,7 +143,12 @@ export default function Assistant() {
 
   // The wake word's listening, going on until the call hears the room (wakeTail.ts).
   const tailRef = useRef<WakeTail | null>(null)
+  // A call dialed as the wake word was heard, waiting for what they ask (openPanel).
+  const dialedRef = useRef<Dialed | null>(null)
+  const callNo = useRef(0) // counts up as a call starts or is hung up: one still connecting then knows it's over
   const hangUp = useCallback(() => {
+    callNo.current++
+    dialedRef.current = null
     tailRef.current?.cancel()
     tailRef.current = null
     const call = callRef.current
@@ -147,7 +159,8 @@ export default function Assistant() {
   }, [])
 
   /** Talking mode: a live call with the assistant's voice. `first`: what was said after the wake word;
-   *  `song`: a surprise (Surprise.tsx), the kid's name: the call opens by asking for their favorite song. */
+   *  `song`: a surprise (Surprise.tsx), the kid's name: the call opens by asking for their favorite song;
+   *  `ahead`: dialed as the wake word is heard, while they're still asking. */
   const closeRef = useRef<() => void>(() => {}) // close(), for the call's end (close is defined below)
   // What was said with the wake word, to tell whose voice it is (voiceId.ts). Worked out only once the
   // call is connected: the voice model holds up the whole page for a second or more on the wall screen.
@@ -155,12 +168,16 @@ export default function Assistant() {
   // What the screen had done as the last call started, for the same call dialed again (talk, retry).
   const earlyRef = useRef<{ asked: string; task: Promise<{ output: string; quiet: boolean; done: string[] } | null> } | null>(null)
   const lastTalkRef = useRef<LastTalk | null>(null) // the talk that just ended, for the next to go on from
-  const talk = useCallback(async (first?: string, retry = false, song?: string) => {
+  const talk = useCallback(async (first?: string, retry = false, song?: string, ahead?: Dialed) => {
     if (learningRef.current) return
     const tail = tailRef.current // this call's own: hangUp ends the last call's
     tailRef.current = null
     hangUp()
     tailRef.current = tail
+    dialedRef.current = ahead ?? null
+    const no = ++callNo.current
+    let waiting = !!ahead // they're still asking: the wake word's own panel shows what they say
+    let question = first?.trim() || undefined
     stopSpeaking()
     setNote('')
     setWho(null)
@@ -168,10 +185,13 @@ export default function Assistant() {
     // "One moment" while it connects, and "I'm listening" with a soft tone only once the call really
     // hears the room (talkMode.ts live).
     // What's said while it connects is written down by the browser and told as the call opens.
-    setPhase('thinking')
-    setConnecting(true)
-    if (tail) tail.onHeard = text => { if (openRef.current) setHeard(spelledAtHome(text, nameRef.current, lang())) }
-    setInCall(true)
+    const connectingNow = () => {
+      setPhase('thinking')
+      setConnecting(true)
+      if (tailRef.current) tailRef.current.onHeard = text => { if (openRef.current) setHeard(spelledAtHome(text, nameRef.current, lang())) }
+      setInCall(true)
+    }
+    if (!ahead) connectingNow()
     // Everything said in this call, for the assistant to note what's worth remembering when it ends.
     const talkLog: TalkLine[] = []
     const talkBegan = Date.now()
@@ -179,8 +199,6 @@ export default function Assistant() {
       talkLog.push({ role, text })
       setTurns(ts => [...ts, { role, text }].slice(-12))
     }
-    const speaker = speakerRef.current
-    speakerRef.current = null
     let toldName: string | undefined // who was talking first, when that's sure (for what's worth remembering)
     const talks = new WhoTalks(namesRef.current)
     let lastSaid = '' // what the assistant said last: "nej" to "är det Leo?" says it isn't
@@ -207,7 +225,7 @@ export default function Assistant() {
       checking = checking.then(() => checkVoice(clip).catch((): VoiceFound => ({ who: null, scores: [] })).then(found => tellWho(found, call ?? callRef.current, text, before)))
     }
     // What was said with the wake word goes to the call as text, so it never comes back as heard speech.
-    if (first?.trim() && !retry) add('user', first.trim())
+    if (question && !retry) add('user', question)
     // A task the screen has the helper model do (what the voice asked for, or didn't hand over).
     // `early`: only the lights, music or TV, and only when it surely worked.
     const doTask = async (request: string, early = false) => {
@@ -227,12 +245,32 @@ export default function Assistant() {
     }
     // "Släck överallt", "stäng av musiken", "tänd brasan": done while the call still connects, rather
     // than seconds later through the voice. A call dialed again keeps what was already done.
-    const doneEarly = first?.trim() && asksAction(first)
-      ? (retry && earlyRef.current?.asked === first.trim() ? earlyRef.current.task : doTask(first.trim(), true).catch(() => null))
-      : null
-    earlyRef.current = doneEarly && first ? { asked: first.trim(), task: doneEarly } : null
-    // For the hourly line: how the call began, so it shows why something asked for wasn't sent ahead.
-    if (!retry) wakeTally.started(doneEarly ? 'action' : first?.trim() ? 'question' : 'hello')
+    const sendAhead = () => {
+      const task = question && asksAction(question)
+        ? (retry && earlyRef.current?.asked === question ? earlyRef.current.task : doTask(question, true).catch(() => null))
+        : null
+      earlyRef.current = task && question ? { asked: question, task } : null
+      // For the hourly line: how the call began, so it shows why something asked for wasn't sent ahead.
+      if (!retry) wakeTally.started(task ? 'action' : question ? 'question' : 'hello')
+      return task
+    }
+    // Whose voice it was is told mid-call, once it's worked out: the call never waits for it.
+    const checkSpeaker = () => {
+      const speaker = speakerRef.current
+      speakerRef.current = null
+      if (speaker) check(speaker, callRef.current, question)
+    }
+    // Dialed ahead: they've finished asking, and the panel is open. The rest goes as for any call.
+    const ready = ahead?.question.then(asked => {
+      waiting = false
+      question = asked?.trim() || undefined
+      if (callNo.current !== no) return { question, task: null }
+      setHeard('')
+      connectingNow()
+      if (question) add('user', question)
+      return { question, task: sendAhead() }
+    })
+    const doneEarly = ready ? ready.then(r => r.task) : sendAhead()
     try {
       const call = await startTalk({
         mood: m => {
@@ -242,22 +280,25 @@ export default function Assistant() {
         // What it hears shows while the person talks, then becomes their turn: never only "listening".
         // The call's transcript guesses the language word by word ("Hey Conrad"): written the family's way.
         hearing: text => { if (!turnStart) turnStart = Date.now(); if (openRef.current) setHeard(spelledAtHome(text, nameRef.current, lang())) },
+        ready: ready?.then(r => r.question),
         live: () => {
           setConnecting(false)
           if (!openRef.current) return
           setPhase(p => (p === 'thinking' ? 'listening' : p))
           listeningTone()
           // Nothing asked yet: the tone is the answer to the wake word, and the talk is theirs to start.
-          if (!first?.trim() && !song) wakeTally.firstSound(Date.now())
+          if (!question && !song) wakeTally.firstSound(Date.now())
         },
-        before: tail ? async () => {
+        before: async () => {
+          const tail = tailRef.current
+          if (!tail) return undefined
           tail.onHeard = null
           const text = await tail.finish()
           if (tailRef.current === tail) tailRef.current = null
           if (!turnStart) setHeard('') // else the call itself is hearing them by now
           if (!text) return undefined
           // In their first line on the screen, whole.
-          const i = first?.trim() ? talkLog.findIndex(l => l.role === 'user') : -1
+          const i = question ? talkLog.findIndex(l => l.role === 'user') : -1
           if (i < 0) add('user', text)
           else {
             const was = talkLog[i].text
@@ -265,7 +306,7 @@ export default function Assistant() {
             setTurns(ts => ts.map(x => (x.role === 'user' && x.text === was ? { ...x, text } : x)))
           }
           return text
-        } : undefined,
+        },
         heard: text => {
           setHeard('')
           add('user', spelledAtHome(text, nameRef.current, lang()))
@@ -300,6 +341,8 @@ export default function Assistant() {
         early: doneEarly,
         blocked: () => setNote(t('The sound is blocked. Tap the screen so I can talk.')),
         ended: (why, detail, asked) => {
+          // Gone before they had finished asking: openPanel dials again with the question.
+          if (waiting) { callEar?.stop(); if (callNo.current === no) hangUp(); return }
           setConnecting(false)
           setHeard('')
           callEar?.stop()
@@ -315,7 +358,7 @@ export default function Assistant() {
           else if (why === 'silent' && !retry && openRef.current) {
             // Not a word from the voice: the call starts once more, with what was asked, before giving up.
             wakeTally.redialed()
-            setTimeout(() => { if (openRef.current && !callRef.current) void talkRef.current(asked ?? first, true, song) }, 300)
+            setTimeout(() => { if (openRef.current && !callRef.current) void talkRef.current(asked ?? question, true, song) }, 300)
           }
           else if (why === 'silent') {
             // Never just gone: it says, in the browser's own voice, that the answer didn't come.
@@ -326,13 +369,15 @@ export default function Assistant() {
         },
       }, sdp => api.startVoiceCall(sdp, hearingRef.current, FALLBACK_VOICE, 'live', first, undefined, song, song ? [] : earlierLines(lastTalkRef.current, talkBegan)), first, !!song)
       wakeTally.connected(Date.now())
-      if (!openRef.current || learningRef.current) { call.hangUp(); return }
+      if (callNo.current !== no) { call.hangUp(); return } // closed or hung up while it connected
       callRef.current = call
-      // Whose voice it was is told mid-call, once it's worked out: the call never waits for it.
-      if (speaker) check(speaker, call, first)
+      if (ahead) void ahead.question.then(() => { if (callRef.current === call) checkSpeaker() })
+      else checkSpeaker()
     } catch (e) {
       const ear = callEar as VoiceEar | null // set by the call's handlers
       ear?.stop()
+      if (callNo.current !== no) return
+      if (waiting) { hangUp(); return } // openPanel dials again, and says so if that fails too
       tailRef.current?.cancel()
       tailRef.current = null
       setConnecting(false)
@@ -354,9 +399,16 @@ export default function Assistant() {
     setOpen(true)
     openRef.current = true
     setLastUse(Date.now())
-    if (onlyCall) void talk(question)
+    const ahead = dialedRef.current
+    dialedRef.current = null
+    if (onlyCall && ahead) ahead.asked(question)
+    else if (onlyCall) void talk(question)
     else { const n = ++askSeq; setAsked({ text: question, n }) }
   }, [onlyCall, talk])
+
+  /** The wake word was heard: the call is dialed at once, so it's there sooner once they've asked. */
+  const dial = useCallback(() => { void talk(undefined, false, undefined, dialed()) }, [talk])
+  const undial = useCallback(() => { if (dialedRef.current) hangUp() }, [hangUp])
 
   /** A surprise song for a kid (Surprise.tsx): the panel opens with a call that asks which song. */
   const offerSong = useCallback((kid: string) => {
@@ -405,7 +457,7 @@ export default function Assistant() {
     setPhase('ready')
   }, [hangUp])
 
-  useWakeWord({ status, wakeOn, open, holder, learning, onlyCall, boostOn, hearingRef, speakerRef, tailRef, openPanel, setPhase, setWoke, setHeard, setNote })
+  useWakeWord({ status, wakeOn, open, holder, learning, onlyCall, boostOn, hearingRef, speakerRef, tailRef, dial, undial, openPanel, setPhase, setWoke, setHeard, setNote })
 
   useEffect(() => () => { stopSpeaking(); tailRef.current?.cancel(); callRef.current?.hangUp() }, [])
 

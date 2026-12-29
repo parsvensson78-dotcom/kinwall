@@ -85,6 +85,10 @@ export type WakeWordOptions = {
   speakerRef: RefObject<Float32Array | null>
   /** What's said from here until the call hears the room, for the call to be told (wakeTail.ts). */
   tailRef: RefObject<WakeTail | null>
+  /** The wake word was heard: the call is dialed at once, while they finish (openPanel says what they asked). */
+  dial: () => void
+  /** It wasn't the wake word after all: the dialed call is dropped. */
+  undial: () => void
   /** Opens the panel with what was said after the wake word, or nothing (a plain hello). */
   openPanel: (question?: string) => void
   setPhase: (p: Phase) => void
@@ -93,7 +97,7 @@ export type WakeWordOptions = {
   setNote: (note: string) => void
 }
 
-export function useWakeWord({ status, wakeOn, open, holder, learning, onlyCall, boostOn, hearingRef, speakerRef, tailRef, openPanel, setPhase, setWoke, setHeard, setNote }: WakeWordOptions) {
+export function useWakeWord({ status, wakeOn, open, holder, learning, onlyCall, boostOn, hearingRef, speakerRef, tailRef, dial, undial, openPanel, setPhase, setWoke, setHeard, setNote }: WakeWordOptions) {
   // The wake word: while this screen listens for it and nothing else is using the microphone.
   useEffect(() => {
     const Ctor = Recognizer()
@@ -240,7 +244,7 @@ export function useWakeWord({ status, wakeOn, open, holder, learning, onlyCall, 
             if (res.isFinal && woken === null && wakeAt < 0 && plainTalk(Array.from({ length: res.length }, (_, k) => res[k].transcript), status.wakeWords)) own?.talk()
             if (woken === null) continue
             if (!clear) { // a TV or someone across the room
-              if (res.isFinal && wakeAt >= 0) { wakeAt = -1; parts = []; clearTimeout(giveUp); stopEar(); setHeard(''); setWoke(false) }
+              if (res.isFinal && wakeAt >= 0) { wakeAt = -1; parts = []; clearTimeout(giveUp); stopEar(); undial(); setHeard(''); setWoke(false) }
               continue
             }
             if (wakeAt < 0) {
@@ -254,6 +258,7 @@ export function useWakeWord({ status, wakeOn, open, holder, learning, onlyCall, 
               if (onlyCall) warmTalk() // the microphone gets ready while they finish
               const mic = knowsVoices ? warmMic() : null
               if (mic) { const e = new VoiceEar(6000); ear = e; void mic.then(m => ear === e ? e.start(m) : undefined).catch(() => {}) }
+              if (onlyCall) dial()
               window.dispatchEvent(new Event(FRAME_WAKE_EVENT))
               setPhase('listening')
               setWoke(true)
@@ -311,6 +316,7 @@ export function useWakeWord({ status, wakeOn, open, holder, learning, onlyCall, 
     if (boosting) void boosting.then(() => { if (!stopped && !wakeRec.current) begin() })
     else begin()
     return () => {
+      if (!stopped) undial() // woken, and never got as far as asking
       stopped = true
       boosted?.stop()
       boosted = null
@@ -323,7 +329,7 @@ export function useWakeWord({ status, wakeOn, open, holder, learning, onlyCall, 
       document.removeEventListener('visibilitychange', onVisible)
       quiet()
     }
-  }, [status, wakeOn, open, holder, learning, openPanel, onlyCall, boostOn, hearingRef, speakerRef, tailRef, setPhase, setWoke, setHeard, setNote])
+  }, [status, wakeOn, open, holder, learning, openPanel, dial, undial, onlyCall, boostOn, hearingRef, speakerRef, tailRef, setPhase, setWoke, setHeard, setNote])
 
   // Once an hour, and 20 s after each call the wake word started, the page that listens tells the assistant's log how the wake word went (counts only),
   // so a grown-up can see whether children go unheard because it wasn't listening or misheard them.

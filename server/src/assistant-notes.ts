@@ -8,11 +8,11 @@
  *  as the call's first note: by the server for GPT-Live, by the screen for the older realtime voice. */
 export const LISTEN_NOTE = 'The call just started, and a tone on the screen told them you are listening. Say nothing yet: no hello, no question, no sound. Wait in silence until they have said something and finished, then answer that straight away, without a hello first.';
 
-/** What they said after the wake word while the call was still connecting, before the tone: the call
- *  never heard it, so it's told as it opens (web/src/wakeTail.ts). */
+/** What they said after the wake word, before the tone: the call is dialed as the wake word is heard
+ *  and never heard it itself, so it's told as the talk opens (web/src/talkMode.ts tellBefore). */
 export const saidBeforeNote = (text: string, lang?: string) => lang === 'sv'
-  ? `Innan tonen hördes sa de redan det här till dig, från början: ”${text}”. Svara på det nu, utan att hälsa först. Om de fortfarande pratar låter du dem prata klart och svarar på allt.`
-  : `Before the tone they had already said this to you, from the start: “${text}”. Answer it now, without a hello first. If they are still talking, let them finish and answer all of it.`;
+  ? `Innan tonen hördes sa de redan det här till dig, från början: ”${text}”. Ta det precis som om du hade hört dem säga det: svara nu, eller lämna över uppgiften, utan att hälsa först. Om de fortfarande pratar låter du dem prata klart och svarar på allt.`
+  : `Before the tone they had already said this to you, from the start: “${text}”. Take it just as if you had heard them say it: answer now, or hand the task over, without a hello first. If they are still talking, let them finish and answer all of it.`;
 
 /** Who is probably talking, recognized by voice on the screen (web/src/voiceId.ts): in the call's
  *  instructions when known at the start, told mid-call when found out later. Quiet context, not news. */

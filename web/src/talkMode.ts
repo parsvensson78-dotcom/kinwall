@@ -114,6 +114,9 @@ export type TalkHandlers = {
    *  'time' (the call's minutes are up), 'error'. `detail` for 'silent': OpenAI's last error, if any;
    *  `asked`: what was asked, so a silent call can be tried again once with the same words. */
   ended: (why: 'quiet' | 'silent' | 'time' | 'error', detail?: string, asked?: string) => void
+  /** A call dialed as the wake word was heard, before they had finished: resolves once they have, with
+   *  what they asked (or nothing). Until then the call hears nothing and isn't live. */
+  ready?: Promise<string | undefined>
   /** The call is there and hears the room from now on: the moment to say "I'm listening". */
   live?: () => void
   /** What they said while the call connected (wakeTail.ts), asked for once it hears the room itself. */
@@ -243,7 +246,16 @@ export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promi
   // with only a hello then took 3.6 to 11.5 s to answer (or never did), against about 2 s for calls
   // whose question came as text and heard the room live (the wall's own timings, 18 and 19 Dec).
   // The screen says when it really listens instead (h.live).
-  for (const track of mic.getAudioTracks()) pc.addTrack(track, mic)
+  // Dialed ahead (h.ready), it's sent silence until they've finished asking: a copy of the microphone
+  // is held back, as the screen still listens to the microphone itself to tell whose voice it is.
+  const held: MediaStreamTrack[] = []
+  for (const track of mic.getAudioTracks()) {
+    if (!h.ready) { pc.addTrack(track, mic); continue }
+    const copy = track.clone()
+    copy.enabled = false
+    held.push(copy)
+    pc.addTrack(copy, mic)
+  }
   let playingAt = -Infinity // the assistant's voice was last heard playing then
   h.mic?.(mic, () => performance.now() - playingAt < PLAYING_HOLD_MS)
   const dc = pc.createDataChannel('oai-events')
@@ -290,7 +302,7 @@ export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promi
     if (connectedAt) h.lasted?.(Math.round((Date.now() - connectedAt) / 1000))
     try { dc.close() } catch { /* closed */ }
     try { pc.close() } catch { /* closed */ }
-    for (const t of mic.getTracks()) t.stop()
+    for (const t of [...mic.getTracks(), ...held]) t.stop()
     speaker.srcObject = null
     speaker.remove()
     if (why === 'quiet' && wentSilent({ asked: due, spoke, acted })) h.ended('silent', lastError || undefined, (asked || heardText).trim() || undefined)
@@ -342,13 +354,15 @@ export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promi
     }
     if (!waiting) stillThere()
   }
-  dc.onopen = () => {
+  const begin = (question?: string) => {
+    for (const t of held) t.enabled = true
     h.live?.() // from here the call hears the room
     void h.before?.().then(text => { if (text && !over) tellBefore(text) }, () => {})
     if (engine === 'live') {
       // GPT-Live got the first words, or the note to wait for them, with the session.
-      if (muteAtStart(engine, first)) { muted = true; send({ type: 'session.input_audio.mute' }); unmuteLater = setTimeout(unmute, UNMUTE_AFTER_MS) }
+      if (muteAtStart(engine, first ?? question)) { muted = true; send({ type: 'session.input_audio.mute' }); unmuteLater = setTimeout(unmute, UNMUTE_AFTER_MS) }
       stillThere()
+      if (question) tellBefore(question)
       return
     }
     if (first?.trim()) send({ type: 'conversation.item.create', item: { type: 'message', role: 'user', content: [{ type: 'input_text', text: first.trim() }] } })
@@ -357,6 +371,11 @@ export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promi
     else if (!opens) send({ type: 'conversation.item.create', item: { type: 'message', role: 'system', content: [{ type: 'input_text', text: LISTEN_NOTE }] } })
     if (due) send({ type: 'response.create' })
     stillThere()
+    if (question) tellBefore(question)
+  }
+  dc.onopen = () => {
+    if (h.ready) void h.ready.then(question => { if (!over) begin(question?.trim() || undefined) })
+    else begin()
   }
   dc.onmessage = e => {
     let raw: unknown
