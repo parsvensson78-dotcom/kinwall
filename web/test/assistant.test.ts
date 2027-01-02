@@ -1,7 +1,7 @@
 // The voice assistant's wake word and speech pieces (src/assistant.ts).
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { LONGEST_AFTER_WAKE_MS, hasName, helloAtEnd, plainTalk, helloBefore, questionAfterWake, sinceWake, spelledAtHome, waitAfterWake, wakeish, wakeHow, nextHistory, speechChunks, wakeNames, interruptedBy, sentenceSplitter, speakable, usedMicName } from '../src/assistant.ts'
+import { LONGEST_AFTER_WAKE_MS, hasName, helloAtEnd, plainTalk, helloBefore, questionAfterWake, restOfBest, sinceWake, wakeLength, spelledAtHome, waitAfterWake, wakeish, wakeHow, nextHistory, speechChunks, wakeNames, interruptedBy, sentenceSplitter, speakable, usedMicName } from '../src/assistant.ts'
 
 // What the wake word was followed by, and the greeting said with it (wakeHow, without the hello flag).
 const wakeHeard = (heard: string, words: string[]) => { const w = wakeHow(heard, words); return w && { rest: w.rest, greeting: w.greeting } }
@@ -222,6 +222,19 @@ test('helloBefore: a hello with something after it, so a missed wake word was li
   assert.equal(helloBefore('hej'), false)
   assert.equal(helloBefore('ok kom nu'), false)
   assert.equal(helloBefore('konstigt'), false)
+})
+
+test('restOfBest: the question is kept, and in the best guess\'s words, when the browser no longer writes the name', () => {
+  // Woken by "hej konrad" in a first guess, which the browser then writes differently.
+  const two = wakeLength('Hej Konrad', '')
+  assert.equal(two, 2)
+  assert.equal(restOfBest('Hej kompis lägg till ägg på inköpslistan', two), 'lägg till ägg på inköpslistan')
+  // Woken by its fourth guess: the words after the name are still the best guess's.
+  assert.equal(restOfBest('hej kompis lägg till ägg', wakeLength('Hej Konrad lägg till hägg', 'lägg till hägg')), 'lägg till ägg')
+  // Talk before the hello, and the name last ("du är bäst Konrad").
+  assert.equal(restOfBest('okej mamma hej kompis tänd i köket', wakeLength('okej mamma hej Konrad tänd', 'tänd')), 'tänd i köket')
+  assert.equal(wakeLength('du är bäst Konrad', 'du är bäst'), 0)
+  assert.equal(restOfBest('hej', two), '')
 })
 
 test('sinceWake: a phrase Chrome heard in pieces and then wrote down whole keeps each word once', () => {

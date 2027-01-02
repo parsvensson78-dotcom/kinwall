@@ -11,8 +11,8 @@ export const LISTEN_NOTE = 'The call just started, and a tone on the screen told
 /** What they said after the wake word, before the tone: the call is dialed as the wake word is heard
  *  and never heard it itself, so it's told as the talk opens (web/src/talkMode.ts tellBefore). */
 export const saidBeforeNote = (text: string, lang?: string) => lang === 'sv'
-  ? `Innan tonen hördes sa de redan det här till dig, från början: ”${text}”. Ta det precis som om du hade hört dem säga det: svara nu, eller lämna över uppgiften, utan att hälsa först. Om de fortfarande pratar låter du dem prata klart och svarar på allt.`
-  : `Before the tone they had already said this to you, from the start: “${text}”. Take it just as if you had heard them say it: answer now, or hand the task over, without a hello first. If they are still talking, let them finish and answer all of it.`;
+  ? `Innan tonen hördes sa de redan det här till dig, från början: ”${text}”. Det är nedskrivet av en taligenkänning, så något ord kan vara fel: förstå det utifrån vad som låter likt och passar här hemma, och fråga kort bara om det inte går att förstå. Ta det precis som om du hade hört dem säga det: svara nu, eller lämna över uppgiften, utan att hälsa först. Om de fortfarande pratar låter du dem prata klart och svarar på allt.`
+  : `Before the tone they had already said this to you, from the start: “${text}”. Speech recognition wrote it down, so a word may be wrong: understand it from what sounds alike and fits at home, and ask briefly only if it can't be understood. Take it just as if you had heard them say it: answer now, or hand the task over, without a hello first. If they are still talking, let them finish and answer all of it.`;
 
 /** Who is probably talking, recognized by voice on the screen (web/src/voiceId.ts): in the call's
  *  instructions when known at the start, told mid-call when found out later. Quiet context, not news. */

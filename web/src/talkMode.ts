@@ -342,6 +342,7 @@ export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promi
     muted = false
     send({ type: 'session.input_audio.unmute' })
   }
+  const muteFor = () => { clearTimeout(unmuteLater); unmuteLater = setTimeout(unmute, UNMUTE_AFTER_MS) }
   // Said before the call heard the room: it's told now, and answers it like anything it hears.
   const tellBefore = (text: string) => {
     due = true
@@ -357,12 +358,19 @@ export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promi
   const begin = (question?: string) => {
     for (const t of held) t.enabled = true
     h.live?.() // from here the call hears the room
-    void h.before?.().then(text => { if (text && !over) tellBefore(text) }, () => {})
+    // The question comes with what the browser wrote down last (h.before): its first guesses, which said
+    // they had finished, are often wrong, and a question told twice is answered twice.
+    const last = h.before ? h.before().catch(() => undefined) : Promise.resolve(undefined)
+    void last.then(text => {
+      const said = text || question
+      if (!said || over) return
+      if (muted) muteFor()
+      tellBefore(said)
+    })
     if (engine === 'live') {
       // GPT-Live got the first words, or the note to wait for them, with the session.
-      if (muteAtStart(engine, first ?? question)) { muted = true; send({ type: 'session.input_audio.mute' }); unmuteLater = setTimeout(unmute, UNMUTE_AFTER_MS) }
+      if (muteAtStart(engine, first ?? question)) { muted = true; send({ type: 'session.input_audio.mute' }); muteFor() }
       stillThere()
-      if (question) tellBefore(question)
       return
     }
     if (first?.trim()) send({ type: 'conversation.item.create', item: { type: 'message', role: 'user', content: [{ type: 'input_text', text: first.trim() }] } })
@@ -371,7 +379,6 @@ export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promi
     else if (!opens) send({ type: 'conversation.item.create', item: { type: 'message', role: 'system', content: [{ type: 'input_text', text: LISTEN_NOTE }] } })
     if (due) send({ type: 'response.create' })
     stillThere()
-    if (question) tellBefore(question)
   }
   dc.onopen = () => {
     if (h.ready) void h.ready.then(question => { if (!over) begin(question?.trim() || undefined) })
