@@ -7,6 +7,8 @@ import { MIC } from './talkMode.ts'
 import { resample } from './voiceId.ts'
 import { RATE } from './ownWake.ts'
 
+/** How much sound it keeps to look back on: a whole question with the wake word (talkTrace.ts). */
+const KEEP_S = 12
 const LEARNED_KEY = 'kinwall.ownWakeLearned' // '1': a model was learned on this screen
 
 type Reply = { id?: number; result?: unknown; error?: string; type?: string; score?: number; at?: number; learned?: boolean }
@@ -94,7 +96,7 @@ export async function startOwnEar(onWake: (at: number, score: number) => void): 
     try { ctx = new AudioContext({ sampleRate: RATE }) } catch { ctx = new AudioContext() }
     const rate = ctx.sampleRate
     const node = ctx.createScriptProcessor(4096, 1, 1)
-    const keep = new Float32Array(RATE * 4)
+    const keep = new Float32Array(RATE * KEEP_S)
     node.onaudioprocess = e => {
       const pcm = resample(new Float32Array(e.inputBuffer.getChannelData(0)), rate)
       if (pcm.length >= keep.length) keep.set(pcm.subarray(pcm.length - keep.length))

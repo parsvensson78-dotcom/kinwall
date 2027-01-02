@@ -1426,6 +1426,30 @@ test('a wall screen reports once an hour how its wake word went: counts only, ne
   assert.notEqual((await req('/api/assistant/voice/task', 'POST', { request: 'tänd brasan' }, wall)).status, 403);
 });
 
+test('A talk saved to find faults: its words and times, the sound written down again, gone after 14 days', async (t) => {
+  t.after(() => { mock.restoreAll(); mock.timers.reset(); openai.length = 0; });
+  const { req, env } = await setup({ OPENAI_API_KEY: 'sk-openai-test-fake' });
+  const wall = (await req('/api/keys', 'POST', { name: 'Köket', scope: 'display' })).json.key;
+  await env.DB.prepare("INSERT INTO assistant_traces (id, at, kind, events) VALUES ('old', '2020-01-01T00:00:00.000Z', 'talk', '[]')").run();
+  openai.length = 0;
+  const lines: string[] = [];
+  for (const m of ['info', 'log', 'warn', 'error'] as const) mock.method(console, m, (...a: unknown[]) => { lines.push(a.map(String).join(' ')); });
+  const events = [{ t: 0, k: 'woke', guesses: ['hej konrad (90)'] }, { t: 900, k: 'question done', question: 'vad blir det för mat' }];
+  const r = await req('/api/assistant/trace', 'POST', { kind: 'talk', events, clip: btoa('RIFFfake') }, wall);
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  const rows = (await env.DB.prepare('SELECT * FROM assistant_traces').all<any>()).results;
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].device, 'Köket');
+  assert.deepEqual(JSON.parse(rows[0].events), events);
+  assert.equal(openai[0].url, 'https://api.openai.com/v1/audio/transcriptions');
+  assert.equal(openai[0].form.get('model'), 'gpt-transcribe');
+  assert.equal(openai[0].form.get('languages[]'), 'sv');
+  assert.ok(!lines.some((l) => l.includes('mat')), 'the words are never logged');
+  // The assistant's own log says nothing of it, and nonsense is refused.
+  assert.ok(!(await req('/api/assistant/log')).text.includes('vad blir det'));
+  assert.equal((await req('/api/assistant/trace', 'POST', { kind: 'talk', events: [] })).status, 400);
+});
+
 test('Talking mode: each call start logs how long getting ready and OpenAI took, in numbers only', async (t) => {
   t.after(() => { mock.restoreAll(); mock.timers.reset(); openai.length = 0; });
   const { req } = await setup({ ANTHROPIC_API_KEY: 'sk-ant-test-fake', OPENAI_API_KEY: 'sk-openai-test-fake' });

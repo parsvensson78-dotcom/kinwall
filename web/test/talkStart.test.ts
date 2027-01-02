@@ -88,9 +88,9 @@ test('dialed ahead: no tone and nothing heard until they have finished asking, t
   for (let i = 0; i < 5; i++) await Promise.resolve()
   assert.deepEqual(log, ['tone'])
   assert.deepEqual(copies.map(c => c.enabled), [true])
-  // The room is muted until it answers, as when the question starts the call.
-  assert.deepEqual(types(), ['session.input_audio.mute', 'session.instructions.append'])
-  assert.match(sent[1].content ?? '', /vad blir det för mat/)
+  // Never muted: what they add after a pause is heard too.
+  assert.deepEqual(types(), ['session.instructions.append'])
+  assert.match(sent[0].content ?? '', /vad blir det för mat/)
   call.hangUp()
 })
 

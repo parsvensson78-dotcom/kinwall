@@ -12,6 +12,7 @@ import { lastVoiceCheck } from './voiceId.ts'
 import { HEARD_KEEP_MS, heardLately } from './useWakeWord.ts'
 import type { Hearing } from './assistantShared.ts'
 import { usedMicName } from './assistant.ts'
+import { setTrace, traceOn } from './talkTrace.ts'
 
 /** Which microphone the computer has picked, so a grown-up can see that a new one is really used. */
 function UsedMic() {
@@ -61,6 +62,7 @@ export function AssistantSettings(p: {
 }) {
   const [showMore, setShowMore] = useState(false) // the rarer settings, folded away
   const [homeSpeakers, setHomeSpeakers] = useState<string | null>(null) // what the home speaker check found, said plainly
+  const [tracing, setTracing] = useState(() => traceOn())
   const { name, wakeWord, canHear, onlyCall } = p
   return (
     <div className="assistant-settings">
@@ -88,6 +90,11 @@ export function AssistantSettings(p: {
         {p.parentDevice && <button type="button" className="link-btn" onClick={p.onLog}>{t('What {name} has done', { name })}</button>}
         {p.parentDevice && onlyCall && <button type="button" className="link-btn" onClick={p.onMemory}>{t('What {name} remembers', { name })}</button>}
         {p.wakeOn && <HeardJustNow listening={p.listening} wake={wakeWord} />}
+        {onlyCall && (
+          <Switch checked={tracing} onChange={on => { setTrace(on); setTracing(on) }}
+            label={t('Save what is said, to find faults')}
+            hint={t('What you say to me and what I answer is saved on your own server for 14 days, so a grown-up can see where I hear wrong. Turns itself off after a week.')} />
+        )}
         {p.askable && (
           <Switch checked={p.askMode} onChange={p.onAskMode}
             label={t('One question at a time (Claude)')}
