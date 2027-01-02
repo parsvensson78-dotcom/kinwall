@@ -110,6 +110,20 @@ export function sinceWake(wakeAt: number, parts: string[], results: number, chan
   return { wakeAt: at, parts: parts.slice(0, Math.max(1, results - at)) }
 }
 
+/** How many words `heard` has up to and with the wake phrase, when `rest` (wakeHow) is what came after
+ *  it; none when the name came last ("du är bäst Konrad"), so what was said is before it. */
+export function wakeLength(heard: string, rest: string): number {
+  const all = normalizeSpeech(heard), after = normalizeSpeech(rest)
+  return after && !all.endsWith(after) ? 0 : countWords(all) - countWords(after)
+}
+
+/** What was said after the wake phrase, in the browser's best guess, when only another guess (or an
+ *  earlier one: it rewrites a phrase as it hears more) had the name in it: the best guess without as
+ *  many words as the phrase took (wakeLength). The name was heard wrong, the question mostly wasn't. */
+export const restOfBest = (best: string, length: number) => normalizeSpeech(best).split(' ').slice(length).join(' ')
+
+const countWords = (s: string) => s.split(' ').filter(Boolean).length
+
 /** "konrad" heard as "konrads", "conrad", "kunrad" or "kondrad": same first sound, close enough. */
 function sameName(heard: string, name: string): boolean {
   if (heard === name) return true

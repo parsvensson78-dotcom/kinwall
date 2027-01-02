@@ -94,6 +94,15 @@ test('dialed ahead: no tone and nothing heard until they have finished asking, t
   call.hangUp()
 })
 
+test('dialed ahead: the question is told once, as the browser wrote it down in the end', async () => {
+  const { call } = await open('live', { ready: Promise.resolve('lägg till hägg'), before: 'lägg till ägg' })
+  for (let i = 0; i < 5; i++) await Promise.resolve()
+  const told = sent.filter(x => x.type === 'session.instructions.append')
+  assert.equal(told.length, 1)
+  assert.match(told[0].content ?? '', /lägg till ägg/)
+  call.hangUp()
+})
+
 test('dialed ahead with only a hello: the tone comes, and it hears the room', async () => {
   const { call, log } = await open('live', { ready: Promise.resolve(undefined) })
   assert.deepEqual(log, ['tone'])

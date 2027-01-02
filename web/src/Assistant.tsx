@@ -293,7 +293,8 @@ export default function Assistant() {
           const tail = tailRef.current
           if (!tail) return undefined
           tail.onHeard = null
-          const text = await tail.finish()
+          // Dialed ahead, the call hasn't been told the question yet: it gets it as written down in the end.
+          const text = await tail.finish(!!ahead)
           if (tailRef.current === tail) tailRef.current = null
           if (!turnStart) setHeard('') // else the call itself is hearing them by now
           if (!text) return undefined

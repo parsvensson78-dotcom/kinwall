@@ -42,6 +42,12 @@ test('wakeTail: what is said until the tone is shown as it comes, and given whol
   assert.equal(done, 1)
 })
 
+test('wakeTail: a question the call has not been told is given as the browser wrote it down in the end', async () => {
+  const sent = 'lägg till hägg på listan'
+  assert.equal(await wakeTail(fake('lägg till ägg på listan').rec, { ...opts, sent, said: sent }).finish(true), 'lägg till ägg på listan')
+  assert.equal(await wakeTail(fake('lägg till ägg på listan').rec, { ...opts, sent, said: sent }).finish(), undefined, 'told already: not asked twice')
+})
+
 test('wakeTail: nothing said is nothing to tell, and a browser that already stopped still gives what it heard', async () => {
   assert.equal(await wakeTail(fake().rec, opts).finish(), undefined)
   const f = fake()

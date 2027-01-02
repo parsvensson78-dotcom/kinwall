@@ -15,7 +15,7 @@ import { WakeTally, nextReportIn, recentTally, worthSending } from './wakeStats.
 import { boostedMic, type BoostedMic } from './wakeEar.ts'
 import { keepTake, ownWakeLearned, startOwnEar, type OwnEar } from './ownWakeEar.ts'
 import { wavOf } from './ownWake.ts'
-import { hasName, helloAtEnd, helloBefore, plainTalk, questionAfterWake, sinceWake, waitAfterWake, wakeHow, wakeish } from './assistant.ts'
+import { hasName, helloAtEnd, helloBefore, plainTalk, questionAfterWake, restOfBest, sinceWake, waitAfterWake, wakeHow, wakeish, wakeLength } from './assistant.ts'
 import { wakeTail, type WakeTail } from './wakeTail.ts'
 import { Recognizer, speechLang, type Hearing, type Phase, type Recognition } from './assistantShared.ts'
 
@@ -130,6 +130,7 @@ export function useWakeWord({ status, wakeOn, open, holder, learning, onlyCall, 
     let wakeAt = -1
     let wokenAt = 0 // when the wake word was heard: the call starts within a fixed time of it
     let parts: string[] = []
+    let phrase = { length: 0, greeting: '' } // the wake phrase as last heard: how many words up to and with it, and its hello
     let greeted = false // a hello or goodbye said in its own right, answered as said
     let onlyHello = false // nothing but the wake phrase so far, and it ended: a short wait for more
     // A hello the browser wrote down on its own ("Hej!"): the name in what it hears next still wakes it.
@@ -153,6 +154,15 @@ export function useWakeWord({ status, wakeOn, open, holder, learning, onlyCall, 
     // "God morgon Konrad!" goes to him as said, so he answers in kind.
     const afterWake = (woken: NonNullable<ReturnType<typeof wakeHow>>) =>
       woken.greeting ? woken.greeting[0].toUpperCase() + woken.greeting.slice(1) + ' ' + status.name + (woken.rest ? ', ' + woken.rest : '!') : woken.rest
+    /** What was said in the result that held the wake phrase, in the browser's best guess: it writes a
+     *  phrase again as it hears more, and may then have another word for the name, or the name only in
+     *  a later guess. What was asked is kept either way. */
+    const readWake = (res: ArrayLike<{ transcript: string }>, woken: ReturnType<typeof wakeHow>, guess: number, lead = '') => {
+      if (woken) phrase = { length: wakeLength(res[guess].transcript, woken.rest), greeting: woken.greeting }
+      if (woken && (guess === 0 || lead)) return afterWake(woken)
+      const rest = restOfBest(res[0].transcript, phrase.length) || woken?.rest || ''
+      return afterWake({ rest, greeting: phrase.greeting, hello: true })
+    }
     /** The call starts, and `r` goes on writing down what's said until the call hears the room itself. */
     const keepHearing = (r: Recognition, sent: string | undefined) => {
       const mine = boosted // its microphone, if it has one of its own: let go when it's done
@@ -168,10 +178,11 @@ export function useWakeWord({ status, wakeOn, open, holder, learning, onlyCall, 
           for (let i = Math.max(e.resultIndex, wakeAt); i < e.results.length; i++) {
             const res = e.results[i]
             if (i > wakeAt) { parts[i - wakeAt] = res[0].transcript.trim(); continue }
-            for (let k = 0; k < res.length; k++) {
-              const woken = wakeHow(res[k].transcript, status.wakeWords)
-              if (woken) { greeted = !!woken.greeting; parts[0] = afterWake(woken); break }
-            }
+            let woken: ReturnType<typeof wakeHow> = null
+            let guess = 0
+            for (let k = 0; k < res.length && !woken; k++) { woken = wakeHow(res[k].transcript, status.wakeWords); guess = k }
+            if (woken) greeted = !!woken.greeting
+            parts[0] = readWake(res, woken, guess)
           }
           return heardSince()
         },
@@ -225,12 +236,14 @@ export function useWakeWord({ status, wakeOn, open, holder, learning, onlyCall, 
             // second or third best.
             let woken: ReturnType<typeof wakeHow> = null
             let said = res[0].transcript
+            let guess = 0
+            let led = '' // the hello before it that made it the wake phrase
             // A hello just before, written down on its own: "Hej!" then "Konrad, vad blir det för mat?".
             const before = wakeAt < 0 && hello.text && Date.now() - hello.at < 4000 ? hello.text + ' ' : ''
             for (const lead of before ? ['', before] : ['']) {
               for (let k = 0; k < res.length && !woken; k++) {
                 woken = wakeHow(lead + res[k].transcript, status.wakeWords)
-                if (woken) said = lead + res[k].transcript
+                if (woken) { said = lead + res[k].transcript; guess = k; led = lead }
               }
               if (woken) break
             }
@@ -242,7 +255,11 @@ export function useWakeWord({ status, wakeOn, open, holder, learning, onlyCall, 
             if (res.isFinal && woken === null) hello = { text: helloAtEnd(res[0].transcript), at: Date.now() }
             // Plain talk, nothing like the name or a hello in any guess: the own listener learns it isn't the phrase.
             if (res.isFinal && woken === null && wakeAt < 0 && plainTalk(Array.from({ length: res.length }, (_, k) => res[k].transcript), status.wakeWords)) own?.talk()
-            if (woken === null) continue
+            if (woken === null) {
+              // Woken by this phrase a moment ago, and now written without the name: still the question.
+              if (wakeAt >= 0) { parts[0] = readWake(res, null, 0); onlyHello = res.isFinal && !parts[0] }
+              continue
+            }
             if (!clear) { // a TV or someone across the room
               if (res.isFinal && wakeAt >= 0) { wakeAt = -1; parts = []; clearTimeout(giveUp); stopEar(); undial(); setHeard(''); setWoke(false) }
               continue
@@ -266,7 +283,7 @@ export function useWakeWord({ status, wakeOn, open, holder, learning, onlyCall, 
             greeted = !!woken.greeting
             heyWake = woken.hello && !woken.greeting
             plainHello = heyWake && !woken.rest
-            parts[0] = afterWake(woken)
+            parts[0] = readWake(res, woken, guess, led)
             // Only the name or a hello, and the browser says that phrase ended: the question usually
             // follows in the same breath, so it waits a moment for it, to send it along.
             onlyHello = res.isFinal && !woken.rest

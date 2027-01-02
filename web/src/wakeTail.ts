@@ -11,8 +11,10 @@ export const LAST_WORDS_MS = 1200
 export const LONGEST_TAIL_MS = 20_000
 
 export type WakeTail = {
-  /** The call hears the room now: stops listening and gives what it hasn't been told, if anything. */
-  finish: () => Promise<string | undefined>
+  /** The call hears the room now: stops listening and gives what it hasn't been told, if anything.
+   *  `untold`: the call hasn't been told any of it, so it's all given, as the browser wrote it down in
+   *  the end (its first guesses, which started the call, are often wrong). */
+  finish: (untold?: boolean) => Promise<string | undefined>
   /** The call won't happen: stops listening at once. */
   cancel: () => void
   /** Told what's been said beyond what was sent, as it's written down, to show it. */
@@ -39,7 +41,7 @@ export function wakeTail(rec: Recognition, o: { sent: string | undefined; said: 
   const tail: WakeTail = {
     onHeard: null,
     cancel: () => { said = ''; stop() },
-    finish: async () => {
+    finish: async (untold = false) => {
       if (!over) {
         // stop(), not abort(): the browser still writes down the sound it has.
         const late = setTimeout(stop, LAST_WORDS_MS)
@@ -47,7 +49,7 @@ export function wakeTail(rec: Recognition, o: { sent: string | undefined; said: 
         await end
         clearTimeout(late)
       }
-      return saidBeforeTone(o.sent, said, o.greeted())
+      return saidBeforeTone(untold ? undefined : o.sent, said, o.greeted())
     },
   }
   rec.onresult = e => { said = o.read(e); const text = saidBeforeTone(o.sent, said, o.greeted()); if (text) tail.onHeard?.(text) }
