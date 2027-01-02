@@ -8,6 +8,7 @@ import type { PandaMood } from './Panda.tsx'
 import { LISTEN_NOTE, TASK_ALREADY_DONE, TASK_DONE_QUIET, earlyDoneNote, saidBeforeNote, taskDoneNote } from './talkPrompts.ts'
 import { asksAction, claimsAction } from './assistant.ts'
 import { lang } from './i18n.ts'
+import { note as trace, notePiece as tracePiece, traceEnd } from './talkTrace.ts'
 
 export type VoiceAction =
   | { kind: 'mood'; mood: PandaMood }
@@ -161,18 +162,6 @@ const FIRST_WORDS_MS = 9_000
 const FIRST_WORDS_ASKED_MS = 6_000
 /** How long a call waits for the assistant's first word: less when the question was already asked. */
 export const firstWordsMs = (first?: string) => first?.trim() ? FIRST_WORDS_ASKED_MS : FIRST_WORDS_MS
-/** GPT-Live given the question as text: it hears nothing from the room until it answers. Kitchen
- *  sounds replayed into the call made it wait for "the person" to finish, and it said nothing at all
- *  (the call was dialed again 9 to 28 seconds later). Woken with only a hello, it must hear what
- *  comes; the realtime voice is asked to answer instead (response.create). */
-export const muteAtStart = (engine: 'realtime' | 'live', first?: string) => engine === 'live' && !!first?.trim()
-/** Muted at the start: it listens again after this long even if it hasn't answered yet. */
-export const UNMUTE_AFTER_MS = 4_000
-/** It started answering (words, or a task handed over): the room is heard again, so they can talk back. */
-export function unmuteOn(raw: unknown): boolean {
-  const type = (raw as { type?: unknown } | null)?.type
-  return type === 'session.output_transcript.delta' || type === 'session.delegation.created'
-}
 // Still no word from it this long after the call connected (or the person stopped talking): nudged once.
 const NUDGE_MS = 4_000
 // The connection dropped and didn't come back within this long: the call ends rather than hang.
@@ -288,6 +277,7 @@ export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promi
   const end = (why?: 'quiet' | 'time' | 'error') => {
     if (over) return
     over = true
+    traceEnd('call over', { why: why ?? 'hung up', spoke, acted, ...(lastError ? { error: lastError } : {}) })
     clearTimeout(timer)
     clearTimeout(quiet)
     clearTimeout(holding)
@@ -297,7 +287,6 @@ export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promi
     clearTimeout(settle)
     clearTimeout(nudge)
     clearTimeout(dropped)
-    clearTimeout(unmuteLater)
     if (engine === 'live') { flush(); send({ type: 'session.close' }) }
     if (connectedAt) h.lasted?.(Math.round((Date.now() - connectedAt) / 1000))
     try { dc.close() } catch { /* closed */ }
@@ -328,23 +317,15 @@ export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promi
     if (over) return
     void pc.getStats().then(stats => stats.forEach((r: { type?: string; kind?: string; audioLevel?: number }) => {
       if (over || r.type !== 'inbound-rtp' || r.kind !== 'audio' || (r.audioLevel ?? 0) <= VOICE_LEVEL) return
+      if (playingAt === -Infinity) trace('first sound')
       playingAt = performance.now()
       if (!waiting) { spoke = true; stillThere() }
     }), () => {})
   }, 250)
 
-  // GPT-Live with the question as text: the room is muted until it answers (muteAtStart).
-  let muted = false
-  let unmuteLater: ReturnType<typeof setTimeout> | undefined
-  const unmute = () => {
-    clearTimeout(unmuteLater)
-    if (!muted) return
-    muted = false
-    send({ type: 'session.input_audio.unmute' })
-  }
-  const muteFor = () => { clearTimeout(unmuteLater); unmuteLater = setTimeout(unmute, UNMUTE_AFTER_MS) }
   // Said before the call heard the room: it's told now, and answers it like anything it hears.
   const tellBefore = (text: string) => {
+    trace('told the call', { text })
     due = true
     led = text + ' '
     asked = (led + heardText).trim()
@@ -358,18 +339,19 @@ export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promi
   const begin = (question?: string) => {
     for (const t of held) t.enabled = true
     h.live?.() // from here the call hears the room
+    trace('tone', { question: question ?? first })
     // The question comes with what the browser wrote down last (h.before): its first guesses, which said
     // they had finished, are often wrong, and a question told twice is answered twice.
     const last = h.before ? h.before().catch(() => undefined) : Promise.resolve(undefined)
     void last.then(text => {
       const said = text || question
       if (!said || over) return
-      if (muted) muteFor()
       tellBefore(said)
     })
     if (engine === 'live') {
-      // GPT-Live got the first words, or the note to wait for them, with the session.
-      if (muteAtStart(engine, first ?? question)) { muted = true; send({ type: 'session.input_audio.mute' }); muteFor() }
+      // GPT-Live got the first words, or the note to wait for them, with the session. It hears the room
+      // from the tone on, with a question too: it used to be muted until it answered (up to 5 s), while
+      // the screen said "I'm listening", so whatever they added after a pause was lost.
       stillThere()
       return
     }
@@ -381,13 +363,14 @@ export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promi
     stillThere()
   }
   dc.onopen = () => {
+    trace('connected')
     if (h.ready) void h.ready.then(question => { if (!over) begin(question?.trim() || undefined) })
     else begin()
   }
   dc.onmessage = e => {
     let raw: unknown
     try { raw = JSON.parse(String(e.data)) } catch { return }
-    if (engine === 'live') { if (muted && unmuteOn(raw)) unmute(); onLive(raw); return }
+    if (engine === 'live') { onLive(raw); return }
     const a = readVoiceEvent(raw)
     if (!a || over) return
     if (a.kind === 'mood') { if (a.mood === 'thinking') hold(); else stillThere(); h.mood(a.mood) }
@@ -420,6 +403,7 @@ export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promi
     acted = true
     hold()
     h.mood('thinking')
+    trace('screen does it', { asked })
     void h.task(asked).then(r => {
       if (over) return
       doneRecently = { at: Date.now(), tools: r.done, output: r.output }
@@ -450,18 +434,24 @@ export async function startTalk(h: TalkHandlers, connect: (sdp: string) => Promi
     note(earlyDoneNote(r.output, r.quiet), r.quiet)
   }, () => { early = null }) : null
   // A tool the model asked for: after what the screen is already doing, and only if it isn't done yet.
-  const runTool = (name: string, input: unknown): Promise<{ output: string; quiet: boolean }> =>
-    (early ?? Promise.resolve()).then(() => {
+  const runTool = (name: string, input: unknown): Promise<{ output: string; quiet: boolean }> => {
+    trace('tool', { name, input })
+    return (early ?? Promise.resolve()).then(() => {
       const already = doneAlready(doneRecently, name, Date.now())
       if (already !== null && doneRecently) {
         doneRecently = { ...doneRecently, tools: doneRecently.tools.filter(x => x !== name) } // once: a later ask runs
         return { output: TASK_ALREADY_DONE(already), quiet: true }
       }
-      return h.tool(name, input).catch(() => 'Error: that did not work.').then(output => ({ output, quiet: quietAfter(name, output) }))
+      return h.tool(name, input).catch(() => 'Error: that did not work.').then(output => { trace('tool done', { name, output: output.slice(0, 300) }); return { output, quiet: quietAfter(name, output) } })
     })
+  }
   const onLive = (raw: unknown) => {
     const a = readLiveEvent(raw)
     if (!a || over) return
+    if (a.kind === 'heardPiece') tracePiece('call heard', a.text, { at: (raw as { start_ms?: number }).start_ms })
+    else if (a.kind === 'saidPiece') tracePiece('call said', a.text)
+    else if (a.kind === 'error') trace('error', { message: a.message })
+    else if (a.kind === 'mood') trace('handed over')
     if (a.kind === 'heardPiece') {
       lastSaid = ''
       due = true

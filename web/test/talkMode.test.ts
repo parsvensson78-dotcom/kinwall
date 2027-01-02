@@ -1,7 +1,7 @@
 // Talking mode: what the model's events mean for the panel (src/talkMode.ts).
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { HEARD_SETTLE_MS, UNMUTE_AFTER_MS, contextEvent, stillHearing, doneAlready, firstWordsMs, muteAtStart, nudges, quietAfter, quietFor, readVoiceEvent, readLiveEvent, unmuteOn, wentSilent } from '../src/talkMode.ts'
+import { HEARD_SETTLE_MS, contextEvent, stillHearing, doneAlready, firstWordsMs, nudges, quietAfter, quietFor, readVoiceEvent, readLiveEvent, wentSilent } from '../src/talkMode.ts'
 import { asksAction, claimsAction } from '../src/assistant.ts'
 import { earlyDoneNote } from '../src/talkPrompts.ts'
 
@@ -144,20 +144,9 @@ test('a call that did something (music started) is never nudged into talking or 
   assert.equal(wentSilent({ asked: false, spoke: false, acted: false }), false)
 })
 
-test('a GPT-Live call that already has the question hears no room noise until it answers, and waits less for its first word', () => {
-  // The question went as text: kitchen sounds replayed into the call made it wait for "the person" to finish.
-  assert.equal(muteAtStart('live', 'spela Beatles i köket'), true)
-  assert.equal(muteAtStart('live', '  '), false) // woken with only a hello: it must hear what comes
-  assert.equal(muteAtStart('live', undefined), false)
-  assert.equal(muteAtStart('realtime', 'spela Beatles'), false) // the realtime voice is asked to answer instead
-  // Its first word is due soon after a question; with nothing asked it waits for them to talk.
+test('a call that already has the question waits less for its first word', () => {
   assert.equal(firstWordsMs('vad blir det för mat'), 6_000)
-  assert.equal(firstWordsMs(undefined), 9_000)
-  // Listening again once it answers, hands the task over, or has had long enough.
-  assert.equal(unmuteOn({ type: 'session.output_transcript.delta', delta: 'Absolut' }), true)
-  assert.equal(unmuteOn({ type: 'session.delegation.created' }), true)
-  assert.equal(unmuteOn({ type: 'session.input_transcript.delta', delta: 'hm' }), false)
-  assert.ok(UNMUTE_AFTER_MS < firstWordsMs('x'))
+  assert.equal(firstWordsMs(undefined), 9_000) // nothing asked: it waits for them to talk
 })
 
 test('doneAlready: a hand-over of what the screen did as the call started answers with it, for a while', () => {

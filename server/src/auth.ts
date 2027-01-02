@@ -404,6 +404,7 @@ const DISPLAY_ALLOWED: { method: string; pattern: RegExp }[] = [
   { method: 'GET', pattern: /^\/api\/explainers(\/[^/]+\/page)?$/ },
   { method: 'POST', pattern: /^\/api\/explainers(\/[^/]+\/make)?$/ },
   { method: 'POST', pattern: /^\/api\/assistant\/wake-report$/ },
+  { method: 'POST', pattern: /^\/api\/assistant\/trace$/ },
   // Surprises after a kid earns points (routes/surprise.ts): the wall asks, and a won game gives its bonus point.
   { method: 'POST', pattern: /^\/api\/assistant\/surprise$/ },
   { method: 'POST', pattern: /^\/api\/assistant\/surprise\/[^/]+\/won$/ },

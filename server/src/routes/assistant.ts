@@ -8,6 +8,7 @@
 // events (title, time, who, place; never notes), chores, meals, birthdays, open to-dos
 // due soon and the weather - the same things the Board shows on the wall. Never health data,
 // medications, journals, contacts or anything else. Questions and answers are not stored or logged;
+// unless a grown-up turned on saving them on a screen to find faults (assistant-trace.ts);
 // what it does (a tick, a calendar change, a refused points request) goes in assistant_log with the time and device.
 import Anthropic from '@anthropic-ai/sdk';
 import { createRoute, z } from '@hono/zod-openapi';
@@ -34,6 +35,7 @@ import { MEMORY_IN_TALK, REMEMBER, addFact, earlierPrompt, memories, memoryOn, m
 import { EARLY_TOOLS, earlyTaskLog, songOffer, liveBackend, liveSession, liveVoice, liveVoicePrompt, liveFailed, liveNoVoice, missedTaskLog, missedTaskOutput, runMissedTask, savedLiveVoice } from '../assistant-live.ts';
 import { LISTEN_NOTE, speakerNote } from '../assistant-notes.ts';
 import { FAMILY_INFO_SV, LISTEN_NOTE_SV, LIVE_DELEGATION_SV, VOICE_NOTES_SV, dayNoteSv, liveInSwedish, livePromptSv, songOfferSv } from '../assistant-live-sv.ts';
+import { TraceSchema, saveTrace } from '../assistant-trace.ts';
 import { spotifyState } from '../spotify.ts';
 import { loadAway } from '../away.ts';
 import type { Milestone } from '../milestones.ts';
@@ -915,6 +917,28 @@ export function createAssistantRoutes(call: AppCaller) {
         const device = me?.status === 200 && typeof me.json?.keyName === 'string' ? (me.json.keyName as string) : null;
         await writeLog(c.env.DB, device, [{ action: 'wake', detail }]);
       }
+      return c.json({ ok: true }, 200);
+    },
+  );
+  routes.openapi(
+    createRoute({
+      method: 'post',
+      path: '/api/assistant/trace',
+      tags: ['Assistant'],
+      summary: "Save one talk with the assistant, words and times, to find faults: sent only by a screen where a grown-up turned that on. The sound around the wake word, if sent, is written down by OpenAI to compare and not stored. Kept for 14 days.",
+      security: [{ Bearer: [] }],
+      request: { body: { content: { 'application/json': { schema: TraceSchema } }, required: true } },
+      responses: {
+        200: { description: 'ok', content: { 'application/json': { schema: z.object({ ok: z.boolean() }) } } },
+        429: { description: 'too many at once', content: { 'application/json': { schema: ErrorSchema } } },
+      },
+    }),
+    async (c) => {
+      const lang = await requestLang(c);
+      if (!(await checkRate(c.env.DB, 'assistant-trace', 20, 60_000))) return c.json({ error: words(lang).t('Lots of questions right now. Try again in a minute.') }, 429);
+      const me = await call(c.env, c.req.header('Authorization') ?? '', 'en', 'GET', '/api/me').catch(() => null);
+      const device = me?.status === 200 && typeof me.json?.keyName === 'string' ? (me.json.keyName as string) : null;
+      await saveTrace(c.env, device, c.req.valid('json'), lang, new Date());
       return c.json({ ok: true }, 200);
     },
   );

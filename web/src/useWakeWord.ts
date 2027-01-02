@@ -17,6 +17,7 @@ import { keepTake, ownWakeLearned, startOwnEar, type OwnEar } from './ownWakeEar
 import { wavOf } from './ownWake.ts'
 import { hasName, helloAtEnd, helloBefore, plainTalk, questionAfterWake, restOfBest, sinceWake, waitAfterWake, wakeHow, wakeish, wakeLength } from './assistant.ts'
 import { wakeTail, type WakeTail } from './wakeTail.ts'
+import { guessesOf, note as trace, traceClip, traceEnd, traceMissed, traceStart } from './talkTrace.ts'
 import { Recognizer, speechLang, type Hearing, type Phase, type Recognition } from './assistantShared.ts'
 
 /** Chrome 135+ on a computer hears a given track instead of the default microphone (wakeEar.ts). */
@@ -29,14 +30,13 @@ const wakeClear = (alt: { confidence?: number }, hearing: Hearing) => !alt.confi
 // greeting, or a word like its name), kept in this page for a while, never sent anywhere, so a
 // grown-up can see in the settings why a child wasn't heard.
 type HeardNote = { at: number; text: string; sure: number; result: 'woke' | 'unclear' | 'missed' }
-type NoteIn = Omit<HeardNote, 'at'> & { wakeWords: string[] }
 export const HEARD_KEEP_MS = 15 * 60_000
 const heardNotes: HeardNote[] = []
 let listenTrouble: { at: number; error: string } | null = null
 // When it meant to listen for its name, and when it really was (wakeHealth.ts): shown with heardNotes.
 const listenWanted: Span[] = []
 const listenHeard: Span[] = []
-const noteHeard = ({ wakeWords, ...n }: NoteIn) => { heardNotes.unshift({ ...n, at: Date.now() }); heardNotes.splice(8); wakeTally.count(n.result, helloBefore(n.text), hasName(n.text, wakeWords)) }
+const noteHeard = (n: Omit<HeardNote, 'at'>) => { heardNotes.unshift({ ...n, at: Date.now() }); heardNotes.splice(8) }
 // What the screen's own listener thought it heard alone (the browser didn't wake), as sound a grown-up
 // can play back under ⚙ → What I heard just now: kept in this page for 15 minutes, never sent anywhere.
 const AGREE_MS = 3000 // the two listeners agree when they wake within this long of each other
@@ -45,6 +45,11 @@ const ownNotes: OwnNote[] = []
 const noteOwn = (clip: Float32Array) => {
   ownNotes.unshift({ at: Date.now(), url: URL.createObjectURL(new Blob([wavOf(clip)], { type: 'audio/wav' })) })
   for (const old of ownNotes.splice(5)) URL.revokeObjectURL(old.url)
+}
+/** One result from the browser after the wake word, as it came, and the question read from it so far. */
+const traceResult = (e: Parameters<NonNullable<Recognition['onresult']>>[0], question: string) => {
+  const i = e.results.length - 1
+  if (i >= 0) trace('browser', { n: i, from: e.resultIndex, final: e.results[i].isFinal, guesses: guessesOf(e.results[i]), question })
 }
 /** The hourly count for the assistant's log (wakeStats.ts), sent by the page that listens; the call
  *  adds how long it took (Assistant.tsx). */
@@ -184,6 +189,7 @@ export function useWakeWord({ status, wakeOn, open, holder, learning, onlyCall, 
             if (woken) greeted = !!woken.greeting
             parts[0] = readWake(res, woken, guess)
           }
+          traceResult(e, heardSince())
           return heardSince()
         },
       })
@@ -194,6 +200,9 @@ export function useWakeWord({ status, wakeOn, open, holder, learning, onlyCall, 
       clearTimeout(giveUp)
       const said = heardSince()
       const question = questionAfterWake(said, greeted)
+      trace('question done', { said, question, listening: !!r })
+      // From a little before the wake word: the browser wakes a moment after it was said.
+      if (own) traceClip(own.last(Date.now() - wokenAt + 3000))
       if (r && onlyCall) { wakeRec.current = null; keepHearing(r, question) }
       quiet()
       if (ear) { speakerRef.current = ear.last(4000); stopEar() }
@@ -250,7 +259,14 @@ export function useWakeWord({ status, wakeOn, open, holder, learning, onlyCall, 
             const clear = woken !== null && (woken.hello || wakeClear(res[0], hearingRef.current))
             if (res.isFinal) wakeTally.phrase()
             if (res.isFinal && (woken !== null || wakeish(res[0].transcript, status.wakeWords))) {
-              noteHeard({ text: said.trim(), sure: res[0].confidence ?? 0, result: clear ? 'woke' : woken ? 'unclear' : 'missed', wakeWords: status.wakeWords })
+              const result = clear ? 'woke' : woken ? 'unclear' : 'missed'
+              noteHeard({ text: said.trim(), sure: res[0].confidence ?? 0, result })
+              // A wake is counted as it happens (below): the call mostly starts before the browser ends the
+              // phrase, so counting it here left most of them out. Nor is the phrase that woke it a miss.
+              if (result !== 'woke' && wakeAt < 0) {
+                wakeTally.count(result, helloBefore(said), hasName(said, status.wakeWords))
+                if (result === 'missed' && helloBefore(said)) traceMissed(guessesOf(res, 5), own?.last(5000))
+              }
             }
             if (res.isFinal && woken === null) hello = { text: helloAtEnd(res[0].transcript), at: Date.now() }
             // Plain talk, nothing like the name or a hello in any guess: the own listener learns it isn't the phrase.
@@ -261,7 +277,7 @@ export function useWakeWord({ status, wakeOn, open, holder, learning, onlyCall, 
               continue
             }
             if (!clear) { // a TV or someone across the room
-              if (res.isFinal && wakeAt >= 0) { wakeAt = -1; parts = []; clearTimeout(giveUp); stopEar(); undial(); setHeard(''); setWoke(false) }
+              if (res.isFinal && wakeAt >= 0) { wakeAt = -1; parts = []; clearTimeout(giveUp); stopEar(); undial(); setHeard(''); setWoke(false); traceEnd('not the wake word after all') }
               continue
             }
             if (wakeAt < 0) {
@@ -270,6 +286,8 @@ export function useWakeWord({ status, wakeOn, open, holder, learning, onlyCall, 
               wakeAt = i
               wokenAt = Date.now()
               wakeTally.woke(wokenAt)
+              wakeTally.count('woke')
+              traceStart('woke', { guesses: guessesOf(res, 5), final: res.isFinal })
               own?.heardElsewhere()
               if (ownAt && Date.now() - ownAt < AGREE_MS) { clearTimeout(ownAlone); wakeTally.ownHeard('agreed') } else browserAt = Date.now()
               if (onlyCall) warmTalk() // the microphone gets ready while they finish
@@ -290,6 +308,7 @@ export function useWakeWord({ status, wakeOn, open, holder, learning, onlyCall, 
           } else if (i > wakeAt) parts[i - wakeAt] = res[0].transcript.trim()
         }
         if (wakeAt < 0) return
+        traceResult(e, heardSince())
         setHeard(heardSince())
         // It starts after a short pause, so "Hej Konrad, … vad blir det för mat?" is one question and
         // goes to the call whole; never long after the wake word, whatever the room goes on saying

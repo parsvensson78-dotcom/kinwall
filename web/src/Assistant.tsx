@@ -31,6 +31,7 @@ import { useListenLock } from './useListenLock.ts'
 import { useWakeWord, wakeTally } from './useWakeWord.ts'
 import type { WakeTail } from './wakeTail.ts'
 import { listeningTone } from './listenTone.ts'
+import { traceEnd, traceStart } from './talkTrace.ts'
 import { earlierLines, talkEnded, type LastTalk } from './lastTalk.ts'
 import { asksAction, spelledAtHome, type Turn } from './assistant.ts'
 import { HEARING_KEY, Recognizer, browserVoice, naturalVoice, openExplainer, runVoiceTimer, savedHearing, speechLang, type Hearing, type Phase } from './assistantShared.ts'
@@ -176,6 +177,7 @@ export default function Assistant() {
     tailRef.current = tail
     dialedRef.current = ahead ?? null
     const no = ++callNo.current
+    traceStart('call', { first, retry, ahead: !!ahead })
     let waiting = !!ahead // they're still asking: the wake word's own panel shows what they say
     let question = first?.trim() || undefined
     stopSpeaking()
@@ -409,7 +411,7 @@ export default function Assistant() {
 
   /** The wake word was heard: the call is dialed at once, so it's there sooner once they've asked. */
   const dial = useCallback(() => { void talk(undefined, false, undefined, dialed()) }, [talk])
-  const undial = useCallback(() => { if (dialedRef.current) hangUp() }, [hangUp])
+  const undial = useCallback(() => { if (dialedRef.current) { hangUp(); traceEnd('dropped') } }, [hangUp])
 
   /** A surprise song for a kid (Surprise.tsx): the panel opens with a call that asks which song. */
   const offerSong = useCallback((kid: string) => {
@@ -425,6 +427,7 @@ export default function Assistant() {
     setOpen(false)
     setWoke(false)
     hangUp()
+    traceEnd('closed')
     stopSpeaking()
     setPhase('ready')
     setHeard('')
